@@ -67,6 +67,9 @@ public final class ShizukuInstallTest {
     private volatile IBinder interruptedBinder;
     private volatile IBinder.DeathRecipient interruptedRecipient;
     private volatile CountDownLatch interruptedServiceDead;
+    private volatile IBinder interruptedServerBinder;
+    private volatile IBinder.DeathRecipient interruptedServerRecipient;
+    private volatile CountDownLatch interruptedServerDead;
     private final AtomicInteger interruptedSession = new AtomicInteger(-1);
 
     @Before public void prepare() throws Exception {
@@ -108,6 +111,7 @@ public final class ShizukuInstallTest {
         try {
             if (app == null) return;
             if (serverKilled) {
+                if (interruptedBinder != null) closeInterruptedOwnedService();
                 restartIfNeeded();
                 if (interruptedSession.get() >= 0 && installer().getSessionInfo(interruptedSession.get()) != null) {
                     // The normal Guard permits this fixed package scope only after it exists.
@@ -208,17 +212,31 @@ public final class ShizukuInstallTest {
                 assertTrue("Could not encode monitor screenshot",image.compress(Bitmap.CompressFormat.PNG,100,output));
             }finally{image.recycle();}
 
+            Object oldIdentity=Shell.connectionIdentity();assertNotNull(oldIdentity);
             killExactShellServer();
-            assertNotNull(interruptedServiceDead);
-            assertTrue("Monitoring UserService did not die",interruptedServiceDead.await(10,TimeUnit.SECONDS));
+            assertSame("Interrupted handle is not the observed monitoring service",((IShellService)oldIdentity).asBinder(),interruptedBinder);
+            assertNotNull(interruptedServerDead);
+            assertTrue("The verified Shizuku server Binder did not die",interruptedServerDead.await(10,TimeUnit.SECONDS));
+            assertFalse("The killed server Binder is still alive",interruptedServerBinder.isBinderAlive());
             awaitCondition("Killed monitoring server is still reachable",()->!Shell.running(),10);
+            assertFalse("An orphan UserService must not keep privilege ready",Shell.ready());
+            assertNull("A dead server must invalidate monitor identity",Shell.connectionIdentity());
+            Shell.Result refused=io(()->Shell.runNow("/system/bin/id","-u"));
+            assertFalse("Production executed through a handle whose server died: "+refused.output,refused.ok);
+            assertTrue("Missing authorization was not explained: "+refused.output,refused.output.contains("Shizuku"));
             MonitorUiTestSupport.awaitAutomaticUpdates(screen,2,false,18);
             screen.onActivity(activity->{
                 for(MonitorLoop.Topic topic:MonitorLoop.Topic.values())if(topic!=MonitorLoop.Topic.DEVICE)
                     assertTrue("Old privileged data was not replaced by a disconnect reason for "+topic,
                             MonitorUiTestSupport.text(activity,topic,"body").contains("Shizuku"));
             });
+            // Shizuku 13.6's child may outlive its server: run 25 logged the
+            // child's parent-Binder death recipient being released by GC before
+            // this interruption. Test Modify's fail-closed behavior above first,
+            // then clean only the exact service captured before the server died.
+            closeInterruptedOwnedService();
             unlinkInterruptedService();restartIfNeeded();
+            assertNotSame("Reconnect reused the interrupted service identity",oldIdentity,Shell.connectionIdentity());
             MonitorUiTestSupport.awaitAutomaticUpdates(screen,2,true,30);
             assertTrue("Monitoring did not retain the reconnected service",Shell.ready());
         }
@@ -392,8 +410,16 @@ public final class ShizukuInstallTest {
         IBinder.DeathRecipient recipient = dead::countDown;
         binder.linkToDeath(recipient, 0);
         interruptedBinder = binder; interruptedRecipient = recipient; interruptedServiceDead = dead;
+        // Keep the actual parent Binder strongly referenced as well. Killing a
+        // verified server PID and observing this Binder's death proves the real
+        // privilege service died even if its child process has an upstream leak.
+        IBinder server = Shizuku.getBinder(); assertNotNull("Shizuku parent Binder disappeared before interruption",server);
+        CountDownLatch serverDead = new CountDownLatch(1);IBinder.DeathRecipient serverRecipient=serverDead::countDown;
+        server.linkToDeath(serverRecipient,0);
+        interruptedServerBinder=server;interruptedServerRecipient=serverRecipient;interruptedServerDead=serverDead;
         assertEquals("Shizuku server PID changed before interruption", raw,
                 shellCommand("/system/bin/pidof shizuku_server").trim());
+        assertSame("Shizuku parent Binder changed before interruption",server,Shizuku.getBinder());
         serverKilled = true;
         try {
             shellCommand("/system/bin/kill -9 " + pid);
@@ -456,6 +482,30 @@ public final class ShizukuInstallTest {
             try { binder.unlinkToDeath(recipient, 0); }
             catch (java.util.NoSuchElementException alreadyRemovedAfterDeath) { /* callback already consumed */ }
         }
+        IBinder server=interruptedServerBinder;IBinder.DeathRecipient serverRecipient=interruptedServerRecipient;
+        interruptedServerBinder=null;interruptedServerRecipient=null;
+        if(server!=null&&serverRecipient!=null){
+            try{server.unlinkToDeath(serverRecipient,0);}
+            catch(java.util.NoSuchElementException alreadyRemovedAfterDeath){ /* callback already consumed */ }
+        }
+    }
+    private void closeInterruptedOwnedService() throws Exception {
+        IBinder owned=interruptedBinder;assertNotNull("No exact old service was captured",owned);
+        assertNotNull(interruptedServiceDead);
+        if(owned.isBinderAlive()){
+            android.util.Log.i("ModifyShizukuTest","Verified parent died; closing its still-live, exact captured UserService");
+            ExecutorService closer=Executors.newSingleThreadExecutor(work->{
+                Thread thread=new Thread(work,"modify-test-owned-service-cleanup");thread.setDaemon(true);return thread;
+            });
+            Future<?> closing=closer.submit(()->{
+                try{IShellService.Stub.asInterface(owned).destroy();}
+                catch(android.os.RemoteException exitedDuringReply){ /* Binder death below is the required proof. */ }
+            });
+            try{closing.get(10,TimeUnit.SECONDS);}
+            finally{closing.cancel(true);closer.shutdownNow();}
+        }
+        assertTrue("Captured old UserService did not close",interruptedServiceDead.await(5,TimeUnit.SECONDS));
+        assertFalse("Captured old UserService Binder remains alive",owned.isBinderAlive());
     }
     private void restartIfNeeded() throws Exception {
         assertTrue(enabled);

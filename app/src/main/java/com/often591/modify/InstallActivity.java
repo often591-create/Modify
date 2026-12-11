@@ -34,7 +34,7 @@ public class InstallActivity extends Activity {
         Ui.text(box, "选择已下载的本地文件，自动解压与识别分包。批次开始前统一确认一次；遇到失败立即停止后续项目。", 14);
         connection = Ui.text(box, "", 14);
         authorize = Ui.button(box, "连接 / 授权 Shizuku", v -> {
-            try { if (Shell.running() && !Shell.granted()) Shizuku.requestPermission(41); else Shell.connect(); }
+            try { if (Shell.running() && !Shell.granted()) Shell.requestPermission(41); else Shell.connect(); }
             catch (RuntimeException e) { message("授权失败：" + e.getMessage()); }
             refresh();
         });
@@ -149,8 +149,8 @@ public class InstallActivity extends Activity {
     private void refresh() {
         if (isDestroyed() || isFinishing() || connection == null) return;
         Shell.connect(); boolean ready = Shell.ready();
-        connection.setText(!Shell.running() ? "Shizuku 未启动。普通权限可解压、查看并请求系统安装单 APK；静默、分包与批量安装需启动 Shizuku。"
-                : !Shell.granted() ? "Shizuku 已启动，尚未授权。" : ready ? "Shizuku / ADB 权限已就绪。" : "正在连接 Shizuku 指令服务…");
+        connection.setText(Shell.connectionMessage() + (!ready
+                ? "\n普通权限可解压、查看并请求系统安装单 APK；静默、分包与批量安装需连接 Shizuku。" : ""));
         authorize.setEnabled(Shell.running() && !ready);
         boolean busy = work != null && work.busy();
         choose.setEnabled(!busy); cancel.setEnabled(busy); cancel.setVisibility(busy ? View.VISIBLE : View.GONE);

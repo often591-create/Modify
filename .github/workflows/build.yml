@@ -82,8 +82,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: 'Modify-android-${{ matrix.api }}', path: smoke-results/, if-no-files-found: ignore }
   release:
-    # Hold publication until the cold-start Binder calls are moved off the UI thread.
-    if: github.ref == 'refs/heads/main' && false
+    if: github.ref == 'refs/heads/main'
     needs: [apk, android-smoke]
     runs-on: ubuntu-latest
     permissions:

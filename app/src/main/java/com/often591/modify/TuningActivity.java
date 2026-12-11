@@ -124,8 +124,7 @@ public class TuningActivity extends Activity {
     private void updateControls() {
         if (connection == null) return;
         boolean ready = Shell.ready();
-        connection.setText(!Shell.running() ? "Shizuku 未启动，请先回首页启动并授权。" : !Shell.granted()
-                ? "Shizuku 尚未授权，请先回首页授权。" : !ready ? "正在连接 Shizuku…" : "Shizuku 已连接");
+        connection.setText(Shell.connectionMessage());
         boolean enabled = ready && !busy && token == null;
         for (Button button : mutationButtons) button.setEnabled(enabled);
         if (mutationButtons.size() >= 6) {

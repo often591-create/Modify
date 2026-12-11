@@ -18,12 +18,27 @@ run_stage() {
   stage "$label: finished (exit $stage_code)"
   return "$stage_code"
 }
+capture_failure_diagnostic() {
+  local label="$1" output="$2" diagnostic_code=0
+  shift 2
+  stage "$label: start"
+  timeout --kill-after=1s 5s "$@" > "smoke-results/$output" 2>&1 || diagnostic_code=$?
+  stage "$label: finished (exit $diagnostic_code)"
+}
 cleanup() {
   local original_code=$?
   trap - EXIT INT TERM
   set +e
   stage "Cleanup: start (original exit $original_code)"
   if [ -n "$emulator_pid" ]; then
+    if [ "$original_code" -ne 0 ]; then
+      # Suite snapshots precede the final activity launches. Keep the failure
+      # window before stopping the device, even when ADB or system_server hangs.
+      capture_failure_diagnostic 'Final device logcat' final-logcat.txt adb -e logcat -d -v threadtime -b main -b system -b crash
+      capture_failure_diagnostic 'Final device uptime' final-uptime.txt adb -e shell cat /proc/uptime
+      capture_failure_diagnostic 'Final process IDs' final-pids.txt adb -e shell pidof com.often591.modify system_server
+      capture_failure_diagnostic 'Final activity state' final-activities.txt adb -e shell dumpsys activity activities
+    fi
     timeout --kill-after=2s 8s adb -e emu kill >/dev/null 2>&1
     kill "$emulator_pid" >/dev/null 2>&1
   fi

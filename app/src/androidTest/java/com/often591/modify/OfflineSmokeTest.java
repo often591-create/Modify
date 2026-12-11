@@ -60,6 +60,7 @@ public final class OfflineSmokeTest {
     }
     @Test public void allModulesLaunchAndRecreateWithoutPrivilegeService()throws Exception {
         String before=ChangeLog.all(context).toString();
+        assertBlockedConnectionKeepsMainResponsive();
         try(ActivityScenario<Activity> main=ActivityScenario.launch(intent(MainActivity.class))){
             main.onActivity(activity->{assertPage(activity);assertTrue(contents(activity.getWindow().getDecorView()).contains("Shizuku 未启动"));
                 Button test=button(activity.getWindow().getDecorView(),"检测 Shizuku");assertNotNull(test);assertFalse(test.isEnabled());});
@@ -76,6 +77,32 @@ public final class OfflineSmokeTest {
             permissions.recreate();awaitWorker();permissions.onActivity(OfflineSmokeTest::assertPage);
         }
         assertEquals("Opening pages must not mutate system state",before,ChangeLog.all(context).toString());
+    }
+    private void assertBlockedConnectionKeepsMainResponsive() throws Exception {
+        android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        ConnectionWorker worker = new ConnectionWorker(new ConnectionWorker.Dispatch() {
+            public void post(Runnable task) { main.post(task); }
+            public void later(Runnable task, long millis) { main.postDelayed(task, millis); }
+        });
+        CountDownLatch release = new CountDownLatch(1), entered = new CountDownLatch(1);
+        CountDownLatch expired = new CountDownLatch(1), complete = new CountDownLatch(1), heartbeat = new CountDownLatch(1);
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        try {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> assertTrue(worker.execute(() -> {
+                assertNotSame(android.os.Looper.getMainLooper(), android.os.Looper.myLooper());
+                entered.countDown(); release.await();
+            }, 150, expired::countDown, error -> { failure.set(error); complete.countDown(); })));
+            assertTrue(entered.await(3, TimeUnit.SECONDS)); main.post(heartbeat::countDown);
+            assertTrue("Blocked connection held the main thread", heartbeat.await(3, TimeUnit.SECONDS));
+            assertTrue("Connection timeout was not visible to UI", expired.await(3, TimeUnit.SECONDS));
+            assertTrue("Timeout must retain the occupied worker", worker.busy());
+            assertFalse(worker.execute(() -> { throw new AssertionError("RPC backlog grew while blocked"); }, 100, () -> {}, error -> {}));
+            try (ActivityScenario<Activity> cold = ActivityScenario.launch(intent(MainActivity.class))) {
+                cold.onActivity(OfflineSmokeTest::assertPage);
+                cold.recreate(); cold.onActivity(OfflineSmokeTest::assertPage);
+            }
+            release.countDown(); assertTrue(complete.await(3, TimeUnit.SECONDS)); assertNull(failure.get());
+        } finally { release.countDown(); worker.close(); }
     }
     @Test public void unavailablePrivilegeActionsStayDisabledAndExplained()throws Exception {
         try(ActivityScenario<Activity> tune=ActivityScenario.launch(intent(TuningActivity.class))){

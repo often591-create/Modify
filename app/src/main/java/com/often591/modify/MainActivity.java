@@ -27,7 +27,7 @@ public class MainActivity extends Activity {
         status = Ui.text(box, "", 16);
         action = Ui.button(box, "授权 Shizuku", v -> {
             try {
-                if (Shell.running() && !Shell.granted()) Shizuku.requestPermission(1);
+                if (Shell.running() && !Shell.granted()) Shell.requestPermission(1);
                 else Shell.connect();
             } catch (RuntimeException e) { output.setText("授权失败：" + e); }
         });
@@ -66,10 +66,7 @@ public class MainActivity extends Activity {
     private void refresh() {
         if (isDestroyed() || isFinishing()) return;
         Shell.connect();
-        String s = !Shell.running() ? "● Shizuku 未启动：请先打开 Shizuku 启动服务"
-                : !Shell.granted() ? "● Shizuku 已启动，尚未授权"
-                : !Shell.ready() ? "● 连接中…" : "● Shizuku / ADB 权限已就绪";
-        status.setText(s);
+        status.setText("● " + Shell.connectionMessage());
         action.setEnabled(Shell.running() && !Shell.ready());
         test.setEnabled(Shell.ready());
     }

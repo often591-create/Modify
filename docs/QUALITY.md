@@ -2,7 +2,7 @@
 
 本文记录当前能力、已执行检查及真机验收仍需提供的证据。**代码实现、主机测试通过、GitHub Actions 通过和真机验证通过是不同状态，不得相互替代。** 本版自动检查已取得下列成功记录，vivo、OPPO、红米真机仍未验证。
 
-## 已完成的自动验收证据
+## 已完成的验收基线及新增检查
 
 - 功能代码提交：[9589feab703eb59fedb96be4a1543413a97ad18d](https://github.com/often591-create/Modify/commit/9589feab703eb59fedb96be4a1543413a97ad18d)。
 - 完整成功流程：[Actions run 48822828153](https://github.com/often591-create/Modify/actions/runs/48822828153)。`apk`、`android-smoke (26)`、`android-smoke (35)` 均为 success。
@@ -10,7 +10,11 @@
 - Android 8.0（API 26）及 Android 15（API 35）：**各 15 项离线测试 + 4 项真实 Shizuku 测试通过**。真实测试使用 UID 2000，涵盖 APK 安装与字节进度／版本核对、取消与已观察会话放弃、失败指令、传输中真正终止服务、重连后重新安装；普通应用和关键组件保护回归也已执行。
 - 早期 CI 发现的输入法保护误判、API 26 描述符旗标遗失及测试启动／中断同步问题均已修正并重跑，不以跳过测试获得通过。
 
-以上为已完成的开发分支证据。之后检查 API 35 截图发现浅色背景上的白色状态栏文字对比过低，已修正明暗主题的状态栏颜色；应用逻辑与测试保持相同。正式 APK 只由 `main` 在再次通过相同全部关卡后发布，产物见 [v0.5 发布页](https://github.com/often591-create/Modify/releases/tag/v0.5)。开发分支的 release 任务按配置跳过，不能当成已发布 APK 的证明。
+以上为已完成的开发分支基线。之后修正浅色状态栏对比，并为 CI 外部等待增加上限；[run 48829361270](https://github.com/often591-create/Modify/actions/runs/48829361270) 的 APK、API 26／35 全部测试、冷启动截图与有界清理均成功。该轮发布被主动暂停，不能当成正式 APK 的证明。
+
+最终检查还发现 Shizuku 绑定及状态探测可能在主线程发送同步 Binder RPC，已改为固定后台连接 worker，并保留真正操作前的即时授权核对。新增 production `ConnectionWorkerTest` 的 **115 个检查**已在主机通过，原离线方法内也加入被阻塞 worker 时的主 Handler 心跳、超时及画面启动／重建检查。原有 Android **15 + 4** 方法没有删减。这些新增代码的最终 Android 结果必须以发布提交关联的 Actions 为准，不能沿用前述基线的通过结论。
+
+正式 APK 只由 `main` 在通过全部必需关卡后发布，产物及对应提交见 [v0.5 发布页](https://github.com/often591-create/Modify/releases/tag/v0.5)。本页分别保留实现、主机检查、模拟器基线及真机未测范围，最终交付应附本次成功 Actions 和 APK 链接。
 
 ## 版本与固定约束
 
@@ -45,7 +49,7 @@
 1. **跨 UID 安装传输与误判**：使用管线传内容，避免 Shell 直接访问应用私有文件描述符；分包改用安装 session，失败放弃未提交会话，不自动重试不确定提交，检查系统成功输出。
 2. **压缩包和资源耗尽**：增加 ZIP / ZIP64 元数据、条目／解压量、压缩比和路径边界；二进制 XML 字符串解码量、偏移、节点有上限。准备阶段避免在本进程加载不可信 APK 的资源表；最终签名与包校验交由系统安装器。
 3. **取消／页面重建竞态**：进程级安装任务保留工作状态，旋转不重复安装；无响应文件提供方有计时／取消处理。外部入口只准备文件，不能自动确认。
-4. **原生 FD 泄漏**：`Os.open` 描述符明确转交 ParcelFileDescriptor 和 AutoClose 流；不依赖 Android 非拥有型 Java 流关闭。OBB 超时关闭实际拥有的输入／输出描述符。
+4. **原生 FD 泄漏**：安全开档后明确将描述符交接给 ParcelFileDescriptor 和 AutoClose 流；不依赖 Android 非拥有型 Java 流关闭。OBB 超时关闭实际拥有的输入／输出描述符。
 5. **文件越界与改名竞争**：目录描述符及 O_NOFOLLOW 逐层锚定路径；拒绝符号链接。检查目标不存在后再 Files.move 仍可能覆盖竞态目标，故使用 renameat2(RENAME_NOREPLACE)，不支持时失败，不退回可能覆盖的实现。
 6. **还原原值错误**：记录实际启用状态、appops、动画／刷新率值。系统应用卸载会重设启用状态，装回后还须恢复原状态。共享 UID 权限变动记录关联对象，避免跨包还原顺序失效。
 7. **显示回滚依赖 App**：修改前启动并核验独立看门狗，以两阶段许可开始修改；确认与超时由独立流程裁决，晚到确认不能取消已发生的还原；恢复原 override 或原本无 override 的状态。
@@ -54,22 +58,25 @@
 10. **固定签名和发布一致性**：兼容签名工具标签差异但拒绝不一致 signer；名称／版本取自 APK 构建元数据，发布依赖所有必需关卡。
 11. **Android 15 普通应用被全部保护**：真实 Shizuku 安装测试揭露，targetSdk 35 读取旧的 `enabled_input_methods` 设置会被系统拒绝，原先保守处理误将所有应用判为关键组件。改用公开 `InputMethodManager` 获取启用的输入法，保留真正关键组件保护，并区分保护原因和无法核实的错误；测试同时验证普通应用和受保护组件。
 12. **Android 8.0 描述符交接遗失旗标**：API 26 模拟器检查发现，`ParcelFileDescriptor.dup` 会清除原本的 close-on-exec 旗标。文件管理和 APK 分享改为固定用途的原子安全开档，再直接交接所有权；保留原来的目录、符号链接、Unicode、不覆盖及 close-on-exec 检查，不能以取消断言解决相容性问题。
+13. **首页连接阻塞与权限快取**：原连接超时要等主线程的同步 bind 返回后才能排入。连接、授权请求及状态探测改到单个后台 worker，发送前安排截止时间；阻塞时保留占用槽，不无界新增线程。按已发布 13.1.5 的公开 AIDL 保留非破坏性连接清理规则，避免 SDK callback 集合跨线程竞争。UI 快取只用于显示，每个特权入口、分包写入及提交仍实时核对授权；延迟失败须同时匹配原 server 和 service，不能清掉新连接。
+14. **CI 在测试之后无限等待**：run 48824256222 的 API 35 已报告 15 + 4 通过，但随后 `am start -W` 没有返回；已有日记未覆盖卡住后的时段，不能据此断定 App 或系统的根因。现对 SDK、ADB、启动、截图与清理设置独立上限，启动轮询使用总截止时间，失败退出前保存有界的 logcat、进程和 Activity 诊断。全部原功能断言和失败退出码保留。
 
 ## 已在主机实际执行的检查
 
-本次成功 CI 已对刚编译的 release APK 执行并成功退出：
+已完成的基线 CI 对当时刚编译的 release APK 执行并成功退出：
 
 ```bash
 bash tools/run_host_tests.sh app/build/outputs/apk/release/app-release.apk
 ```
 
-最初的工作区检查使用既有 v0.4 文件作为真实 APK 夹具；上述成功流程已使用**该次刚编译的 v0.5 release APK**重跑全部主机套件。原生套件也曾独立编译执行；JNI 分支通过主机 `-Wall -Wextra -Werror` 编译，实际打包库再由两个 Android 模拟器检查。以下是各套件已观察到的检查数，不应合并称为真机测试数。
+最初的工作区检查使用既有 v0.4 文件作为真实 APK 夹具；上述成功流程已使用**该次刚编译的 v0.5 release APK**重跑全部基线主机套件。新增 ConnectionWorker 的 115 个检查为修正后的本机结果，也已纳入同一主机脚本，须随最终 APK 在 CI 重跑。原生套件曾独立编译执行；JNI 分支通过主机 `-Wall -Wextra -Werror` 编译，实际打包库再由两个 Android 模拟器检查。以下是各套件已观察到的检查数，不应合并称为真机测试数。
 
 | 主机套件 | 已执行范围／计数 |
 | --- | --- |
 | InstallerResultTest | 9 个输出判定及 2 个错误说明检查 |
 | AppCommandPolicyTest | 18 个命令输出、状态与缓存支持检查 |
 | AppPermissionPolicyTest | 10 个主用户权限、策略与歧义检查 |
+| ConnectionWorkerTest | 115 个检查；运行 production worker 与模拟阻塞任务，覆盖 UI dispatcher 心跳、截止时间、拒绝 100 次积压请求、超时仍占用单 worker，以及实际返回后的复用；不是实际冻结 Shizuku server 的测试 |
 | TuningValuesTest | 29 个原值解析和输入边界检查 |
 | DisplayWatchdogTest | 12 个场景／检查；运行生产脚本与假的 wm／am，覆盖超时、原值、及时／晚到确认、部分失败、父进程强杀、用户切换、两阶段许可 |
 | FileMonitorTest | 53 个路径、OBB 归属与 CPU 采样检查 |
@@ -92,7 +99,7 @@ bash tools/run_host_tests.sh app/build/outputs/apk/release/app-release.apk
 1. 恢复仓库密钥，核对固定证书；不打印或上传私钥。
 2. assembleRelease、assembleDebugAndroidTest、lintRelease 成功，lint 错误阻止发布。
 3. 对刚构建的 release APK 重跑主机 Java 回归；核对包名、版本、发布文件，以及 APK／测试 APK 证书。
-4. API **26 和 35** 的 x86_64 模拟器分别执行无 Shizuku 的 instrumentation。当前配置有 **15 个测试方法**：6 个离线界面／授权缺失／外部安装确认／恶意 Intent／Manifest 检查、2 个打包 JNI 的目录 FD／Unicode／原子不覆盖及并发改名检查，以及 7 个安装缓存租约、进程恢复、损坏记录、提交失败和精确 URI 检查。此数字描述配置的测试；是否通过以本次提交的实际 CI 结果为准。
+4. API **26 和 35** 的 x86_64 模拟器分别执行无 Shizuku 的 instrumentation。当前配置有 **15 个测试方法**：6 个离线界面／授权缺失／外部安装确认／恶意 Intent／Manifest 检查（其中包含模拟阻塞连接 worker 下的主线程响应、超时和页面重建）、2 个打包 JNI 的目录 FD／Unicode／原子不覆盖及并发改名检查，以及 7 个安装缓存租约、进程恢复、损坏记录、提交失败和精确 URI 检查。此数字描述配置的测试；是否通过以本次提交的实际 CI 结果为准。
 5. 离线套件后安装固定 SHA-256 的官方 Shizuku v13.6.0，确认 ADB 与 UserService 都是 UID 2000，再执行 4 项真实安装／进度、取消与 session 放弃、失败指令、传输中断线及重连检查。专用无权限 fixture 只打包进测试 APK，不进入发布 APK。
 6. APK 和两组 Android 模拟器任务全部成功后，release 任务才可发布；保存 lint、两套 instrumentation 与模拟器日志。测试跳过也会阻止本次 CI 通过。
 

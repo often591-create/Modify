@@ -32,7 +32,7 @@ public class CapabilityActivity extends Activity {
         Ui.text(box, "Shizuku / ADB 级权限", 21);
         state = Ui.text(box, "", 15);
         Ui.button(box, "请求授权 / 重新连接", v -> {
-            try { if (Shell.running() && !Shell.granted()) Shizuku.requestPermission(51); else Shell.connect(); }
+            try { if (Shell.running() && !Shell.granted()) Shell.requestPermission(51); else Shell.connect(); }
             catch (RuntimeException e) { diagnostic.setText("请求失败：" + e.getMessage()); }
             refresh();
         });
@@ -54,8 +54,7 @@ public class CapabilityActivity extends Activity {
     private void refresh() {
         if (isDestroyed() || isFinishing() || state == null) return;
         Shell.connect();
-        state.setText(!Shell.running() ? "服务未启动：请先打开 Shizuku 启动。" : !Shell.granted() ? "服务已启动：等待你授权。"
-                : !Shell.ready() ? "已授权，正在连接命令服务…" : "已授权并连接。可用能力仍受设备系统限制。");
+        state.setText(Shell.connectionMessage() + "\n可用能力仍受设备系统限制。");
     }
     private void open(Intent intent) {
         try { startActivity(intent); }

@@ -31,8 +31,14 @@ final class Shell {
 
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
     private static final Handler UI = new Handler(Looper.getMainLooper());
+    private static final Shizuku.UserServiceArgs USER_SERVICE_ARGS = new Shizuku.UserServiceArgs(
+            new ComponentName(BuildConfig.APPLICATION_ID, ShellService.class.getName()))
+            .daemon(false).processNameSuffix("shell").version(BuildConfig.VERSION_CODE);
     private static volatile IShellService service;
     private static final java.util.Set<Runnable> listeners = new java.util.concurrent.CopyOnWriteArraySet<>();
+    // Main-thread owned. Keep failed registrations until cleanup succeeds: API
+    // 13.1.5 adds the callback before its bind RPC, even when that RPC throws.
+    private static ServiceConnection registeredConnection;
     private static boolean binding;
     private static long retryAfter;
     private static int generation;
@@ -69,8 +75,23 @@ final class Shell {
         if (Looper.myLooper() != Looper.getMainLooper()) { UI.post(Shell::connect); return; }
         if (!granted() || ready() || binding || SystemClock.elapsedRealtime() < retryAfter) return;
         service = null;
-        binding = true;
         final int token = ++generation;
+        if (registeredConnection != null) {
+            try {
+                // API 13.1.5 clears ALL callbacks for these args, ignoring the
+                // connection argument. Retire only before a new bind, never from
+                // a stale callback. remove=false does not destroy the service.
+                Shizuku.unbindUserService(USER_SERVICE_ARGS, registeredConnection, false);
+                registeredConnection = null;
+            } catch (RuntimeException e) {
+                // A dead/revoked server may prevent even local API cleanup. Do
+                // not keep allocating callbacks while the old one is retained.
+                retryAfter = SystemClock.elapsedRealtime() + 3000; changed();
+                UI.postDelayed(Shell::changed, 3100);
+                return;
+            }
+        }
+        binding = true;
         ServiceConnection connection = new ServiceConnection() {
             @Override public void onServiceConnected(ComponentName n, IBinder b) {
                 UI.post(() -> {
@@ -93,17 +114,18 @@ final class Shell {
                 });
             }
         };
+        registeredConnection = connection;
         try {
-            Shizuku.bindUserService(new Shizuku.UserServiceArgs(
-                    new ComponentName(BuildConfig.APPLICATION_ID, ShellService.class.getName()))
-                    .daemon(false).processNameSuffix("shell").version(BuildConfig.VERSION_CODE), connection);
+            Shizuku.bindUserService(USER_SERVICE_ARGS, connection);
             UI.postDelayed(() -> {
                 if (token == generation && binding) {
+                    ++generation;
                     binding = false; retryAfter = SystemClock.elapsedRealtime() + 3000; changed();
                     UI.postDelayed(Shell::changed, 3100);
                 }
             }, 15000);
         } catch (RuntimeException e) {
+            ++generation;
             binding = false; retryAfter = SystemClock.elapsedRealtime() + 3000; changed();
             UI.postDelayed(Shell::changed, 3100);
         }

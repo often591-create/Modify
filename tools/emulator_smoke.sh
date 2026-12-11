@@ -21,7 +21,17 @@ export ANDROID_HOME="$sdk_root"
 export PATH="$sdk_bin:$sdk_root/platform-tools:$sdk_root/emulator:$PATH"
 image="system-images;android-${api};google_apis;x86_64"
 sdkmanager --install "$image" 'platform-tools' 'emulator'
-printf 'no\n' | avdmanager create avd --force --name modify-smoke --package "$image" --device pixel
+export ANDROID_USER_HOME="${RUNNER_TEMP:-/tmp}/modify-android-$api"
+export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+avd_path="$ANDROID_AVD_HOME/modify-smoke.avd"
+printf 'no\n' | avdmanager create avd --force --name modify-smoke --package "$image" --device pixel --path "$avd_path"
+test -s "$avd_path/config.ini"
+# Pin the index to the same directory for command-line-tools and emulator versions
+# that otherwise choose different default user configuration locations.
+printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-%s\n' "$avd_path" "$api" > "$ANDROID_AVD_HOME/modify-smoke.ini"
+"$ANDROID_HOME/emulator/emulator" -list-avds
 if [ -e /dev/kvm ]; then sudo chmod a+rw /dev/kvm; fi
 "$ANDROID_HOME/emulator/emulator" -avd modify-smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none >smoke-results/emulator.log 2>&1 &
 emulator_pid=$!

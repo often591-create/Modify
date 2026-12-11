@@ -9,6 +9,11 @@ import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import rikka.shizuku.Shizuku;
@@ -128,11 +133,57 @@ final class Shell {
         IShellService s = service;
         if (s == null || !ready()) return new Result(false, "Shizuku 未连接或授权已失效");
         if (apk == null || !apk.isFile() || apk.length() <= 0) return new Result(false, "APK 文件无效");
-        try (ParcelFileDescriptor fd = ParcelFileDescriptor.open(apk, ParcelFileDescriptor.MODE_READ_ONLY)) {
-            Result r = parse(s.install(fd, apk.length()));
-            if (r.ok && !InstallResult.confirmed(r.output)) return new Result(false, "系统未返回明确安装成功结果：" + r.output);
-            return r;
-        } catch (Exception e) { return new Result(false, "安装结果不确定：" + e); }
+        // Pass a pipe, not a private app-data file descriptor, across the UID boundary.
+        // The app reads its own file; the shell service receives only the selected APK bytes.
+        final long size = apk.length();
+        ExecutorService transfer = Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "modify-apk-transfer");
+            t.setDaemon(true);
+            return t;
+        });
+        ParcelFileDescriptor[] pipe = null;
+        Future<?> producer = null;
+        try {
+            pipe = ParcelFileDescriptor.createPipe();
+            final ParcelFileDescriptor write = pipe[1];
+            producer = transfer.submit(() -> {
+                try (OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(write);
+                     InputStream in = new FileInputStream(apk)) {
+                    byte[] buf = new byte[65536];
+                    long left = size;
+                    while (left > 0) {
+                        int n = in.read(buf, 0, (int)Math.min(left, buf.length));
+                        if (n < 0) throw new java.io.EOFException("APK 文件提前结束");
+                        if (n == 0) continue;
+                        out.write(buf, 0, n);
+                        left -= n;
+                    }
+                    if (in.read() != -1) throw new java.io.IOException("APK 大小已变化");
+                }
+                return null;
+            });
+            Result result;
+            try (ParcelFileDescriptor read = pipe[0]) {
+                result = parse(s.install(read, size));
+            }
+            if (!result.ok) return result;
+            producer.get(3, TimeUnit.SECONDS);
+            if (!InstallResult.confirmed(result.output))
+                return new Result(false, "系统未返回明确安装成功结果：" + result.output);
+            return result;
+        } catch (Exception e) {
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+            UI.post(Shell::changed);
+            return new Result(false, "APK 传输或安装结果不确定：" + e);
+        } finally {
+            if (pipe != null) {
+                for (ParcelFileDescriptor fd : pipe) {
+                    try { fd.close(); } catch (Exception ignored) {}
+                }
+            }
+            if (producer != null) producer.cancel(true);
+            transfer.shutdownNow();
+        }
     }
 
     static Result parse(String raw) {

@@ -9,6 +9,21 @@ android {
         versionCode 4
         versionName '0.4'
     }
+    // CI supplies the restored key explicitly; never rely on a runner-generated debug key.
+    def fixedKey = System.getenv('MODIFY_KEYSTORE')
+    if (fixedKey) {
+        signingConfigs {
+            debug {
+                storeFile file(fixedKey)
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
+            }
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.debug }
+    }
     buildFeatures { aidl true; buildConfig true }
 }
 dependencies {

@@ -1,5 +1,6 @@
 package com.often591.modify;
 
+/** Existing v0.5 journal values must still parse strictly after the tuning UI is removed. */
 public final class TuningValuesTest {
     private static int assertions;
     private static void check(boolean value) { assertions++; if (!value) throw new AssertionError("Assertion " + assertions); }
@@ -16,11 +17,11 @@ public final class TuningValuesTest {
         rejects(() -> TuningValues.originalOverride("density", "Physical density: 440\nOverride density: 420\nOverride density: 430"));
         rejects(() -> TuningValues.originalOverride("size", "Physical size: 1080x2400\nOverride size: 1x0"));
         rejects(() -> TuningValues.originalOverride("size", "Override size: 900x2000"));
-        check(TuningValues.newDisplayValue("size", "1080×2400", "1080x2400").equals("1080x2400"));
-        rejects(() -> TuningValues.newDisplayValue("size", "100x200", "1080x2400"));
-        rejects(() -> TuningValues.newDisplayValue("size", "5000x9000", "1080x2400"));
-        rejects(() -> TuningValues.newDisplayValue("density", "71", "440"));
-        rejects(() -> TuningValues.newDisplayValue("density", "420;reboot", "440"));
+        check(TuningValues.physical("size", "Physical size: 1080x2400\nOverride size: 900x2000\n").equals("1080x2400"));
+        rejects(() -> TuningValues.originalOverride("size", "Physical size: 1080x2400\nOverride size: 420;reboot"));
+        rejects(() -> TuningValues.originalOverride("density", "Physical density: 440\nOverride density: 71"));
+        check(TuningValues.displayValue("size", "reset"));
+        check(TuningValues.displayValue("density", "reset"));
         check(TuningValues.displayValue("density", "72"));
         check(!TuningValues.displayValue("density", "000420"));
         check(!TuningValues.displayValue("size", "1080x2400\nreboot"));
@@ -34,8 +35,6 @@ public final class TuningValuesTest {
         rejects(() -> TuningValues.numericSetting("1;settings"));
         check(TuningValues.state("restored\n1234\nOK").equals("restored"));
         check(TuningValues.state("Success\n1234").equals("unknown"));
-        check(TuningValues.deadline("waiting\n1234\n")==1234);
-        check(TuningValues.deadline("waiting\nnot-a-time")==0);
         check(TuningValues.token("0123456789abcdef0123456789abcdef"));
         check(!TuningValues.token("../0123456789abcdef0123456789abcd"));
         System.out.println("TuningValuesTest: " + assertions + " assertions passed");

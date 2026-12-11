@@ -4,7 +4,10 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Strict, Android-independent parsing shared by UI and privileged display guard. */
+/**
+ * Strict parsing retained for legacy optimization records and display rollback.
+ * New optimization settings are no longer exposed or created.
+ */
 final class TuningValues {
     private TuningValues() {}
 
@@ -61,23 +64,6 @@ final class TuningValues {
         return found;
     }
 
-    static String newDisplayValue(String kind, String input, String physical) {
-        String value = input == null ? "" : input.trim().toLowerCase(Locale.ROOT).replace('×', 'x');
-        if (!displayValue(kind, value)) throw new IllegalArgumentException("请输入有效的" + label(kind));
-        if ("reset".equals(value)) return value;
-        if ("density".equals(kind)) {
-            int n = Integer.parseInt(value);
-            if (n < 120 || n > 1000) throw new IllegalArgumentException("DPI 需在 120～1000 之间");
-        } else {
-            String[] xy = value.split("x"), hw = physical.split("x");
-            int w = Integer.parseInt(xy[0]), h = Integer.parseInt(xy[1]);
-            if (w < 320 || h < 320 || w > 7680 || h > 7680
-                    || w > 2L * Integer.parseInt(hw[0]) || h > 2L * Integer.parseInt(hw[1]))
-                throw new IllegalArgumentException("宽高至少 320，且不超过物理尺寸的两倍（最大 7680）");
-        }
-        return value;
-    }
-
     static String numericSetting(String value) {
         if ("null".equals(value)) return null;
         if (value == null || value.length() > 40 || !value.matches("[+]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?"))
@@ -96,14 +82,6 @@ final class TuningValues {
             case "kept": case "restored": case "failed": return first;
             default: return "unknown";
         }
-    }
-
-    static long deadline(String output) {
-        try {
-            String[] lines = output.split("\\n", 3);
-            long n = lines.length > 1 ? Long.parseLong(lines[1].trim()) : 0;
-            return Math.max(0, n);
-        } catch (RuntimeException e) { return 0; }
     }
 
     static String label(String kind) { return "size".equals(kind) ? "分辨率" : "DPI"; }

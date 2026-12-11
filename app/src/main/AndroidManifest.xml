@@ -22,9 +22,8 @@
         <activity android:name=".ModuleActivity"/>
         <activity android:name=".AppsActivity" android:label="应用管理" android:exported="false"/>
         <activity android:name=".PermissionsActivity" android:label="应用权限" android:exported="false"/>
-        <activity android:name=".TuningActivity" android:label="优化" android:exported="false"/>
         <activity android:name=".FilesActivity" android:label="文件" android:exported="false"/>
-        <activity android:name=".MonitorActivity" android:label="监测" android:exported="false"/>
+        <activity android:name=".MonitorActivity" android:label="系统监测" android:exported="false"/>
         <activity android:name=".CapabilityActivity" android:label="权限与能力" android:exported="false"/>
         <activity android:name=".ToolsActivity" android:label="屏幕与操作" android:exported="false"/>
         <service android:name=".InstallService" android:exported="false" android:foregroundServiceType="dataSync"/>

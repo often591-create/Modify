@@ -135,6 +135,8 @@ final class Shell {
         return granted() && current != null && alive(current.asBinder());
     }
     static String connectionMessage() { return snapshot.message; }
+    // Stable across status probes; monitor samples use identity only, never this handle for IPC.
+    static Object connectionIdentity() { return ready() ? service : null; }
 
     static void connect() {
         if (Looper.myLooper() != Looper.getMainLooper()) { UI.post(Shell::connect); return; }
@@ -334,7 +336,6 @@ final class Shell {
     static Result fileListNow(String path, int offset) { return call(s -> s.fileList(path, offset)); }
     static Result fileListNow(String path) { return fileListNow(path, 0); }
     static Result fileOperationNow(String op, String source, String destination) { return call(s -> s.fileOperation(op, source, destination)); }
-    static Result displayPreviewNow(String token, String kind, String value, String restore) { return call(s -> s.displayPreview(token, kind, value, restore)); }
     static Result displayDecisionNow(String token, boolean keep) { return call(s -> s.displayDecision(token, keep)); }
     static Result displayStatusNow(String token) { return call(s -> s.displayStatus(token)); }
 

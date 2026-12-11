@@ -36,7 +36,7 @@ jobs:
           echo "MODIFY_RESTORED_CERT=$restored" >> "$GITHUB_ENV"
       - name: Compile APK, instrumentation and run Android lint
         run: gradle :app:assembleRelease :app:assembleDebugAndroidTest :app:lintRelease --no-daemon --stacktrace
-      - name: Policy, archive and detached-watchdog regressions
+      - name: Policy, archive, live-monitor and legacy-recovery regressions
         run: bash tools/run_host_tests.sh app/build/outputs/apk/release/app-release.apk
       - name: Verify permanent certificate and package contents
         run: |

@@ -2,10 +2,12 @@ package com.often591.modify;
 
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -20,6 +22,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -188,6 +191,38 @@ public final class ShizukuInstallTest {
         assertEquals("applied", lastFixtureRecord().getString("state"));
         // Hard process death is not claimed to abandon the session automatically.
         abandonInterruptedSession();
+    }
+
+    @Test public void test05_monitorUpdatesAllTopicsThenRecoversFromRealServerDeath() throws Exception {
+        String before=ChangeLog.all(app).toString();
+        Intent intent=new Intent(app,MonitorActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try(ActivityScenario<MonitorActivity> screen=ActivityScenario.launch(intent)){
+            MonitorUiTestSupport.awaitAutomaticUpdates(screen,2,true,30);
+            assertTrue("Shizuku disappeared while monitoring",Shell.ready());
+            screen.onActivity(MonitorUiTestSupport::assertOrdinaryMetrics);
+            Bitmap image=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+            assertNotNull("Could not capture the actual monitoring page",image);
+            File screenshots=app.getExternalFilesDir(null);
+            assertNotNull("Emulator app-specific screenshot directory is unavailable",screenshots);
+            try(OutputStream output=new FileOutputStream(new File(screenshots,"monitor.png"))){
+                assertTrue("Could not encode monitor screenshot",image.compress(Bitmap.CompressFormat.PNG,100,output));
+            }finally{image.recycle();}
+
+            killExactShellServer();
+            assertNotNull(interruptedServiceDead);
+            assertTrue("Monitoring UserService did not die",interruptedServiceDead.await(10,TimeUnit.SECONDS));
+            awaitCondition("Killed monitoring server is still reachable",()->!Shell.running(),10);
+            MonitorUiTestSupport.awaitAutomaticUpdates(screen,2,false,18);
+            screen.onActivity(activity->{
+                for(MonitorLoop.Topic topic:MonitorLoop.Topic.values())if(topic!=MonitorLoop.Topic.DEVICE)
+                    assertTrue("Old privileged data was not replaced by a disconnect reason for "+topic,
+                            MonitorUiTestSupport.text(activity,topic,"body").contains("Shizuku"));
+            });
+            unlinkInterruptedService();restartIfNeeded();
+            MonitorUiTestSupport.awaitAutomaticUpdates(screen,2,true,30);
+            assertTrue("Monitoring did not retain the reconnected service",Shell.ready());
+        }
+        assertEquals("Live monitoring must remain read-only",before,ChangeLog.all(app).toString());
     }
 
     private interface Checked { void run() throws Exception; }

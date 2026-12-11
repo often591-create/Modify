@@ -18,6 +18,8 @@ import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicIntegerArray;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Before;
 import org.junit.Test;
@@ -63,6 +65,7 @@ public final class OfflineSmokeTest {
         assertBlockedConnectionKeepsMainResponsive();
         try(ActivityScenario<Activity> main=ActivityScenario.launch(intent(MainActivity.class))){
             main.onActivity(activity->{assertPage(activity);assertTrue(contents(activity.getWindow().getDecorView()).contains("Shizuku 未启动"));
+                assertNull("Removed optimization must not remain on the home screen",button(activity.getWindow().getDecorView(),"优化"));
                 Button test=button(activity.getWindow().getDecorView(),"检测 Shizuku");assertNotNull(test);assertFalse(test.isEnabled());});
             main.recreate();main.onActivity(OfflineSmokeTest::assertPage);
         }
@@ -105,14 +108,6 @@ public final class OfflineSmokeTest {
         } finally { release.countDown(); worker.close(); }
     }
     @Test public void unavailablePrivilegeActionsStayDisabledAndExplained()throws Exception {
-        try(ActivityScenario<Activity> tune=ActivityScenario.launch(intent(TuningActivity.class))){
-            awaitWorker();tune.onActivity(activity->{
-                View decor=activity.getWindow().getDecorView();assertTrue(contents(decor).contains("Shizuku 未启动"));
-                for(String name:new String[]{"应用动画速度","预览分辨率","预览 DPI","应用刷新率上限"}){
-                    Button action=button(decor,name);assertNotNull(name,action);assertFalse(name+" must be disabled",action.isEnabled());
-                }
-            });
-        }
         try(ActivityScenario<Activity> files=ActivityScenario.launch(intent(FilesActivity.class))){
             files.onActivity(activity->{View decor=activity.getWindow().getDecorView();assertTrue(contents(decor).contains("Shizuku 未连接"));
                 Button paste=button(decor,"粘贴");assertNotNull(paste);assertFalse(paste.isEnabled());});
@@ -120,6 +115,113 @@ public final class OfflineSmokeTest {
         try(ActivityScenario<Activity> install=ActivityScenario.launch(intent(InstallActivity.class))){
             install.onActivity(activity->{View decor=activity.getWindow().getDecorView();assertTrue(contents(decor).contains("Shizuku 未启动"));
                 Button confirm=button(decor,"确认安装");assertNotNull(confirm);assertFalse(confirm.isEnabled());});
+        }
+    }
+    @Test public void removedOptimizationRouteFallsBackToHistoryWithoutMutating()throws Exception {
+        String before=ChangeLog.all(context).toString();
+        for(Module module:Module.values())assertNotEquals("TUNE",module.name());
+        // Old Binder transaction IDs remain compatible with outstanding history,
+        // but even a direct old preview request may no longer change the display.
+        ShellService legacyService=new ShellService();
+        for(String result:new String[]{legacyService.displayPreview("0123456789abcdef0123456789abcdef","density","420","reset"),
+                legacyService.displayPreview(null,null,null,null)}){
+            assertFalse(Shell.parse(result).ok);assertTrue(result,result.contains("优化功能已移除"));
+        }
+        try(ActivityScenario<Activity> screen=ActivityScenario.launch(intent(ModuleActivity.class).putExtra("module","TUNE"))){
+            awaitWorker();screen.onActivity(activity->{
+                assertPage(activity);assertEquals("改动记录与还原",activity.getTitle().toString());
+                assertNotNull(button(activity.getWindow().getDecorView(),"全部还原"));
+            });
+            screen.recreate();awaitWorker();screen.onActivity(OfflineSmokeTest::assertPage);
+        }
+        assertEquals("An old navigation extra must never replay an optimization",before,ChangeLog.all(context).toString());
+    }
+    @Test public void monitorRefreshesEveryPanelAndStopsWhileHidden()throws Exception {
+        String before=ChangeLog.all(context).toString();
+        try(ActivityScenario<MonitorActivity> screen=ActivityScenario.launch(intent(MonitorActivity.class))){
+            MonitorUiTestSupport.awaitAutomaticUpdates(screen,2,false,14);
+            screen.onActivity(activity->{
+                for(MonitorLoop.Topic topic:MonitorLoop.Topic.values())if(topic!=MonitorLoop.Topic.DEVICE)
+                    assertTrue("Missing privilege must be explained for "+topic,
+                            MonitorUiTestSupport.text(activity,topic,"body").contains("Shizuku"));
+            });
+            screen.moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            AtomicReference<String> stopped=new AtomicReference<>();
+            screen.onActivity(activity->stopped.set(MonitorUiTestSupport.snapshot(activity)));
+            Thread.sleep(2300);
+            screen.onActivity(activity->assertEquals("Hidden monitoring page kept changing",stopped.get(),MonitorUiTestSupport.snapshot(activity)));
+            screen.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
+            MonitorUiTestSupport.awaitAutomaticUpdates(screen,2,false,14);
+            screen.recreate();MonitorUiTestSupport.awaitAutomaticUpdates(screen,1,false,8);
+        }
+        assertEquals("Monitoring may never write system-change history",before,ChangeLog.all(context).toString());
+    }
+    @Test public void monitorSchedulerKeepsAllTopicsLiveAndDiscardsStoppedReads()throws Exception {
+        android.os.Handler main=new android.os.Handler(android.os.Looper.getMainLooper());
+        MonitorLoop.Dispatch dispatch=new MonitorLoop.Dispatch(){
+            public void post(Runnable work){main.post(work);}
+            public void later(Runnable work,long millis){main.postDelayed(work,millis);}
+            public void remove(Runnable work){main.removeCallbacks(work);}
+        };
+        MonitorLoop.Clock clock=new MonitorLoop.Clock(){
+            public long uptime(){return android.os.SystemClock.uptimeMillis();}
+            public long wallTime(){return System.currentTimeMillis();}
+        };
+        int topics=MonitorLoop.Topic.values().length;
+        AtomicIntegerArray reads=new AtomicIntegerArray(topics),delivered=new AtomicIntegerArray(topics);
+        AtomicInteger callbacks=new AtomicInteger();AtomicReference<Throwable> failure=new AtomicReference<>();
+        AtomicBoolean blockLog=new AtomicBoolean();
+        CountDownLatch twice=new CountDownLatch(topics),entered=new CountDownLatch(1),release=new CountDownLatch(1),returned=new CountDownLatch(1);
+        CountDownLatch heartbeat=new CountDownLatch(1),resumed=new CountDownLatch(1);
+        MonitorLoop.Workers workers=new MonitorLoop.Workers(dispatch);
+        MonitorLoop loop=new MonitorLoop(dispatch,clock,workers,(topic,cancelled)->{
+            if(android.os.Looper.myLooper()==android.os.Looper.getMainLooper())
+                failure.compareAndSet(null,new AssertionError("Monitor reader ran on the main thread"));
+            reads.incrementAndGet(topic.ordinal());
+            if(topic==MonitorLoop.Topic.LOGS&&blockLog.get()){
+                entered.countDown();
+                try{assertTrue("Test did not release the old read",release.await(12,TimeUnit.SECONDS));}
+                finally{returned.countDown();}
+                return MonitorLoop.Sample.text("retired blocked result");
+            }
+            return MonitorLoop.Sample.text("fresh "+topic);
+        },(topic,sample,time)->{
+            if(android.os.Looper.myLooper()!=android.os.Looper.getMainLooper())
+                failure.compareAndSet(null,new AssertionError("Monitor callback did not run on the main thread"));
+            callbacks.incrementAndGet();
+            if(sample.text.equals("retired blocked result"))failure.compareAndSet(null,new AssertionError("Stopped read was rendered"));
+            if(sample.text.equals("fresh "+topic)&&delivered.incrementAndGet(topic.ordinal())==2)twice.countDown();
+            if(topic==MonitorLoop.Topic.LOGS&&sample.text.equals("fresh "+topic)&&release.getCount()==0)resumed.countDown();
+        });
+        try{
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(loop::start);
+            assertTrue("Every topic must refresh automatically",twice.await(14,TimeUnit.SECONDS));
+            blockLog.set(true);InstrumentationRegistry.getInstrumentation().runOnMainSync(loop::refresh);
+            assertTrue("Blocking source was not entered",entered.await(3,TimeUnit.SECONDS));
+            main.post(heartbeat::countDown);assertTrue("Blocked monitor read stalled UI",heartbeat.await(3,TimeUnit.SECONDS));
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(loop::stop);
+            long idleDeadline=android.os.SystemClock.uptimeMillis()+3000;boolean idle=false;
+            while(!idle&&android.os.SystemClock.uptimeMillis()<idleDeadline){
+                idle=true;for(MonitorLoop.Topic topic:MonitorLoop.Topic.values())
+                    if(topic!=MonitorLoop.Topic.LOGS&&workers.get(topic).busy())idle=false;
+                if(!idle)Thread.sleep(10);
+            }
+            assertTrue("Already-started short reads did not return",idle);
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            int callbackCount=callbacks.get();int[] readCounts=new int[topics];
+            for(int i=0;i<topics;i++)readCounts[i]=reads.get(i);
+            Thread.sleep(1500);
+            assertEquals("Stopped controller still delivered samples",callbackCount,callbacks.get());
+            for(int i=0;i<topics;i++)assertEquals("Stopped controller scheduled new topic "+i,readCounts[i],reads.get(i));
+            blockLog.set(false);release.countDown();assertTrue(returned.await(3,TimeUnit.SECONDS));
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            assertEquals("Late completion was delivered after stop",callbackCount,callbacks.get());
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(loop::start);
+            assertTrue("Stopped controller did not resume a fresh read",resumed.await(5,TimeUnit.SECONDS));
+            assertNull(failure.get());
+        }finally{
+            release.countDown();InstrumentationRegistry.getInstrumentation().runOnMainSync(loop::stop);workers.close();
         }
     }
     @Test public void missingShizukuNeverRunsMutationPlannerOrCreatesFalseHistory()throws Exception {
@@ -180,7 +282,10 @@ public final class OfflineSmokeTest {
         assertEquals("com.often591.modify",info.packageName);
         if(info.requestedPermissions!=null)assertFalse(Arrays.asList(info.requestedPermissions).contains("android.permission.INTERNET"));
         assertNotNull(info.activities);
-        for(ActivityInfo activity:info.activities)if(activity.exported)
-            assertTrue("Unexpected exported activity: "+activity.name,activity.name.equals(MainActivity.class.getName())||activity.name.equals(InstallActivity.class.getName()));
+        for(ActivityInfo activity:info.activities){
+            assertNotEquals("Removed optimization activity must not be launchable",context.getPackageName()+".TuningActivity",activity.name);
+            if(activity.exported)
+                assertTrue("Unexpected exported activity: "+activity.name,activity.name.equals(MainActivity.class.getName())||activity.name.equals(InstallActivity.class.getName()));
+        }
     }
 }

@@ -8,6 +8,7 @@ interface IShellService {
     String install(in ParcelFileDescriptor apk, long size) = 2;
     String fileList(String path, int offset) = 3;
     String fileOperation(String operation, String source, String destination) = 4;
+    // Legacy transaction ID reserved: new previews are rejected; status/rollback remain for old records.
     String displayPreview(String token, String kind, String value, String restoreValue) = 5;
     String displayDecision(String token, boolean keep) = 6;
     String displayStatus(String token) = 7;

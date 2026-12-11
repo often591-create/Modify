@@ -44,4 +44,46 @@ final class MonitorData {
         if (value == null) return "没有返回数据";
         return value.length() <= max ? value : value.substring(0,max) + "\n[显示已截断，可导出完整已读取内容]";
     }
+
+    /** Stored live samples are bounded too; do not promise that an export contains discarded text. */
+    static String bounded(String value,int max) {
+        if (value == null) return "没有返回数据";
+        return value.length() <= max ? value : value.substring(0,max)+"\n[采样内容已截断，复制和导出也仅含已保留部分]";
+    }
+
+    static String boundedTail(String value,int max) {
+        if (value == null) return "没有返回数据";
+        if (value.length()<=max) return value;
+        int begin=value.length()-max;
+        if (begin>0 && Character.isLowSurrogate(value.charAt(begin)) && Character.isHighSurrogate(value.charAt(begin-1))) begin++;
+        return "[日志过长，仅保留本次已读取内容的末尾部分，复制和导出范围相同]\n"+value.substring(begin);
+    }
+
+    static boolean serviceFailure(String text) {
+        if (text == null) return true;
+        String value=text.trim().toLowerCase(java.util.Locale.ROOT);
+        return value.startsWith("can't find service") || value.startsWith("cannot find service")
+                || value.startsWith("service not found") || value.startsWith("permission denial")
+                || value.startsWith("permission denied") || value.startsWith("error:")
+                || value.startsWith("unknown option") || value.startsWith("usage:");
+    }
+
+    static boolean cpuInfo(String text) {
+        if (text == null || serviceFailure(text)) return false;
+        for (String line : text.split("\n"))
+            if (line.contains("%") && line.contains("TOTAL:")) return true;
+        return false;
+    }
+
+    static String preview(String value,int lines,boolean tail) {
+        if (value == null || value.isEmpty()) return "系统没有返回此项数据。";
+        String[] split=value.split("\n",-1);
+        if (split.length<=lines) return value;
+        StringBuilder result=new StringBuilder();
+        int from=tail ? split.length-lines : 0, to=tail ? split.length : lines;
+        if (tail) result.append("[仅显示最新部分；展开查看已保留内容]\n");
+        for (int i=from;i<to;i++) { if (i>from) result.append('\n'); result.append(split[i]); }
+        if (!tail) result.append("\n[展开查看已保留内容]");
+        return result.toString();
+    }
 }

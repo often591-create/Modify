@@ -7,110 +7,36 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.StandardOpenOption;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Runs inside the Shizuku UserService. A detached shell, not an Activity or a
- * UserService timer, owns the whole preview and its rollback. No caller-provided
- * text is interpolated into shell code. Only validated values become argv.
+ * Legacy display-preview recovery retained for records made before v0.6.
+ * New previews cannot be launched. A detached v0.5 shell already owns any
+ * pending timeout; this class only reads its status and requests/retries undo.
  */
 final class DisplayWatchdog {
     private static final File ROOT = new File("/data/local/tmp/modify-display-v1");
     private static final String BIN = "/system/bin/";
     private DisplayWatchdog() {}
 
-    static synchronized String preview(String token, String kind, String value, String restoreValue) {
-        if (!TuningValues.token(token) || !TuningValues.displayValue(kind, value)
-                || !TuningValues.displayValue(kind, restoreValue)) return "-1\n无效的屏幕预览参数";
-        File dir = null;
-        boolean launched = false;
-        boolean locked = false;
-        boolean goIssued = false;
-        try {
-            for (String tool : new String[]{"sh", "setsid", "timeout", "wm", "am", "sleep", "mkdir", "mv", "grep"})
-                if (!new File(BIN + tool).canExecute())
-                    throw new IOException("系统缺少 " + tool + "，不能保证自动还原，已禁止修改");
-            privateDirectory(ROOT, false);
-            File active = new File(ROOT, "active");
-            if (active.exists()) {
-                checkDirectory(active);
-                String previous = read(new File(active, "owner"), 64).trim();
-                if (!TuningValues.token(previous)) throw new IOException("上次预览保护锁异常，已禁止继续修改");
-                String s = stateFile(directory(previous));
-                if ("kept".equals(s) || "restored".equals(s)) {
-                    // Only the owning guard removes its lock. Never unlink a lock
-                    // that a finishing guard could still be releasing concurrently.
-                    for (int n = 0; n < 20 && active.exists(); n++) Thread.sleep(25);
-                }
-                if (active.exists()) throw new IOException("另一次屏幕预览仍在进行或还原未确认，请稍后检查");
-            }
-            privateDirectory(active, true);
-            locked = true;
-            writeNew(new File(active, "owner"), token);
-            dir = directory(token);
-            privateDirectory(dir, true);
-            writeNew(new File(dir, "meta"), kind + "\n" + value + "\n" + restoreValue + "\n");
-            writeNew(new File(dir, "state"), "preparing\n");
-            writeNew(new File(dir, "guard.sh"), script());
-            // setsid detaches the session; all standard descriptors are redirected.
-            // The guard traps HUP before changing anything. It has no Binder dependency.
-            new ProcessBuilder(BIN + "setsid", BIN + "sh", new File(dir, "guard.sh").getAbsolutePath(),
-                    dir.getAbsolutePath(), kind, value, restoreValue, BIN + "wm", BIN + "timeout", "10000", "/system/bin:/system/xbin", BIN + "am")
-                    .directory(dir).redirectInput(new File("/dev/null"))
-                    .redirectErrorStream(true).redirectOutput(new File(dir, "guard.log")).start();
-            launched = true;
-            long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
-            while (System.nanoTime() < until) {
-                String s = stateFile(dir);
-                if ("armed".equals(s) && !goIssued) {
-                    goIssued = true;
-                    request(dir, "go.request");
-                }
-                if ("waiting".equals(s) || "kept".equals(s)) return status(token);
-                if ("restored".equals(s) || "failed".equals(s)) return "-1\n" + statusBody(dir);
-                Thread.sleep(40);
-            }
-            // Never keep a preview whose initial result is uncertain.
-            request(dir, "revert.request");
-            if (!goIssued) {
-                replaceState(dir, "restored");
-                release(token);
-                return "-1\n独立还原保护未能就绪，未发送修改许可，已禁止修改";
-            }
-            return "-1\n预览启动结果未确认；独立保护程序将还原，请等待后刷新";
-        } catch (Exception e) {
-            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
-            if (launched && dir != null) {
-                try { request(dir, "revert.request"); } catch (Exception ignored) {}
-            } else if (locked) {
-                // No process was started and therefore no display command could have run.
-                try {
-                    if (dir != null && dir.isDirectory()) replaceState(dir, "restored");
-                    release(token);
-                } catch (Exception ignored) { /* Preserve the lock on uncertainty. */ }
-            }
-            return "-1\n屏幕预览未完成：" + e.getMessage();
-        }
-    }
-
     static synchronized String decide(String token, boolean keep) {
+        if (keep) return "-1\n优化功能已移除；旧屏幕预览仅可还原。";
         try {
             File dir = checkedDirectory(token);
             String state = stateFile(dir);
-            if (keep && "kept".equals(state) || !keep && "restored".equals(state)) return "0\n" + statusBody(dir);
-            if (!keep && "failed".equals(state)) {
+            if ("restored".equals(state)) return "0\n" + statusBody(dir);
+            if ("failed".equals(state)) {
                 retryRollback(token, dir);
             } else {
-                if (!"waiting".equals(state) && !(!keep && ("applying".equals(state) || "armed".equals(state) || "preparing".equals(state))))
+                if (!"waiting".equals(state) && !"applying".equals(state) && !"armed".equals(state) && !"preparing".equals(state))
                     return "-1\n" + statusBody(dir);
-                request(dir, keep ? "keep.request" : "revert.request");
+                request(dir, "revert.request");
             }
             long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(6);
             do {
                 state = stateFile(dir);
                 if ("kept".equals(state) || "restored".equals(state) || "failed".equals(state)) {
-                    boolean accepted = keep ? "kept".equals(state) : "restored".equals(state);
+                    boolean accepted = "restored".equals(state);
                     return (accepted ? "0\n" : "-1\n") + statusBody(dir);
                 }
                 Thread.sleep(40);
@@ -171,11 +97,6 @@ final class DisplayWatchdog {
         checkDirectory(dir);
         return dir;
     }
-    private static void privateDirectory(File dir, boolean requireNew) throws IOException {
-        if (!dir.exists() || requireNew)
-            Files.createDirectory(dir.toPath(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
-        checkDirectory(dir);
-    }
     private static void checkDirectory(File dir) throws IOException {
         if (!Files.isDirectory(dir.toPath(), LinkOption.NOFOLLOW_LINKS)
                 || !dir.getCanonicalFile().equals(dir.getAbsoluteFile())) throw new IOException("保护目录无效");
@@ -216,15 +137,11 @@ final class DisplayWatchdog {
         Files.move(next.toPath(), new File(dir, "state").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
                 java.nio.file.StandardCopyOption.ATOMIC_MOVE);
     }
-    private static void release(String token) throws IOException {
-        File active = new File(ROOT, "active"), owner = new File(active, "owner");
-        if (active.isDirectory() && token.equals(read(owner, 64).trim())) {
-            Files.delete(owner.toPath());
-            Files.delete(active.toPath());
-        }
-    }
-
-    /** Parameters are passed as argv. Tests exercise this exact script with a fake wm. */
+    /**
+     * Exact v0.5 detached script, retained for the upgrade-recovery tests: an already
+     * running copy must still roll back after the launching app is replaced/killed.
+     * No production path in v0.6 launches a new preview with this script.
+     */
     static String script() {
         return String.join("\n",
             "#!/system/bin/sh",

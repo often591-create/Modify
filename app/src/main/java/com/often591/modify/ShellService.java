@@ -1,7 +1,6 @@
 package com.often591.modify;
 
 import android.os.ParcelFileDescriptor;
-import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.concurrent.ExecutorService;
@@ -35,7 +34,8 @@ public class ShellService extends IShellService.Stub {
     @Override public String record(ParcelFileDescriptor output, int seconds, String token) { return RemoteCapture.record(output, seconds, token); }
     @Override public String stopCapture(String token) { return RemoteCapture.stop(token); }
     @Override public String displayPreview(String token, String kind, String value, String restoreValue) {
-        return DisplayWatchdog.preview(token, kind, value, restoreValue);
+        // Keep transaction ID 5 reserved for old clients; this release cannot start a new preview.
+        return "-1\n优化功能已移除；旧改动仍可在改动记录中还原。";
     }
     @Override public String displayDecision(String token, boolean keep) { return DisplayWatchdog.decide(token, keep); }
     @Override public String displayStatus(String token) { return DisplayWatchdog.status(token); }
@@ -91,17 +91,14 @@ public class ShellService extends IShellService.Stub {
             final Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
             process = p;
             Future<String> reader = threads.submit(() -> {
-                ByteArrayOutputStream out = new ByteArrayOutputStream();
-                boolean truncated = false;
+                BoundedCommandOutput out = new BoundedCommandOutput(LIMIT, cmd);
                 try (InputStream in = p.getInputStream()) {
                     byte[] buf = new byte[8192];
                     for (int n; (n = in.read(buf)) != -1;) {
-                        int keep = Math.min(n, LIMIT - out.size());
-                        if (keep > 0) out.write(buf, 0, keep);
-                        if (keep < n) truncated = true;
+                        out.append(buf, 0, n);
                     }
                 }
-                return out.toString("UTF-8") + (truncated ? "\n[输出已截断]" : "");
+                return out.text();
             });
             Future<?> writer = threads.submit(() -> {
                 try (OutputStream out = p.getOutputStream()) {

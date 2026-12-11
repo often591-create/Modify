@@ -153,6 +153,7 @@ PY
 run_suite instrumentation -e class 'com.often591.modify.OfflineSmokeTest,com.often591.modify.NativeSmokeTest,com.often591.modify.InstallerCacheTest'
 run_stage 'Initialize official Shizuku' 600s bash tools/start_ci_shizuku.sh
 run_suite shizuku-instrumentation -e class com.often591.modify.ShizukuInstallTest -e shizuku true
+run_stage 'Collect live monitoring screenshot' 20s adb -e exec-out cat /sdcard/Android/data/com.often591.modify/files/monitor.png > smoke-results/monitor.png
 run_stage 'Prepare delivery screenshots' 20s adb -e shell am force-stop com.often591.modify
 run_stage 'Open home screen' 30s adb -e shell am start -W -n com.often591.modify/.MainActivity > smoke-results/home-launch.txt
 sleep 1

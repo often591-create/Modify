@@ -52,6 +52,20 @@ public final class FileMonitorTest {
         check(MonitorData.usage(second,first) == null,"counter reset rejected");
         check(MonitorData.usage(new MonitorData.Cpu(10,9),new MonitorData.Cpu(12,12)) == null,"invalid idle delta rejected");
         check(MonitorData.limit("abcdef",3).startsWith("abc\n["),"display limit marked");
+        check(MonitorData.bounded("abcdef",3).contains("复制和导出也仅含已保留部分"),"retained sample does not promise discarded export data");
+        check(MonitorData.boundedTail("old-middle-NEW",3).endsWith("NEW"),"log cap keeps the latest returned tail");
+        check(!MonitorData.boundedTail("x😀z",2).contains("\ude00"),"log tail cap does not begin with a split low surrogate");
+        check(MonitorData.boundedTail("abc",3).equals("abc"),"untruncated log stays identical");
+        check(MonitorData.preview("a\nb\nc\nd",2,true).endsWith("c\nd"),"log preview uses tail lines");
+        check(MonitorData.preview("a\nb\nc\nd",2,false).startsWith("a\nb\n["),"process preview uses first lines");
+        check(MonitorData.preview("a\nb",2,false).equals("a\nb"),"short preview unchanged");
+        check(MonitorData.cpuInfo("CPU usage from 20ms to 1ms ago:\n  7.2% TOTAL: 4% user + 3.2% kernel\n"),"system CPU fallback recognizes reported total");
+        check(!MonitorData.cpuInfo("cpuinfo denied"),"CPU fallback rejects arbitrary success-looking text");
+        check(!MonitorData.cpuInfo("Permission denied\n12% TOTAL:"),"CPU fallback rejects permission failure despite trailing total");
+        for (String unavailable : new String[]{null,"Can't find service: thermalservice","Permission Denial: denied","permission denied","Unknown option -x","usage: command"})
+            check(MonitorData.serviceFailure(unavailable),"service absence/unsupported errors are not fresh readings: "+unavailable);
+        check(!MonitorData.serviceFailure("Thermal Status: 0\nCPU: 31.0"),"valid thermal output accepted");
+        check(!MonitorData.serviceFailure("12-11 10:20:30 App: Permission denied"),"log message content not confused with command failure");
         System.out.println("File/monitor regression checks passed: " + assertions);
     }
 }

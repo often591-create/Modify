@@ -11,7 +11,7 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
-/** Runs the production guard script against a fake wm; no device settings are changed. */
+/** Runs the preserved v0.5 guard against a fake wm to verify upgrade-safe rollback. */
 public final class DisplayWatchdogTest {
     private static int checks;
     private static void check(boolean ok, String detail) { checks++; if (!ok) throw new AssertionError(detail); }
@@ -87,6 +87,8 @@ public final class DisplayWatchdogTest {
         }
     }
     public static void main(String[] args) throws Exception {
+        check(DisplayWatchdog.decide("0123456789abcdef0123456789abcdef", true).startsWith("-1\n"),
+                "Removed tuning feature must not accept a request to keep an old preview");
         try (TestRun r = new TestRun("reset")) {
             r.start("reset", "300", false); r.await("restored");
             check(read(r.current).equals("reset"), "Timeout did not reset absent override");

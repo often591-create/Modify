@@ -10,14 +10,12 @@ import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
 import android.os.Binder;
-import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
 import android.system.Os;
 import android.system.OsConstants;
 import android.system.StructStat;
 import java.io.File;
-import java.io.FileDescriptor;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 
@@ -64,32 +62,32 @@ public class ApkShareProvider extends ContentProvider {
         if (!"r".equals(mode)) throw new SecurityException("APK 共享仅允许只读");
         try {
             File file = checkedUri(uri);
-            int flags = OsConstants.O_RDONLY | OsConstants.O_NOFOLLOW | OsConstants.O_NONBLOCK;
-            if (Build.VERSION.SDK_INT >= 27) flags |= OsConstants.O_CLOEXEC;
-            else {
-                NativeFiles.init(getContext());
-                flags |= NativeFiles.closeOnExecFlag();
-            }
-            FileDescriptor descriptor = Os.open(file.getAbsolutePath(),flags,0);
+            Context context = getContext();
+            String relative = ApkSharePath.relative(context.getCacheDir(),file);
+            String session = relative.substring(1,relative.lastIndexOf('/'));
+            NativeFiles.init(context);
             ParcelFileDescriptor owned = null;
             try {
-                StructStat stat = Os.fstat(descriptor);
-                if (!OsConstants.S_ISREG(stat.st_mode) || stat.st_size <= 0 || stat.st_size > ArchivePolicy.MAX_APK)
-                    throw new IOException("APK 文件在打开时发生变化");
-                owned = ParcelFileDescriptor.dup(descriptor);
-                return owned;
-            } finally {
-                try { Os.close(descriptor); }
-                catch (android.system.ErrnoException e) {
-                    if (owned != null) try { owned.close(); } catch (IOException ignored) {}
-                    throw e;
+                try (ParcelFileDescriptor cache = NativeFiles.openCacheRoot(context);
+                     ParcelFileDescriptor installer = NativeFiles.openDirectoryChild(anchor(cache,"installer"));
+                     ParcelFileDescriptor directory = NativeFiles.openDirectoryChild(anchor(installer,session))) {
+                    owned = NativeFiles.openReadOnly(anchor(directory,file.getName()));
+                    StructStat stat = Os.fstat(owned.getFileDescriptor());
+                    if (!OsConstants.S_ISREG(stat.st_mode) || stat.st_size <= 0 || stat.st_size > ArchivePolicy.MAX_APK)
+                        throw new IOException("APK 文件在打开时发生变化");
                 }
-            }
+                ParcelFileDescriptor result = owned; owned = null;
+                return result;
+            } finally { if (owned != null) owned.close(); }
         } catch (SecurityException e) { throw e; }
         catch (Exception e) {
             FileNotFoundException error = new FileNotFoundException("无法读取 APK："+e.getMessage());
             error.initCause(e); throw error;
         }
+    }
+
+    private static String anchor(ParcelFileDescriptor directory,String name) {
+        return "/proc/self/fd/"+directory.getFd()+"/"+name;
     }
 
     @Override public Cursor query(Uri uri,String[] projection,String selection,String[] args,String order) {

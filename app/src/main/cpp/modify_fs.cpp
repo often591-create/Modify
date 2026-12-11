@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstring>
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <sys/syscall.h>
 #include <unistd.h>
 
@@ -19,6 +20,7 @@ constexpr char kPrefix[] = "/proc/self/fd/";
 constexpr std::size_t kPrefixLength = sizeof(kPrefix) - 1;
 constexpr std::size_t kMaximumPath = kPrefixLength + 10 + 1 + 255;
 constexpr unsigned int kRenameNoReplace = 1;
+constexpr std::size_t kMaximumRoot = 4096;
 
 // Reject non-UTF-8 names too: the Java UI cannot safely round-trip their identities.
 bool validUtf8(const unsigned char* bytes, std::size_t size) {
@@ -68,6 +70,50 @@ bool anchored(const char* path) {
     }
     return validUtf8(reinterpret_cast<const unsigned char*>(name), nameLength);
 }
+
+bool cacheRoot(const char* path) {
+    if (path == nullptr || path[0] != '/') return false;
+    const std::size_t size = strnlen(path, kMaximumRoot + 1);
+    if (size < 6 || size > kMaximumRoot || std::strcmp(path + size - 6, "/cache") != 0
+            || !validUtf8(reinterpret_cast<const unsigned char*>(path), size)) return false;
+    // Java obtains this root from Context.getCacheDir().getCanonicalPath().
+    for (std::size_t position = 1, begin = 1; position <= size; ++position) {
+        const unsigned char value = static_cast<unsigned char>(path[position]);
+        if (position != size && (value < 32 || value == 127 || value == '\\')) return false;
+        if (position == size || value == '/') {
+            const std::size_t length = position - begin;
+            if (length == 0 || (length == 1 && path[begin] == '.')
+                    || (length == 2 && path[begin] == '.' && path[begin + 1] == '.')) return false;
+            begin = position + 1;
+        }
+    }
+    return true;
+}
+}
+
+// Fixed purposes only: storage root, app cache root, anchored directory, read file, create file.
+// New descriptors are atomically close-on-exec and are adopted without POSIX dup clearing the flag.
+extern "C" int modify_open_owned(const char* path, int kind) {
+    if (kind < 0 || kind > 4 || path == nullptr) return -EINVAL;
+    if (kind == 0) { if (std::strcmp(path, "/storage/emulated/0") != 0) return -EINVAL; }
+    else if (kind == 1) { if (!cacheRoot(path)) return -EINVAL; }
+    else if (!anchored(path)) return -EINVAL;
+    int flags = O_CLOEXEC | O_NONBLOCK | O_NOCTTY;
+    if (kind != 0) flags |= O_NOFOLLOW;
+    if (kind <= 2) flags |= O_RDONLY | O_DIRECTORY;
+    else if (kind == 3) flags |= O_RDONLY;
+    else flags |= O_WRONLY | O_CREAT | O_EXCL;
+    int descriptor;
+    do { descriptor = open(path, flags, 0600); } while (descriptor == -1 && errno == EINTR);
+    if (descriptor < 0) return -errno;
+    struct stat status;
+    int result;
+    do { result = fstat(descriptor, &status); } while (result == -1 && errno == EINTR);
+    if (result == -1) { const int error = errno; close(descriptor); return -error; }
+    if (kind <= 2 ? !S_ISDIR(status.st_mode) : !S_ISREG(status.st_mode)) {
+        close(descriptor); return kind <= 2 ? -ENOTDIR : -EINVAL;
+    }
+    return descriptor;
 }
 
 // The same function is exercised on Linux by the host regression check.
@@ -137,6 +183,56 @@ const char* reason(int code) {
         default: return "系统未确认原子重命名完成，请刷新检查";
     }
 }
+
+const char* openReason(int code) {
+    switch (code) {
+        case EEXIST: return "目标已存在，禁止覆盖";
+        case ELOOP: return "拒绝跟随符号链接";
+        case ENOENT: return "文件或目录已不存在，请刷新";
+        case EACCES:
+        case EPERM: return "系统拒绝访问；当前系统或厂商仍限制此目录，重复授权无法解除";
+        case ENOTDIR: return "路径不是目录，已停止访问";
+        case EBADF: return "目录句柄已失效，请刷新";
+        case EROFS: return "目标存储为只读";
+        case ENOSPC: return "可用空间不足";
+        default: return "无法以安全模式打开文件；只支持有效目录和普通文件";
+    }
+}
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_com_often591_modify_NativeFiles_openOwnedNative(JNIEnv* env, jclass, jbyteArray input, jint kind) {
+    try {
+        if (input == nullptr) { failure(env, "文件路径为空"); return nullptr; }
+        const jsize size = env->GetArrayLength(input);
+        if (size <= 0 || static_cast<std::size_t>(size) > kMaximumRoot) {
+            failure(env, "文件路径长度无效"); return nullptr;
+        }
+        std::vector<char> path(static_cast<std::size_t>(size) + 1);
+        env->GetByteArrayRegion(input, 0, size, reinterpret_cast<jbyte*>(path.data()));
+        if (env->ExceptionCheck()) return nullptr;
+        path[static_cast<std::size_t>(size)] = '\0';
+        if (std::memchr(path.data(), '\0', static_cast<std::size_t>(size)) != nullptr) {
+            failure(env, "文件路径含无效空字符"); return nullptr;
+        }
+        // This invokes only the public API-13 adoptFd method, without inspecting private FD fields.
+        jclass descriptorClass = env->FindClass("android/os/ParcelFileDescriptor");
+        if (descriptorClass == nullptr) return nullptr;
+        jmethodID adopt = env->GetStaticMethodID(descriptorClass, "adoptFd", "(I)Landroid/os/ParcelFileDescriptor;");
+        if (adopt == nullptr) { env->DeleteLocalRef(descriptorClass); return nullptr; }
+        const int descriptor = modify_open_owned(path.data(), kind);
+        if (descriptor < 0) {
+            env->DeleteLocalRef(descriptorClass);
+            const std::string message = std::string(openReason(-descriptor)) + " (errno " + std::to_string(-descriptor) + ")";
+            failure(env, message.c_str()); return nullptr;
+        }
+        jobject owned = env->CallStaticObjectMethod(descriptorClass, adopt, static_cast<jint>(descriptor));
+        env->DeleteLocalRef(descriptorClass);
+        if (owned == nullptr || env->ExceptionCheck()) { close(descriptor); return nullptr; }
+        return owned;
+    } catch (const std::bad_alloc&) { failure(env, "安全文件打开准备时内存不足"); }
+    catch (...) { failure(env, "安全文件打开发生内部错误"); }
+    return nullptr;
 }
 
 extern "C" JNIEXPORT void JNICALL

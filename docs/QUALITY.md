@@ -43,6 +43,7 @@
 9. **无效视频与传输等待**：停止只处理可核实的自有录屏子进程，检查 MP4 的 ftyp／mdat／moov 后保存，输出有超时。录制前取消临时 inode 的目录链接，避免留下命名中的敏感临时影片。
 10. **固定签名和发布一致性**：兼容签名工具标签差异但拒绝不一致 signer；名称／版本取自 APK 构建元数据，发布依赖所有必需关卡。
 11. **Android 15 普通应用被全部保护**：真实 Shizuku 安装测试揭露，targetSdk 35 读取旧的 `enabled_input_methods` 设置会被系统拒绝，原先保守处理误将所有应用判为关键组件。改用公开 `InputMethodManager` 获取启用的输入法，保留真正关键组件保护，并区分保护原因和无法核实的错误；测试同时验证普通应用和受保护组件。
+12. **Android 8.0 描述符交接遗失旗标**：API 26 模拟器检查发现，`ParcelFileDescriptor.dup` 会清除原本的 close-on-exec 旗标。文件管理和 APK 分享改为固定用途的原子安全开档，再直接交接所有权；保留原来的目录、符号链接、Unicode、不覆盖及 close-on-exec 检查，不能以取消断言解决相容性问题。
 
 ## 已在主机实际执行的检查
 
@@ -70,7 +71,7 @@ python tools/native_rename_test.py
 | ZipSafetyTest | 19 个 ZIP / ZIP64 元数据边界检查 |
 | UndoPolicyTest | 38 个命令对象、范围与还原白名单检查 |
 | ArchiveInstallTest | 使用真实 APK 夹具的 65 个策略／解压检查，含 256 MiB 压缩资源不会被预览展开 |
-| native_rename_test.py | 编译生产 C++ 实现后通过 84 个检查，含 ABI close-on-exec／实际 exec 继承正反对照，以及 20 轮、每轮 12 个同时竞争同一目标的写入者；恰有一个改名成功者，失败者源文件保留 |
+| native_rename_test.py | 编译生产 C++ 实现后通过 103 个检查，含固定模式开档、符号链接／FIFO 拒绝、独占新建、close-on-exec／实际 exec 继承正反对照，以及 20 轮、每轮 12 个同时竞争同一目标的写入者；恰有一个改名成功者，失败者源文件保留 |
 | UndoVerifierHarness | 24 个模拟后端的还原状态回读情境；直接编译生产验证器，不代表真机权限结果 |
 
 这些检查不会启动 Shizuku，不执行真实 Android Package Manager、OEM 文件系统或屏幕调整；主机原生测试也不能替代实际打包 JNI 的测试。

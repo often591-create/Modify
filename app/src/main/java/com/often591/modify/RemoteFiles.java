@@ -1,13 +1,11 @@
 package com.often591.modify;
 
 import android.os.ParcelFileDescriptor;
-import android.os.Build;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
 import android.system.StructStat;
 import java.io.Closeable;
-import java.io.FileDescriptor;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.IOException;
@@ -60,24 +58,13 @@ final class RemoteFiles {
         @Override public void close() throws IOException { descriptor.close(); }
     }
 
-    /** Public SDK equivalent of O_DIRECTORY; do not block if a directory is swapped for a FIFO. */
+    /** Native O_DIRECTORY/CLOEXEC ownership avoids API 26-28 ParcelFileDescriptor.dup flag loss. */
     static ParcelFileDescriptor openDirectory(String path, boolean trustedRoot) throws Exception {
-        int flags = OsConstants.O_RDONLY | OsConstants.O_NONBLOCK | OsConstants.O_NOCTTY;
-        if (!trustedRoot) flags |= OsConstants.O_NOFOLLOW;
-        ParcelFileDescriptor descriptor = own(openDescriptor(path, flags, 0));
-        boolean accepted = false;
-        try {
-            if (!OsConstants.S_ISDIR(Os.fstat(descriptor.getFileDescriptor()).st_mode))
-                throw new IOException("路径不是目录，已停止访问");
-            accepted = true;
-            return descriptor;
-        } finally { if (!accepted) descriptor.close(); }
-    }
-
-    private static FileDescriptor openDescriptor(String path, int flags, int mode) throws ErrnoException, IOException {
-        if (Build.VERSION.SDK_INT >= 27) return Os.open(path, flags | OsConstants.O_CLOEXEC, mode);
-        // Query the ABI's NDK constant before opening: no inheritable-FD window on Android 8.0.
-        return Os.open(path, flags | NativeFiles.closeOnExecFlag(), mode);
+        if (trustedRoot) {
+            if (!STORAGE.equals(path)) throw new IOException("不支持的共享存储根目录");
+            return NativeFiles.openStorageRoot();
+        }
+        return NativeFiles.openDirectoryChild(path);
     }
 
     private static final class Budget {
@@ -229,8 +216,7 @@ final class RemoteFiles {
                     boolean complete = false;
                     try (Directory directory = root.child(packageName)) {
                         StructStat created = null;
-                        try (ParcelFileDescriptor output = own(openDescriptor(directory.entry(filename), OsConstants.O_WRONLY | OsConstants.O_CREAT
-                                | OsConstants.O_EXCL | OsConstants.O_NOFOLLOW,0600));
+                        try (ParcelFileDescriptor output = NativeFiles.createExclusive(directory.entry(filename));
                              OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(output)) {
                             activeOutput.set(out);
                             created = Os.fstat(output.getFileDescriptor());
@@ -326,11 +312,10 @@ final class RemoteFiles {
             }
             return;
         }
-        try (ParcelFileDescriptor input = own(openDescriptor(source.entry(name), OsConstants.O_RDONLY | OsConstants.O_NOFOLLOW,0));
+        try (ParcelFileDescriptor input = NativeFiles.openReadOnly(source.entry(name));
              InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(input)) {
             if (!same(original, Os.fstat(input.getFileDescriptor()))) throw new IOException("源文件已变化，请刷新");
-            try (ParcelFileDescriptor output = own(openDescriptor(target.entry(targetName), OsConstants.O_WRONLY | OsConstants.O_CREAT
-                    | OsConstants.O_EXCL | OsConstants.O_NOFOLLOW,0600));
+            try (ParcelFileDescriptor output = NativeFiles.createExclusive(target.entry(targetName));
                  OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(output)) {
                 byte[] buffer = new byte[65536];
                 long left = original.st_size;
@@ -344,19 +329,6 @@ final class RemoteFiles {
                 if (in.read() != -1 || after.st_size != original.st_size || after.st_mtime != original.st_mtime)
                     throw new IOException("复制过程中源文件被修改，请重试");
                 output.getFileDescriptor().sync();
-            }
-        }
-    }
-
-    /** FileInputStream(FileDescriptor) does not own raw Os.open descriptors on Android. */
-    private static ParcelFileDescriptor own(FileDescriptor raw) throws IOException {
-        ParcelFileDescriptor duplicate=null;
-        try { duplicate=ParcelFileDescriptor.dup(raw); return duplicate; }
-        finally {
-            try { Os.close(raw); }
-            catch (ErrnoException e) {
-                if (duplicate != null) try { duplicate.close(); } catch (IOException ignored) {}
-                throw new IOException("无法转移文件描述符所有权",e);
             }
         }
     }

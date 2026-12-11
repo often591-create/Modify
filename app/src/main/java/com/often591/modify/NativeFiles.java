@@ -1,6 +1,7 @@
 package com.often591.modify;
 
 import android.content.Context;
+import android.os.ParcelFileDescriptor;
 import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -9,7 +10,7 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 
-/** Atomic no-clobber rename and read-only ABI/descriptor queries. No unsafe fallback is permitted. */
+/** Owned descriptors with atomic CLOEXEC plus atomic no-clobber rename. */
 final class NativeFiles {
     private static final String PREFIX = "/proc/self/fd/";
     private static volatile boolean loaded;
@@ -44,6 +45,33 @@ final class NativeFiles {
         }
     }
 
+    static ParcelFileDescriptor openStorageRoot() throws IOException {
+        return openOwned("/storage/emulated/0", 0);
+    }
+
+    /** The trusted root comes from this process's Android Context, never a caller-supplied path. */
+    static ParcelFileDescriptor openCacheRoot(Context context) throws IOException {
+        if (context == null || context.getCacheDir() == null) throw new IOException("应用缓存目录不可用");
+        return openOwned(context.getCacheDir().getCanonicalPath(), 1);
+    }
+
+    static ParcelFileDescriptor openDirectoryChild(String path) throws IOException { return openOwned(path, 2); }
+    static ParcelFileDescriptor openReadOnly(String path) throws IOException { return openOwned(path, 3); }
+    static ParcelFileDescriptor createExclusive(String path) throws IOException { return openOwned(path, 4); }
+
+    private static ParcelFileDescriptor openOwned(String path, int kind) throws IOException {
+        if (!loaded) throw new IOException("无法安全打开文件描述符：" + loadFailure);
+        byte[] encoded = kind >= 2 ? anchored(path) : utf8(path, 4096);
+        try {
+            ParcelFileDescriptor result = openOwnedNative(encoded, kind);
+            if (result == null) throw new IOException("原生文件打开没有返回有效句柄");
+            return result;
+        } catch (LinkageError e) {
+            loaded = false; loadFailure = "文件描述符安全库与当前版本不兼容";
+            throw new IOException(loadFailure, e);
+        }
+    }
+
     /** Android's public Java O_CLOEXEC constant starts at API 27; NDK supplies the ABI value on 26. */
     static int closeOnExecFlag() throws IOException {
         if (!loaded) throw new IOException("无法安全打开文件描述符：" + loadFailure);
@@ -57,7 +85,7 @@ final class NativeFiles {
         }
     }
 
-    /** Read-only check; deliberately does not expose native open, flag mutation, or arbitrary fcntl. */
+    /** Read-only check; deliberately does not expose flag mutation or arbitrary fcntl. */
     static boolean isCloseOnExec(int descriptor) throws IOException {
         if (descriptor < 0) throw new IOException("无效文件描述符");
         if (!loaded) throw new IOException("无法核实文件描述符：" + loadFailure);
@@ -78,13 +106,21 @@ final class NativeFiles {
         catch (NumberFormatException e) { throw new IOException("目录句柄超出范围", e); }
         String name = path.substring(slash + 1);
         if (!FilePolicy.validName(name)) throw new IOException("原子重命名的文件名无效");
+        return utf8(path, 4096);
+    }
+
+    private static byte[] utf8(String path, int limit) throws IOException {
+        if (path == null || path.indexOf('\0') >= 0 || path.length() > limit)
+            throw new IOException("文件路径为空、含无效字符或过长");
         try {
             ByteBuffer encoded = StandardCharsets.UTF_8.newEncoder().onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT).encode(CharBuffer.wrap(path));
+            if (encoded.remaining() > limit) throw new IOException("文件路径编码过长");
             byte[] bytes = new byte[encoded.remaining()]; encoded.get(bytes); return bytes;
-        } catch (CharacterCodingException e) { throw new IOException("文件名不是有效 Unicode，已阻止重命名", e); }
+        } catch (CharacterCodingException e) { throw new IOException("文件名不是有效 Unicode，已停止文件操作", e); }
     }
     private static native void renameNative(byte[] source, byte[] destination) throws IOException;
     private static native int closeOnExecFlagNative();
     private static native boolean isCloseOnExecNative(int descriptor) throws IOException;
+    private static native ParcelFileDescriptor openOwnedNative(byte[] path, int kind) throws IOException;
 }

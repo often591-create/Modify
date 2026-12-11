@@ -3,6 +3,7 @@
 import ctypes
 import errno
 import os
+import stat
 from pathlib import Path
 import subprocess
 import sys
@@ -37,6 +38,9 @@ def main():
         is_cloexec = native.modify_is_close_on_exec
         is_cloexec.argtypes = [ctypes.c_int]
         is_cloexec.restype = ctypes.c_int
+        owned_open = native.modify_open_owned
+        owned_open.argtypes = [ctypes.c_char_p, ctypes.c_int]
+        owned_open.restype = ctypes.c_int
         check(cloexec_flag() > 0 and cloexec_flag() == os.O_CLOEXEC, 'native ABI close-on-exec flag')
         check(is_cloexec(-1) == -errno.EBADF, 'invalid descriptor fails without mutation')
         # Python os.open enables CLOEXEC itself (PEP 446). Use libc.open so this checks the
@@ -67,6 +71,62 @@ def main():
             finally:
                 os.close(raw_descriptor)
             check(is_cloexec(raw_descriptor) == -errno.EBADF, 'closed descriptor returns EBADF')
+        cache = Path(workspace) / 'cache'
+        cache.mkdir()
+        cache_descriptor = owned_open(os.fsencode(cache), 1)
+        check(cache_descriptor >= 0, 'trusted cache root opened')
+        try:
+            def entry(name):
+                return f'/proc/self/fd/{cache_descriptor}/{name}'.encode('utf-8')
+
+            check(is_cloexec(cache_descriptor) == 1 and stat.S_ISDIR(os.fstat(cache_descriptor).st_mode),
+                  'owned cache directory is close-on-exec')
+            child = subprocess.run([
+                sys.executable, '-c',
+                'import os,sys\n'
+                'try: os.fstat(int(sys.argv[1]))\n'
+                'except OSError: print("closed")\n'
+                'else: print("inherited")\n', str(cache_descriptor)
+            ], close_fds=False, capture_output=True, text=True, check=True, timeout=10)
+            check(child.stdout.strip() == 'closed', 'owned directory never survives exec')
+            (cache / 'directory').mkdir()
+            nested = owned_open(entry('directory'), 2)
+            check(nested >= 0 and is_cloexec(nested) == 1, 'anchored directory opened atomically')
+            os.close(nested)
+            name = '中文📁檔案.txt'
+            created = owned_open(entry(name), 4)
+            check(created >= 0 and is_cloexec(created) == 1, 'exclusive UTF-8 file opened atomically')
+            try:
+                check(stat.S_IMODE(os.fstat(created).st_mode) == 0o600, 'new file stays owner-only')
+                os.write(created, b'original payload')
+            finally:
+                os.close(created)
+            check(owned_open(entry(name), 4) == -errno.EEXIST, 'exclusive create cannot overwrite')
+            read = owned_open(entry(name), 3)
+            check(read >= 0 and is_cloexec(read) == 1, 'read file opened atomically')
+            try:
+                check(os.read(read, 100) == b'original payload', 'existing contents remain intact')
+            finally:
+                os.close(read)
+            (cache / 'link').symlink_to(cache / name)
+            (cache / 'dir-link').symlink_to(cache / 'directory', target_is_directory=True)
+            check(owned_open(entry('link'), 3) == -errno.ELOOP, 'file symlink rejected')
+            check(owned_open(entry('dir-link'), 2) in (-errno.ELOOP, -errno.ENOTDIR), 'directory symlink rejected')
+            check(owned_open(entry(name), 2) == -errno.ENOTDIR, 'file cannot become directory anchor')
+            check(owned_open(entry('directory'), 3) == -errno.EINVAL, 'read-only file open rejects directories')
+            os.mkfifo(cache / 'fifo')
+            check(owned_open(entry('fifo'), 3) == -errno.EINVAL, 'FIFO rejected without blocking')
+            check(owned_open(os.fsencode(cache / name), 3) == -errno.EINVAL, 'file open requires anchored parent')
+            check(owned_open(entry('../outside'), 4) == -errno.EINVAL, 'create rejects parent traversal')
+            check(owned_open(os.fsencode(cache), 0) == -errno.EINVAL, 'storage root cannot be redirected')
+            check(owned_open(None, 1) == -errno.EINVAL and owned_open(entry(name), 99) == -errno.EINVAL,
+                  'unknown mode and missing root rejected')
+            before = len(os.listdir('/proc/self/fd'))
+            for _ in range(40):
+                assert owned_open(entry('directory'), 3) == -errno.EINVAL
+            check(len(os.listdir('/proc/self/fd')) == before, 'failed fstat type check closes every opened FD')
+        finally:
+            os.close(cache_descriptor)
         directory = Path(workspace) / 'files'
         directory.mkdir()
         descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)

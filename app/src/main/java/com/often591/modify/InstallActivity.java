@@ -22,6 +22,7 @@ public class InstallActivity extends Activity {
     private ProgressBar progress;
     private Button install, systemInstall, choose, cancel, open, authorize;
     private InstallWork work;
+    private AlertDialog activeDialog;
     private String externalId;
     private final Runnable observer = this::refresh;
     private final Shizuku.OnRequestPermissionResultListener permission = (code, result) -> {
@@ -64,9 +65,9 @@ public class InstallActivity extends Activity {
             ClipboardManager clipboard = getSystemService(ClipboardManager.class);
             if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("Modify 安装信息", connection.getText() + "\n" + stage.getText() + "\n" + details.getText() + "\n" + results.getText()));
         });
-        Ui.button(box, "从其他 App 打开 / 默认安装器", v -> new AlertDialog.Builder(this).setTitle("从文件管理器或下载页面使用")
+        Ui.button(box, "从其他 App 打开 / 默认安装器", v -> showDialog(new AlertDialog.Builder(this).setTitle("从文件管理器或下载页面使用")
                 .setMessage("下载完成后选择“打开”或“分享”，再选择 Modify。系统若提供“始终使用”，可将 Modify 作为这种文件的默认处理程序。\n\n是否允许替换默认安装器由手机系统决定；部分 vivo、OPPO、红米机型会要求额外的 USB 安装授权。Modify 不会绕过系统限制。\n\n支持常见压缩格式及多层嵌套。加密或分卷压缩包、AAB 发布源包、源码工程、APEX 系统模块及需要在线下发的资源包会说明限制。")
-                .setPositiveButton("知道了", null).show());
+                .setPositiveButton("知道了", null)));
         Shizuku.addRequestPermissionResultListener(permission);
         attach(InstallWork.current());
         if (saved != null) {
@@ -78,7 +79,11 @@ public class InstallActivity extends Activity {
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); receive(intent); }
     @Override protected void onResume() { super.onResume(); Shell.listen(observer); attach(InstallWork.current()); refresh(); }
     @Override protected void onPause() { Shell.unlisten(observer); if (work != null) work.unlisten(observer); super.onPause(); }
-    @Override protected void onDestroy() { if (work != null) work.unlisten(observer); Shizuku.removeRequestPermissionResultListener(permission); super.onDestroy(); }
+    @Override protected void onDestroy() {
+        if (work != null) work.unlisten(observer);
+        if (activeDialog != null) { activeDialog.dismiss(); activeDialog = null; }
+        Shizuku.removeRequestPermissionResultListener(permission); super.onDestroy();
+    }
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putString("externalId", externalId);
         super.onSaveInstanceState(state);
@@ -101,11 +106,11 @@ public class InstallActivity extends Activity {
     private void startSystemInstall() {
         if (work == null || work.state != InstallWork.State.READY) return;
         if (!SystemInstallBridge.canRequestInstalls(this)) {
-            new AlertDialog.Builder(this).setMessage("请允许 Modify 请求安装应用。返回后再点击系统安装，Android 会显示自己的安装确认。")
+            showDialog(new AlertDialog.Builder(this).setMessage("请允许 Modify 请求安装应用。返回后再点击系统安装，Android 会显示自己的安装确认。")
                     .setPositiveButton("打开设置", (d,w) -> {
                         try { startActivity(SystemInstallBridge.settingsIntent(this)); }
                         catch (RuntimeException e) { message("系统未提供安装授权页面：" + e.getMessage()); }
-                    }).setNegativeButton("取消", null).show(); return;
+                    }).setNegativeButton("取消", null)); return;
         }
         if (!work.reserveSystemInstall()) { message("普通权限安装只支持完整单 APK；分包、批次和 OBB 请使用 Shizuku。"); return; }
         InstallWork selected = work;
@@ -175,5 +180,12 @@ public class InstallActivity extends Activity {
                             work.total / 1048576.0, Math.min(100.0, work.done * 100.0 / work.total)) : "") : "";
         stage.setText(work.stage + amounts); details.setText(work.preview); results.setText(work.results());
     }
-    private void message(String value) { if (!isDestroyed() && !isFinishing()) new AlertDialog.Builder(this).setMessage(value).setPositiveButton("知道了", null).show(); }
+    private void showDialog(AlertDialog.Builder builder) {
+        if (isDestroyed() || isFinishing()) return;
+        if (activeDialog != null) activeDialog.dismiss();
+        AlertDialog dialog = builder.create(); activeDialog = dialog;
+        dialog.setOnDismissListener(d -> { if (activeDialog == d) activeDialog = null; });
+        dialog.show();
+    }
+    private void message(String value) { showDialog(new AlertDialog.Builder(this).setMessage(value).setPositiveButton("知道了", null)); }
 }

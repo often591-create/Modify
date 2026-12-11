@@ -1,6 +1,13 @@
 Fixtures from libarchive 3.8.8, commit 7219b0134d771dc4b51bf86b4d01761b87398b1b.
 Stored as Base64 only in the instrumentation APK; never shipped in Modify.
 
+The RAR3 low-distance fixture has Unix attributes 0040 without a file type.
+ArchiveCompressionTest first verifies that the original is rejected by Modify's
+special-file policy, then tests a derived copy with regular-file attributes
+0100644 and the matching file-header CRC. The compressed stream and expected
+decompressed bytes are unchanged. The checked-in fixture remains upstream's
+original bytes.
+
 Source files and expected data:
 https://github.com/libarchive/libarchive/blob/7219b0134d771dc4b51bf86b4d01761b87398b1b/libarchive/test/test_read_format_rar3_lowdist_reset.rar.uu
 https://github.com/libarchive/libarchive/blob/7219b0134d771dc4b51bf86b4d01761b87398b1b/libarchive/test/test_read_format_rar5_compressed.rar.uu

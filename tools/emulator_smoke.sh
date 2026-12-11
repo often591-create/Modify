@@ -139,7 +139,7 @@ run_suite() {
   timeout --kill-after=5s 20s adb -e logcat -d -v threadtime > "smoke-results/$result_name-logcat.txt" || true
   if [ "$code" -ne 0 ]; then return "$code"; fi
   if [ "${pipeline_codes[1]}" -ne 0 ]; then return "${pipeline_codes[1]}"; fi
-  timeout --kill-after=5s 30s python3 - "smoke-results/$result_name.txt" <<'PY'
+  timeout --kill-after=5s 30s python3 - "smoke-results/$result_name.txt" "smoke-results/$result_name-logcat.txt" <<'PY'
 from pathlib import Path
 import re, sys
 text = Path(sys.argv[1]).read_text()
@@ -147,6 +147,17 @@ if not re.search(r'OK \([1-9][0-9]* tests?\)', text) or 'FAILURES!!!' in text or
     raise SystemExit('Android instrumentation did not report a passing test suite')
 if re.search(r'INSTRUMENTATION_STATUS_CODE: -[34](?:\s|$)', text):
     raise SystemExit('Unexpected skipped instrumentation test; the configured checks must execute')
+log = Path(sys.argv[2]).read_text(errors='replace')
+if not log.strip():
+    raise SystemExit('Device logcat was not captured; crash/lifecycle verification is incomplete')
+if re.search(r'WindowLeaked:[^\n]*com\.often591\.modify\.', log):
+    raise SystemExit('Modify leaked an Activity window during the device checks')
+if re.search(r'ANR in com\.often591\.modify(?:\s|:)', log):
+    raise SystemExit('Modify reported an ANR during the device checks')
+lines = log.splitlines()
+for i, line in enumerate(lines):
+    if 'FATAL EXCEPTION' in line and re.search(r'Process: com\.often591\.modify(?:,|:)', '\n'.join(lines[i:i+8])):
+        raise SystemExit('Modify reported an uncaught exception during the device checks')
 PY
   stage "$result_name: all configured assertions passed"
 }

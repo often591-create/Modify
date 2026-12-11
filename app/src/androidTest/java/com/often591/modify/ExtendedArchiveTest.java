@@ -150,6 +150,16 @@ public final class ExtendedArchiveTest {
         try{reader(output(root,name),cancel).read(Collections.singletonList(source));fail("Unsafe archive accepted");}
         catch(IOException expected){assertNotNull(expected.getMessage());}
     }
+    private static byte[] nativeRar5Payload(File file)throws Exception{
+        try(ArchiveDecoder.Reader reader=new NativeArchiveDecoder().open(file,ArchiveFormat.RAR5);
+            ByteArrayOutputStream output=new ByteArrayOutputStream()){
+            assertNotNull(reader.next());byte[] block=new byte[64];
+            for(int count;(count=reader.read(block,0,block.length))!=-1;){
+                assertTrue(output.size()+count<=4096);output.write(block,0,count);
+            }
+            assertNull(reader.next());return output.toByteArray();
+        }
+    }
     @Test public void unsafeNamesCorruptionAndCancellationFailClosed()throws Exception{
         File root=root();byte[] apk=fixture();
         try{
@@ -157,6 +167,25 @@ public final class ExtendedArchiveTest {
             reject(root,bad,"path",false);
             File r=new File(root,"bad.rar");byte[] damaged=rar5(apk);damaged[damaged.length/2]^=0x55;
             Files.write(r.toPath(),damaged);reject(root,r,"crc",false);
+            ArchiveReader.Progress progress=progress();
+            try(RemoteArchiveDecoder decoder=new RemoteArchiveDecoder(app(),progress)){
+                try{
+                    new ArchiveReader(output(root,"remote-crc"),new ArchiveReader.Device(Build.VERSION.SDK_INT,480,
+                            Build.SUPPORTED_ABIS,new String[]{"en"},Collections.emptySet()),progress,decoder).read(Collections.singletonList(r));
+                    fail("Corrupt stored RAR5 accepted by production remote decoder");
+                }catch(IOException expected){assertTrue(expected.getMessage(),expected.getMessage().contains("CRC"));}
+                assertTrue(decoder.processId()>0 && decoder.processId()!=Process.myPid());
+            }
+            // CRC32 zero is a real advertised checksum, not a missing checksum.
+            byte[] zero={(byte)0x9d,0x0a,(byte)0xd9,0x6d};assertEquals(0L,crc(zero));
+            File z=new File(root,"zero-crc.rar");byte[] zeroArchive=rar5(zero);Files.write(z.toPath(),zeroArchive);
+            assertArrayEquals(zero,nativeRar5Payload(z));
+            zeroArchive[zeroArchive.length-9]^=1;Files.write(z.toPath(),zeroArchive);
+            try{nativeRar5Payload(z);fail("Corruption bypassed advertised zero CRC");}
+            catch(IOException expected){assertTrue(expected.getMessage().contains("CRC"));}
+            byte[] badHeader=rar5(zero);badHeader[16]^=1;Files.write(z.toPath(),badHeader);
+            try{nativeRar5Payload(z);fail("Corrupt RAR5 header accepted");}
+            catch(IOException expected){assertTrue(expected.getMessage().contains("CRC"));}
             File valid=new File(root,"valid.7z");writeArchive(valid,Archive.FILTER_NONE,true,"base.apk",apk);
             reject(root,valid,"cancel",true);
         }finally{delete(root);}
@@ -221,10 +250,36 @@ public final class ExtendedArchiveTest {
         }finally{delete(root);}
     }
     private static String processStart(int pid)throws IOException{
-        String stat=new String(Files.readAllBytes(new File("/proc/"+pid+"/stat").toPath()),StandardCharsets.UTF_8);
+        if(pid<=0 || pid==Process.myPid())throw new IOException("Invalid child PID");
+        // Android 15 can hide another non-debuggable process's /proc entry even
+        // from the same app UID. Inspect it through the instrumentation shell;
+        // retain the exact start-time fence before sending either signal.
+        android.os.ParcelFileDescriptor descriptor=InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation().executeShellCommand("cat /proc/"+pid+"/stat");
+        if(descriptor==null)throw new IOException("No child identity descriptor");
+        String stat;
+        try(InputStream input=new android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor);
+            ByteArrayOutputStream output=new ByteArrayOutputStream()){
+            android.system.StructPollfd poll=new android.system.StructPollfd();
+            poll.fd=descriptor.getFileDescriptor();
+            poll.events=(short)(OsConstants.POLLIN|OsConstants.POLLHUP);
+            long deadline=SystemClock.elapsedRealtime()+5000;
+            byte[] buffer=new byte[512];
+            while(true){
+                long remaining=deadline-SystemClock.elapsedRealtime();
+                if(remaining<=0 || Os.poll(new android.system.StructPollfd[]{poll},(int)remaining)==0)
+                    throw new IOException("Timed out reading child identity");
+                int count=input.read(buffer);
+                if(count<0)break;
+                if(count==0 || output.size()+count>4096)throw new IOException("Invalid child identity length");
+                output.write(buffer,0,count);
+            }
+            stat=new String(output.toByteArray(),StandardCharsets.UTF_8);
+        }catch(android.system.ErrnoException e){throw new IOException("Cannot inspect child identity",e);}
+        if(!stat.startsWith(pid+" ("))throw new IOException("Child identity unavailable");
         int end=stat.lastIndexOf(')');if(end<0)throw new IOException("Invalid child identity");
         String[] fields=stat.substring(end+2).split(" ");
-        if(fields.length<20)throw new IOException("Truncated child identity");
+        if(fields.length<20 || !fields[19].matches("[0-9]+"))throw new IOException("Truncated child identity");
         return fields[19]; // field 22 (starttime), after removing pid and comm.
     }
     @Test public void stoppedDecoderTimesOutWithoutBlockingUiOrLeakingOwner()throws Exception{

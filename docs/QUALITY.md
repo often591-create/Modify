@@ -7,6 +7,7 @@
 - 已确认的 v0.6 基线：[提交 bff84184](https://github.com/often591-create/Modify/commit/bff8418423de514d72d53f2050439e31621c25da)、[成功 Actions](https://github.com/often591-create/Modify/actions/runs/48876562220)、[Release](https://github.com/often591-create/Modify/releases/tag/v0.6)。该版本通过 18 套主机回归，API 26／35 各 18 项离线和 5 项真实 Shizuku 检查；不能把此结果当成 v0.7 的通过证据。
 - v0.7 的 APK、测试结果、tag、证书和 SHA256SUMS 必须对应同一发布提交。查看 [当前 Actions](https://github.com/often591-create/Modify/actions) 与 [v0.7 Release](https://github.com/often591-create/Modify/releases/tag/v0.7)；所有必需任务成功前，该版本不得发布，Release 链接可能尚不存在。
 - v0.7 引入过程中曾遇到编译 SDK、AGP SourceSet API 和 SDK 次版本要求不匹配；[run 30](https://github.com/often591-create/Modify/actions/runs/48885068148) 明确因库要求 compileSdk 37.2 而失败。失败 run 未发布 APK，不能用旧版成功或中间 artifact 替代修复后的完整结果。
+- [run 31](https://github.com/often591-create/Modify/actions/runs/48887635096) 已通过编译／lint、20 套主机回归和固定签名核验，但 API 26 的 26 项设备检查有 2 项失败，API 35 的 26 项检查有 3 项失败，release 被跳过。共同问题是 RAR5 存储方法的 CRC 完整性缺口，以及 RAR3 样例缺少文件类型造成的测试前提错误；API 35 还在暂停子进程前读取 `/proc/<pid>/stat` 失败，因此该次没有实际执行超时验证；修复后必须重跑完整关卡，不沿用本轮的部分成功作交付结论。
 - vivo、OPPO、红米真机目前没有验收证据。API 26／35 模拟器不能替代这些 ROM 的传感器、访问权限和安装策略。
 
 ## v0.7 扩展解压与安装
@@ -30,6 +31,12 @@
 原生解析放在不导出的同 UID `:archive` 服务进程，通过文件描述符取得本次输入。头部、数据和 RPC 等待有界；嵌套最多占用 5 个原生句柄，取消请求以任务令牌确定所有者，避免旧任务终止新任务。服务死亡、取消和超时转换为本次读取失败。
 
 独立进程用于隔离解析器崩溃和回收卡住的任务，不代表取得新的系统权限或形成不同 UID 的安全沙箱；系统内存不足仍受设备回收策略影响。输出大小限制不等于穷尽证明解码器内部内存行为，大字典、复杂固实档案及第三方损坏变体仍需专门压力或模糊测试。
+
+### RAR 完整性及回归样例修正
+
+libarchive 3.8.8 的 RAR5 存储方法在本次损坏数据样例上没有可靠执行内容 CRC 校验；存在 CRC 字段但其数值为零也不能视为“没有 CRC”。新增 Java 预检以有界头部索引取得文件长度和可选 CRC，再独立累计实际解码数据的 CRC32；凡声明存在 CRC 字段都必须核验，包括数值零。头部／数据长度、条目对应关系和校验结果必须相符，CRC 不符时停止本次准备。非空存储条目缺少 CRC 时明确拒绝；带已知 BLAKE2sp 校验的压缩条目可沿用原生压缩路径的哈希验证，不能把 EOF 单独当作校验成功。
+
+RAR3／4 的上游 low-distance 算法样例使用 Unix 属性 `0040`，没有常规文件类型。保留的原始档案继续作为拒绝特殊文件的反向检查；算法正向测试只在内存副本中改成 `0100644` 并重算对应头部 CRC，不改压缩流，也不改预期输出。此区别已经写入测试资产的 `NOTICE.txt`，不能通过放松生产文件类型保护来让样例通过。
 
 ## 保留的自动监测
 

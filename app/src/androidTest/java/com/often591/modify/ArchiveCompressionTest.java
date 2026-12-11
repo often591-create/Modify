@@ -10,6 +10,7 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
+import java.util.zip.CRC32;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import static org.junit.Assert.*;
@@ -30,7 +31,25 @@ public final class ArchiveCompressionTest {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         File file = File.createTempFile("rar-algorithm-", ".download", context.getCacheDir());
         try {
-            Files.write(file.toPath(), asset(fixture));
+            byte[] archive = asset(fixture);
+            if (fixture.equals("test_read_format_rar3_lowdist_reset.rar")) {
+                // The upstream algorithm fixture declares Unix mode 0040: it has
+                // no regular-file type. Keep rejecting that original metadata,
+                // then supply a typed copy without changing compressed bytes.
+                Files.write(file.toPath(), archive);
+                try (ArchiveDecoder.Reader reader = new NativeArchiveDecoder().open(file, ArchiveFormat.RAR)) {
+                    try { reader.next(); fail("Untyped Unix entry must not bypass the special-file guard"); }
+                    catch (java.io.IOException expected) { assertTrue(expected.getMessage().contains("特殊文件")); }
+                }
+                ByteBuffer metadata = ByteBuffer.wrap(archive).order(ByteOrder.LITTLE_ENDIAN);
+                assertEquals(0x74, archive[22] & 255); assertEquals(3, archive[35] & 255);
+                assertEquals(0040, metadata.getInt(48));
+                metadata.putInt(48, 0100644);
+                int headerSize = metadata.getShort(25) & 65535;
+                CRC32 headerCrc = new CRC32(); headerCrc.update(archive, 22, headerSize - 2);
+                metadata.putShort(20, (short)headerCrc.getValue());
+            }
+            Files.write(file.toPath(), archive);
             try (ArchiveDecoder.Reader reader = new NativeArchiveDecoder().open(file, ArchiveFormat.detect(file));
                  ByteArrayOutputStream output = new ByteArrayOutputStream()) {
                 ArchiveDecoder.Entry entry = reader.next();

@@ -16,8 +16,11 @@ final class NativeArchiveDecoder implements ArchiveDecoder {
     }
     private static final class Session implements Reader {
         private long handle;
+        private final Rar5Integrity integrity;
+        private boolean directory;
         private final ByteBuffer buffer=ByteBuffer.allocateDirect(65536);
         Session(File file, ArchiveFormat format) throws IOException {
+            integrity = format == ArchiveFormat.RAR5 ? Rar5Integrity.read(file) : null;
             handle=Archive.readNew();
             if(handle==0) throw new IOException("无法建立解压会话");
             try {
@@ -50,8 +53,12 @@ final class NativeArchiveDecoder implements ArchiveDecoder {
             }
         }
         @Override public Entry next() throws IOException {
+            if(integrity!=null) integrity.beforeNext();
             long entry=Archive.readNextHeader(handle);
-            if(entry==0) return null;
+            if(entry==0) {
+                if(integrity!=null) integrity.finishArchive();
+                return null;
+            }
             if(ArchiveEntry.isEncrypted(entry)) throw new IOException("压缩包已加密，目前不支持密码解压");
             int type=ArchiveEntry.filetype(entry);
             boolean raw=(Archive.format(handle)&Archive.FORMAT_BASE_MASK)==Archive.FORMAT_RAW;
@@ -72,15 +79,26 @@ final class NativeArchiveDecoder implements ArchiveDecoder {
             }
             if(Archive.filterCount(handle)>2) throw new IOException("压缩过滤器嵌套超过安全上限");
             long size=ArchiveEntry.sizeIsSet(entry)?ArchiveEntry.size(entry):-1;
-            return new Entry(name,size,type==ArchiveEntry.AE_IFDIR,raw);
+            directory=type==ArchiveEntry.AE_IFDIR;
+            if(integrity!=null) integrity.begin(name,size,directory);
+            return new Entry(name,size,directory,raw);
         }
         @Override public int read(byte[] out,int offset,int length) throws IOException {
             if(length==0) return 0;
+            if(directory && integrity!=null) {
+                integrity.finishEntry();
+                return -1;
+            }
             buffer.clear();buffer.limit(Math.min(length,buffer.capacity()));
             Archive.readData(handle,buffer);
             int count=buffer.position();
-            if(count==0) return -1;
-            buffer.flip();buffer.get(out,offset,count);return count;
+            if(count==0) {
+                if(integrity!=null) integrity.finishEntry();
+                return -1;
+            }
+            buffer.flip();buffer.get(out,offset,count);
+            if(integrity!=null) integrity.update(out,offset,count);
+            return count;
         }
         @Override public void close() throws IOException {
             long value=handle;handle=0;if(value!=0)Archive.free(value);

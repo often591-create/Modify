@@ -1,6 +1,16 @@
 # Modify v0.5 质量验收
 
-本文记录当前能力、已执行检查及发布／真机验收仍需提供的证据。**代码实现、主机测试通过、GitHub Actions 通过和真机验证通过是不同状态，不得相互替代。** 本文不预先宣称本次 GitHub Actions 或真机验收成功。
+本文记录当前能力、已执行检查及真机验收仍需提供的证据。**代码实现、主机测试通过、GitHub Actions 通过和真机验证通过是不同状态，不得相互替代。** 本版自动检查已取得下列成功记录，vivo、OPPO、红米真机仍未验证。
+
+## 已完成的自动验收证据
+
+- 功能代码提交：[9589feab703eb59fedb96be4a1543413a97ad18d](https://github.com/often591-create/Modify/commit/9589feab703eb59fedb96be4a1543413a97ad18d)。
+- 完整成功流程：[Actions run 48822828153](https://github.com/often591-create/Modify/actions/runs/48822828153)。`apk`、`android-smoke (26)`、`android-smoke (35)` 均为 success。
+- `apk`：Java／四种 ABI 原生编译、测试 APK 编译、Android lint、全部主机回归、固定证书和包名／版本核验通过。
+- Android 8.0（API 26）及 Android 15（API 35）：**各 15 项离线测试 + 4 项真实 Shizuku 测试通过**。真实测试使用 UID 2000，涵盖 APK 安装与字节进度／版本核对、取消与已观察会话放弃、失败指令、传输中真正终止服务、重连后重新安装；普通应用和关键组件保护回归也已执行。
+- 早期 CI 发现的输入法保护误判、API 26 描述符旗标遗失及测试启动／中断同步问题均已修正并重跑，不以跳过测试获得通过。
+
+以上为已完成的开发分支证据。之后检查 API 35 截图发现浅色背景上的白色状态栏文字对比过低，已修正明暗主题的状态栏颜色；应用逻辑与测试保持相同。正式 APK 只由 `main` 在再次通过相同全部关卡后发布，产物见 [v0.5 发布页](https://github.com/often591-create/Modify/releases/tag/v0.5)。开发分支的 release 任务按配置跳过，不能当成已发布 APK 的证明。
 
 ## 版本与固定约束
 
@@ -47,14 +57,13 @@
 
 ## 已在主机实际执行的检查
 
-本次工作区已执行并成功退出：
+本次成功 CI 已对刚编译的 release APK 执行并成功退出：
 
 ```bash
-bash tools/run_host_tests.sh <已下载并核验的 Modify-v0.4.apk 路径>
-python tools/native_rename_test.py
+bash tools/run_host_tests.sh app/build/outputs/apk/release/app-release.apk
 ```
 
-最初的工作区检查使用既有 v0.4 文件作为真实 APK 夹具。之后 [Actions run 48813392430](https://github.com/often591-create/Modify/actions/runs/48813392430) 的 `apk` 任务已对**该次刚编译的 v0.5 release APK**重跑全部主机套件，并通过 Java／原生编译、测试 APK 编译、Android lint 和固定证书核验。该次 API 35 的 15 项离线模拟器测试也已通过；真实 Shizuku 套件暴露了卸载保护判断问题，API 26 被日志初始化错误阻挡，因此**该次整体 CI 仍失败，不能作为发布通过证明**。相关修复必须重跑完整关卡。以下是各套件已观察到的检查数，不应合并称为真机测试数。
+最初的工作区检查使用既有 v0.4 文件作为真实 APK 夹具；上述成功流程已使用**该次刚编译的 v0.5 release APK**重跑全部主机套件。原生套件也曾独立编译执行；JNI 分支通过主机 `-Wall -Wextra -Werror` 编译，实际打包库再由两个 Android 模拟器检查。以下是各套件已观察到的检查数，不应合并称为真机测试数。
 
 | 主机套件 | 已执行范围／计数 |
 | --- | --- |

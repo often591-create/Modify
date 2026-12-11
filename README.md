@@ -28,6 +28,6 @@ Shizuku 的 ADB／Shell 能力仍受 Android、设备管理和厂商策略限制
 
 ## 开发与发布
 
-JDK 17、Gradle 8.9、Android SDK 35、NDK 27.0.12077973、CMake 3.22.1。小型 JNI 模块只负责 `renameat2(RENAME_NOREPLACE)`，用于避免“先检查再改名”覆盖竞争，不提供任意命令执行。
+JDK 17、Gradle 8.9、Android SDK 35、NDK 27.0.12077973、CMake 3.22.1。小型 JNI 模块负责 `renameat2(RENAME_NOREPLACE)` 和 API 26 所需的 close-on-exec 常量／只读检查，用于避免改名覆盖竞争与描述符继承；不提供任意命令执行。
 
-GitHub Actions 恢复既有签名、构建 release APK／测试 APK、运行 Android lint、主机回归、Android 26／35 离线模拟器检查；全部通过后仅在 main 发布不可覆盖的版本。发版必须同时增加 `versionCode`／版本名称并提供对应的 release notes。私钥不写入源码、日志或缓存。
+GitHub Actions 恢复既有签名、构建 release APK／测试 APK、运行 Android lint、主机回归，以及 Android 26／35 的离线与真实 Shizuku 安装、取消、断线重连检查；全部通过后仅在 main 发布不可覆盖的版本。发版必须同时增加 `versionCode`／版本名称并提供对应的 release notes。私钥不写入源码、日志或缓存。

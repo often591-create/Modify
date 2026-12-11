@@ -71,6 +71,10 @@ final class ChangeLog {
         }
         return false;
     }
+    private static String protectionReason(Context c, String key) {
+        if (UndoPolicy.packageName(key)) return Guard.protectionReason(c, key);
+        return protectedScope(c, key) ? "目标路径属于关键组件或范围无效，已阻止修改" : null;
+    }
 
     /** All currently supported system mutations must use this entry point. */
     static void apply(Context c, String title, String pkg, Planner planner, Shell.Callback cb) {
@@ -181,7 +185,8 @@ final class ChangeLog {
                 if (!Shell.ready()) throw new IllegalStateException("Shizuku 未连接或授权已失效");
                 if (!UndoPolicy.scope(pkg)) throw new IllegalStateException("无效操作范围");
                 if ("@system:display".equals(pkg)) reconcileDisplay(app);
-                if (!install && protectedScope(app, pkg)) throw new IllegalStateException("关键组件受到保护，禁止修改");
+                String protection = install ? null : protectionReason(app, pkg);
+                if (protection != null) throw new IllegalStateException(protection);
                 Plan plan = planner.prepare();
                 if (plan == null || plan.operation == null) throw new IllegalStateException("没有可执行的改动");
                 JSONArray list = all(app);
@@ -199,15 +204,21 @@ final class ChangeLog {
                 if (plan.displayToken != null) item.put("displayToken", plan.displayToken);
                 if (plan.targets != null) {
                     if (install || plan.targets.length > 8) throw new IllegalStateException("无效的关联对象");
-                    for (String key : plan.targets) if (protectedScope(app, key)) throw new IllegalStateException("目标路径属于关键组件或范围无效");
+                    for (String key : plan.targets) {
+                        String targetProtection = protectionReason(app, key);
+                        if (targetProtection != null) throw new IllegalStateException(targetProtection);
+                    }
                     item.put("targets", new JSONArray(Arrays.asList(plan.targets)));
                 }
                 if (list.length() >= 10000) throw new IllegalStateException("记录已达上限，请先导出与整理记录");
                 list.put(item);
                 save(app, list); // Fail closed before sending anything.
-                boolean blocked = !install && protectedScope(app, pkg);
-                if (plan.targets != null) for (String key : plan.targets) blocked |= protectedScope(app, key);
-                if (blocked) result = fail("关键组件状态发生变化，已阻止修改");
+                String blocked = install ? null : protectionReason(app, pkg);
+                if (plan.targets != null) for (String key : plan.targets) {
+                    String targetProtection = protectionReason(app, key);
+                    if (blocked == null) blocked = targetProtection;
+                }
+                if (blocked != null) result = fail("执行前保护检查阻止操作：" + blocked);
                 else result = plan.operation.run();
                 item.put("state", result.ok ? "applied" : "uncertain");
                 item.put("result", result.output.length() > 500 ? result.output.substring(0, 500) : result.output);

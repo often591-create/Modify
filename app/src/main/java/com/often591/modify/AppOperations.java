@@ -18,8 +18,8 @@ final class AppOperations {
     }
     static ChangeLog.Plan plan(Context context, String pkg, Action action) throws Exception {
         PackageManager pm = context.getPackageManager();
-        if (!Guard.validPackage(pkg) || Guard.isProtected(context, pkg))
-            throw new IllegalStateException("关键组件受到保护，禁止改动");
+        String protection = Guard.protectionReason(context, pkg);
+        if (protection != null) throw new IllegalStateException(protection);
         ApplicationInfo app = pm.getApplicationInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES);
         boolean present = installed(app), system = system(app);
         if (action == Action.RESTORE) {

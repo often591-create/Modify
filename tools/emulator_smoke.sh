@@ -54,7 +54,9 @@ adb install -r ci-apks/Modify-tests.apk
 run_suite() {
   local result_name="$1"
   shift
-  adb -e logcat -c
+  # Some older images cannot clear logd during first-boot initialization.
+  # Keep their existing diagnostics and still execute every functional assertion.
+  timeout 20s adb -e logcat -c || true
   set +e
   timeout 360s adb -e shell am instrument -w -r "$@" com.often591.modify.test/androidx.test.runner.AndroidJUnitRunner | tee "smoke-results/$result_name.txt"
   local code=${PIPESTATUS[0]}

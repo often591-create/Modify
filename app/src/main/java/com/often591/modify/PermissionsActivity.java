@@ -72,7 +72,7 @@ public final class PermissionsActivity extends Activity {
             try {
                 PackageManager pm = app.getPackageManager();
                 PackageInfo info = pm.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS);
-                boolean protectedApp = Guard.isProtected(app, pkg);
+                String protection = Guard.protectionReason(app, pkg);
                 boolean ready = Shell.ready();
                 Shell.Result dump = ready ? Shell.runNow("dumpsys", "package", pkg)
                         : new Shell.Result(false, "Shizuku 未连接");
@@ -92,7 +92,7 @@ public final class PermissionsActivity extends Activity {
                                     : "签名、特殊或系统权限，不能使用运行时授权命令修改";
                         else if (info.applicationInfo == null || info.applicationInfo.targetSdkVersion < 23)
                             reason = "旧版应用不支持独立运行时授权，请使用系统权限设置";
-                        else if (protectedApp) reason = "关键组件受到保护";
+                        else if (protection != null) reason = protection;
                         else if (!ChangeLog.primaryUser()) reason = "当前版本只管理主用户权限";
                         else if (!ready || !dump.ok) reason = "Shizuku 未就绪或无法读取系统权限策略";
                         else {

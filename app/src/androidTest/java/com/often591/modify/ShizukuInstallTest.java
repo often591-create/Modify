@@ -1,6 +1,7 @@
 package com.often591.modify;
 
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
@@ -10,6 +11,8 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
+import android.view.inputmethod.InputMethodInfo;
+import android.view.inputmethod.InputMethodManager;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.ByteArrayOutputStream;
@@ -56,6 +59,9 @@ public final class ShizukuInstallTest {
     private ArchiveReader.InstallSet fixture;
     private boolean enabled;
     private volatile boolean serverKilled;
+    private volatile IBinder interruptedBinder;
+    private volatile IBinder.DeathRecipient interruptedRecipient;
+    private volatile CountDownLatch interruptedServiceDead;
     private final AtomicInteger interruptedSession = new AtomicInteger(-1);
 
     @Before public void prepare() throws Exception {
@@ -102,6 +108,7 @@ public final class ShizukuInstallTest {
             }
             removeFixture(); assertFalse("Test fixture was left installed", isInstalled());
         } finally {
+            unlinkInterruptedService();
             if (directory != null) {
                 File[] files = directory.listFiles(); if (files != null) for (File file : files) file.delete();
                 directory.delete();
@@ -115,6 +122,7 @@ public final class ShizukuInstallTest {
         assertTrue("No real APK bytes were reported", progress.maximum.get() > 0);
         assertEquals(fixture.bytes(), progress.maximum.get());
         assertInstalledFixture(); assertEquals("applied", lastFixtureRecord().getString("state"));
+        assertGuardSeparatesOrdinaryAndCriticalApps();
     }
 
     @Test public void test02_cancellationAbandonsAnObservedSessionWithoutInstalling() throws Exception {
@@ -149,6 +157,10 @@ public final class ShizukuInstallTest {
         Shell.Result result = install(interrupted);
         assertFalse("A dead server falsely reported install success: " + result.output, result.ok);
         interrupted.assertHealthy();
+        try {
+            assertNotNull("No real UserService death observer was registered", interruptedServiceDead);
+            assertTrue("The real UserService did not die with its server", interruptedServiceDead.await(10, TimeUnit.SECONDS));
+        } finally { unlinkInterruptedService(); }
         assertTrue(interrupted.maximum.get() > 0 && interrupted.maximum.get() < fixture.bytes());
         assertFalse(isInstalled()); assertEquals("uncertain", lastFixtureRecord().getString("state"));
         awaitCondition("Killed Shizuku server is still reachable", () -> !Shell.running(), 10);
@@ -249,6 +261,32 @@ public final class ShizukuInstallTest {
         assertTrue(info.activities == null || info.activities.length == 0); assertTrue(info.services == null || info.services.length == 0);
         assertTrue(info.receivers == null || info.receivers.length == 0); assertTrue(info.providers == null || info.providers.length == 0);
     }
+    private void assertGuardSeparatesOrdinaryAndCriticalApps() throws Exception {
+        io(() -> {
+            String ordinary = Guard.protectionReason(app, FIXTURE);
+            assertNull("A component-free fixture must remain manageable: " + ordinary, ordinary);
+            for (String critical : new String[]{app.getPackageName(), "android", "moe.shizuku.privileged.api"})
+                assertNotNull("Critical package lost protection: " + critical, Guard.protectionReason(app, critical));
+            InputMethodManager input = app.getSystemService(InputMethodManager.class); assertNotNull(input);
+            List<InputMethodInfo> enabled = input.getEnabledInputMethodList(); assertNotNull(enabled);
+            assertFalse("Emulator must have an enabled keyboard for this regression", enabled.isEmpty());
+            for (InputMethodInfo info : enabled) {
+                String reason = Guard.protectionReason(app, info.getPackageName());
+                assertNotNull("Enabled keyboard lost protection", reason);
+                assertTrue("A keyboard must be positively protected, not blocked by a failed query: " + reason,
+                        reason.startsWith("关键组件受到保护"));
+            }
+            Context unavailable = new ContextWrapper(app) {
+                @Override public Object getSystemService(String name) {
+                    return Context.INPUT_METHOD_SERVICE.equals(name) ? null : super.getSystemService(name);
+                }
+            };
+            String unknown = Guard.protectionReason(unavailable, FIXTURE);
+            assertNotNull("Missing input-method state must remain fail-closed", unknown);
+            assertTrue(unknown, unknown.startsWith("无法核实已启用的输入法"));
+            return null;
+        });
+    }
     private JSONObject lastFixtureRecord() throws Exception {
         JSONArray records = ChangeLog.all(app);
         for (int i = records.length() - 1; i >= 0; i--) {
@@ -286,11 +324,20 @@ public final class ShizukuInstallTest {
         IBinder binder = service.asBinder(); CountDownLatch dead = new CountDownLatch(1);
         IBinder.DeathRecipient recipient = dead::countDown;
         binder.linkToDeath(recipient, 0);
+        interruptedBinder = binder; interruptedRecipient = recipient; interruptedServiceDead = dead;
+        serverKilled = true;
         try {
-            serverKilled = true;
             shellCommand("/system/bin/kill -9 " + pid);
-            assertTrue("The real UserService did not die with its server", dead.await(10, TimeUnit.SECONDS));
-        } finally {
+        } catch (InterruptedException productionCleanupInterruptedProducer) {
+            // A dead installWrite triggers producer.cancel(true). The test
+            // thread still requires actual Binder death and a stopped server.
+            Thread.currentThread().interrupt();
+        }
+    }
+    private void unlinkInterruptedService() {
+        IBinder binder = interruptedBinder; IBinder.DeathRecipient recipient = interruptedRecipient;
+        interruptedBinder = null; interruptedRecipient = null;
+        if (binder != null && recipient != null) {
             try { binder.unlinkToDeath(recipient, 0); }
             catch (java.util.NoSuchElementException alreadyRemovedAfterDeath) { /* callback already consumed */ }
         }

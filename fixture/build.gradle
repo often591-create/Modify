@@ -27,7 +27,7 @@ def fixturePayload = tasks.register('generateFixturePayload') {
         new File(directory, 'transfer-fixture.bin').bytes = content
     }
 }
-android.sourceSets.main.assets.srcDir(fixtureAssets)
+android.sourceSets.main.assets.srcDir(fixtureAssets.get().asFile)
 tasks.configureEach {
     if (name.startsWith('merge') && name.endsWith('Assets')) dependsOn(fixturePayload)
 }

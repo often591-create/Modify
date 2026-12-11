@@ -65,7 +65,7 @@ def copyFixtureForAndroidTest = tasks.register('copyFixtureForAndroidTest', Sync
             throw new GradleException('Fixture APK was not produced for the instrumentation tests')
     }
 }
-android.sourceSets.androidTest.assets.srcDir(fixtureTestAssets)
+android.sourceSets.androidTest.assets.srcDir(fixtureTestAssets.get().asFile)
 tasks.configureEach {
     if (name.startsWith('merge') && name.endsWith('AndroidTestAssets')) dependsOn(copyFixtureForAndroidTest)
 }

@@ -40,16 +40,20 @@ jobs:
           set -euo pipefail
           signer="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$signer"
-          "$signer" verify --print-certs app/build/outputs/apk/debug/app-debug.apk > /tmp/modify-signing.txt
-          actual="$(awk -F': ' '/^Signer #[0-9]+ certificate SHA-256 digest: / {print tolower($2)}' /tmp/modify-signing.txt)"
+          "$signer" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk 2>&1 | tee /tmp/modify-signing.txt
+          actual="$(python3 -c 'import re,sys; s=open(sys.argv[1]).read(); h=re.findall(r"(?im)^\s*Signer\s+#\d+\s+certificate\s+SHA-256\s+digest\s*:\s*([a-f0-9:]+)\s*$",s); print(h[0].replace(":","").lower() if len(h)==1 else "")' /tmp/modify-signing.txt)"
           expected="6eb283f9ef02ab3d016102d92b8a12399387d06b2b96692816bc752989cc3d26"
           echo "APK certificate SHA-256: $actual"
-          if [ "$actual" != "$MODIFY_RESTORED_CERT" ]; then
-            echo "::error::Gradle 未使用仓库固定密钥，禁止上传"
+          if [ "$MODIFY_RESTORED_CERT" != "$expected" ]; then
+            echo "::error::仓库密钥与上次固定签名 APK 不一致，禁止上传"
             exit 1
           fi
-          if [ "$actual" != "$expected" ]; then
-            echo "::error::仓库密钥与上次固定签名 APK 不一致，禁止上传"
+          if ! [[ "$actual" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::未取得唯一有效的 APK 签名指纹，禁止上传"
+            exit 1
+          fi
+          if [ "$actual" != "$MODIFY_RESTORED_CERT" ]; then
+            echo "::error::APK 未使用仓库固定密钥，禁止上传"
             exit 1
           fi
           echo "Fixed certificate SHA-256: $actual"

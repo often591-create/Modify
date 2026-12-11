@@ -9,9 +9,17 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
-      # 固定同一把测试签名，新版本才能直接覆盖安装
-      - uses: actions/cache@v4
-        with: { path: ~/.android/debug.keystore, key: debug-keystore-v1 }
+      # 固定签名：密钥放在仓库 Secrets。不要放进 cache，公开仓库的 cache 别人读得到
+      - name: signing key
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: |
+          if [ -n "$SIGNING_KEY" ]; then
+            mkdir -p ~/.android
+            echo "$SIGNING_KEY" | base64 -d > ~/.android/debug.keystore
+          else
+            echo "::warning::没有设置 SIGNING_KEY，这次用临时签名，无法覆盖安装"
+          fi
       - run: gradle :app:assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with: { name: Modify-apk, path: app/build/outputs/apk/debug/app-debug.apk }

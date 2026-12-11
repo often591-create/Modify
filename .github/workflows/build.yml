@@ -75,6 +75,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: Modify-ci-input, path: ci-apks }
       - name: Android offline and real Shizuku installation tests
+        timeout-minutes: 20
         run: bash tools/emulator_smoke.sh '${{ matrix.api }}'
       - name: Preserve device results
         if: always()

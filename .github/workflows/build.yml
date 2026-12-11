@@ -36,9 +36,20 @@ jobs:
           echo "MODIFY_RESTORED_CERT=$restored" >> "$GITHUB_ENV"
       - name: Ensure Android compile SDK 37 is installed
         run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          # API 37 is distributed using a minor-version package name.
           if [ ! -f "$ANDROID_HOME/platforms/android-37/android.jar" ]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37'
+            if [ ! -f "$ANDROID_HOME/platforms/android-37.0/android.jar" ]; then
+              "$sdk" --install 'platforms;android-37.0'
+            fi
+            test -s "$ANDROID_HOME/platforms/android-37.0/android.jar"
+            # Some AGP releases still resolve the major-only hash string.
+            if [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
+              ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"
+            fi
           fi
+          test -s "$ANDROID_HOME/platforms/android-37/android.jar"
       - name: Compile APK, instrumentation and run Android lint
         run: gradle :app:assembleRelease :app:assembleDebugAndroidTest :app:lintRelease --no-daemon --stacktrace
       - name: Policy, archive, live-monitor and legacy-recovery regressions

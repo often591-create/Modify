@@ -7,7 +7,6 @@ import android.system.OsConstants;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.File;
-import java.io.FileDescriptor;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -33,8 +32,9 @@ public final class NativeSmokeTest {
             NativeFiles.init(context);
             root=new File(context.getCacheDir(),"native-test-"+UUID.randomUUID());
             if(!root.mkdir())throw new IOException("Could not create native-test directory");
-            FileDescriptor raw=Os.open(root.getAbsolutePath(),OsConstants.O_RDONLY|OsConstants.O_DIRECTORY|OsConstants.O_CLOEXEC,0);
-            try{descriptor=ParcelFileDescriptor.dup(raw);}finally{Os.close(raw);}
+            descriptor=RemoteFiles.openDirectory(root.getAbsolutePath(),false);
+            assertTrue(OsConstants.S_ISDIR(Os.fstat(descriptor.getFileDescriptor()).st_mode));
+            assertTrue((Os.fcntlInt(descriptor.getFileDescriptor(),OsConstants.F_GETFD,0)&OsConstants.FD_CLOEXEC)!=0);
         }
         String path(String name){return "/proc/self/fd/"+descriptor.getFd()+"/"+name;}
         void put(String name,String text)throws IOException{Files.write(new File(root,name).toPath(),text.getBytes(StandardCharsets.UTF_8));}
@@ -43,10 +43,27 @@ public final class NativeSmokeTest {
             descriptor.close();File[] files=root.listFiles();if(files!=null)for(File file:files)file.delete();root.delete();
         }
     }
+    private static void rejectsDirectory(String path) throws Exception {
+        try (ParcelFileDescriptor ignored=RemoteFiles.openDirectory(path,false)) {
+            fail("Non-directory or symlink accepted as a directory");
+        } catch (IOException | android.system.ErrnoException expected) {
+            assertNotNull(expected.getMessage());
+        }
+    }
     @Test public void packagedJniPreservesUnicodeAndNeverClobbersExistingTarget()throws Exception{
         try(Directory directory=new Directory()){
             String source="中文📁來源.txt",target="中文🧪目標.txt";
             directory.put(source,"original payload");
+            rejectsDirectory(directory.path(source));
+            String link=directory.path("directory-link");
+            Os.symlink(directory.root.getAbsolutePath(),link);
+            rejectsDirectory(link);
+            Os.remove(link);
+            String empty=directory.path("empty-directory");
+            Os.mkdir(empty,0700);Os.remove(empty);
+            assertFalse(new File(directory.root,"empty-directory").exists());
+            directory.put("temporary-file","temporary");Os.remove(directory.path("temporary-file"));
+            assertFalse(new File(directory.root,"temporary-file").exists());
             NativeFiles.renameNoReplace(directory.path(source),directory.path(target));
             assertFalse(new File(directory.root,source).exists());assertEquals("original payload",directory.read(target));
             directory.put(source,"replacement must remain");

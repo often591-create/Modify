@@ -23,6 +23,8 @@ final class ApkManifest {
     int minSdk = 1;
     boolean feature;
     boolean splitRequired;
+    boolean vendingSplitsRequired;
+    String literalLabel = "";
     String requiredSplitTypes = "", splitTypes = "";
     final List<String> dependencies = new ArrayList<>();
 
@@ -54,7 +56,7 @@ final class ApkManifest {
             if (u16(b, 0) != 3 || u16(b, 2) != 8 || b.getInt(4) != bytes.length) throw new IOException("APK 清单不是 Android 二进制 XML");
             ApkManifest result = new ApkManifest(); String[] strings = null;
             java.util.ArrayDeque<String> elements = new java.util.ArrayDeque<>();
-            boolean manifest = false, sdk = false; int depth = 0, nodes = 0;
+            boolean manifest = false, sdk = false, application = false; int depth = 0, nodes = 0;
             for (int pos = 8; pos < bytes.length;) {
                 if (bytes.length - pos < 8) throw new IOException("清单块截断");
                 int type = u16(b, pos), header = u16(b, pos + 2), size = b.getInt(pos + 4);
@@ -80,6 +82,14 @@ final class ApkManifest {
                     boolean usesSdk = depth == 1 && name.equals("uses-sdk");
                     if (usesSdk && sdk) throw new IOException("清单包含重复 uses-sdk");
                     if (usesSdk) sdk = true;
+                    boolean app = depth == 1 && elementNamespace.isEmpty() && name.equals("application")
+                            && "|manifest".equals(elements.peek());
+                    if (app && application) throw new IOException("清单包含重复 application");
+                    if (app) application = true;
+                    boolean metadata = depth == 2 && elementNamespace.isEmpty() && name.equals("meta-data")
+                            && "|application".equals(elements.peek());
+                    String metadataName = "";
+                    boolean metadataFalse = false, metadataResource = false;
                     Set<String> seen = new HashSet<>();
                     for (int i = 0; i < count; i++) {
                         int a = pos + 16 + start + step * i;
@@ -88,6 +98,7 @@ final class ApkManifest {
                         if (ns.length() > 512 || key.length() > 256) throw new IOException("清单属性名过大");
                         if (!seen.add(ns + "|" + key)) throw new IOException("重复清单属性");
                         String value = attribute(b, strings, a);
+                        int valueType = b.get(a + 15) & 0xff;
                         if (root) {
                             if (ns.isEmpty() && key.equals("package")) result.packageName = value;
                             if (ns.isEmpty() && key.equals("split")) result.split = value;
@@ -109,7 +120,18 @@ final class ApkManifest {
                             if (value.length() > 256 || result.dependencies.size() >= 256 || !value.matches("[A-Za-z0-9_.]+")) throw new IOException("分包依赖标识或数量无效");
                             result.dependencies.add(value);
                         }
+                        if (app && ANDROID.equals(ns) && key.equals("label") && valueType == 3)
+                            result.literalLabel = literalLabel(value);
+                        if (metadata && ANDROID.equals(ns)) {
+                            if (key.equals("name") && valueType == 3) metadataName = value;
+                            if (key.equals("value")) metadataFalse = valueType == 0x12 && b.getInt(a + 16) == 0;
+                            if (key.equals("resource")) metadataResource = true;
+                        }
                     }
+                    // Resource-backed, absent, or ambiguously typed values cannot prove a base APK is complete.
+                    // Accumulate the strictest declaration so a duplicate false cannot erase a previous true.
+                    if (metadataName.equals("com.android.vending.splits.required"))
+                        result.vendingSplitsRequired |= metadataResource || !metadataFalse;
                     elements.push(elementNamespace + "|" + name); depth++;
                 } else if (type == 0x103) {
                     if (depth <= 0 || strings == null || header != 16 || size < 24) throw new IOException("清单节点不平衡或截断");
@@ -130,6 +152,15 @@ final class ApkManifest {
     private static long unsigned(String value) throws IOException {
         try { long n = Long.parseLong(value); if (n < Integer.MIN_VALUE || n > 0xffffffffL) throw new NumberFormatException(); return n & 0xffffffffL; }
         catch (NumberFormatException e) { throw new IOException("APK 版本号无效"); }
+    }
+    private static String literalLabel(String value) {
+        StringBuilder label = new StringBuilder(256);
+        for (int i = 0, count = 0; i < value.length() && count < 256; count++) {
+            int point = value.codePointAt(i); i += Character.charCount(point);
+            // Labels are display text only; keep them on one line without splitting surrogate pairs.
+            label.appendCodePoint(Character.isISOControl(point) || point == 0x2028 || point == 0x2029 ? ' ' : point);
+        }
+        return label.toString().trim();
     }
     private static int u16(ByteBuffer b, int p) { return b.getShort(p) & 0xffff; }
     private static String str(String[] values, int index) throws IOException {

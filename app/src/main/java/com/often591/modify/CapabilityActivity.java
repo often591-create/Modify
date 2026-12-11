@@ -44,7 +44,7 @@ public class CapabilityActivity extends Activity {
         Ui.text(box, "权限边界", 21);
         Ui.text(box, "ADB / Shell 不等于 Root 或系统签名。不能任意授予 signature 权限、绕过设备管理策略、修改只读系统分区或解密其他应用的私有资料。厂商拒绝或能力缺失时会显示具体原因。关键组件保护在执行和还原时都会重新检查。\n\n修改仅支持主用户；显示和输入还会核对当前前台用户，避免误改工作资料或其他使用者。", 15);
         Ui.button(box, "管理其他应用的权限", v -> open(new Intent(this, AppsActivity.class)));
-        Ui.button(box, "系统特殊应用权限", v -> open(new Intent(Settings.ACTION_MANAGE_SPECIAL_APP_ACCESSES)));
+        Ui.button(box, "系统应用与特殊权限设置", v -> open(new Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)));
         Shizuku.addRequestPermissionResultListener(permission);
     }
     @Override protected void onResume() { super.onResume(); Shell.listen(observer); refresh(); }

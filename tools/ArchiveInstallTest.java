@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
 /** Installer policy tests plus end-to-end extraction of the APK built by this very commit. */
@@ -15,6 +16,14 @@ public final class ArchiveInstallTest {
     private interface Checked { void run() throws Exception; }
     private static void check(boolean value) { checks++; if (!value) throw new AssertionError("check " + checks); }
     private static void rejects(Checked work) throws Exception { checks++; try { work.run(); } catch (IOException | IllegalArgumentException expected) { return; } throw new AssertionError("Accepted unsafe input at " + checks); }
+    private static void rejects(Checked work, String reason) throws Exception {
+        checks++;
+        try { work.run(); } catch (IOException expected) {
+            if (expected.getMessage().contains(reason)) return;
+            throw new AssertionError("Wrong rejection: " + expected.getMessage(), expected);
+        }
+        throw new AssertionError("Accepted input that requires rejection: " + reason);
+    }
     private static ArchiveReader reader(File directory, boolean cancelled) {
         return new ArchiveReader(directory, new ArchiveReader.Device(100, 480, new String[]{"arm64-v8a","armeabi-v7a","x86_64","x86"},new String[]{"zh","en"},Collections.emptySet()),
                 new ArchiveReader.Progress() { public void update(long d,long t,String s) {} public boolean cancelled() { return cancelled; }});
@@ -26,6 +35,59 @@ public final class ArchiveInstallTest {
         } return file;
     }
     private static File dir(File root,String name) { File dir=new File(root,name); check(dir.mkdir()); return dir; }
+    private static void untrustedResources(File root, File realApk, ApkManifest expected) throws Exception {
+        byte[] binaryManifest;
+        try (ZipFile input = new ZipFile(realApk);
+             java.io.InputStream manifest = input.getInputStream(input.getEntry("AndroidManifest.xml"))) {
+            binaryManifest = ApkManifest.bounded(manifest, ApkManifest.MAX_MANIFEST);
+        }
+        File resourceBomb = new File(root,"resource-bomb.apk");
+        final long resourceSize = 256L * 1024 * 1024;
+        // Deliberately invalid and larger than this test's 128 MiB heap. Identity parsing must never
+        // inflate resources.arsc or ask PackageManager/Resources to load an APK label before consent.
+        try (ZipOutputStream output = new ZipOutputStream(Files.newOutputStream(resourceBomb.toPath()))) {
+            output.putNextEntry(new ZipEntry("AndroidManifest.xml")); output.write(binaryManifest); output.closeEntry();
+            output.putNextEntry(new ZipEntry("resources.arsc"));
+            byte[] block = new byte[8192];
+            for (long written = 0; written < resourceSize; written += block.length) output.write(block);
+            output.closeEntry();
+        }
+        try (ZipFile input = new ZipFile(resourceBomb)) {
+            check(input.getEntry("resources.arsc").getSize() == resourceSize);
+            check(input.getEntry("resources.arsc").getCompressedSize() < 1024L * 1024);
+        }
+        ApkManifest parsed = ApkManifest.read(resourceBomb);
+        check(parsed.packageName.equals(expected.packageName) && parsed.versionCode == expected.versionCode && parsed.minSdk == expected.minSdk);
+        check(parsed.literalLabel.equals(expected.literalLabel) && parsed.vendingSplitsRequired == expected.vendingSplitsRequired);
+        File manifestBomb = new File(root,"manifest-bomb.apk");
+        try (ZipOutputStream output = new ZipOutputStream(Files.newOutputStream(manifestBomb.toPath()))) {
+            output.putNextEntry(new ZipEntry("AndroidManifest.xml"));
+            byte[] block = new byte[8192];
+            for (int written = 0; written < ApkManifest.MAX_MANIFEST; written += block.length) output.write(block);
+            output.write(0); output.closeEntry();
+        }
+        rejects(() -> ApkManifest.read(manifestBomb));
+    }
+    private static void vendingSplitSets(File root) throws Exception {
+        File base = zip(root,"vending-base.apk",new String[]{"AndroidManifest.xml"},
+                new byte[][]{ArchiveSecurityTest.splitMetadataFixture(true,"")});
+        File feature = zip(root,"vending-feature.apk",new String[]{"AndroidManifest.xml"},
+                new byte[][]{ArchiveSecurityTest.splitMetadataFixture(false,"feature_camera")});
+        ApkManifest required = ApkManifest.read(base);
+        check(required.vendingSplitsRequired && !required.splitRequired);
+        rejects(() -> reader(dir(root,"vending-single"),false).read(Collections.singletonList(base)), "基础 APK 要求分包");
+        File missing = zip(root,"vending-missing.zip",new String[]{"base.apk"},new byte[][]{Files.readAllBytes(base.toPath())});
+        rejects(() -> reader(dir(root,"vending-missing"),false).read(Collections.singletonList(missing)), "基础 APK 要求分包");
+        File complete = zip(root,"vending-complete.apks",new String[]{"feature.apk","base.apk"},
+                new byte[][]{Files.readAllBytes(feature.toPath()),Files.readAllBytes(base.toPath())});
+        java.util.List<ArchiveReader.InstallSet> sets = reader(dir(root,"vending-complete"),false).read(Collections.singletonList(complete));
+        check(sets.size() == 1 && sets.get(0).parts.size() == 2 && sets.get(0).pkg.equals("com.example.safe"));
+        check(sets.get(0).parts.get(0).manifest.split.isEmpty() && sets.get(0).parts.get(0).manifest.vendingSplitsRequired
+                && sets.get(0).parts.get(1).manifest.split.equals("feature_camera"));
+        File standalone = zip(root,"vending-optional.apk",new String[]{"AndroidManifest.xml"},
+                new byte[][]{ArchiveSecurityTest.splitMetadataFixture(false,"")});
+        check(reader(dir(root,"vending-optional"),false).read(Collections.singletonList(standalone)).get(0).parts.size() == 1);
+    }
     public static void main(String[] args) throws Exception {
         check(ArchivePolicy.safeName("folder/base.apk").equals("folder/base.apk"));
         for (String path : new String[]{"../base.apk","/base.apk","C:/base.apk","a\\base.apk","a//b.apk","./base.apk","a/../b.apk","x\0.apk","x\n.apk"}) rejects(() -> ArchivePolicy.safeName(path));
@@ -55,6 +117,8 @@ public final class ArchiveInstallTest {
             ApkManifest manifest=ApkManifest.read(apk); check(manifest.packageName.equals("com.often591.modify")); check(manifest.minSdk==26);
             File root=Files.createTempDirectory("modify-archive-test").toFile();
             try {
+                untrustedResources(root, apk, manifest);
+                vendingSplitSets(root);
                 File archive=zip(root,"single.zip",new String[]{"download/base.apk","notes.txt"},new byte[][]{content,"ignored".getBytes("UTF-8")});
                 java.util.List<ArchiveReader.InstallSet> sets=reader(dir(root,"out1"),false).read(Collections.singletonList(archive));
                 check(sets.size()==1&&sets.get(0).parts.size()==1); check(sets.get(0).pkg.equals(manifest.packageName));

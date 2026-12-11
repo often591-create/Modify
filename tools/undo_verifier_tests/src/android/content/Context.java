@@ -1,0 +1,2 @@
+// TEST ONLY: fake Android/IPC backend; excluded from app source sets.
+package android.content; public class Context { public final android.content.pm.PackageManager pm=new android.content.pm.PackageManager(); public Context getApplicationContext(){return this;} public android.content.pm.PackageManager getPackageManager(){return pm;} }

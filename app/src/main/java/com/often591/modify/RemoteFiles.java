@@ -1,6 +1,7 @@
 package com.often591.modify;
 
 import android.os.ParcelFileDescriptor;
+import android.os.Build;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
@@ -45,11 +46,7 @@ final class RemoteFiles {
         final ParcelFileDescriptor descriptor;
         final String anchor;
         Directory(String path, boolean trustedRoot) throws Exception {
-            int flags = OsConstants.O_RDONLY | OsConstants.O_DIRECTORY | OsConstants.O_CLOEXEC;
-            if (!trustedRoot) flags |= OsConstants.O_NOFOLLOW;
-            FileDescriptor original = Os.open(path, flags, 0);
-            try { descriptor = ParcelFileDescriptor.dup(original); }
-            finally { Os.close(original); }
+            descriptor = openDirectory(path, trustedRoot);
             anchor = "/proc/self/fd/" + descriptor.getFd();
         }
         Directory child(String name) throws Exception {
@@ -61,6 +58,31 @@ final class RemoteFiles {
             return anchor + "/" + name;
         }
         @Override public void close() throws IOException { descriptor.close(); }
+    }
+
+    /** Public SDK equivalent of O_DIRECTORY; do not block if a directory is swapped for a FIFO. */
+    static ParcelFileDescriptor openDirectory(String path, boolean trustedRoot) throws Exception {
+        int flags = OsConstants.O_RDONLY | OsConstants.O_NONBLOCK | OsConstants.O_NOCTTY;
+        if (!trustedRoot) flags |= OsConstants.O_NOFOLLOW;
+        ParcelFileDescriptor descriptor = own(openDescriptor(path, flags, 0));
+        boolean accepted = false;
+        try {
+            if (!OsConstants.S_ISDIR(Os.fstat(descriptor.getFileDescriptor()).st_mode))
+                throw new IOException("路径不是目录，已停止访问");
+            accepted = true;
+            return descriptor;
+        } finally { if (!accepted) descriptor.close(); }
+    }
+
+    private static FileDescriptor openDescriptor(String path, int flags, int mode) throws ErrnoException {
+        if (Build.VERSION.SDK_INT >= 27) return Os.open(path, flags | OsConstants.O_CLOEXEC, mode);
+        FileDescriptor descriptor = Os.open(path, flags, mode);
+        boolean ready = false;
+        try {
+            Os.fcntlInt(descriptor, OsConstants.F_SETFD, OsConstants.FD_CLOEXEC);
+            ready = true;
+            return descriptor;
+        } finally { if (!ready) Os.close(descriptor); }
     }
 
     private static final class Budget {
@@ -212,8 +234,8 @@ final class RemoteFiles {
                     boolean complete = false;
                     try (Directory directory = root.child(packageName)) {
                         StructStat created = null;
-                        try (ParcelFileDescriptor output = own(Os.open(directory.entry(filename), OsConstants.O_WRONLY | OsConstants.O_CREAT
-                                | OsConstants.O_EXCL | OsConstants.O_CLOEXEC | OsConstants.O_NOFOLLOW,0600));
+                        try (ParcelFileDescriptor output = own(openDescriptor(directory.entry(filename), OsConstants.O_WRONLY | OsConstants.O_CREAT
+                                | OsConstants.O_EXCL | OsConstants.O_NOFOLLOW,0600));
                              OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(output)) {
                             activeOutput.set(out);
                             created = Os.fstat(output.getFileDescriptor());
@@ -232,14 +254,14 @@ final class RemoteFiles {
                             activeOutput.set(null);
                             if (!complete && created != null) {
                                 try {
-                                    if (same(created,Os.lstat(directory.entry(filename)))) Os.unlink(directory.entry(filename));
+                                    if (same(created,Os.lstat(directory.entry(filename)))) Os.remove(directory.entry(filename));
                                 } catch (Exception ignored) { /* Do not remove a replaced or inaccessible inode. */ }
                             }
                         }
                     } finally {
                         if (!complete && madePackage) {
                             try {
-                                if (same(packageIdentity,Os.lstat(root.entry(packageName)))) Os.rmdir(root.entry(packageName));
+                                if (same(packageIdentity,Os.lstat(root.entry(packageName)))) Os.remove(root.entry(packageName));
                             } catch (Exception ignored) { /* Only an empty directory owned by this import is removable. */ }
                         }
                     }
@@ -309,11 +331,11 @@ final class RemoteFiles {
             }
             return;
         }
-        try (ParcelFileDescriptor input = own(Os.open(source.entry(name), OsConstants.O_RDONLY | OsConstants.O_CLOEXEC | OsConstants.O_NOFOLLOW,0));
+        try (ParcelFileDescriptor input = own(openDescriptor(source.entry(name), OsConstants.O_RDONLY | OsConstants.O_NOFOLLOW,0));
              InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(input)) {
             if (!same(original, Os.fstat(input.getFileDescriptor()))) throw new IOException("源文件已变化，请刷新");
-            try (ParcelFileDescriptor output = own(Os.open(target.entry(targetName), OsConstants.O_WRONLY | OsConstants.O_CREAT
-                    | OsConstants.O_EXCL | OsConstants.O_CLOEXEC | OsConstants.O_NOFOLLOW,0600));
+            try (ParcelFileDescriptor output = own(openDescriptor(target.entry(targetName), OsConstants.O_WRONLY | OsConstants.O_CREAT
+                    | OsConstants.O_EXCL | OsConstants.O_NOFOLLOW,0600));
                  OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(output)) {
                 byte[] buffer = new byte[65536];
                 long left = original.st_size;
@@ -354,10 +376,10 @@ final class RemoteFiles {
                     remove(directory, child, checkedStat(directory, child), depth + 1, budget);
             }
             if (!same(original, checkedStat(parent, name))) throw new IOException("目录已变化，停止删除");
-            Os.rmdir(parent.entry(name));
+            Os.remove(parent.entry(name));
         } else {
             if (!same(original, checkedStat(parent, name))) throw new IOException("文件已变化，停止删除");
-            Os.unlink(parent.entry(name));
+            Os.remove(parent.entry(name));
         }
     }
 

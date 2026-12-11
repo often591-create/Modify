@@ -66,7 +66,8 @@ final class ArchiveReader {
             Set<String> providedTypes = new HashSet<>();
             for (Part p : set.parts) for (String type : p.manifest.splitTypes.split(",")) if (!type.trim().isEmpty()) providedTypes.add(type.trim());
             for (Part p : set.parts) {
-                if (p.manifest.splitRequired && set.parts.size() == 1) throw new IOException("此基础 APK 要求分包，请选择完整安装包：" + set.pkg);
+                if ((p.manifest.splitRequired || p.manifest.vendingSplitsRequired) && set.parts.size() == 1)
+                    throw new IOException("此基础 APK 要求分包，请选择完整安装包：" + set.pkg);
                 for (String type : p.manifest.requiredSplitTypes.split(",")) if (!type.trim().isEmpty() && !providedTypes.contains(type.trim()))
                     throw new IOException("缺少必要分包类型 " + type.trim() + "：" + set.pkg);
                 for (String dependency : p.manifest.dependencies) if (!ids.contains(dependency)) throw new IOException("缺少依赖分包 " + dependency + "：" + set.pkg);

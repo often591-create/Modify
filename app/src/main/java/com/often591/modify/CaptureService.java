@@ -49,6 +49,7 @@ public class CaptureService extends Service {
     private String currentToken;
     private int seconds;
     private boolean working;
+    private boolean foregroundStarted;
     private long startDeadline;
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
@@ -61,12 +62,20 @@ public class CaptureService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        if (manager != null) manager.createNotificationChannel(new NotificationChannel(CHANNEL,"用户发起的截图与录屏",NotificationManager.IMPORTANCE_LOW));
-        startForeground(NOTIFICATION,notification());
+        try {
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager == null) throw new IllegalStateException("系统通知服务不可用");
+            manager.createNotificationChannel(new NotificationChannel(CHANNEL,"用户发起的截图与录屏",NotificationManager.IMPORTANCE_LOW));
+            startForeground(NOTIFICATION,notification());
+            foregroundStarted = true;
+        } catch (RuntimeException e) {
+            begin(new Status(false,"","无法启动捕获进度服务："+e.getClass().getSimpleName()+"；请保持 Modify 在前台后重试。",0,0));
+            stopSelf();
+        }
     }
 
     @Override public int onStartCommand(Intent intent,int flags,int startId) {
+        if (!foregroundStarted) { stopSelf(); return START_NOT_STICKY; }
         if (intent == null) { if (!working) stopSelf(); return START_NOT_STICKY; }
         if (STOP.equals(intent.getAction())) {
             if (working && currentToken != null && currentToken.equals(intent.getStringExtra("token"))) requestStop();

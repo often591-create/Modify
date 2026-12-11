@@ -1,0 +1,2 @@
+// TEST ONLY: fake Android/IPC backend; excluded from app source sets.
+package android.content.pm; public class PackageInfo { public ApplicationInfo applicationInfo=new ApplicationInfo(); public String[] requestedPermissions={"android.permission.CAMERA"}; }

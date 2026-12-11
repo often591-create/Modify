@@ -10,6 +10,7 @@ import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
 import android.os.Binder;
+import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
 import android.system.Os;
@@ -63,13 +64,25 @@ public class ApkShareProvider extends ContentProvider {
         if (!"r".equals(mode)) throw new SecurityException("APK 共享仅允许只读");
         try {
             File file = checkedUri(uri);
-            FileDescriptor descriptor = Os.open(file.getAbsolutePath(),OsConstants.O_RDONLY | OsConstants.O_NOFOLLOW | OsConstants.O_CLOEXEC,0);
+            int flags = OsConstants.O_RDONLY | OsConstants.O_NOFOLLOW | OsConstants.O_NONBLOCK;
+            if (Build.VERSION.SDK_INT >= 27) flags |= OsConstants.O_CLOEXEC;
+            FileDescriptor descriptor = Os.open(file.getAbsolutePath(),flags,0);
+            ParcelFileDescriptor owned = null;
             try {
+                if (Build.VERSION.SDK_INT < 27)
+                    Os.fcntlInt(descriptor,OsConstants.F_SETFD,OsConstants.FD_CLOEXEC);
                 StructStat stat = Os.fstat(descriptor);
                 if (!OsConstants.S_ISREG(stat.st_mode) || stat.st_size <= 0 || stat.st_size > ArchivePolicy.MAX_APK)
                     throw new IOException("APK 文件在打开时发生变化");
-                return ParcelFileDescriptor.dup(descriptor);
-            } finally { Os.close(descriptor); }
+                owned = ParcelFileDescriptor.dup(descriptor);
+                return owned;
+            } finally {
+                try { Os.close(descriptor); }
+                catch (android.system.ErrnoException e) {
+                    if (owned != null) try { owned.close(); } catch (IOException ignored) {}
+                    throw e;
+                }
+            }
         } catch (SecurityException e) { throw e; }
         catch (Exception e) {
             FileNotFoundException error = new FileNotFoundException("无法读取 APK："+e.getMessage());

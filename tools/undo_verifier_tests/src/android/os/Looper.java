@@ -1,0 +1,2 @@
+// TEST ONLY: fake Android/IPC backend; excluded from app source sets.
+package android.os; public class Looper { public static boolean main; private static final Looper MAIN=new Looper(); public static Looper myLooper(){return main?MAIN:null;} public static Looper getMainLooper(){return MAIN;} }

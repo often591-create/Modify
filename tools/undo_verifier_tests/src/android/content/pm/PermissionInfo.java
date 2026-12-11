@@ -1,0 +1,2 @@
+// TEST ONLY: fake Android/IPC backend; excluded from app source sets.
+package android.content.pm; public class PermissionInfo { public static final int PROTECTION_MASK_BASE=15,PROTECTION_DANGEROUS=1; public int protectionLevel=1; }

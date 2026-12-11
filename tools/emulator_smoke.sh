@@ -38,3 +38,10 @@ text = Path('smoke-results/instrumentation.txt').read_text()
 if not re.search(r'OK \([1-9][0-9]* tests?\)', text) or 'FAILURES!!!' in text or 'INSTRUMENTATION_FAILED' in text:
     raise SystemExit('Android instrumentation did not report a passing test suite')
 PY
+adb shell am force-stop com.often591.modify
+adb shell am start -W -n com.often591.modify/.MainActivity > smoke-results/home-launch.txt
+sleep 1
+adb exec-out screencap -p > smoke-results/home.png
+adb shell am start -W -n com.often591.modify/.InstallActivity > smoke-results/installer-launch.txt
+sleep 1
+adb exec-out screencap -p > smoke-results/installer.png

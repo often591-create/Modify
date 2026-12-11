@@ -5,7 +5,6 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
@@ -37,20 +36,16 @@ final class SystemInstallBridge {
         Uri uri = ApkShareProvider.uri(context,apk);
         ApkManifest manifest = ApkManifest.read(apk);
         if (!manifest.split.isEmpty() || !manifest.configFor.isEmpty() || manifest.feature || !manifest.dependencies.isEmpty()
-                || manifest.splitRequired || !manifest.requiredSplitTypes.isEmpty())
+                || manifest.splitRequired || !manifest.requiredSplitTypes.isEmpty() || manifest.vendingSplitsRequired)
             throw new IOException("此 APK 需要其他分包，请使用 Shizuku 完整安装包方式");
         if (manifest.minSdk > Build.VERSION.SDK_INT) throw new IOException("此 APK 要求 Android API "+manifest.minSdk+"，当前系统不支持");
         PackageManager manager = context.getPackageManager();
-        PackageInfo parsed;
-        try { parsed=manager.getPackageArchiveInfo(apk.getAbsolutePath(),PackageManager.GET_META_DATA); }
-        catch (RuntimeException e) { throw new IOException("系统无法解析 APK",e); }
-        if (parsed == null || parsed.applicationInfo == null || !manifest.packageName.equals(parsed.packageName))
-            throw new IOException("APK 包名校验失败，已阻止安装");
-        if (parsed.applicationInfo.metaData != null && parsed.applicationInfo.metaData.getBoolean("com.android.vending.splits.required",false))
-            throw new IOException("此 APK 声明需要分包，请选择完整安装包并使用 Shizuku");
+        // Do not ask this process's PackageManager/resources to expand untrusted
+        // resources.arsc. The bounded manifest parser supplies identity/split policy;
+        // the Android system installer performs final APK/signature verification.
         Intent intent = new Intent(Intent.ACTION_INSTALL_PACKAGE).setDataAndType(uri,ApkShareProvider.MIME)
-                .putExtra(Intent.EXTRA_RETURN_RESULT,true).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                .setClipData(ClipData.newRawUri("Modify APK",uri));
+                .putExtra(Intent.EXTRA_RETURN_RESULT,true).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        intent.setClipData(ClipData.newRawUri("Modify APK",uri));
         // Pin a concrete system handler so Modify's own exported installer cannot recurse,
         // and an unrelated third-party installer never receives the private APK grant.
         List<ResolveInfo> candidates;

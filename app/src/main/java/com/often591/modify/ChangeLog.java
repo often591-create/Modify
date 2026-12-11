@@ -83,9 +83,9 @@ final class ChangeLog {
         applyInternal(c, "安装 " + pkg, pkg, () -> {
             if (apk == null || !apk.isFile() || apk.length() <= 0)
                 throw new IllegalStateException("APK 文件已失效，请重新选择");
-            android.content.pm.PackageInfo parsed = c.getApplicationContext().getPackageManager()
-                    .getPackageArchiveInfo(apk.getAbsolutePath(), 0);
-            if (parsed == null || !pkg.equals(parsed.packageName))
+            ApkManifest parsed = ApkManifest.read(apk);
+            if (!pkg.equals(parsed.packageName) || !parsed.split.isEmpty()
+                    || parsed.splitRequired || !parsed.requiredSplitTypes.isEmpty() || parsed.vendingSplitsRequired)
                 throw new IllegalStateException("APK 与确认时的包名不一致，已阻止安装");
             return new Plan(() -> Shell.installNow(apk), null);
         }, true, cb);
@@ -115,13 +115,16 @@ final class ChangeLog {
                 ApkManifest checked = ApkManifest.read(file);
                 if (!checked.packageName.equals(set.pkg) || checked.versionCode != set.version) throw new IllegalStateException("APK 与确认内容不同");
                 intent = SystemInstallBridge.create(app, file);
-                id = UUID.randomUUID().toString();
+                String pendingId = UUID.randomUUID().toString();
                 JSONArray list = all(app);
-                list.put(new JSONObject().put("id", id).put("title", "系统安装 " + set.pkg).put("package", set.pkg)
+                if (list.length() >= 10000) throw new IllegalStateException("记录已达上限，请先导出与整理记录");
+                JSONObject pending = new JSONObject().put("id", pendingId).put("title", "系统安装 " + set.pkg).put("package", set.pkg)
                         .put("state", "pending").put("irreversible", true).put("time", System.currentTimeMillis())
-                        .put("expectedVersion", set.version).put("external", true).put("result", "等待 Android 系统安装器确认"));
-                save(app, list); result = new Shell.Result(true, "等待系统确认");
-            } catch (Exception e) { result = fail("无法打开系统安装：" + e.getMessage()); }
+                        .put("expectedVersion", set.version).put("external", true).put("result", "等待 Android 系统安装器确认");
+                InstallerCache.addLease(app, pending, file);
+                list.put(pending);
+                save(app, list); id = pendingId; result = new Shell.Result(true, "等待系统确认");
+            } catch (Exception e) { intent = null; result = fail("无法打开系统安装：" + e.getMessage()); }
             android.content.Intent request = intent; String token = id; Shell.Result done = result;
             Shell.ui(() -> cb.ready(done, request, token));
         });
@@ -135,17 +138,33 @@ final class ChangeLog {
                 JSONArray list = all(app);
                 for (int i = 0; i < list.length(); i++) {
                     JSONObject item = list.optJSONObject(i);
-                    if (item == null || !item.optBoolean("external") || !id.equals(item.optString("id"))) continue;
-                    String state = "uncertain";
-                    if (activityResult == android.app.Activity.RESULT_CANCELED) {
-                        state = "cancelled"; result = fail("系统安装已取消；若系统未返回准确结果，请在应用列表核对");
-                    } else if (activityResult == android.app.Activity.RESULT_OK) {
-                        android.content.pm.PackageInfo installed = app.getPackageManager().getPackageInfo(item.optString("package"), 0);
-                        long version = android.os.Build.VERSION.SDK_INT >= 28 ? installed.getLongVersionCode() : installed.versionCode & 0xffffffffL;
-                        if (version == item.optLong("expectedVersion")) { state = "applied"; result = new Shell.Result(true, "系统安装成功，已核对版本"); }
-                        else result = fail("系统返回成功，但版本与预期不同，请核对");
-                    } else result = fail("系统安装结果待确认，请在应用列表核对");
-                    item.put("state", state).put("result", result.output); save(app, list); break;
+                    if (item == null || !item.optBoolean("external") || id == null || !id.equals(item.optString("id"))) continue;
+                    for (int j = i + 1; j < list.length(); j++) {
+                        JSONObject duplicate = list.optJSONObject(j);
+                        if (duplicate != null && id.equals(duplicate.optString("id")))
+                            throw new IllegalStateException("系统安装记录编号重复，已保留缓存");
+                    }
+                    InstallerCache.closeLease(app, item);
+                    item.put("state", "uncertain").put("result", "系统安装器已返回，结果待核对");
+                    save(app, list); // End the durable lease even if PackageManager verification throws below.
+                    try {
+                        String state = "uncertain";
+                        try {
+                            if (activityResult == android.app.Activity.RESULT_CANCELED) {
+                                state = "cancelled"; result = fail("系统安装已取消；若系统未返回准确结果，请在应用列表核对");
+                            } else if (activityResult == android.app.Activity.RESULT_OK) {
+                                android.content.pm.PackageInfo installed = app.getPackageManager().getPackageInfo(item.optString("package"), 0);
+                                long version = android.os.Build.VERSION.SDK_INT >= 28 ? installed.getLongVersionCode() : installed.versionCode & 0xffffffffL;
+                                if (version == item.optLong("expectedVersion")) { state = "applied"; result = new Shell.Result(true, "系统安装成功，已核对版本"); }
+                                else result = fail("系统返回成功，但版本与预期不同，请核对");
+                            } else result = fail("系统安装结果待确认，请在应用列表核对");
+                        } catch (Exception e) { result = fail("系统安装结果待确认：" + e.getMessage()); }
+                        item.put("state", state).put("result", result.output); save(app, list);
+                    } finally {
+                        try { InstallerCache.releaseClosedLease(app, item, list); }
+                        catch (Exception cleanup) { result = new Shell.Result(result.ok, result.output + "\n安装缓存暂未清理：" + cleanup.getMessage()); }
+                    }
+                    break;
                 }
             } catch (Exception e) { result = fail("系统安装结果待确认：" + e.getMessage()); }
             Shell.Result done = result; Shell.ui(() -> cb.done(done));
@@ -362,7 +381,7 @@ final class ChangeLog {
                 Shell.Result user = Shell.runNow("am", "get-current-user");
                 if (!user.ok || !user.output.trim().equals("0")) { r = fail("当前前台用户不是主用户，已阻止显示还原"); break; }
             }
-            r = cmd[0].equals("modify-file") ? Shell.fileOperationNow(cmd[1], cmd[2], cmd[3]) : Shell.runNow(cmd);
+            r = UndoVerifier.run(c, cmd);
             if (!r.ok) break;
             item.put("restoreStep", i + 1); save(c, list);
         }

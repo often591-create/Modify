@@ -1,0 +1,2 @@
+// TEST ONLY: fake Android/IPC backend; excluded from app source sets.
+package com.often591.modify; final class Guard { static boolean blocked; static boolean isProtected(android.content.Context c,String p){return blocked;} }

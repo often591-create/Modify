@@ -2,7 +2,6 @@ package com.often591.modify;
 
 import android.content.Context;
 import android.content.pm.FeatureInfo;
-import android.content.pm.PackageInfo;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
@@ -27,6 +26,7 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
     enum State { PREPARING, READY, INSTALLING, DONE, ERROR }
     private static volatile InstallWork active;
     private static final java.util.concurrent.atomic.AtomicInteger readers = new java.util.concurrent.atomic.AtomicInteger();
+    private static final Set<File> liveReaders = new CopyOnWriteArraySet<>();
     final Context app; final File directory;
     volatile State state = State.PREPARING;
     volatile long done, total = -1;
@@ -43,19 +43,27 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
 
     private InstallWork(Context c) {
         app = c.getApplicationContext();
-        directory = new File(new File(app.getCacheDir(), "installer"), UUID.randomUUID().toString().replace("-", ""));
+        try {
+            // Android may expose the trusted cache root through /data/user/0.
+            // Canonicalize that root once; never accept links below installer/.
+            directory = new File(new File(app.getCacheDir().getCanonicalFile(), "installer"), UUID.randomUUID().toString().replace("-", ""));
+        } catch (java.io.IOException e) { throw new IllegalStateException("无法访问安装临时目录", e); }
     }
     static InstallWork current() { return active; }
     static synchronized InstallWork prepare(Context c, List<Uri> uris) {
         if (active != null && active.busy()) return active;
-        InstallWork previous = active;
         InstallWork work = new InstallWork(c); active = work;
         if (readers.incrementAndGet() > 2) {
             readers.decrementAndGet(); work.state = State.ERROR; work.stage = "文件提供者尚未响应";
             work.append("已有两个文件读取任务未能结束，请关闭无响应的文件提供者后重新打开 Modify。"); return work;
         }
-        InstallService.begin(c);
-        new Thread(() -> {
+        String serviceError = InstallService.begin(c);
+        if (serviceError != null) {
+            readers.decrementAndGet(); work.foregroundFailed(serviceError); return work;
+        }
+        liveReaders.add(work.directory);
+        Thread reader = new Thread(() -> {
+            work.lastActivity = SystemClock.elapsedRealtime();
             java.util.concurrent.ScheduledExecutorService timer = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
                 Thread t = new Thread(r, "modify-read-timeout"); t.setDaemon(true); return t;
             });
@@ -64,9 +72,14 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
                     work.append("文件提供者超过 60 秒没有返回数据，已停止本次准备。"); work.cancel();
                 }
             }, 5, 5, java.util.concurrent.TimeUnit.SECONDS);
-            try { if (previous != null) delete(previous.directory); work.load(new ArrayList<>(uris)); }
-            finally { timer.shutdownNow(); readers.decrementAndGet(); }
-        }, "modify-package-reader").start();
+            try { work.load(new ArrayList<>(uris)); }
+            finally { timer.shutdownNow(); liveReaders.remove(work.directory); readers.decrementAndGet(); }
+        }, "modify-package-reader");
+        Shell.background(() -> {
+            try { InstallerCache.cleanupOrphans(work.app, work.directory, liveReaders); }
+            catch (Exception e) { work.append("未能清理旧安装缓存：" + String.valueOf(e.getMessage())); work.notifyUi(true); }
+            finally { reader.start(); }
+        });
         return work;
     }
     boolean busy() { return state == State.PREPARING || state == State.INSTALLING; }
@@ -78,8 +91,9 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
     }
     @Override public boolean cancelled() { return cancelled; }
     synchronized void cancel() {
+        if (state == State.DONE || state == State.ERROR) return;
         cancelled = true;
-        if (state == State.PREPARING) state = State.ERROR;
+        if (state == State.PREPARING || state == State.READY) state = State.ERROR;
         stage = state == State.INSTALLING ? "正在停止：本项提交如已开始，将先等待系统返回，再停止后续项目" : "正在取消读取";
         notifyUi(true);
         new Thread(() -> {
@@ -104,7 +118,6 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
         try {
             if (uris.isEmpty() || uris.size() > ArchivePolicy.MAX_INPUTS) throw new IllegalArgumentException("一次请选择 1–64 个安装文件");
             if (!directory.mkdirs()) throw new IllegalStateException("无法建立私有临时目录");
-            cleanupOld(directory.getParentFile());
             List<File> inputs = new ArrayList<>(); long allBytes = 0;
             for (int i = 0; i < uris.size(); i++) {
                 if (cancelled) throw new InterruptedIOException("已取消");
@@ -157,14 +170,10 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
             sets.sort((a,b) -> Boolean.compare(a.pkg.equals(app.getPackageName()), b.pkg.equals(app.getPackageName())));
             StringBuilder summary = new StringBuilder("已识别 " + sets.size() + " 个应用。确认后按顺序安装。\n");
             for (ArchiveReader.InstallSet set : sets) {
-                try {
-                    PackageInfo info = app.getPackageManager().getPackageArchiveInfo(set.parts.get(0).file.getAbsolutePath(), 0);
-                    if (info != null && info.applicationInfo != null) {
-                        info.applicationInfo.sourceDir = set.parts.get(0).file.getAbsolutePath();
-                        info.applicationInfo.publicSourceDir = info.applicationInfo.sourceDir;
-                        set.label = String.valueOf(info.applicationInfo.loadLabel(app.getPackageManager()));
-                    }
-                } catch (RuntimeException ignored) {}
+                // Never expand untrusted resources.arsc in this process just to
+                // decorate a preview. A bounded literal label or package is enough.
+                String label = set.parts.get(0).manifest.literalLabel;
+                set.label = label == null || label.trim().isEmpty() ? set.pkg : label;
                 summary.append('\n').append(set.label).append('\n').append(set.pkg).append(" · versionCode ")
                         .append(set.version).append("\n").append(set.parts.size()).append(" 个 APK，")
                         .append(String.format(java.util.Locale.ROOT, "%.1f MiB", set.bytes() / 1048576.0));
@@ -189,7 +198,13 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
         if (state != State.READY || packages.isEmpty() || active != this || cancelled) return;
         if (!Shell.ready()) { append("Shizuku 未连接，请先授权或重新连接。"); notifyUi(true); return; }
         cancelled = false; state = State.INSTALLING; stage = "开始安装"; done = 0; total = -1;
-        InstallService.begin(app); notifyUi(true); installNext(0);
+        String serviceError = InstallService.begin(app);
+        if (serviceError != null) { foregroundFailed(serviceError); finish(false, "无法启动安装进度服务，未开始安装"); return; }
+        notifyUi(true); installNext(0);
+    }
+    void foregroundFailed(String reason) {
+        append("无法启动前台进度服务：" + reason + "。已请求停止；请保持 Modify 在前台后重试。");
+        cancel();
     }
     synchronized boolean reserveSystemInstall() {
         if (active != this || cancelled || state != State.READY || packages.size() != 1 || packages.get(0).parts.size() != 1 || !packages.get(0).obbs.isEmpty()) return false;
@@ -197,7 +212,9 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
     }
     void externalFinished(Shell.Result result) {
         append(result.output); if (result.ok && !packages.isEmpty()) lastInstalled = packages.get(0).pkg;
-        externalId = null; finish(result.ok, result.ok ? "系统安装完成" : "系统安装未确认完成");
+        // The durable external lease owns this cache until its journal update
+        // succeeds. A failed write must never delete a system installer's input.
+        externalId = null; finish(result.ok, result.ok ? "系统安装完成" : "系统安装未确认完成", false);
     }
 
     private void installNext(int index) {
@@ -222,15 +239,13 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
                 });
     }
     private void finish(boolean success, String text) {
+        finish(success, text, true);
+    }
+    private void finish(boolean success, String text, boolean cleanup) {
         state = success ? State.DONE : State.ERROR; stage = text;
         if (success) { done = 1; total = 1; }
         notifyUi(true);
-        new Thread(() -> delete(directory), "modify-install-cleanup").start();
-    }
-    private void cleanupOld(File root) {
-        File[] children = root.listFiles(); if (children == null) return;
-        long cutoff = System.currentTimeMillis() - 24L * 60 * 60 * 1000;
-        for (File f : children) if (!f.equals(directory) && f.getName().matches("[a-f0-9]{32}") && f.lastModified() < cutoff) delete(f);
+        if (cleanup) new Thread(() -> delete(directory), "modify-install-cleanup").start();
     }
     static void delete(File file) {
         File[] children = file.listFiles(); if (children != null) for (File child : children) delete(child);

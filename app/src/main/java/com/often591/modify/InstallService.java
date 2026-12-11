@@ -12,18 +12,28 @@ import android.os.IBinder;
 /** Keeps a user-started local file/import job alive, with visible progress and cancellation. */
 public class InstallService extends Service {
     private InstallWork work;
+    private boolean foregroundStarted;
     private final Runnable observer = this::refresh;
-    static void begin(Context context) {
-        try { context.startForegroundService(new Intent(context, InstallService.class)); }
-        catch (RuntimeException ignored) { /* task remains visible in Activity; result is never fabricated */ }
+    static String begin(Context context) {
+        try { context.startForegroundService(new Intent(context, InstallService.class)); return null; }
+        catch (RuntimeException e) { return e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()); }
     }
     @Override public void onCreate() {
         super.onCreate();
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        manager.createNotificationChannel(new NotificationChannel("installer", "安装与解压进度", NotificationManager.IMPORTANCE_LOW));
-        startForeground(101, notification("准备处理", 0, -1));
+        try {
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager == null) throw new IllegalStateException("系统通知服务不可用");
+            manager.createNotificationChannel(new NotificationChannel("installer", "安装与解压进度", NotificationManager.IMPORTANCE_LOW));
+            startForeground(101, notification("准备处理", 0, -1));
+            foregroundStarted = true;
+        } catch (RuntimeException e) {
+            InstallWork current = InstallWork.current();
+            if (current != null) current.foregroundFailed(e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()));
+            stopSelf();
+        }
     }
     @Override public int onStartCommand(Intent intent, int flags, int id) {
+        if (!foregroundStarted) { stopSelf(); return START_NOT_STICKY; }
         if (work != null) work.unlisten(observer);
         work = InstallWork.current();
         if (work != null) { work.listen(observer); if (intent != null && "cancel".equals(intent.getAction())) work.cancel(); }

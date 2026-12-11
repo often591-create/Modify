@@ -1,10 +1,13 @@
 package com.often591.modify;
 
-import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.util.Comparator;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -58,10 +61,29 @@ public final class DisplayWatchdogTest {
             throw new AssertionError("Timeout, state="+read(dir.resolve("state"))+" log="+read(dir.resolve("log")));
         }
         @Override public void close() throws Exception {
-            if (process != null && process.isAlive()) process.destroyForcibly();
-            try (java.util.stream.Stream<Path> paths = Files.walk(root)) {
-                paths.sorted(Comparator.reverseOrder()).forEach(p -> { try { Files.deleteIfExists(p); } catch(Exception ignored) {} });
+            // A terminal status is published just before the guard removes its files.
+            // Let a directly owned guard exit before removing its working directory.
+            if (process != null && process.isAlive() && !process.waitFor(2, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                if (!process.waitFor(2, TimeUnit.SECONDS)) throw new IOException("Guard process did not exit during cleanup");
             }
+            // The detached-guard test cannot wait on the guard through its launcher.
+            // Missing entries are therefore expected, but other I/O errors must fail.
+            Files.walkFileTree(root, new SimpleFileVisitor<Path>() {
+                @Override public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+                    Files.deleteIfExists(file);
+                    return FileVisitResult.CONTINUE;
+                }
+                @Override public FileVisitResult visitFileFailed(Path file, IOException error) throws IOException {
+                    if (!(error instanceof NoSuchFileException)) throw error;
+                    return FileVisitResult.CONTINUE;
+                }
+                @Override public FileVisitResult postVisitDirectory(Path directory, IOException error) throws IOException {
+                    if (error != null && !(error instanceof NoSuchFileException)) throw error;
+                    Files.deleteIfExists(directory);
+                    return FileVisitResult.CONTINUE;
+                }
+            });
         }
     }
     public static void main(String[] args) throws Exception {

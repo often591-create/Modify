@@ -1,0 +1,2 @@
+// TEST ONLY: fake Android/IPC backend; excluded from app source sets.
+package android.content.pm; public class ApplicationInfo { public static final int FLAG_SYSTEM=1,FLAG_UPDATED_SYSTEM_APP=128,FLAG_INSTALLED=0x800000; public int flags=FLAG_SYSTEM|FLAG_INSTALLED; public int targetSdkVersion=35; }

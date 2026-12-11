@@ -23,7 +23,6 @@ public class InstallActivity extends Activity {
     private Button install, systemInstall, choose, cancel, open, authorize;
     private InstallWork work;
     private String externalId;
-    private Uri externalUri;
     private final Runnable observer = this::refresh;
     private final Shizuku.OnRequestPermissionResultListener permission = (code, result) -> {
         if (code == 41) Shell.ui(this::refresh);
@@ -71,7 +70,6 @@ public class InstallActivity extends Activity {
         attach(InstallWork.current());
         if (saved != null) {
             externalId = saved.getString("externalId");
-            externalUri = saved.getParcelable("externalUri");
         }
         if (saved == null) receive(getIntent());
         refresh();
@@ -81,7 +79,7 @@ public class InstallActivity extends Activity {
     @Override protected void onPause() { Shell.unlisten(observer); if (work != null) work.unlisten(observer); super.onPause(); }
     @Override protected void onDestroy() { if (work != null) work.unlisten(observer); Shizuku.removeRequestPermissionResultListener(permission); super.onDestroy(); }
     @Override protected void onSaveInstanceState(Bundle state) {
-        state.putString("externalId", externalId); state.putParcelable("externalUri", externalUri);
+        state.putString("externalId", externalId);
         super.onSaveInstanceState(state);
     }
     private void attach(InstallWork next) { if (work != null) work.unlisten(observer); work = next; if (work != null) work.listen(observer); }
@@ -90,10 +88,11 @@ public class InstallActivity extends Activity {
         if (request == 1 && result == RESULT_OK && data != null) receive(data);
         if (request == 62 && externalId != null) {
             String id = externalId; externalId = null;
-            if (externalUri != null) { revokeUriPermission(externalUri, Intent.FLAG_GRANT_READ_URI_PERMISSION); externalUri = null; }
             InstallWork selected = work;
             ChangeLog.externalResult(getApplicationContext(), id, result, value -> {
-                if (selected != null) selected.externalFinished(value);
+                // A result restored after process death belongs to its journal
+                // entry; it must never finish or delete a newly selected job.
+                if (selected != null && id.equals(selected.externalId)) selected.externalFinished(value);
                 if (!isDestroyed() && !isFinishing()) { message(value.output); refresh(); }
             });
         }
@@ -110,17 +109,16 @@ public class InstallActivity extends Activity {
         if (!work.reserveSystemInstall()) { message("普通权限安装只支持完整单 APK；分包、批次和 OBB 请使用 Shizuku。"); return; }
         InstallWork selected = work;
         ChangeLog.apply(getApplicationContext(), selected.packages.get(0), (result, intent, id) -> {
-            if (!result.ok || isDestroyed() || isFinishing()) {
-                if (id != null) ChangeLog.externalResult(getApplicationContext(), id, 2, selected::externalFinished);
+            if (!result.ok || selected.cancelled() || isDestroyed() || isFinishing()) {
+                if (id != null) ChangeLog.externalResult(getApplicationContext(), id, RESULT_CANCELED, selected::externalFinished);
                 else selected.externalFinished(result);
                 if (!isDestroyed() && !isFinishing()) message(result.output); return;
             }
-            externalId = id; externalUri = intent.getData(); selected.externalId = id;
+            externalId = id; selected.externalId = id;
             try { startActivityForResult(intent, 62); }
             catch (RuntimeException e) {
                 externalId = null;
-                if (externalUri != null) { revokeUriPermission(externalUri, Intent.FLAG_GRANT_READ_URI_PERMISSION); externalUri = null; }
-                ChangeLog.externalResult(getApplicationContext(), id, 2, selected::externalFinished);
+                ChangeLog.externalResult(getApplicationContext(), id, RESULT_CANCELED, selected::externalFinished);
                 message("无法启动系统安装器：" + e.getMessage());
             }
         });
@@ -151,7 +149,7 @@ public class InstallActivity extends Activity {
     private void refresh() {
         if (isDestroyed() || isFinishing() || connection == null) return;
         Shell.connect(); boolean ready = Shell.ready();
-        connection.setText(!Shell.running() ? "Shizuku 未启动：可以先解压与查看，安装前请启动服务。"
+        connection.setText(!Shell.running() ? "Shizuku 未启动。普通权限可解压、查看并请求系统安装单 APK；静默、分包与批量安装需启动 Shizuku。"
                 : !Shell.granted() ? "Shizuku 已启动，尚未授权。" : ready ? "Shizuku / ADB 权限已就绪。" : "正在连接 Shizuku 指令服务…");
         authorize.setEnabled(Shell.running() && !ready);
         boolean busy = work != null && work.busy();

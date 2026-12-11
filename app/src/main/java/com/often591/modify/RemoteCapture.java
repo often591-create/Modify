@@ -90,7 +90,7 @@ final class RemoteCapture {
             try {
                 Os.chmod(temporary.getAbsolutePath(),0600);
                 job.backing = ParcelFileDescriptor.open(temporary,ParcelFileDescriptor.MODE_READ_WRITE);
-                Os.unlink(temporary.getAbsolutePath());
+                Os.remove(temporary.getAbsolutePath());
                 job.file = new File("/proc/"+Os.getpid()+"/fd/"+job.backing.getFd());
             } finally { temporary.delete(); }
             synchronized (LOCK) {

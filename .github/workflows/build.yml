@@ -74,7 +74,7 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: actions/download-artifact@v4
         with: { name: Modify-ci-input, path: ci-apks }
-      - name: Android smoke tests without Shizuku
+      - name: Android offline and real Shizuku installation tests
         run: bash tools/emulator_smoke.sh '${{ matrix.api }}'
       - name: Preserve device results
         if: always()

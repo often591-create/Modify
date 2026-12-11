@@ -1,0 +1,352 @@
+package com.often591.modify;
+
+import android.content.Context;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.ParcelFileDescriptor;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.After;
+import org.junit.Assume;
+import org.junit.Before;
+import org.junit.FixMethodOrder;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.junit.runners.MethodSorters;
+import rikka.shizuku.Shizuku;
+import static org.junit.Assert.*;
+
+/** Opt in with -e shizuku true on a disposable emulator with the official server running as shell. */
+@RunWith(AndroidJUnit4.class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+public final class ShizukuInstallTest {
+    private static final String FIXTURE = "com.often591.modify.fixture";
+    private Context app;
+    private File directory;
+    private ArchiveReader.InstallSet fixture;
+    private boolean enabled;
+    private volatile boolean serverKilled;
+    private final AtomicInteger interruptedSession = new AtomicInteger(-1);
+
+    @Before public void prepare() throws Exception {
+        Assume.assumeTrue("Live Shizuku tests require explicit -e shizuku true",
+                "true".equals(InstrumentationRegistry.getArguments().getString("shizuku")));
+        enabled = true;
+        app = InstrumentationRegistry.getInstrumentation().getTargetContext().getApplicationContext();
+        assertTrue("Only the primary Android user is supported", ChangeLog.primaryUser());
+        awaitReady(); assertShellIdentity();
+        directory = new File(app.getCacheDir().getCanonicalFile(), "shizuku-test-" + UUID.randomUUID());
+        assertTrue(directory.mkdir()); File apk = new File(directory, "fixture.apk");
+        try (InputStream input = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("modify-fixture.apk");
+             FileOutputStream output = new FileOutputStream(apk)) {
+            byte[] bytes = new byte[65536]; for (int n; (n = input.read(bytes)) != -1;) output.write(bytes, 0, n);
+        }
+        assertTrue("The fixture must span multiple transfer blocks", apk.length() > 2 * 65536);
+        assertTrue(apk.getCanonicalPath().startsWith(app.getCacheDir().getCanonicalPath() + "/"));
+        fixture = io(() -> {
+            ArchiveReader.Device device = new ArchiveReader.Device(Build.VERSION.SDK_INT,
+                    app.getResources().getDisplayMetrics().densityDpi, Build.SUPPORTED_ABIS,
+                    new String[]{"en"}, Collections.emptySet());
+            ArchiveReader.Progress progress = new ArchiveReader.Progress() {
+                @Override public void update(long done, long total, String stage) {}
+                @Override public boolean cancelled() { return false; }
+            };
+            List<ArchiveReader.InstallSet> sets = new ArchiveReader(directory, device, progress).read(Collections.singletonList(apk));
+            assertEquals(1, sets.size()); return sets.get(0);
+        });
+        assertEquals(FIXTURE, fixture.pkg); assertEquals(1L, fixture.version); assertEquals(1, fixture.parts.size());
+        assertTrue(fixture.obbs.isEmpty());
+        removeFixture(); assertFalse(isInstalled());
+    }
+
+    @After public void cleanOnlyFixture() throws Exception {
+        if (!enabled || app == null) return;
+        try {
+            if (serverKilled) {
+                restartIfNeeded();
+                if (interruptedSession.get() >= 0 && installer().getSessionInfo(interruptedSession.get()) != null) {
+                    // The normal Guard permits this fixed package scope only after it exists.
+                    if (!isInstalled()) assertTrue("Could not restore fixture for bounded test cleanup", install(new Transfer()).ok);
+                    abandonInterruptedSession();
+                }
+            }
+            removeFixture(); assertFalse("Test fixture was left installed", isInstalled());
+        } finally {
+            if (directory != null) {
+                File[] files = directory.listFiles(); if (files != null) for (File file : files) file.delete();
+                directory.delete();
+            }
+        }
+    }
+
+    @Test public void test01_privateApkInstallsWithProgressAndVerifiedPackageVersion() throws Exception {
+        Transfer progress = new Transfer(); Shell.Result result = install(progress);
+        assertTrue(result.output, result.ok); progress.assertHealthy();
+        assertTrue("No real APK bytes were reported", progress.maximum.get() > 0);
+        assertEquals(fixture.bytes(), progress.maximum.get());
+        assertInstalledFixture(); assertEquals("applied", lastFixtureRecord().getString("state"));
+    }
+
+    @Test public void test02_cancellationAbandonsAnObservedSessionWithoutInstalling() throws Exception {
+        Set<Integer> before = sessionIds();
+        try (SessionProbe probe = new SessionProbe()) {
+            Transfer progress = new Transfer();
+            progress.firstChunk = () -> { probe.watch(observeNewSession(before)); progress.cancel.set(true); };
+            Shell.Result result = install(progress);
+            assertFalse("Cancellation falsely reported success: " + result.output, result.ok); progress.assertHealthy();
+            assertTrue(progress.maximum.get() > 0 && progress.maximum.get() < fixture.bytes());
+            assertTrue("No session was positively observed before cancelling", probe.watched.get() >= 0);
+            assertTrue("Observed session did not finish", probe.finished.await(15, TimeUnit.SECONDS));
+            assertEquals(Boolean.FALSE, probe.results.get(probe.watched.get()));
+            awaitCondition("Cancelled session was not removed", () -> installer().getSessionInfo(probe.watched.get()) == null, 10);
+            assertFalse(isInstalled()); assertEquals("uncertain", lastFixtureRecord().getString("state"));
+        }
+    }
+
+    @Test public void test03_failedPackageCommandNeverReportsSuccess() throws Exception {
+        assertFalse(isInstalled());
+        Shell.Result result = io(() -> Shell.runNow("/system/bin/pm", "path", FIXTURE));
+        assertFalse("pm path for an absent fixture falsely succeeded: " + result.output, result.ok);
+        assertFalse(isInstalled());
+    }
+
+    @Test public void test04_midTransferServerDeathFailsThenReconnectsAndInstalls() throws Exception {
+        Set<Integer> before = sessionIds(); Transfer interrupted = new Transfer();
+        interrupted.firstChunk = () -> {
+            interruptedSession.set(observeNewSession(before));
+            killExactShellServer();
+        };
+        Shell.Result result = install(interrupted);
+        assertFalse("A dead server falsely reported install success: " + result.output, result.ok);
+        interrupted.assertHealthy();
+        assertTrue(interrupted.maximum.get() > 0 && interrupted.maximum.get() < fixture.bytes());
+        assertFalse(isInstalled()); assertEquals("uncertain", lastFixtureRecord().getString("state"));
+        awaitCondition("Killed Shizuku server is still reachable", () -> !Shell.running(), 10);
+        restartIfNeeded();
+        Transfer retry = new Transfer(); Shell.Result recovered = install(retry);
+        assertTrue("Installation after reconnect failed: " + recovered.output, recovered.ok);
+        retry.assertHealthy(); assertTrue(retry.maximum.get() > 0); assertInstalledFixture();
+        assertEquals("applied", lastFixtureRecord().getString("state"));
+        // Hard process death is not claimed to abandon the session automatically.
+        abandonInterruptedSession();
+    }
+
+    private interface Checked { void run() throws Exception; }
+    private static final class Transfer implements Shell.TransferProgress {
+        final AtomicBoolean cancel = new AtomicBoolean(), started = new AtomicBoolean();
+        final AtomicLong maximum = new AtomicLong();
+        final AtomicReference<Throwable> failure = new AtomicReference<>();
+        Checked firstChunk;
+        @Override public void update(long done, long total, String stage) {
+            maximum.set(Math.max(maximum.get(), done));
+            if (done > 0 && started.compareAndSet(false, true) && firstChunk != null) {
+                try {
+                    if (done >= total) throw new AssertionError("Fixture did not allow an in-flight interruption");
+                    firstChunk.run();
+                } catch (Throwable e) { failure.set(e); cancel.set(true); }
+            }
+        }
+        @Override public boolean cancelled() { return cancel.get(); }
+        void assertHealthy() { if (failure.get() != null) throw new AssertionError("Transfer observation failed", failure.get()); }
+    }
+    private final class SessionProbe extends PackageInstaller.SessionCallback implements AutoCloseable {
+        final AtomicInteger watched = new AtomicInteger(-1);
+        final Map<Integer, Boolean> results = new ConcurrentHashMap<>();
+        final CountDownLatch finished = new CountDownLatch(1);
+        SessionProbe() { installer().registerSessionCallback(this, new Handler(Looper.getMainLooper())); }
+        void watch(int id) { watched.set(id); if (results.containsKey(id)) finished.countDown(); }
+        @Override public void onCreated(int id) {}
+        @Override public void onBadgingChanged(int id) {}
+        @Override public void onActiveChanged(int id, boolean active) {}
+        @Override public void onProgressChanged(int id, float progress) {}
+        @Override public void onFinished(int id, boolean success) {
+            results.put(id, success); if (id == watched.get()) finished.countDown();
+        }
+        @Override public void close() { installer().unregisterSessionCallback(this); }
+    }
+    private PackageInstaller installer() { return app.getPackageManager().getPackageInstaller(); }
+    private Set<Integer> sessionIds() {
+        Set<Integer> ids = new HashSet<>();
+        for (PackageInstaller.SessionInfo info : installer().getAllSessions()) ids.add(info.getSessionId());
+        return ids;
+    }
+    private int observeNewSession(Set<Integer> baseline) {
+        Set<Integer> created = sessionIds(); created.removeAll(baseline);
+        if (created.size() != 1) throw new AssertionError("Expected one positively visible new session; found " + created);
+        int id = created.iterator().next(); PackageInstaller.SessionInfo info = installer().getSessionInfo(id);
+        if (info == null || (info.getAppPackageName() != null && !FIXTURE.equals(info.getAppPackageName())))
+            throw new AssertionError("New session identity is not the test fixture");
+        return id;
+    }
+    private Shell.Result install(Transfer progress) throws Exception {
+        assertEquals(FIXTURE, fixture.pkg);
+        CountDownLatch done = new CountDownLatch(1); AtomicReference<Shell.Result> value = new AtomicReference<>();
+        ChangeLog.apply(app, fixture, progress, result -> { value.set(result); done.countDown(); });
+        assertTrue("Production install did not return within 120 seconds", done.await(120, TimeUnit.SECONDS));
+        assertNotNull(value.get()); return value.get();
+    }
+    private void removeFixture() throws Exception {
+        if (!isInstalled()) return;
+        assertTrue("Shizuku is required to clean only the fixture", Shell.ready());
+        Shell.Result result = mutate("测试清理 " + FIXTURE, new String[]{"pm", "uninstall", "--user", "0", FIXTURE});
+        assertTrue("Fixture cleanup failed: " + result.output, result.ok);
+    }
+    private void abandonInterruptedSession() throws Exception {
+        int id = interruptedSession.get(); if (id < 0) return;
+        PackageInstaller.SessionInfo info = installer().getSessionInfo(id); if (info == null) return;
+        assertTrue("Refusing cleanup of a different package's session", info.getAppPackageName() == null || FIXTURE.equals(info.getAppPackageName()));
+        assertTrue("Fixture must exist for the guarded cleanup scope", isInstalled());
+        Shell.Result result = mutate("测试清理中断安装会话 " + FIXTURE + " #" + id,
+                new String[]{"pm", "install-abandon", String.valueOf(id)});
+        awaitCondition("Test session cleanup failed: " + result.output, () -> installer().getSessionInfo(id) == null, 10);
+    }
+    private Shell.Result mutate(String title, String[] command) throws Exception {
+        CountDownLatch done = new CountDownLatch(1); AtomicReference<Shell.Result> value = new AtomicReference<>();
+        ChangeLog.apply(app, title, FIXTURE, () -> new ChangeLog.Plan(command, null), result -> { value.set(result); done.countDown(); });
+        assertTrue("Fixture-only cleanup timed out", done.await(60, TimeUnit.SECONDS)); assertNotNull(value.get()); return value.get();
+    }
+    private boolean isInstalled() {
+        try { return (app.getPackageManager().getApplicationInfo(FIXTURE, 0).flags & ApplicationInfo.FLAG_INSTALLED) != 0; }
+        catch (PackageManager.NameNotFoundException absent) { return false; }
+    }
+    private void assertInstalledFixture() throws Exception {
+        PackageInfo info = app.getPackageManager().getPackageInfo(FIXTURE, PackageManager.GET_PERMISSIONS
+                | PackageManager.GET_ACTIVITIES | PackageManager.GET_SERVICES | PackageManager.GET_RECEIVERS | PackageManager.GET_PROVIDERS);
+        assertEquals(FIXTURE, info.packageName);
+        assertEquals(1L, Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode & 0xffffffffL);
+        assertNotNull(info.applicationInfo); assertEquals(0, info.applicationInfo.flags & ApplicationInfo.FLAG_HAS_CODE);
+        assertTrue(info.requestedPermissions == null || info.requestedPermissions.length == 0);
+        assertTrue(info.activities == null || info.activities.length == 0); assertTrue(info.services == null || info.services.length == 0);
+        assertTrue(info.receivers == null || info.receivers.length == 0); assertTrue(info.providers == null || info.providers.length == 0);
+    }
+    private JSONObject lastFixtureRecord() throws Exception {
+        JSONArray records = ChangeLog.all(app);
+        for (int i = records.length() - 1; i >= 0; i--) {
+            JSONObject item = records.getJSONObject(i); if (FIXTURE.equals(item.optString("package"))) return item;
+        }
+        throw new AssertionError("No durable fixture journal entry was written");
+    }
+    private static void awaitReady() throws Exception {
+        CountDownLatch ready = new CountDownLatch(1);
+        Runnable observer = () -> { Shell.connect(); if (Shell.ready()) ready.countDown(); };
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> { Shell.listen(observer); observer.run(); });
+        boolean connected;
+        try { connected = ready.await(35, TimeUnit.SECONDS); }
+        finally { InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> Shell.unlisten(observer)); }
+        assertTrue("Shizuku connection failed: running=" + Shell.running() + ", granted=" + Shell.granted() + ", ready=" + Shell.ready(), connected);
+    }
+    private static void assertShellIdentity() throws Exception {
+        assertEquals("The test must use ADB-level Shizuku, never root", 2000, Shizuku.getUid());
+        Shell.Result identity = io(() -> Shell.runNow("/system/bin/id", "-u"));
+        assertTrue(identity.output, identity.ok); assertEquals("2000", identity.output.trim());
+    }
+    private void killExactShellServer() throws Exception {
+        assertTrue(enabled); assertEquals(2000, Shizuku.getUid());
+        String raw = shellCommand("/system/bin/pidof shizuku_server").trim();
+        if (!raw.matches("[0-9]{1,10}")) throw new AssertionError("Expected one Shizuku server PID, found " + raw);
+        long pid = Long.parseLong(raw); if (pid <= 1 || pid > Integer.MAX_VALUE) throw new AssertionError("Invalid server PID");
+        String status = shellCommand("/system/bin/cat /proc/" + pid + "/status");
+        if (!java.util.regex.Pattern.compile("(?m)^Name:\\s+shizuku_server\\s*$").matcher(status).find()
+                || !java.util.regex.Pattern.compile("(?m)^Uid:\\s+2000\\s+2000\\s+2000\\s+2000\\s*$").matcher(status).find())
+            throw new AssertionError("Refusing to stop a process that is not the shell Shizuku server");
+        // Observe the actual production UserService. Reading our own private
+        // field is test-only; no binder, permission, or service is substituted.
+        java.lang.reflect.Field field = Shell.class.getDeclaredField("service"); field.setAccessible(true);
+        IShellService service = (IShellService) field.get(null); assertNotNull("Production UserService disappeared before the interruption", service);
+        IBinder binder = service.asBinder(); CountDownLatch dead = new CountDownLatch(1);
+        IBinder.DeathRecipient recipient = dead::countDown;
+        binder.linkToDeath(recipient, 0);
+        try {
+            serverKilled = true;
+            shellCommand("/system/bin/kill -9 " + pid);
+            assertTrue("The real UserService did not die with its server", dead.await(10, TimeUnit.SECONDS));
+        } finally {
+            try { binder.unlinkToDeath(recipient, 0); }
+            catch (java.util.NoSuchElementException alreadyRemovedAfterDeath) { /* callback already consumed */ }
+        }
+    }
+    private void restartIfNeeded() throws Exception {
+        assertTrue(enabled);
+        if (!Shell.running()) {
+            // UiAutomation may call Runtime.exec directly, so never depend on
+            // shell variables, command substitution, quoting, or wildcard expansion.
+            ApplicationInfo manager = app.getPackageManager().getApplicationInfo("moe.shizuku.privileged.api", 0);
+            String directory = manager.nativeLibraryDir;
+            if (!"moe.shizuku.privileged.api".equals(manager.packageName) || directory == null || manager.sourceDir == null)
+                throw new AssertionError("Official Shizuku manager has no native starter directory");
+            String executable = directory + "/libshizuku.so";
+            String installedRoot = new File(manager.sourceDir).getParent();
+            if (!executable.startsWith("/data/app/") || installedRoot == null
+                    || !executable.startsWith(installedRoot + "/lib/")
+                    || !executable.matches("[A-Za-z0-9_./=+~-]+")
+                    || executable.contains("/../") || executable.contains("/./") || executable.contains("//"))
+                throw new AssertionError("Refusing an unexpected Shizuku starter path");
+            shellCommand(executable);
+        }
+        awaitReady(); assertShellIdentity();
+    }
+    private static String shellCommand(String command) throws Exception {
+        // Test setup/lifecycle only. Production APK transfer always uses the real UserService above.
+        ExecutorService worker = Executors.newSingleThreadExecutor(); AtomicReference<ParcelFileDescriptor> descriptor = new AtomicReference<>();
+        Future<String> future = worker.submit(() -> {
+            try (ParcelFileDescriptor fd = InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(command)) {
+                descriptor.set(fd);
+                try (InputStream input = new ParcelFileDescriptor.AutoCloseInputStream(fd); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                    byte[] bytes = new byte[4096]; for (int n; (n = input.read(bytes)) != -1;) {
+                        if (output.size() + n > 65536) throw new AssertionError("Test shell output exceeded its bound");
+                        output.write(bytes, 0, n);
+                    }
+                    return output.toString("UTF-8");
+                }
+            }
+        });
+        try { return future.get(20, TimeUnit.SECONDS); }
+        finally {
+            ParcelFileDescriptor fd = descriptor.get(); if (fd != null) try { fd.close(); } catch (Exception ignored) {}
+            future.cancel(true); worker.shutdownNow();
+        }
+    }
+    private static <T> T io(Callable<T> operation) throws Exception {
+        CountDownLatch done = new CountDownLatch(1); AtomicReference<T> result = new AtomicReference<>(); AtomicReference<Throwable> error = new AtomicReference<>();
+        Shell.background(() -> { try { result.set(operation.call()); } catch (Throwable e) { error.set(e); } finally { done.countDown(); } });
+        assertTrue("Production IO queue timed out", done.await(40, TimeUnit.SECONDS));
+        if (error.get() != null) throw new AssertionError("Production IO operation failed", error.get()); return result.get();
+    }
+    private static void awaitCondition(String message, Callable<Boolean> condition, int seconds) throws Exception {
+        CountDownLatch satisfied = new CountDownLatch(1); AtomicReference<Throwable> failure = new AtomicReference<>();
+        ScheduledExecutorService poller = Executors.newSingleThreadScheduledExecutor();
+        poller.scheduleWithFixedDelay(() -> { try { if (condition.call()) satisfied.countDown(); } catch (Throwable e) { failure.set(e); satisfied.countDown(); } }, 0, 50, TimeUnit.MILLISECONDS);
+        try { assertTrue(message, satisfied.await(seconds, TimeUnit.SECONDS)); if (failure.get() != null) throw new AssertionError(message, failure.get()); }
+        finally { poller.shutdownNow(); }
+    }
+}

@@ -1,0 +1,33 @@
+plugins { id 'com.android.application' }
+
+// This package is installed only by the opt-in Shizuku instrumentation suite.
+android {
+    namespace 'com.often591.modify.fixture'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.often591.modify.fixture'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1'
+    }
+    buildFeatures { buildConfig false }
+    androidResources { noCompress += 'bin' }
+}
+
+// More than two transfer blocks, so cancellation/disconnection occurs mid-file.
+def fixtureAssets = layout.buildDirectory.dir('generated/fixtureAssets')
+def fixturePayload = tasks.register('generateFixturePayload') {
+    outputs.dir(fixtureAssets)
+    doLast {
+        def directory = fixtureAssets.get().asFile
+        directory.mkdirs()
+        byte[] content = new byte[192 * 1024]
+        for (int i = 0; i < content.length; i++) content[i] = (byte) (i % 251)
+        new File(directory, 'transfer-fixture.bin').bytes = content
+    }
+}
+android.sourceSets.main.assets.srcDir(fixtureAssets)
+tasks.configureEach {
+    if (name.startsWith('merge') && name.endsWith('Assets')) dependsOn(fixturePayload)
+}

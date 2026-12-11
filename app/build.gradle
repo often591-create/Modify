@@ -48,3 +48,22 @@ dependencies {
     androidTestImplementation 'androidx.test:rules:1.6.1'
     androidTestImplementation 'androidx.test.ext:junit:1.2.1'
 }
+
+// A separate test APK payload; no fixture dependency or asset enters the app APK.
+def fixtureTestAssets = layout.buildDirectory.dir('generated/fixtureAndroidTestAssets')
+def copyFixtureForAndroidTest = tasks.register('copyFixtureForAndroidTest', Sync) {
+    dependsOn ':fixture:assembleDebug'
+    from(project(':fixture').layout.buildDirectory.dir('outputs/apk/debug')) {
+        include 'fixture-debug.apk'
+        rename { 'modify-fixture.apk' }
+    }
+    into(fixtureTestAssets)
+    doLast {
+        if (!new File(fixtureTestAssets.get().asFile, 'modify-fixture.apk').isFile())
+            throw new GradleException('Fixture APK was not produced for the instrumentation tests')
+    }
+}
+android.sourceSets.androidTest.assets.srcDir(fixtureTestAssets)
+tasks.configureEach {
+    if (name.startsWith('merge') && name.endsWith('AndroidTestAssets')) dependsOn(copyFixtureForAndroidTest)
+}

@@ -82,9 +82,10 @@ python tools/native_rename_test.py
 2. assembleRelease、assembleDebugAndroidTest、lintRelease 成功，lint 错误阻止发布。
 3. 对刚构建的 release APK 重跑主机 Java 回归；核对包名、版本、发布文件，以及 APK／测试 APK 证书。
 4. API **26 和 35** 的 x86_64 模拟器分别执行无 Shizuku 的 instrumentation。当前配置有 **15 个测试方法**：6 个离线界面／授权缺失／外部安装确认／恶意 Intent／Manifest 检查、2 个打包 JNI 的目录 FD／Unicode／原子不覆盖及并发改名检查，以及 7 个安装缓存租约、进程恢复、损坏记录、提交失败和精确 URI 检查。此数字描述配置的测试；是否通过以本次提交的实际 CI 结果为准。
-5. APK 和两组 Android 模拟器任务全部成功后，release 任务才可发布；保存 lint、instrumentation 与模拟器日志。
+5. 离线套件后安装固定 SHA-256 的官方 Shizuku v13.6.0，确认 ADB 与 UserService 都是 UID 2000，再执行 4 项真实安装／进度、取消与 session 放弃、失败指令、传输中断线及重连检查。专用无权限 fixture 只打包进测试 APK，不进入发布 APK。
+6. APK 和两组 Android 模拟器任务全部成功后，release 任务才可发布；保存 lint、两套 instrumentation 与模拟器日志。测试跳过也会阻止本次 CI 通过。
 
-Android 离线套件验证缺少权限服务时不崩溃、不误写及基本生命周期。它不验证 Shizuku 成功路径，也不替代真实设备调优验收。
+Android 离线套件验证缺少权限服务时不崩溃、不误写及基本生命周期；真实 Shizuku 套件验证 ADB 权限下的 UserService／PFD／PackageInstaller 链。模拟器仍不能替代真实设备调优验收。硬杀 Shizuku 时不能保证 UserService 的 finally 会运行，不把未安装等同于已确认放弃所有安装会话。
 
 ## vivo / OPPO / 红米真机验收
 

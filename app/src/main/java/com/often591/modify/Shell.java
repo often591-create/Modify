@@ -7,47 +7,96 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
 import java.io.File;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import rikka.shizuku.Shizuku;
 
-/** 所有二级指令都从这里走。 */
+/** Privileged IPC is serialized off the main thread. Never retry a mutation automatically. */
 final class Shell {
     static final class Result {
-        final boolean ok; final String output;
-        Result(boolean ok, String output) { this.ok = ok; this.output = output; }
+        final boolean ok;
+        final String output;
+        Result(boolean ok, String output) {
+            this.ok = ok; this.output = output == null ? "" : output;
+        }
     }
     interface Callback { void done(Result r); }
 
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
     private static final Handler UI = new Handler(Looper.getMainLooper());
-    private static IShellService service;
+    private static volatile IShellService service;
     private static Runnable onChange;
-
-    private static final ServiceConnection CONNECTION = new ServiceConnection() {
-        @Override public void onServiceConnected(ComponentName n, IBinder b) {
-            service = IShellService.Stub.asInterface(b); changed();
-        }
-        @Override public void onServiceDisconnected(ComponentName n) { service = null; changed(); }
-    };
+    private static boolean binding;
+    private static long retryAfter;
+    private static int generation;
 
     static void listen(Runnable r) { onChange = r; }
-    private static void changed() { if (onChange != null) UI.post(onChange); }
+    static void unlisten(Runnable r) { if (onChange == r) onChange = null; }
+    private static void changed() { UI.post(() -> { if (onChange != null) onChange.run(); }); }
 
-    static boolean running() { return Shizuku.pingBinder(); }
-    static boolean granted() {
-        return running() && !Shizuku.isPreV11()
-                && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
+    static {
+        Shizuku.addBinderReceivedListenerSticky(() -> UI.post(() -> {
+            retryAfter = 0; connect(); changed();
+        }));
+        Shizuku.addBinderDeadListener(() -> UI.post(() -> {
+            ++generation; binding = false; service = null; retryAfter = 0; changed();
+        }));
     }
-    static boolean ready() { return service != null && running(); }
+
+    static boolean running() {
+        try { return Shizuku.pingBinder(); } catch (RuntimeException e) { return false; }
+    }
+    static boolean granted() {
+        try {
+            return running() && !Shizuku.isPreV11()
+                    && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
+        } catch (RuntimeException e) { return false; }
+    }
+    static boolean ready() {
+        IShellService s = service;
+        try { return granted() && s != null && s.asBinder().pingBinder(); }
+        catch (RuntimeException e) { return false; }
+    }
 
     static void connect() {
-        if (!granted() || ready()) return;
-        Shizuku.bindUserService(new Shizuku.UserServiceArgs(
-                new ComponentName(BuildConfig.APPLICATION_ID, ShellService.class.getName()))
-                .daemon(false).processNameSuffix("shell").version(BuildConfig.VERSION_CODE),
-                CONNECTION);
+        if (Looper.myLooper() != Looper.getMainLooper()) { UI.post(Shell::connect); return; }
+        if (!granted() || ready() || binding || SystemClock.elapsedRealtime() < retryAfter) return;
+        service = null;
+        binding = true;
+        final int token = ++generation;
+        ServiceConnection connection = new ServiceConnection() {
+            @Override public void onServiceConnected(ComponentName n, IBinder b) {
+                UI.post(() -> {
+                    if (token != generation) return;
+                    binding = false;
+                    service = b != null && granted() ? IShellService.Stub.asInterface(b) : null;
+                    if (service == null) retryAfter = SystemClock.elapsedRealtime() + 3000;
+                    changed();
+                });
+            }
+            @Override public void onServiceDisconnected(ComponentName n) {
+                UI.post(() -> {
+                    if (token != generation) return;
+                    binding = false; service = null;
+                    retryAfter = SystemClock.elapsedRealtime() + 3000;
+                    changed();
+                });
+            }
+        };
+        try {
+            Shizuku.bindUserService(new Shizuku.UserServiceArgs(
+                    new ComponentName(BuildConfig.APPLICATION_ID, ShellService.class.getName()))
+                    .daemon(false).processNameSuffix("shell").version(BuildConfig.VERSION_CODE), connection);
+            UI.postDelayed(() -> {
+                if (token == generation && binding) {
+                    binding = false; retryAfter = SystemClock.elapsedRealtime() + 3000; changed();
+                }
+            }, 15000);
+        } catch (RuntimeException e) {
+            binding = false; retryAfter = SystemClock.elapsedRealtime() + 3000; changed();
+        }
     }
 
     static void run(Callback cb, String... cmd) {
@@ -57,40 +106,39 @@ final class Shell {
         });
     }
 
-    /** 只能在背景线程呼叫。 */
     static Result runNow(String... cmd) {
+        if (Looper.myLooper() == Looper.getMainLooper()) return new Result(false, "禁止在主线程执行指令");
         IShellService s = service;
-        if (s == null) return new Result(false, "Shizuku 未连接");
-        try {
-            return parse(s.run(cmd));
-        } catch (Exception e) {
-            return new Result(false, e.toString());
+        if (s == null || !ready()) return new Result(false, "Shizuku 未连接或授权已失效");
+        if (cmd == null || cmd.length == 0) return new Result(false, "空指令");
+        try { return parse(s.run(cmd)); }
+        catch (Exception e) {
+            UI.post(() -> { if (!ready()) { service = null; changed(); } });
+            return new Result(false, "指令执行结果不确定：" + e);
         }
     }
 
-    static void install(File apk, Callback cb) {
-        IO.execute(() -> {
-            Result r;
-            IShellService s = service;
-            if (s == null) {
-                r = new Result(false, "Shizuku 未连接");
-            } else {
-                try (ParcelFileDescriptor fd = ParcelFileDescriptor.open(
-                        apk, ParcelFileDescriptor.MODE_READ_ONLY)) {
-                    r = parse(s.install(fd, apk.length()));
-                } catch (Exception e) {
-                    r = new Result(false, e.toString());
-                }
-            }
-            Result done = r;
-            UI.post(() -> cb.done(done));
-        });
+    static Result installNow(File apk) {
+        if (Looper.myLooper() == Looper.getMainLooper()) return new Result(false, "禁止在主线程安装");
+        IShellService s = service;
+        if (s == null || !ready()) return new Result(false, "Shizuku 未连接或授权已失效");
+        if (apk == null || !apk.isFile() || apk.length() <= 0) return new Result(false, "APK 文件无效");
+        try (ParcelFileDescriptor fd = ParcelFileDescriptor.open(apk, ParcelFileDescriptor.MODE_READ_ONLY)) {
+            Result r = parse(s.install(fd, apk.length()));
+            if (r.ok && !r.output.trim().equals("Success")) return new Result(false, "安装结果不确定：" + r.output);
+            return r;
+        } catch (Exception e) { return new Result(false, "安装结果不确定：" + e); }
     }
 
-    private static Result parse(String raw) {
+    static Result parse(String raw) {
+        if (raw == null) return new Result(false, "服务返回空结果");
         int i = raw.indexOf('\n');
+        if (i <= 0) return new Result(false, "服务返回格式错误");
         String out = raw.substring(i + 1).trim();
-        return new Result(raw.substring(0, i).equals("0") && !out.startsWith("Failure"), out);
+        String lower = out.toLowerCase(java.util.Locale.ROOT);
+        return new Result(raw.substring(0, i).equals("0") &&
+                !lower.startsWith("failure") && !lower.startsWith("error:") &&
+                !lower.startsWith("exception"), out);
     }
 
     static void background(Runnable r) { IO.execute(r); }

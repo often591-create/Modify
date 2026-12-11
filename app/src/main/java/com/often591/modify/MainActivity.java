@@ -12,6 +12,7 @@ import rikka.shizuku.Shizuku;
 public class MainActivity extends Activity {
     private TextView status, output;
     private Button action, test;
+    private final Runnable shellChanged = this::refresh;
 
     private final Shizuku.OnBinderReceivedListener received = this::refresh;
     private final Shizuku.OnBinderDeadListener dead = this::refresh;
@@ -23,11 +24,13 @@ public class MainActivity extends Activity {
         Ui.text(box, Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE, 18);
         status = Ui.text(box, "", 16);
         action = Ui.button(box, "授权 Shizuku", v -> {
-            if (Shell.running() && !Shell.granted()) Shizuku.requestPermission(1);
-            else Shell.connect();
+            try {
+                if (Shell.running() && !Shell.granted()) Shizuku.requestPermission(1);
+                else Shell.connect();
+            } catch (RuntimeException e) { output.setText("授权失败：" + e); }
         });
         test = Ui.button(box, "测试二级权限", v ->
-                Shell.run(r -> output.setText(r.output), "id"));
+                Shell.run(r -> { if (!isDestroyed() && !isFinishing()) output.setText(r.output); }, "id"));
         output = Ui.text(box, "", 13);
         for (Module m : Module.values()) {
             Class<?> target = m == Module.INSTALL ? InstallActivity.class
@@ -42,8 +45,13 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        Shell.listen(this::refresh);
+        Shell.listen(shellChanged);
         refresh();
+    }
+
+    @Override protected void onPause() {
+        Shell.unlisten(shellChanged);
+        super.onPause();
     }
 
     @Override protected void onDestroy() {
@@ -54,6 +62,7 @@ public class MainActivity extends Activity {
     }
 
     private void refresh() {
+        if (isDestroyed() || isFinishing()) return;
         Shell.connect();
         String s = !Shell.running() ? "● Shizuku 未启动：请先打开 Shizuku 启动服务"
                 : !Shell.granted() ? "● Shizuku 已启动，尚未授权"

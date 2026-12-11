@@ -12,18 +12,18 @@ import android.widget.TextView;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
-import rikka.shizuku.Shizuku;
+import java.io.OutputStream;
+import java.io.FileOutputStream;
 
-/** 看清楚是什么之后按一次“安装”。故意保留这一下：别的 App 也能把档案丢给这个页面。 */
+/** External callers can preview only; the user must press install once. */
 public class InstallActivity extends Activity {
+    private static final long MAX_APK = 1024L * 1024 * 1024;
     private TextView info;
-    private Button install, open;
+    private Button install, open, choose;
     private File apk;
     private String pkg;
-    private boolean busy;
-    private final Shizuku.OnBinderReceivedListener received = this::refresh;
+    private boolean busy, installing;
+    private final Runnable shellChanged = this::refresh;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -31,88 +31,110 @@ public class InstallActivity extends Activity {
         info = Ui.text(box, "还没有选择 APK。", 16);
         install = Ui.button(box, "安装", v -> start());
         open = Ui.button(box, "打开", v -> {
-            Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
-            if (i != null) startActivity(i);
+            if (pkg == null) return;
+            try {
+                Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+                if (i != null) startActivity(i);
+                else info.append("\n此应用没有可打开的界面。");
+            } catch (RuntimeException e) { info.append("\n无法打开：" + e); }
         });
         open.setEnabled(false);
-        Ui.button(box, "选择 APK 文件", v -> startActivityForResult(
-                new Intent(Intent.ACTION_OPEN_DOCUMENT)
+        choose = Ui.button(box, "选择 APK 文件", v -> {
+            try {
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE)
-                        .setType("application/vnd.android.package-archive"), 1));
-        Shizuku.addBinderReceivedListenerSticky(received);
+                        .setType("application/vnd.android.package-archive"), 1);
+            } catch (RuntimeException e) { info.setText("无法打开文件选择器：" + e); }
+        });
+        refresh();
         if (getIntent().getData() != null) load(getIntent().getData());
     }
 
     @Override protected void onResume() {
-        super.onResume();
-        Shell.listen(this::refresh);
-        refresh();
+        super.onResume(); Shell.listen(shellChanged); refresh();
     }
-
+    @Override protected void onPause() {
+        Shell.unlisten(shellChanged); super.onPause();
+    }
     @Override protected void onDestroy() {
-        Shizuku.removeBinderReceivedListener(received);
+        if (!installing && apk != null) apk.delete();
         super.onDestroy();
     }
-
     @Override protected void onActivityResult(int req, int res, Intent data) {
-        if (res == RESULT_OK && data != null && data.getData() != null) load(data.getData());
+        super.onActivityResult(req, res, data);
+        if (req == 1 && res == RESULT_OK && data != null && data.getData() != null) load(data.getData());
     }
 
     private void refresh() {
+        if (isDestroyed() || isFinishing()) return;
         Shell.connect();
-        install.setEnabled(apk != null && !busy && Shell.ready());
-        install.setText(Shell.ready() ? "安装" : "安装（等待 Shizuku，请确认已启动并在首页授权）");
+        boolean ready = Shell.ready();
+        install.setEnabled(apk != null && !busy && ready);
+        choose.setEnabled(!busy);
+        install.setText(ready ? "安装" : "安装（等待 Shizuku，请在首页授权）");
     }
 
     private void load(Uri uri) {
-        if (busy) return;
-        busy = true;
-        apk = null;
-        open.setEnabled(false);
-        info.setText("读取中…");
-        refresh();
+        if (busy || isDestroyed() || isFinishing()) return;
+        if (apk != null) apk.delete();
+        apk = null; pkg = null; busy = true;
+        open.setEnabled(false); info.setText("读取中…"); refresh();
         new Thread(() -> {
-            File f = new File(getCacheDir(), "pending.apk");
-            PackageInfo p = null;
-            String label = "";
-            try (InputStream in = getContentResolver().openInputStream(uri)) {
-                Files.copy(in, f.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                PackageManager pm = getPackageManager();
-                p = pm.getPackageArchiveInfo(f.getPath(), 0);
-                if (p != null) {
-                    p.applicationInfo.sourceDir = p.applicationInfo.publicSourceDir = f.getPath();
-                    label = String.valueOf(p.applicationInfo.loadLabel(pm));
+            File f = null; PackageInfo parsed = null; String label = "", error = "";
+            try {
+                if (uri == null || !"content".equals(uri.getScheme())) throw new IOException("仅接受有读取授权的 content URI");
+                f = File.createTempFile("modify-apk-", ".apk", getCacheDir());
+                try (InputStream in = getContentResolver().openInputStream(uri);
+                     OutputStream out = new FileOutputStream(f)) {
+                    if (in == null) throw new IOException("文件无法读取");
+                    byte[] buf = new byte[65536];
+                    long total = 0;
+                    for (int n; (n = in.read(buf)) != -1;) {
+                        total += n;
+                        if (total > MAX_APK) throw new IOException("APK 超过 1 GiB");
+                        out.write(buf, 0, n);
+                    }
                 }
-            } catch (IOException | SecurityException e) {
-                p = null;
-            }
-            PackageInfo found = p;
-            String name = label;
+                PackageManager pm = getPackageManager();
+                parsed = pm.getPackageArchiveInfo(f.getPath(), 0);
+                if (parsed == null || parsed.applicationInfo == null || !Guard.validPackage(parsed.packageName))
+                    throw new IOException("不是有效的单个 APK");
+                parsed.applicationInfo.sourceDir = parsed.applicationInfo.publicSourceDir = f.getPath();
+                label = String.valueOf(parsed.applicationInfo.loadLabel(pm));
+            } catch (IOException | RuntimeException e) { parsed = null; error = e.toString(); }
+            final File file = f;
+            final PackageInfo found = parsed;
+            final String name = label, reason = error;
             Shell.ui(() -> {
+                if (isDestroyed() || isFinishing()) { if (file != null) file.delete(); return; }
                 busy = false;
                 if (found == null) {
-                    info.setText("读不出这个文件。目前只支持单个 .apk，不支持 XAPK / APKS。");
+                    if (file != null) file.delete();
+                    info.setText("读取失败：" + reason + "\n目前只支持单个 APK。");
                 } else {
-                    apk = f;
-                    pkg = found.packageName;
+                    apk = file; pkg = found.packageName;
                     info.setText(name + "\n" + pkg + "\n版本 " + found.versionName
-                            + "\n大小 " + android.text.format.Formatter.formatFileSize(this, f.length()));
+                            + "\n大小 " + android.text.format.Formatter.formatFileSize(this, file.length())
+                            + "\n请核对来源。安装或覆盖更新无法自动还原。");
                 }
                 refresh();
             });
-        }).start();
+        }, "modify-apk-preview").start();
     }
 
     private void start() {
-        busy = true;
-        refresh();
-        info.append("\n\n安装中…");
-        Shell.install(apk, r -> {
-            busy = false;
-            info.append("\n" + (r.ok ? "安装成功" : "安装失败：" + r.output));
-            open.setEnabled(r.ok);
-            if (r.ok) apk = null;
-            refresh();
-        });
+        if (busy || apk == null || pkg == null || !Shell.ready()) return;
+        final File selected = apk;
+        final String target = pkg;
+        busy = true; installing = true; refresh(); info.append("\n\n安装中…");
+        ChangeLog.apply(this, "安装 " + target, target,
+                () -> new ChangeLog.Plan(() -> Shell.installNow(selected), null), r -> {
+                    installing = false; busy = false;
+                    if (isDestroyed() || isFinishing()) { selected.delete(); return; }
+                    info.append("\n" + (r.ok ? "安装成功" : "安装未确认成功：" + r.output));
+                    open.setEnabled(r.ok);
+                    if (r.ok) { selected.delete(); apk = null; }
+                    refresh();
+                });
     }
 }

@@ -135,7 +135,10 @@ public class InstallActivity extends Activity {
             }
             if (Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) {
                 ArrayList<Uri> shared = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
-                if (shared != null) for (Uri uri : shared) if (uri != null && !uris.contains(uri)) uris.add(uri);
+                if (shared != null) {
+                    if (shared.size() > ArchivePolicy.MAX_INPUTS) { message("一次最多选择 64 个文件。"); return; }
+                    for (Uri uri : shared) if (uri != null && !uris.contains(uri)) uris.add(uri);
+                }
             }
             ClipData clip = intent.getClipData();
             if (clip != null) for (int i = 0; i < clip.getItemCount() && uris.size() <= ArchivePolicy.MAX_INPUTS; i++) {
@@ -168,7 +171,8 @@ public class InstallActivity extends Activity {
         if (!indeterminate) progress.setProgress((int)Math.min(1000, work.done * 1000.0 / work.total));
         String amounts = work.done > 0 && work.state != InstallWork.State.DONE
                 ? String.format(java.util.Locale.ROOT, "\n%.1f MiB%s", work.done / 1048576.0,
-                    work.total > 0 ? String.format(java.util.Locale.ROOT, " / %.1f MiB", work.total / 1048576.0) : "") : "";
+                    work.total > 0 ? String.format(java.util.Locale.ROOT, " / %.1f MiB · %.0f%%",
+                            work.total / 1048576.0, Math.min(100.0, work.done * 100.0 / work.total)) : "") : "";
         stage.setText(work.stage + amounts); details.setText(work.preview); results.setText(work.results());
     }
     private void message(String value) { if (!isDestroyed() && !isFinishing()) new AlertDialog.Builder(this).setMessage(value).setPositiveButton("知道了", null).show(); }

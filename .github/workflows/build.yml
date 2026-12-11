@@ -34,22 +34,15 @@ jobs:
           test "$restored" = '6915564d906ef4e4e0391acf724655245c8ef5549dcd5599e15cdcf5d8107428'
           echo "MODIFY_KEYSTORE=$key" >> "$GITHUB_ENV"
           echo "MODIFY_RESTORED_CERT=$restored" >> "$GITHUB_ENV"
-      - name: Ensure Android compile SDK 37 is installed
+      - name: Ensure Android compile SDK 37.2 is installed
         run: |
           set -euo pipefail
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          # API 37 is distributed using a minor-version package name.
-          if [ ! -f "$ANDROID_HOME/platforms/android-37/android.jar" ]; then
-            if [ ! -f "$ANDROID_HOME/platforms/android-37.0/android.jar" ]; then
-              "$sdk" --install 'platforms;android-37.0'
-            fi
-            test -s "$ANDROID_HOME/platforms/android-37.0/android.jar"
-            # Some AGP releases still resolve the major-only hash string.
-            if [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
-              ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"
-            fi
+          # libarchive-android 1.1.7 requires the full API level 37.2.
+          if [ ! -s "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            "$sdk" --install 'platforms;android-37.2'
           fi
-          test -s "$ANDROID_HOME/platforms/android-37/android.jar"
+          test -s "$ANDROID_HOME/platforms/android-37.2/android.jar"
       - name: Compile APK, instrumentation and run Android lint
         run: gradle :app:assembleRelease :app:assembleDebugAndroidTest :app:lintRelease --no-daemon --stacktrace
       - name: Policy, archive, live-monitor and legacy-recovery regressions

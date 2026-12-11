@@ -2,6 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.often591.modify'
     compileSdk 37
+    compileSdkMinor = 2
     ndkVersion '27.0.12077973'
     defaultConfig {
         applicationId 'com.often591.modify'

@@ -10,6 +10,7 @@ import me.zhanghai.android.libarchive.ArchiveEntry;
 /** Only selected built-in formats and filters. Never extract links or run external commands. */
 final class NativeArchiveDecoder implements ArchiveDecoder {
     @Override public Reader open(File file, ArchiveFormat format) throws IOException {
+        ArchivePreflight.check(file, format);
         try { return new Session(file,format); }
         catch (LinkageError e) { throw new IOException("扩展解压模块无法在此设备加载",e); }
     }

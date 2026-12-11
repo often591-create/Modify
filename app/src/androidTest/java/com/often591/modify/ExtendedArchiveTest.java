@@ -2,6 +2,11 @@ package com.often591.modify;
 
 import android.content.Context;
 import android.os.Build;
+import android.os.IBinder;
+import android.os.Process;
+import android.os.SystemClock;
+import android.system.Os;
+import android.system.OsConstants;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.*;
@@ -9,6 +14,9 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.*;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.CRC32;
 import java.util.zip.GZIPOutputStream;
 import java.util.zip.ZipEntry;
@@ -40,10 +48,20 @@ public final class ExtendedArchiveTest {
         return new ArchiveReader(out,new ArchiveReader.Device(Build.VERSION.SDK_INT,480,Build.SUPPORTED_ABIS,new String[]{"zh","en"},Collections.emptySet()),
             new ArchiveReader.Progress(){public void update(long d,long t,String s){}public boolean cancelled(){return cancel;}},new NativeArchiveDecoder());
     }
+    private static Context app(){return InstrumentationRegistry.getInstrumentation().getTargetContext();}
+    private static ArchiveReader.Progress progress(){
+        return new ArchiveReader.Progress(){public void update(long d,long t,String s){}public boolean cancelled(){return false;}};
+    }
     private static void verify(File root,File archive,byte[] apk,String id)throws Exception{
-        List<ArchiveReader.InstallSet> sets=reader(output(root,id),false).read(Collections.singletonList(archive));
-        assertEquals(1,sets.size());assertEquals("com.often591.modify.fixture",sets.get(0).pkg);
-        assertEquals(1,sets.get(0).parts.size());assertArrayEquals(apk,Files.readAllBytes(sets.get(0).parts.get(0).file.toPath()));
+        ArchiveReader.Progress progress=progress();
+        try(RemoteArchiveDecoder decoder=new RemoteArchiveDecoder(app(),progress)){
+            List<ArchiveReader.InstallSet> sets=new ArchiveReader(output(root,id),
+                    new ArchiveReader.Device(Build.VERSION.SDK_INT,480,Build.SUPPORTED_ABIS,new String[]{"zh","en"},Collections.emptySet()),
+                    progress,decoder).read(Collections.singletonList(archive));
+            assertTrue(decoder.processId()>0 && decoder.processId()!=Process.myPid());
+            assertEquals(1,sets.size());assertEquals("com.often591.modify.fixture",sets.get(0).pkg);
+            assertEquals(1,sets.get(0).parts.size());assertArrayEquals(apk,Files.readAllBytes(sets.get(0).parts.get(0).file.toPath()));
+        }
     }
     static void writeArchive(File f,int filter,boolean seven,String name,byte[] payload)throws Exception{
         long a=Archive.writeNew();assertNotEquals(0L,a);
@@ -141,6 +159,100 @@ public final class ExtendedArchiveTest {
             Files.write(r.toPath(),damaged);reject(root,r,"crc",false);
             File valid=new File(root,"valid.7z");writeArchive(valid,Archive.FILTER_NONE,true,"base.apk",apk);
             reject(root,valid,"cancel",true);
+        }finally{delete(root);}
+    }
+
+    private static IArchiveService remote(RemoteArchiveDecoder decoder)throws Exception{
+        java.lang.reflect.Field field=RemoteArchiveDecoder.class.getDeclaredField("remote");field.setAccessible(true);
+        return (IArchiveService)field.get(decoder);
+    }
+    private static String owner(RemoteArchiveDecoder decoder)throws Exception{
+        java.lang.reflect.Field field=RemoteArchiveDecoder.class.getDeclaredField("owner");field.setAccessible(true);
+        return (String)field.get(decoder);
+    }
+    private static void responsiveUi(){
+        AtomicBoolean ran=new AtomicBoolean();
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(()->ran.set(true));
+        assertTrue("Main thread did not respond after decoder failure",ran.get());
+    }
+    @Test public void separateProcessCancellationAndCompetingOwnerStayContained()throws Exception{
+        File root=root();byte[] apk=fixture();
+        try{
+            File tar=new File(root,"isolation.tar");writeArchive(tar,Archive.FILTER_NONE,false,"base.apk",apk);
+            try(RemoteArchiveDecoder decoder=new RemoteArchiveDecoder(app(),progress());
+                ArchiveDecoder.Reader reader=decoder.open(tar,ArchiveFormat.TAR)){
+                assertTrue(decoder.processId()>0 && decoder.processId()!=Process.myPid());
+                assertNotNull(reader.next());
+                try(RemoteArchiveDecoder competitor=new RemoteArchiveDecoder(app(),progress())){
+                    try(ArchiveDecoder.Reader unused=competitor.open(tar,ArchiveFormat.TAR)){fail("Competing owner accepted");}
+                    catch(IOException expected){assertTrue(expected.getMessage().contains("上一个解压任务"));}
+                }
+                byte[] block=new byte[16];assertEquals(16,reader.read(block,0,block.length));
+                assertArrayEquals(Arrays.copyOf(apk,16),block);
+                IBinder binder=remote(decoder).asBinder();CountDownLatch dead=new CountDownLatch(1);
+                binder.linkToDeath(dead::countDown,0);
+                decoder.cancel();
+                try{reader.read(block,0,block.length);fail("Cancelled decoder returned data");}
+                catch(IOException expected){assertTrue(expected.getMessage().contains("取消"));}
+                assertTrue("Owned archive process did not terminate",dead.await(5,TimeUnit.SECONDS));
+                responsiveUi();
+            }
+            verify(root,tar,apk,"after-cancel");
+        }finally{delete(root);}
+    }
+    @Test public void unexpectedDecoderDeathFailsAndFreshDecoderRecovers()throws Exception{
+        File root=root();byte[] apk=fixture();
+        try{
+            File seven=new File(root,"death.7z");writeArchive(seven,Archive.FILTER_NONE,true,"base.apk",apk);
+            try(RemoteArchiveDecoder decoder=new RemoteArchiveDecoder(app(),progress());
+                ArchiveDecoder.Reader reader=decoder.open(seven,ArchiveFormat.SEVEN_Z)){
+                assertTrue(decoder.processId()>0 && decoder.processId()!=Process.myPid());
+                IArchiveService service=remote(decoder);CountDownLatch dead=new CountDownLatch(1);
+                service.asBinder().linkToDeath(dead::countDown,0);
+                // Terminate the exact owned child via its token-fenced protocol;
+                // this never sends a signal to a possibly reused numeric PID.
+                service.abort(owner(decoder));
+                assertTrue(dead.await(5,TimeUnit.SECONDS));
+                try{reader.next();fail("Dead process returned metadata");}
+                catch(IOException expected){assertNotNull(expected.getMessage());}
+                responsiveUi();
+            }
+            verify(root,seven,apk,"after-death");
+        }finally{delete(root);}
+    }
+    private static String processStart(int pid)throws IOException{
+        String stat=new String(Files.readAllBytes(new File("/proc/"+pid+"/stat").toPath()),StandardCharsets.UTF_8);
+        int end=stat.lastIndexOf(')');if(end<0)throw new IOException("Invalid child identity");
+        String[] fields=stat.substring(end+2).split(" ");
+        if(fields.length<20)throw new IOException("Truncated child identity");
+        return fields[19]; // field 22 (starttime), after removing pid and comm.
+    }
+    @Test public void stoppedDecoderTimesOutWithoutBlockingUiOrLeakingOwner()throws Exception{
+        File root=root();byte[] apk=fixture();
+        try{
+            File tar=new File(root,"timeout.tar");writeArchive(tar,Archive.FILTER_NONE,false,"base.apk",apk);
+            try(RemoteArchiveDecoder decoder=new RemoteArchiveDecoder(app(),progress(),1500);
+                ArchiveDecoder.Reader reader=decoder.open(tar,ArchiveFormat.TAR)){
+                int pid=decoder.processId();assertTrue(pid>0 && pid!=Process.myPid());
+                IArchiveService service=remote(decoder);IBinder binder=service.asBinder();
+                assertTrue(binder.pingBinder());String start=processStart(pid);
+                CountDownLatch dead=new CountDownLatch(1);binder.linkToDeath(dead::countDown,0);
+                boolean stopped=false;
+                try{
+                    assertEquals(start,processStart(pid));Os.kill(pid,OsConstants.SIGSTOP);stopped=true;
+                    responsiveUi();long before=SystemClock.elapsedRealtime();
+                    try{reader.next();fail("Stopped process returned metadata");}
+                    catch(IOException expected){assertTrue(expected.getMessage().contains("未响应"));}
+                    assertTrue("IPC timeout did not bound caller wait",SystemClock.elapsedRealtime()-before<5000);
+                    responsiveUi();
+                }finally{
+                    // Only resume the same owned process; abort is already queued
+                    // on its Binder and will terminate it after the resume.
+                    if(stopped && binder.isBinderAlive() && start.equals(processStart(pid)))Os.kill(pid,OsConstants.SIGCONT);
+                }
+                assertTrue("Timed-out child was not reclaimed",dead.await(5,TimeUnit.SECONDS));
+            }
+            verify(root,tar,apk,"after-timeout");
         }finally{delete(root);}
     }
 }

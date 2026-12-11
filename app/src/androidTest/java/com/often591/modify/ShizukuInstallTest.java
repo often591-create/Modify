@@ -171,10 +171,13 @@ public final class ShizukuInstallTest {
                 @Override public void update(long done, long total, String stage) {}
                 @Override public boolean cancelled() { return false; }
             };
-            List<ArchiveReader.InstallSet> sets = new ArchiveReader(directory, device, progress,
-                    new NativeArchiveDecoder()).read(Collections.singletonList(archive));
-            assertEquals(1, sets.size());
-            return sets.get(0);
+            try (RemoteArchiveDecoder decoder = new RemoteArchiveDecoder(app, progress)) {
+                List<ArchiveReader.InstallSet> sets = new ArchiveReader(directory, device, progress,
+                        decoder).read(Collections.singletonList(archive));
+                assertEquals(1, sets.size());
+                assertTrue(decoder.processId() > 0 && decoder.processId() != android.os.Process.myPid());
+                return sets.get(0);
+            }
         });
         assertEquals(FIXTURE, fixture.pkg);
         assertEquals(1L, fixture.version);

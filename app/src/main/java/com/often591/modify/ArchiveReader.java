@@ -154,6 +154,7 @@ final class ArchiveReader {
                     for (int n; (n = in.read(buffer)) != -1;) {
                         checkCancel();
                         if (n > e.getSize() - copied || n > ArchivePolicy.MAX_EXPANDED - expanded) throw new IOException("解压数据超出声明大小，已停止");
+                        if (directory.getUsableSpace() < n + 32L*1024*1024) throw new IOException("空间不足，已停止解压");
                         out.write(buffer, 0, n); crc.update(buffer, 0, n); copied += n; expanded += n;
                         progress.update(done + copied, planned, "解压 " + e.getName());
                     }

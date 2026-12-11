@@ -27,6 +27,7 @@
         <activity android:name=".CapabilityActivity" android:label="权限与能力" android:exported="false"/>
         <activity android:name=".ToolsActivity" android:label="屏幕与操作" android:exported="false"/>
         <service android:name=".InstallService" android:exported="false" android:foregroundServiceType="dataSync"/>
+        <service android:name=".ArchiveService" android:process=":archive" android:exported="false"/>
         <service android:name=".CaptureService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-initiated screen recording through authorized Shizuku, with persistent stop notification"/>
         </service>

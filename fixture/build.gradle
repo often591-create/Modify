@@ -4,6 +4,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.often591.modify.fixture'
     compileSdk 37
+    compileSdkMinor = 2
     defaultConfig {
         applicationId 'com.often591.modify.fixture'
         minSdk 26

@@ -150,7 +150,7 @@ if re.search(r'INSTRUMENTATION_STATUS_CODE: -[34](?:\s|$)', text):
 PY
   stage "$result_name: all configured assertions passed"
 }
-run_suite instrumentation -e class 'com.often591.modify.OfflineSmokeTest,com.often591.modify.NativeSmokeTest,com.often591.modify.InstallerCacheTest,com.often591.modify.ExtendedArchiveTest'
+run_suite instrumentation -e class 'com.often591.modify.OfflineSmokeTest,com.often591.modify.NativeSmokeTest,com.often591.modify.InstallerCacheTest,com.often591.modify.ExtendedArchiveTest,com.often591.modify.ArchiveCompressionTest'
 run_stage 'Initialize official Shizuku' 600s bash tools/start_ci_shizuku.sh
 run_suite shizuku-instrumentation -e class com.often591.modify.ShizukuInstallTest -e shizuku true
 run_stage 'Collect live monitoring screenshot' 20s adb -e exec-out cat /sdcard/Android/data/com.often591.modify/files/monitor.png > smoke-results/monitor.png

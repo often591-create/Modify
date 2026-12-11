@@ -36,6 +36,7 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
     private volatile boolean cancelled;
     private volatile CancellationSignal readSignal;
     private volatile ParcelFileDescriptor reading;
+    private volatile RemoteArchiveDecoder archiveDecoder;
     private final Set<Runnable> listeners = new CopyOnWriteArraySet<>();
     private final StringBuilder results = new StringBuilder();
     private long lastNotice;
@@ -93,6 +94,8 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
     synchronized void cancel() {
         if (state == State.DONE || state == State.ERROR) return;
         cancelled = true;
+        RemoteArchiveDecoder decoder = archiveDecoder;
+        if (decoder != null) decoder.cancel();
         if (state == State.PREPARING || state == State.READY) state = State.ERROR;
         stage = state == State.INSTALLING ? "正在停止：本项提交如已开始，将先等待系统返回，再停止后续项目" : "正在取消读取";
         notifyUi(true);
@@ -128,7 +131,10 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
                 try (Cursor cursor = app.getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE}, null, null, null, signal)) {
                     if (cursor != null && cursor.moveToFirst()) {
                         int ni = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME), si = cursor.getColumnIndex(OpenableColumns.SIZE);
-                        if (ni >= 0 && !cursor.isNull(ni)) name = cursor.getString(ni);
+                        if (ni >= 0 && !cursor.isNull(ni)) {
+                            String providedName = cursor.getString(ni);
+                            if (providedName != null && !providedName.trim().isEmpty()) name = providedName;
+                        }
                         if (si >= 0 && !cursor.isNull(si)) expected = cursor.getLong(si);
                     }
                 } catch (RuntimeException ignored) { /* size is optional; actual bytes are bounded below */ }
@@ -167,7 +173,11 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
             String[] languages = new String[locales.size()]; for (int i = 0; i < locales.size(); i++) languages[i] = locales.get(i).getLanguage();
             ArchiveReader.Device device = new ArchiveReader.Device(Build.VERSION.SDK_INT,
                     app.getResources().getDisplayMetrics().densityDpi, Build.SUPPORTED_ABIS, languages, features);
-            List<ArchiveReader.InstallSet> sets = new ArchiveReader(directory, device, this, new NativeArchiveDecoder()).read(inputs);
+            List<ArchiveReader.InstallSet> sets;
+            try (RemoteArchiveDecoder decoder = new RemoteArchiveDecoder(app, this)) {
+                archiveDecoder = decoder;
+                sets = new ArchiveReader(directory, device, this, decoder).read(inputs);
+            } finally { archiveDecoder = null; }
             sets.sort((a,b) -> Boolean.compare(a.pkg.equals(app.getPackageName()), b.pkg.equals(app.getPackageName())));
             StringBuilder summary = new StringBuilder("已识别 " + sets.size() + " 个应用。确认后按顺序安装。\n");
             for (ArchiveReader.InstallSet set : sets) {

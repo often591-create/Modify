@@ -165,15 +165,20 @@ public final class ShizukuInstallTest {
         interrupted.firstChunk = () -> {
             interruptedSession.set(observeNewSession(before));
             killExactShellServer();
+            awaitProducerCleanup();
         };
         Shell.Result result = install(interrupted);
         assertFalse("A dead server falsely reported install success: " + result.output, result.ok);
+        assertTrue("The first-chunk interruption did not finish after production returned",
+                interrupted.injectionDone.await(5, TimeUnit.SECONDS));
         interrupted.assertHealthy();
+        assertFalse("A server death must not be simulated as user cancellation", interrupted.cancel.get());
         try {
             assertNotNull("No real UserService death observer was registered", interruptedServiceDead);
             assertTrue("The real UserService did not die with its server", interruptedServiceDead.await(10, TimeUnit.SECONDS));
         } finally { unlinkInterruptedService(); }
-        assertTrue(interrupted.maximum.get() > 0 && interrupted.maximum.get() < fixture.bytes());
+        assertTrue("The server must die while APK transfer is partial: " + interrupted.maximum.get() + "/" + fixture.bytes(),
+                interrupted.maximum.get() > 0 && interrupted.maximum.get() < fixture.bytes());
         assertFalse(isInstalled()); assertEquals("uncertain", lastFixtureRecord().getString("state"));
         awaitCondition("Killed Shizuku server is still reachable", () -> !Shell.running(), 10);
         restartIfNeeded();
@@ -190,6 +195,7 @@ public final class ShizukuInstallTest {
         final AtomicBoolean cancel = new AtomicBoolean(), started = new AtomicBoolean();
         final AtomicLong maximum = new AtomicLong();
         final AtomicReference<Throwable> failure = new AtomicReference<>();
+        final CountDownLatch injectionDone = new CountDownLatch(1);
         Checked firstChunk;
         @Override public void update(long done, long total, String stage) {
             maximum.set(Math.max(maximum.get(), done));
@@ -198,6 +204,7 @@ public final class ShizukuInstallTest {
                     if (done >= total) throw new AssertionError("Fixture did not allow an in-flight interruption");
                     firstChunk.run();
                 } catch (Throwable e) { failure.set(e); cancel.set(true); }
+                finally { injectionDone.countDown(); }
             }
         }
         @Override public boolean cancelled() { return cancel.get(); }
@@ -319,6 +326,18 @@ public final class ShizukuInstallTest {
         assertEquals("The test must use ADB-level Shizuku, never root", 2000, Shizuku.getUid());
         Shell.Result identity = io(() -> Shell.runNow("/system/bin/id", "-u"));
         assertTrue(identity.output, identity.ok); assertEquals("2000", identity.output.trim());
+    }
+    private static void awaitProducerCleanup() {
+        // kill returning does not mean the remote installWrite has died yet.
+        // Keep the first progress callback paused until writeSession's finally
+        // closes both pipe ends and then interrupts this producer. No user
+        // cancellation is injected and no remaining APK bytes can be supplied.
+        try {
+            new CountDownLatch(1).await(15, TimeUnit.SECONDS);
+            throw new AssertionError("Production did not interrupt the paused producer after server death");
+        } catch (InterruptedException productionClosedThePipe) {
+            Thread.currentThread().interrupt();
+        }
     }
     private void killExactShellServer() throws Exception {
         assertTrue(enabled); assertEquals(2000, Shizuku.getUid());

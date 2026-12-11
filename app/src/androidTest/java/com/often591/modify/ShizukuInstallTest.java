@@ -13,6 +13,7 @@ import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
+import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.ByteArrayOutputStream;
@@ -57,6 +58,7 @@ public final class ShizukuInstallTest {
     private Context app;
     private File directory;
     private ArchiveReader.InstallSet fixture;
+    private ActivityScenario<MainActivity> foreground;
     private boolean enabled;
     private volatile boolean serverKilled;
     private volatile IBinder interruptedBinder;
@@ -70,6 +72,9 @@ public final class ShizukuInstallTest {
         enabled = true;
         app = InstrumentationRegistry.getInstrumentation().getTargetContext().getApplicationContext();
         assertTrue("Only the primary Android user is supported", ChangeLog.primaryUser());
+        // Instrumentation restarts the app after the server's initial Binder delivery.
+        // A real foreground Activity lets the official BinderSender resend it.
+        foreground = ActivityScenario.launch(MainActivity.class);
         awaitReady(); assertShellIdentity();
         directory = new File(app.getCacheDir().getCanonicalFile(), "shizuku-test-" + UUID.randomUUID());
         assertTrue(directory.mkdir()); File apk = new File(directory, "fixture.apk");
@@ -96,8 +101,9 @@ public final class ShizukuInstallTest {
     }
 
     @After public void cleanOnlyFixture() throws Exception {
-        if (!enabled || app == null) return;
+        if (!enabled) return;
         try {
+            if (app == null) return;
             if (serverKilled) {
                 restartIfNeeded();
                 if (interruptedSession.get() >= 0 && installer().getSessionInfo(interruptedSession.get()) != null) {
@@ -108,10 +114,15 @@ public final class ShizukuInstallTest {
             }
             removeFixture(); assertFalse("Test fixture was left installed", isInstalled());
         } finally {
-            unlinkInterruptedService();
-            if (directory != null) {
-                File[] files = directory.listFiles(); if (files != null) for (File file : files) file.delete();
-                directory.delete();
+            try {
+                unlinkInterruptedService();
+                if (directory != null) {
+                    File[] files = directory.listFiles(); if (files != null) for (File file : files) file.delete();
+                    directory.delete();
+                }
+            } finally {
+                ActivityScenario<MainActivity> closing = foreground; foreground = null;
+                if (closing != null) closing.close();
             }
         }
     }
@@ -149,6 +160,7 @@ public final class ShizukuInstallTest {
     }
 
     @Test public void test04_midTransferServerDeathFailsThenReconnectsAndInstalls() throws Exception {
+        assertServerIdentityChecks();
         Set<Integer> before = sessionIds(); Transfer interrupted = new Transfer();
         interrupted.firstChunk = () -> {
             interruptedSession.set(observeNewSession(before));
@@ -314,9 +326,10 @@ public final class ShizukuInstallTest {
         if (!raw.matches("[0-9]{1,10}")) throw new AssertionError("Expected one Shizuku server PID, found " + raw);
         long pid = Long.parseLong(raw); if (pid <= 1 || pid > Integer.MAX_VALUE) throw new AssertionError("Invalid server PID");
         String status = shellCommand("/system/bin/cat /proc/" + pid + "/status");
-        if (!java.util.regex.Pattern.compile("(?m)^Name:\\s+shizuku_server\\s*$").matcher(status).find()
-                || !java.util.regex.Pattern.compile("(?m)^Uid:\\s+2000\\s+2000\\s+2000\\s+2000\\s*$").matcher(status).find())
-            throw new AssertionError("Refusing to stop a process that is not the shell Shizuku server");
+        String cmdline = shellCommand("/system/bin/cat /proc/" + pid + "/cmdline");
+        if (!ServerIdentity.matches(pid, cmdline, status))
+            throw new AssertionError("Refusing to stop an unverified shell Shizuku server: " + ServerIdentity.describe(pid, cmdline, status));
+        android.util.Log.i("ModifyShizukuTest", "Verified interruption target: " + ServerIdentity.describe(pid, cmdline, status));
         // Observe the actual production UserService. Reading our own private
         // field is test-only; no binder, permission, or service is substituted.
         java.lang.reflect.Field field = Shell.class.getDeclaredField("service"); field.setAccessible(true);
@@ -325,6 +338,8 @@ public final class ShizukuInstallTest {
         IBinder.DeathRecipient recipient = dead::countDown;
         binder.linkToDeath(recipient, 0);
         interruptedBinder = binder; interruptedRecipient = recipient; interruptedServiceDead = dead;
+        assertEquals("Shizuku server PID changed before interruption", raw,
+                shellCommand("/system/bin/pidof shizuku_server").trim());
         serverKilled = true;
         try {
             shellCommand("/system/bin/kill -9 " + pid);
@@ -332,6 +347,52 @@ public final class ShizukuInstallTest {
             // A dead installWrite triggers producer.cancel(true). The test
             // thread still requires actual Binder death and a stopped server.
             Thread.currentThread().interrupt();
+        }
+    }
+    private static void assertServerIdentityChecks() {
+        String status = "Name:\tmain\nTgid:\t37\nPid:\t37\nUid:\t2000\t2000\t2000\t2000\n";
+        String cmdline = "shizuku_server\0";
+        assertTrue(ServerIdentity.matches(37, cmdline, status));
+        assertTrue(ServerIdentity.matches(37, cmdline, status.replace("main", "binder:37_4")));
+        assertFalse(ServerIdentity.matches(37, cmdline, status.replace("2000", "0")));
+        assertFalse(ServerIdentity.matches(37, cmdline, status.replace("2000\t2000\t2000\t2000", "2000\t2000\t2000\t1000")));
+        assertFalse(ServerIdentity.matches(37, "unrelated\0", status));
+        assertFalse(ServerIdentity.matches(37, "shizuku_server_other\0", status));
+        assertFalse(ServerIdentity.matches(37, "shizuku_server", status));
+        assertFalse(ServerIdentity.matches(38, cmdline, status));
+        assertFalse(ServerIdentity.matches(37, cmdline, status.replace("Tgid:\t37", "Tgid:\t38")));
+        assertFalse(ServerIdentity.matches(37, cmdline, status + "Uid:\t2000\t2000\t2000\t2000\n"));
+    }
+    /** Pure parser for the test-only, fixed-name shell process interruption. */
+    static final class ServerIdentity {
+        static boolean matches(long pid, String cmdline, String status) {
+            if (pid <= 1 || pid > Integer.MAX_VALUE || cmdline == null || status == null) return false;
+            // The official v13.6 starter uses --nice-name=shizuku_server, which
+            // app_process writes to argv[0]. status Name is a mutable thread comm.
+            int end = cmdline.indexOf('\0');
+            if (end < 0 || !"shizuku_server".equals(cmdline.substring(0, end))) return false;
+            String expectedPid = Long.toString(pid);
+            if (!expectedPid.equals(field(status, "Pid")) || !expectedPid.equals(field(status, "Tgid"))) return false;
+            String uid = field(status, "Uid");
+            return uid != null && uid.matches("2000[ \\t]+2000[ \\t]+2000[ \\t]+2000");
+        }
+        static String field(String status, String name) {
+            if (status == null) return null;
+            String found = null;
+            for (String line : status.split("\n")) if (line.startsWith(name + ":")) {
+                if (found != null) return null; // Ambiguous or forged rows are never accepted.
+                found = line.substring(name.length() + 1).trim();
+            }
+            return found;
+        }
+        static String describe(long pid, String cmdline, String status) {
+            String first = cmdline == null ? "<null>" : cmdline;
+            int end = first.indexOf('\0'); if (end >= 0) first = first.substring(0, end);
+            if (first.length() > 160) first = first.substring(0, 160);
+            String detail = "pid=" + pid + ", argv0=" + first.replace('\n', ' ').replace('\r', ' ')
+                    + ", Name=" + field(status, "Name") + ", Pid=" + field(status, "Pid")
+                    + ", Tgid=" + field(status, "Tgid") + ", Uid=" + field(status, "Uid");
+            return detail.length() > 700 ? detail.substring(0, 700) : detail;
         }
     }
     private void unlinkInterruptedService() {

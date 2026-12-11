@@ -19,7 +19,10 @@ final class ArchivePolicy {
     }
     static boolean container(String name) {
         String n = name.toLowerCase(Locale.ROOT);
-        return n.endsWith(".zip") || n.endsWith(".apks") || n.endsWith(".xapk") || n.endsWith(".apkm");
+        return n.endsWith(".zip") || n.endsWith(".apks") || n.endsWith(".xapk") || n.endsWith(".apkm")
+                || n.endsWith(".rar") || n.endsWith(".7z") || n.endsWith(".tar") || n.endsWith(".gz")
+                || n.endsWith(".tgz") || n.endsWith(".bz2") || n.endsWith(".tbz2") || n.endsWith(".xz")
+                || n.endsWith(".txz") || n.endsWith(".zst") || n.endsWith(".tzst") || n.endsWith(".lz4") || n.endsWith(".aab");
     }
     static String obbPackage(String name) throws IOException {
         String base = name.substring(name.lastIndexOf('/') + 1);

@@ -30,8 +30,9 @@ public class InstallActivity extends Activity {
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved); setTitle("安装与解压");
         LinearLayout box = Ui.page(this);
-        Ui.text(box, "APK / ZIP / XAPK / APKS / APKM", 20);
-        Ui.text(box, "选择已下载的本地文件，自动解压与识别分包。批次开始前统一确认一次；遇到失败立即停止后续项目。", 14);
+        Ui.text(box, "Android 通用安装器", 20);
+        Ui.text(box, "APK · XAPK · APKS · APKM · ZIP · RAR · 7Z · TAR · GZ · BZ2 · XZ · ZST · LZ4", 14);
+        Ui.text(box, "打开或分享下载文件给 Modify，也可在这里多选。自动识别、解压、匹配分包，核对一次后安装。遇到失败立即停止后续项目。", 14);
         connection = Ui.text(box, "", 14);
         authorize = Ui.button(box, "连接 / 授权 Shizuku", v -> {
             try { if (Shell.running() && !Shell.granted()) Shell.requestPermission(41); else Shell.connect(); }
@@ -64,7 +65,7 @@ public class InstallActivity extends Activity {
             if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("Modify 安装信息", connection.getText() + "\n" + stage.getText() + "\n" + details.getText() + "\n" + results.getText()));
         });
         Ui.button(box, "从其他 App 打开 / 默认安装器", v -> new AlertDialog.Builder(this).setTitle("从文件管理器或下载页面使用")
-                .setMessage("下载完成后选择“打开”或“分享”，再选择 Modify。系统若提供“始终使用”，可将 Modify 作为这种文件的默认处理程序。\n\n是否允许替换默认安装器由手机系统决定；部分 vivo、OPPO、红米机型会要求额外的 USB 安装授权。Modify 不会绕过系统限制。\n\n加密压缩包、AAB 源包、APEX 系统模块及需要在线下发的资源包会给出具体原因。")
+                .setMessage("下载完成后选择“打开”或“分享”，再选择 Modify。系统若提供“始终使用”，可将 Modify 作为这种文件的默认处理程序。\n\n是否允许替换默认安装器由手机系统决定；部分 vivo、OPPO、红米机型会要求额外的 USB 安装授权。Modify 不会绕过系统限制。\n\n支持常见压缩格式及多层嵌套。加密或分卷压缩包、AAB 发布源包、源码工程、APEX 系统模块及需要在线下发的资源包会说明限制。")
                 .setPositiveButton("知道了", null).show());
         Shizuku.addRequestPermissionResultListener(permission);
         attach(InstallWork.current());

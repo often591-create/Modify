@@ -147,6 +147,7 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
                             if (cancelled) throw new InterruptedIOException("已取消");
                             if (n > ArchivePolicy.MAX_SOURCE - copied || n > ArchivePolicy.MAX_EXPANDED - allBytes)
                                 throw new IllegalStateException("输入文件总大小超出安全上限");
+                            if (directory.getUsableSpace() < n + 32L*1024*1024) throw new java.io.IOException("空间不足，已停止读取");
                             out.write(buffer, 0, n); copied += n; allBytes += n;
                             update(copied, expected > 0 ? expected : -1, "读取 " + (i + 1) + "/" + uris.size() + "：" + name);
                         }
@@ -166,7 +167,7 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
             String[] languages = new String[locales.size()]; for (int i = 0; i < locales.size(); i++) languages[i] = locales.get(i).getLanguage();
             ArchiveReader.Device device = new ArchiveReader.Device(Build.VERSION.SDK_INT,
                     app.getResources().getDisplayMetrics().densityDpi, Build.SUPPORTED_ABIS, languages, features);
-            List<ArchiveReader.InstallSet> sets = new ArchiveReader(directory, device, this).read(inputs);
+            List<ArchiveReader.InstallSet> sets = new ArchiveReader(directory, device, this, new NativeArchiveDecoder()).read(inputs);
             sets.sort((a,b) -> Boolean.compare(a.pkg.equals(app.getPackageName()), b.pkg.equals(app.getPackageName())));
             StringBuilder summary = new StringBuilder("已识别 " + sets.size() + " 个应用。确认后按顺序安装。\n");
             for (ArchiveReader.InstallSet set : sets) {

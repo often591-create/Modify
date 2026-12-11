@@ -55,6 +55,21 @@
                 <data android:mimeType="application/x-apks"/>
                 <data android:mimeType="application/x-xapk"/>
                 <data android:mimeType="application/vnd.apkm"/>
+                <data android:mimeType="application/vnd.rar"/>
+                <data android:mimeType="application/x-rar-compressed"/>
+                <data android:mimeType="application/x-rar"/>
+                <data android:mimeType="application/x-7z-compressed"/>
+                <data android:mimeType="application/x-tar"/>
+                <data android:mimeType="application/gzip"/>
+                <data android:mimeType="application/x-gzip"/>
+                <data android:mimeType="application/x-compressed-tar"/>
+                <data android:mimeType="application/x-bzip2"/>
+                <data android:mimeType="application/x-bzip-compressed-tar"/>
+                <data android:mimeType="application/x-xz"/>
+                <data android:mimeType="application/x-xz-compressed-tar"/>
+                <data android:mimeType="application/zstd"/>
+                <data android:mimeType="application/x-lz4"/>
+                <data android:mimeType="application/vnd.android.aab"/>
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
@@ -67,6 +82,21 @@
                 <data android:mimeType="application/x-apks"/>
                 <data android:mimeType="application/x-xapk"/>
                 <data android:mimeType="application/vnd.apkm"/>
+                <data android:mimeType="application/vnd.rar"/>
+                <data android:mimeType="application/x-rar-compressed"/>
+                <data android:mimeType="application/x-rar"/>
+                <data android:mimeType="application/x-7z-compressed"/>
+                <data android:mimeType="application/x-tar"/>
+                <data android:mimeType="application/gzip"/>
+                <data android:mimeType="application/x-gzip"/>
+                <data android:mimeType="application/x-compressed-tar"/>
+                <data android:mimeType="application/x-bzip2"/>
+                <data android:mimeType="application/x-bzip-compressed-tar"/>
+                <data android:mimeType="application/x-xz"/>
+                <data android:mimeType="application/x-xz-compressed-tar"/>
+                <data android:mimeType="application/zstd"/>
+                <data android:mimeType="application/x-lz4"/>
+                <data android:mimeType="application/vnd.android.aab"/>
             </intent-filter>
         </activity>
         <provider android:name="rikka.shizuku.ShizukuProvider"

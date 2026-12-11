@@ -30,8 +30,10 @@ public class MainActivity extends Activity {
                 Shell.run(r -> output.setText(r.output), "id"));
         output = Ui.text(box, "", 13);
         for (Module m : Module.values()) {
+            Class<?> target = m == Module.INSTALL ? InstallActivity.class
+                    : m == Module.APPS ? AppsActivity.class : ModuleActivity.class;
             Ui.button(box, m.title + "\n" + m.desc, v -> startActivity(
-                    new Intent(this, ModuleActivity.class).putExtra("module", m.name())));
+                    new Intent(this, target).putExtra("module", m.name())));
         }
         Shizuku.addBinderReceivedListenerSticky(received);
         Shizuku.addBinderDeadListener(dead);

@@ -6,6 +6,8 @@ import android.content.pm.PackageManager;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.ParcelFileDescriptor;
+import java.io.File;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import rikka.shizuku.Shizuku;
@@ -60,12 +62,35 @@ final class Shell {
         IShellService s = service;
         if (s == null) return new Result(false, "Shizuku 未连接");
         try {
-            String raw = s.run(cmd);
-            int i = raw.indexOf('\n');
-            return new Result(raw.substring(0, i).equals("0"), raw.substring(i + 1).trim());
+            return parse(s.run(cmd));
         } catch (Exception e) {
             return new Result(false, e.toString());
         }
+    }
+
+    static void install(File apk, Callback cb) {
+        IO.execute(() -> {
+            Result r;
+            IShellService s = service;
+            if (s == null) {
+                r = new Result(false, "Shizuku 未连接");
+            } else {
+                try (ParcelFileDescriptor fd = ParcelFileDescriptor.open(
+                        apk, ParcelFileDescriptor.MODE_READ_ONLY)) {
+                    r = parse(s.install(fd, apk.length()));
+                } catch (Exception e) {
+                    r = new Result(false, e.toString());
+                }
+            }
+            Result done = r;
+            UI.post(() -> cb.done(done));
+        });
+    }
+
+    private static Result parse(String raw) {
+        int i = raw.indexOf('\n');
+        String out = raw.substring(i + 1).trim();
+        return new Result(raw.substring(0, i).equals("0") && !out.startsWith("Failure"), out);
     }
 
     static void background(Runnable r) { IO.execute(r); }

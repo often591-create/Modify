@@ -249,21 +249,15 @@ public final class ExtendedArchiveTest {
             verify(root,seven,apk,"after-death");
         }finally{delete(root);}
     }
-    private static String processStart(int pid)throws IOException{
-        if(pid<=0 || pid==Process.myPid())throw new IOException("Invalid child PID");
-        // Android 15 can hide another non-debuggable process's /proc entry even
-        // from the same app UID. Inspect it through the instrumentation shell;
-        // retain the exact start-time fence before sending either signal.
+    private static String shellText(String command,int limit,long deadline)throws IOException{
         android.os.ParcelFileDescriptor descriptor=InstrumentationRegistry.getInstrumentation()
-                .getUiAutomation().executeShellCommand("cat /proc/"+pid+"/stat");
+                .getUiAutomation().executeShellCommand(command);
         if(descriptor==null)throw new IOException("No child identity descriptor");
-        String stat;
         try(InputStream input=new android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor);
             ByteArrayOutputStream output=new ByteArrayOutputStream()){
             android.system.StructPollfd poll=new android.system.StructPollfd();
             poll.fd=descriptor.getFileDescriptor();
             poll.events=(short)(OsConstants.POLLIN|OsConstants.POLLHUP);
-            long deadline=SystemClock.elapsedRealtime()+5000;
             byte[] buffer=new byte[512];
             while(true){
                 long remaining=deadline-SystemClock.elapsedRealtime();
@@ -271,16 +265,63 @@ public final class ExtendedArchiveTest {
                     throw new IOException("Timed out reading child identity");
                 int count=input.read(buffer);
                 if(count<0)break;
-                if(count==0 || output.size()+count>4096)throw new IOException("Invalid child identity length");
+                if(count==0 || output.size()+count>limit)throw new IOException("Invalid child identity length");
                 output.write(buffer,0,count);
             }
-            stat=new String(output.toByteArray(),StandardCharsets.UTF_8);
+            return new String(output.toByteArray(),StandardCharsets.UTF_8);
         }catch(android.system.ErrnoException e){throw new IOException("Cannot inspect child identity",e);}
+    }
+    private static String[] statFields(String stat,int pid)throws IOException{
         if(!stat.startsWith(pid+" ("))throw new IOException("Child identity unavailable");
         int end=stat.lastIndexOf(')');if(end<0)throw new IOException("Invalid child identity");
-        String[] fields=stat.substring(end+2).split(" ");
+        String[] fields=stat.substring(end+2).trim().split("\\s+");
         if(fields.length<20 || !fields[19].matches("[0-9]+"))throw new IOException("Truncated child identity");
-        return fields[19]; // field 22 (starttime), after removing pid and comm.
+        return fields;
+    }
+    private static String processStart(int pid)throws IOException{
+        if(pid<=0 || pid==Process.myPid())throw new IOException("Invalid child PID");
+        // Android 15 can hide another non-debuggable process's /proc entry even
+        // from the same app UID. Keep identity checks in the instrumentation shell.
+        return statFields(shellText("cat /proc/"+pid+"/stat",4096,
+                SystemClock.elapsedRealtime()+5000),pid)[19];
+    }
+    private static String stoppedThreads(int pid,String start,long deadline)throws IOException{
+        String snapshot=shellText("cat /proc/"+pid+"/task/*/stat",65536,deadline);
+        SortedSet<String> identities=new TreeSet<>();
+        boolean leader=false,allStopped=true;
+        for(String stat:snapshot.split("\n")){
+            int space=stat.indexOf(' ');
+            if(space<=0 || !stat.substring(0,space).matches("[0-9]+"))
+                throw new IOException("Invalid child thread identity");
+            int tid;
+            try{tid=Integer.parseInt(stat.substring(0,space));}
+            catch(NumberFormatException e){throw new IOException("Invalid child thread PID",e);}
+            String[] fields=statFields(stat,tid);
+            if(tid==pid){
+                if(!start.equals(fields[19]))throw new IOException("Owned child process was replaced");
+                leader=true;
+            }
+            if(!identities.add(tid+":"+fields[19]+":"+fields[0]) || identities.size()>256)
+                throw new IOException("Invalid child thread list");
+            if(!"T".equals(fields[0]))allStopped=false;
+        }
+        if(!leader)throw new IOException("Owned child process is no longer present");
+        return (allStopped?"T ":"ACTIVE ")+String.join(",",identities);
+    }
+    private static void awaitStopped(int pid,String start,IBinder binder)throws IOException{
+        long deadline=SystemClock.elapsedRealtime()+5000;
+        String previous=null;
+        while(SystemClock.elapsedRealtime()<deadline){
+            if(!binder.isBinderAlive())throw new IOException("Owned child died before suspension");
+            String current=stoppedThreads(pid,start,deadline);
+            // kill(SIGSTOP) only queues a group stop. The leader can be stopped
+            // while a Binder thread is still running. Require two matching task
+            // snapshots with EVERY thread in T before testing the blocked RPC.
+            if(current.startsWith("T ") && current.equals(previous))return;
+            previous=current;
+            SystemClock.sleep(20);
+        }
+        throw new IOException("Owned child threads did not reach stopped state: "+previous);
     }
     @Test public void stoppedDecoderTimesOutWithoutBlockingUiOrLeakingOwner()throws Exception{
         File root=root();byte[] apk=fixture();
@@ -295,6 +336,7 @@ public final class ExtendedArchiveTest {
                 boolean stopped=false;
                 try{
                     assertEquals(start,processStart(pid));Os.kill(pid,OsConstants.SIGSTOP);stopped=true;
+                    awaitStopped(pid,start,binder);
                     responsiveUi();long before=SystemClock.elapsedRealtime();
                     try{reader.next();fail("Stopped process returned metadata");}
                     catch(IOException expected){assertTrue(expected.getMessage().contains("未响应"));}

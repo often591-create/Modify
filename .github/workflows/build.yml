@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.9' }
+        with: { gradle-version: '9.6.0' }
       - name: Restore permanent repository signing key
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
@@ -34,6 +34,11 @@ jobs:
           test "$restored" = '6915564d906ef4e4e0391acf724655245c8ef5549dcd5599e15cdcf5d8107428'
           echo "MODIFY_KEYSTORE=$key" >> "$GITHUB_ENV"
           echo "MODIFY_RESTORED_CERT=$restored" >> "$GITHUB_ENV"
+      - name: Ensure Android compile SDK 37 is installed
+        run: |
+          if [ ! -f "$ANDROID_HOME/platforms/android-37/android.jar" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37'
+          fi
       - name: Compile APK, instrumentation and run Android lint
         run: gradle :app:assembleRelease :app:assembleDebugAndroidTest :app:lintRelease --no-daemon --stacktrace
       - name: Policy, archive, live-monitor and legacy-recovery regressions

@@ -45,9 +45,10 @@ public final class ExtendedArchiveTest {
         assertEquals(1,sets.size());assertEquals("com.often591.modify.fixture",sets.get(0).pkg);
         assertEquals(1,sets.get(0).parts.size());assertArrayEquals(apk,Files.readAllBytes(sets.get(0).parts.get(0).file.toPath()));
     }
-    private static void writeArchive(File f,int filter,boolean seven,String name,byte[] payload)throws Exception{
+    static void writeArchive(File f,int filter,boolean seven,String name,byte[] payload)throws Exception{
         long a=Archive.writeNew();assertNotEquals(0L,a);
         try{
+            Archive.setCharset(a,"UTF-8".getBytes(StandardCharsets.UTF_8));
             if(seven) Archive.writeSetFormat7zip(a);else Archive.writeSetFormatUstar(a);
             if(filter!=Archive.FILTER_NONE)Archive.writeAddFilter(a,filter);
             Archive.writeOpenFileName(a,f.getAbsolutePath().getBytes(StandardCharsets.UTF_8));

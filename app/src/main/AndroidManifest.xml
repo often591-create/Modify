@@ -70,6 +70,7 @@
                 <data android:mimeType="application/zstd"/>
                 <data android:mimeType="application/x-lz4"/>
                 <data android:mimeType="application/vnd.android.aab"/>
+                <data android:mimeType="application/octet-stream"/>
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>

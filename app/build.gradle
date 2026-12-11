@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' }
 android {
     namespace 'com.often591.modify'
-    compileSdk 35
+    compileSdk 37
     ndkVersion '27.0.12077973'
     defaultConfig {
         applicationId 'com.often591.modify'
@@ -42,7 +42,7 @@ android {
 }
 dependencies {
     // Local archive decoding; no network or external executable at runtime.
-    implementation('me.zhanghai.android.libarchive:library:1.1.7') { exclude group: 'androidx.annotation', module: 'annotation' }
+    implementation 'me.zhanghai.android.libarchive:library:1.1.7'
     implementation 'dev.rikka.shizuku:api:13.1.5'
     implementation 'dev.rikka.shizuku:provider:13.1.5'
     androidTestImplementation 'androidx.test:core:1.6.1'

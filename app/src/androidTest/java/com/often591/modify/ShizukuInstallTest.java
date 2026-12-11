@@ -159,6 +159,34 @@ public final class ShizukuInstallTest {
         }
     }
 
+    @Test public void test06_extendedArchiveInstallsWithOriginalPackageIdentity() throws Exception {
+        File archive = new File(directory, "renamed.download");
+        ExtendedArchiveTest.writeArchive(archive, me.zhanghai.android.libarchive.Archive.FILTER_NONE, true,
+                "payload.download", java.nio.file.Files.readAllBytes(fixture.parts.get(0).file.toPath()));
+        fixture = io(() -> {
+            ArchiveReader.Device device = new ArchiveReader.Device(Build.VERSION.SDK_INT,
+                    app.getResources().getDisplayMetrics().densityDpi, Build.SUPPORTED_ABIS,
+                    new String[]{"en"}, Collections.emptySet());
+            ArchiveReader.Progress progress = new ArchiveReader.Progress() {
+                @Override public void update(long done, long total, String stage) {}
+                @Override public boolean cancelled() { return false; }
+            };
+            List<ArchiveReader.InstallSet> sets = new ArchiveReader(directory, device, progress,
+                    new NativeArchiveDecoder()).read(Collections.singletonList(archive));
+            assertEquals(1, sets.size());
+            return sets.get(0);
+        });
+        assertEquals(FIXTURE, fixture.pkg);
+        assertEquals(1L, fixture.version);
+        Transfer progress = new Transfer();
+        Shell.Result result = install(progress);
+        assertTrue(result.output, result.ok);
+        progress.assertHealthy();
+        assertEquals(fixture.bytes(), progress.maximum.get());
+        assertInstalledFixture();
+        assertEquals("applied", lastFixtureRecord().getString("state"));
+    }
+
     @Test public void test03_failedPackageCommandNeverReportsSuccess() throws Exception {
         assertFalse(isInstalled());
         Shell.Result result = io(() -> Shell.runNow("/system/bin/pm", "path", FIXTURE));

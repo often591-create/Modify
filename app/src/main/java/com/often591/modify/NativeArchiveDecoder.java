@@ -22,6 +22,9 @@ final class NativeArchiveDecoder implements ArchiveDecoder {
             try {
                 Archive.setCharset(handle,"UTF-8".getBytes(StandardCharsets.UTF_8));
                 Archive.readSupportFilterNone(handle);
+                // Enable only the detected filter; compressed content is decoded to a
+                // single raw payload so its inner format re-enters ArchiveReader's depth
+                // and size checks rather than being recursively opened by this adapter.
                 switch(format) {
                     case GZIP: Archive.readSupportFilterGzip(handle); break;
                     case BZIP2: Archive.readSupportFilterBzip2(handle); break;
@@ -31,7 +34,6 @@ final class NativeArchiveDecoder implements ArchiveDecoder {
                     default: break;
                 }
                 if(format.compressedStream()) {
-                    Archive.readSupportFormatTar(handle);
                     Archive.readSupportFormatRaw(handle);
                 } else switch(format) {
                     case TAR: Archive.readSupportFormatTar(handle); break;
@@ -67,6 +69,7 @@ final class NativeArchiveDecoder implements ArchiveDecoder {
                     if(type==ArchiveEntry.AE_IFDIR && (name.equals(".") || name.isEmpty())) name=".";
                 }
             }
+            if(Archive.filterCount(handle)>2) throw new IOException("压缩过滤器嵌套超过安全上限");
             long size=ArchiveEntry.sizeIsSet(entry)?ArchiveEntry.size(entry):-1;
             return new Entry(name,size,type==ArchiveEntry.AE_IFDIR,raw);
         }

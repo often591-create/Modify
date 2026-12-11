@@ -13,3 +13,5 @@
 ## 验证
 
 发布仍必须通过原有编译、lint、主机回归、固定签名与 Android 26/35 设备检查；新增格式测试纳入同一验收流程。各品牌真机、加密或多卷档案、所有第三方变体尚不能宣称全面验证。
+
+构建工具升级为 Android Gradle Plugin 9.4 / Gradle 9.6，compileSdk 37；minSdk 26 和 targetSdk 35 不变。扩展解压包含设备端真实 7Z → Shizuku 安装回归。

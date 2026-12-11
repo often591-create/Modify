@@ -3,7 +3,7 @@ plugins { id 'com.android.application' }
 // This package is installed only by the opt-in Shizuku instrumentation suite.
 android {
     namespace 'com.often591.modify.fixture'
-    compileSdk 35
+    compileSdk 37
     defaultConfig {
         applicationId 'com.often591.modify.fixture'
         minSdk 26

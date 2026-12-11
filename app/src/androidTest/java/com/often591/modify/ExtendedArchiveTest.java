@@ -279,23 +279,44 @@ public final class ExtendedArchiveTest {
         return fields;
     }
     private static String processStart(int pid)throws IOException{
+        return processStart(pid,SystemClock.elapsedRealtime()+5000);
+    }
+    private static String processStart(int pid,long deadline)throws IOException{
         if(pid<=0 || pid==Process.myPid())throw new IOException("Invalid child PID");
         // Android 15 can hide another non-debuggable process's /proc entry even
         // from the same app UID. Keep identity checks in the instrumentation shell.
-        return statFields(shellText("cat /proc/"+pid+"/stat",4096,
-                SystemClock.elapsedRealtime()+5000),pid)[19];
+        return statFields(shellText("cat /proc/"+pid+"/stat",4096,deadline),pid)[19];
     }
     private static String stoppedThreads(int pid,String start,long deadline)throws IOException{
-        String snapshot=shellText("cat /proc/"+pid+"/task/*/stat",65536,deadline);
+        if(!start.equals(processStart(pid,deadline)))throw new IOException("Owned child process was replaced");
+        // executeShellCommand starts a program directly; it does not expand '*'.
+        // Enumerate first, then pass only validated numeric paths to cat.
+        String listing=shellText("ls -1 /proc/"+pid+"/task",4096,deadline).trim();
+        SortedSet<Integer> expected=new TreeSet<>();
+        if(!listing.isEmpty())for(String value:listing.split("\\s+")){
+            if(!value.matches("[0-9]+"))throw new IOException("Invalid child thread listing");
+            int tid;
+            try{tid=Integer.parseInt(value);}
+            catch(NumberFormatException e){throw new IOException("Invalid child thread PID",e);}
+            if(tid<=0 || !expected.add(tid) || expected.size()>256)
+                throw new IOException("Invalid child thread list");
+        }
+        if(!expected.contains(pid))throw new IOException("Owned child process is no longer present");
+        StringBuilder command=new StringBuilder("cat");
+        for(int tid:expected)command.append(" /proc/").append(pid).append("/task/").append(tid).append("/stat");
+        String snapshot=shellText(command.toString(),65536,deadline);
+        Set<Integer> observed=new HashSet<>();
         SortedSet<String> identities=new TreeSet<>();
         boolean leader=false,allStopped=true;
         for(String stat:snapshot.split("\n")){
+            if(stat.isEmpty())continue;
             int space=stat.indexOf(' ');
             if(space<=0 || !stat.substring(0,space).matches("[0-9]+"))
                 throw new IOException("Invalid child thread identity");
             int tid;
             try{tid=Integer.parseInt(stat.substring(0,space));}
             catch(NumberFormatException e){throw new IOException("Invalid child thread PID",e);}
+            if(!expected.contains(tid) || !observed.add(tid))throw new IOException("Unexpected child thread identity");
             String[] fields=statFields(stat,tid);
             if(tid==pid){
                 if(!start.equals(fields[19]))throw new IOException("Owned child process was replaced");
@@ -305,7 +326,10 @@ public final class ExtendedArchiveTest {
                 throw new IOException("Invalid child thread list");
             if(!"T".equals(fields[0]))allStopped=false;
         }
-        if(!leader)throw new IOException("Owned child process is no longer present");
+        if(!start.equals(processStart(pid,deadline)))throw new IOException("Owned child process was replaced");
+        // A thread may exit between listing and reading. Never accept a partial
+        // snapshot: retry within the same deadline after rechecking the owner.
+        if(!leader || !observed.equals(expected))return "RETRY incomplete thread snapshot";
         return (allStopped?"T ":"ACTIVE ")+String.join(",",identities);
     }
     private static void awaitStopped(int pid,String start,IBinder binder)throws IOException{
@@ -343,8 +367,9 @@ public final class ExtendedArchiveTest {
                     assertTrue("IPC timeout did not bound caller wait",SystemClock.elapsedRealtime()-before<5000);
                     responsiveUi();
                 }finally{
-                    // Only resume the same owned process; abort is already queued
-                    // on its Binder and will terminate it after the resume.
+                    // Resume only the same owned process. After an RPC timeout,
+                    // queued abort terminates it; if setup failed, resource close
+                    // below still releases the reader and its owner normally.
                     if(stopped && binder.isBinderAlive() && start.equals(processStart(pid)))Os.kill(pid,OsConstants.SIGCONT);
                 }
                 assertTrue("Timed-out child was not reclaimed",dead.await(5,TimeUnit.SECONDS));

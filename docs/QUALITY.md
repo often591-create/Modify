@@ -8,7 +8,11 @@
 - v0.7 的 APK、测试结果、tag、证书和 SHA256SUMS 必须对应同一发布提交。查看 [当前 Actions](https://github.com/often591-create/Modify/actions) 与 [v0.7 Release](https://github.com/often591-create/Modify/releases/tag/v0.7)；所有必需任务成功前，该版本不得发布，Release 链接可能尚不存在。
 - v0.7 引入过程中曾遇到编译 SDK、AGP SourceSet API 和 SDK 次版本要求不匹配；[run 30](https://github.com/often591-create/Modify/actions/runs/48885068148) 明确因库要求 compileSdk 37.2 而失败。失败 run 未发布 APK，不能用旧版成功或中间 artifact 替代修复后的完整结果。
 - [run 31](https://github.com/often591-create/Modify/actions/runs/48887635096) 已通过编译／lint、20 套主机回归和固定签名核验，但 API 26 的 26 项设备检查有 2 项失败，API 35 的 26 项检查有 3 项失败，release 被跳过。共同问题是 RAR5 存储方法的 CRC 完整性缺口，以及 RAR3 样例缺少文件类型造成的测试前提错误；API 35 还在暂停子进程前读取 `/proc/<pid>/stat` 失败，因此该次没有实际执行超时验证；修复后必须重跑完整关卡，不沿用本轮的部分成功作交付结论。
+- [run 32](https://github.com/often591-create/Modify/actions/runs/48889387132) 的 API 26 通过 26 项离线和 6 项真实 Shizuku 检查；API 35 唯一失败为超时测试报告 `Stopped process returned metadata`。发送 SIGSTOP 后立即调用 RPC 尚不能证明全部线程进入停止状态，故先补充全线程状态确认；本轮没有满足完整发布条件。
+- [run 33](https://github.com/often591-create/Modify/actions/runs/48890631505) 的 API 26／35 各执行 26 项离线检查，均仅有超时测试 helper 报 `Invalid child thread identity`。原因是 `UiAutomation.executeShellCommand` 直接启动程序，不展开 `*` 路径；新增失败仍在故障注入测试的准备阶段，未观察到新增生产功能失败，但真实 Shizuku 等后续关卡不能据此视为通过。
 - vivo、OPPO、红米真机目前没有验收证据。API 26／35 模拟器不能替代这些 ROM 的传感器、访问权限和安装策略。
+
+超时测试的身份读取和停止状态确认已实现修正：先用 `ls` 列出子进程的数字 TID，逐一验证后读取明确的 `/proc/<pid>/task/<tid>/stat` 路径；在固定截止时间内要求两次线程集合相同、全部线程处于 `T` 的快照，同时保留 Binder 和进程启动时间核对。线程退出导致的部分读取不能算作停止成功。新验证提交仍须重跑全部关卡，最终发布状态以该提交的 Actions 为准，不能将测试前提修正直接标成重跑成功。
 
 ## v0.7 扩展解压与安装
 

@@ -67,7 +67,7 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
             java.util.concurrent.ScheduledExecutorService timer = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
                 Thread t = new Thread(r, "modify-read-timeout"); t.setDaemon(true); return t;
             });
-            timer.scheduleAtFixedRate(() -> {
+            timer.scheduleWithFixedDelay(() -> {
                 if (work.state == State.PREPARING && SystemClock.elapsedRealtime() - work.lastActivity > 60000) {
                     work.append("文件提供者超过 60 秒没有返回数据，已停止本次准备。"); work.cancel();
                 }

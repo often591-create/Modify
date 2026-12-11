@@ -9,7 +9,7 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 
-/** Atomic no-clobber rename only. No Java/non-atomic fallback is permitted. */
+/** Atomic no-clobber rename and read-only ABI/descriptor queries. No unsafe fallback is permitted. */
 final class NativeFiles {
     private static final String PREFIX = "/proc/self/fd/";
     private static volatile boolean loaded;
@@ -44,6 +44,30 @@ final class NativeFiles {
         }
     }
 
+    /** Android's public Java O_CLOEXEC constant starts at API 27; NDK supplies the ABI value on 26. */
+    static int closeOnExecFlag() throws IOException {
+        if (!loaded) throw new IOException("无法安全打开文件描述符：" + loadFailure);
+        try {
+            int flag = closeOnExecFlagNative();
+            if (flag <= 0) throw new IOException("原生库未返回有效的 close-on-exec 旗标");
+            return flag;
+        } catch (LinkageError e) {
+            loaded = false; loadFailure = "文件描述符安全库与当前版本不兼容";
+            throw new IOException(loadFailure, e);
+        }
+    }
+
+    /** Read-only check; deliberately does not expose native open, flag mutation, or arbitrary fcntl. */
+    static boolean isCloseOnExec(int descriptor) throws IOException {
+        if (descriptor < 0) throw new IOException("无效文件描述符");
+        if (!loaded) throw new IOException("无法核实文件描述符：" + loadFailure);
+        try { return isCloseOnExecNative(descriptor); }
+        catch (LinkageError e) {
+            loaded = false; loadFailure = "文件描述符安全库与当前版本不兼容";
+            throw new IOException(loadFailure, e);
+        }
+    }
+
     private static byte[] anchored(String path) throws IOException {
         if (path == null || !path.startsWith(PREFIX)) throw new IOException("原子重命名只接受已打开目录的句柄路径");
         int slash = path.indexOf('/', PREFIX.length());
@@ -61,4 +85,6 @@ final class NativeFiles {
         } catch (CharacterCodingException e) { throw new IOException("文件名不是有效 Unicode，已阻止重命名", e); }
     }
     private static native void renameNative(byte[] source, byte[] destination) throws IOException;
+    private static native int closeOnExecFlagNative();
+    private static native boolean isCloseOnExecNative(int descriptor) throws IOException;
 }

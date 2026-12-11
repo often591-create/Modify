@@ -69,7 +69,7 @@ python tools/native_rename_test.py
 | ZipSafetyTest | 19 个 ZIP / ZIP64 元数据边界检查 |
 | UndoPolicyTest | 38 个命令对象、范围与还原白名单检查 |
 | ArchiveInstallTest | 使用真实 APK 夹具的 65 个策略／解压检查，含 256 MiB 压缩资源不会被预览展开 |
-| native_rename_test.py | 编译生产 C++ 实现后通过 72 个检查，含 20 轮、每轮 12 个同时竞争同一目标的写入者；恰有一个成功者，失败者源文件保留 |
+| native_rename_test.py | 编译生产 C++ 实现后通过 84 个检查，含 ABI close-on-exec／实际 exec 继承正反对照，以及 20 轮、每轮 12 个同时竞争同一目标的写入者；恰有一个改名成功者，失败者源文件保留 |
 | UndoVerifierHarness | 24 个模拟后端的还原状态回读情境；直接编译生产验证器，不代表真机权限结果 |
 
 这些检查不会启动 Shizuku，不执行真实 Android Package Manager、OEM 文件系统或屏幕调整；主机原生测试也不能替代实际打包 JNI 的测试。

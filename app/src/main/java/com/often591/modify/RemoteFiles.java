@@ -74,15 +74,10 @@ final class RemoteFiles {
         } finally { if (!accepted) descriptor.close(); }
     }
 
-    private static FileDescriptor openDescriptor(String path, int flags, int mode) throws ErrnoException {
+    private static FileDescriptor openDescriptor(String path, int flags, int mode) throws ErrnoException, IOException {
         if (Build.VERSION.SDK_INT >= 27) return Os.open(path, flags | OsConstants.O_CLOEXEC, mode);
-        FileDescriptor descriptor = Os.open(path, flags, mode);
-        boolean ready = false;
-        try {
-            Os.fcntlInt(descriptor, OsConstants.F_SETFD, OsConstants.FD_CLOEXEC);
-            ready = true;
-            return descriptor;
-        } finally { if (!ready) Os.close(descriptor); }
+        // Query the ABI's NDK constant before opening: no inheritable-FD window on Android 8.0.
+        return Os.open(path, flags | NativeFiles.closeOnExecFlag(), mode);
     }
 
     private static final class Budget {

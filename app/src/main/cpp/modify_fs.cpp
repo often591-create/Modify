@@ -86,6 +86,17 @@ extern "C" int modify_rename_noreplace(const char* source, const char* destinati
 #endif
 }
 
+// Read-only helpers use the target ABI's public NDK constants, never guessed Java flag values.
+extern "C" int modify_close_on_exec_flag() {
+    return O_CLOEXEC;
+}
+
+extern "C" int modify_is_close_on_exec(int descriptor) {
+    int flags;
+    do { flags = fcntl(descriptor, F_GETFD); } while (flags == -1 && errno == EINTR);
+    return flags == -1 ? -errno : ((flags & FD_CLOEXEC) != 0 ? 1 : 0);
+}
+
 #ifndef MODIFY_FS_HOST_TEST
 namespace {
 void failure(JNIEnv* env, const char* message) {
@@ -141,5 +152,20 @@ Java_com_often591_modify_NativeFiles_renameNative(JNIEnv* env, jclass,
         }
     } catch (const std::bad_alloc&) { failure(env, "原子重命名准备时内存不足，未执行替代操作"); }
     catch (...) { failure(env, "原子重命名发生内部错误，未执行替代操作"); }
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_often591_modify_NativeFiles_closeOnExecFlagNative(JNIEnv*, jclass) {
+    return static_cast<jint>(modify_close_on_exec_flag());
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_often591_modify_NativeFiles_isCloseOnExecNative(JNIEnv* env, jclass, jint descriptor) {
+    const int result = modify_is_close_on_exec(descriptor);
+    if (result < 0) {
+        failure(env, "无法读取文件描述符的 close-on-exec 状态，句柄可能已关闭");
+        return JNI_FALSE;
+    }
+    return result == 1 ? JNI_TRUE : JNI_FALSE;
 }
 #endif

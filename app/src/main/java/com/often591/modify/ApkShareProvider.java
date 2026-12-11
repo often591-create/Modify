@@ -66,11 +66,13 @@ public class ApkShareProvider extends ContentProvider {
             File file = checkedUri(uri);
             int flags = OsConstants.O_RDONLY | OsConstants.O_NOFOLLOW | OsConstants.O_NONBLOCK;
             if (Build.VERSION.SDK_INT >= 27) flags |= OsConstants.O_CLOEXEC;
+            else {
+                NativeFiles.init(getContext());
+                flags |= NativeFiles.closeOnExecFlag();
+            }
             FileDescriptor descriptor = Os.open(file.getAbsolutePath(),flags,0);
             ParcelFileDescriptor owned = null;
             try {
-                if (Build.VERSION.SDK_INT < 27)
-                    Os.fcntlInt(descriptor,OsConstants.F_SETFD,OsConstants.FD_CLOEXEC);
                 StructStat stat = Os.fstat(descriptor);
                 if (!OsConstants.S_ISREG(stat.st_mode) || stat.st_size <= 0 || stat.st_size > ArchivePolicy.MAX_APK)
                     throw new IOException("APK 文件在打开时发生变化");

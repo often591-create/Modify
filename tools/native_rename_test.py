@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Compile and exercise the production atomic rename implementation on Linux."""
+"""Exercise the production atomic rename and read-only descriptor helpers on Linux."""
 import ctypes
 import errno
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import threading
 
@@ -30,6 +31,42 @@ def main():
         rename = native.modify_rename_noreplace
         rename.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
         rename.restype = ctypes.c_int
+        cloexec_flag = native.modify_close_on_exec_flag
+        cloexec_flag.argtypes = []
+        cloexec_flag.restype = ctypes.c_int
+        is_cloexec = native.modify_is_close_on_exec
+        is_cloexec.argtypes = [ctypes.c_int]
+        is_cloexec.restype = ctypes.c_int
+        check(cloexec_flag() > 0 and cloexec_flag() == os.O_CLOEXEC, 'native ABI close-on-exec flag')
+        check(is_cloexec(-1) == -errno.EBADF, 'invalid descriptor fails without mutation')
+        # Python os.open enables CLOEXEC itself (PEP 446). Use libc.open so this checks the
+        # production flag, including a control descriptor that must survive exec without it.
+        libc = ctypes.CDLL(None, use_errno=True)
+        raw_open = libc.open
+        raw_open.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_int]
+        raw_open.restype = ctypes.c_int
+        probe = Path(workspace) / 'descriptor-probe'
+        probe.write_bytes(b'probe')
+        for should_close in (False, True):
+            flags = os.O_RDONLY | (cloexec_flag() if should_close else 0)
+            raw_descriptor = raw_open(os.fsencode(probe), flags, 0)
+            check(raw_descriptor >= 0, 'raw descriptor opened')
+            try:
+                check(is_cloexec(raw_descriptor) == int(should_close), 'read-only native flag check')
+                child = subprocess.run([
+                    sys.executable, '-c',
+                    'import os,sys\n'
+                    'try: os.fstat(int(sys.argv[1]))\n'
+                    'except OSError: print("closed")\n'
+                    'else: print("inherited")\n',
+                    str(raw_descriptor)
+                ], close_fds=False, capture_output=True, text=True, check=True, timeout=10)
+                check(child.stdout.strip() == ('closed' if should_close else 'inherited'),
+                      'atomic open flag governs descriptor inheritance across exec')
+                check(is_cloexec(raw_descriptor) == int(should_close), 'queries never change descriptor flags')
+            finally:
+                os.close(raw_descriptor)
+            check(is_cloexec(raw_descriptor) == -errno.EBADF, 'closed descriptor returns EBADF')
         directory = Path(workspace) / 'files'
         directory.mkdir()
         descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
@@ -91,7 +128,7 @@ def main():
                       'losing sources and winning target intact')
         finally:
             os.close(descriptor)
-    print(f'Native rename: {checks} checks passed, including 20 simultaneous 12-writer destination races')
+    print(f'Native files: {checks} checks passed, including close-on-exec process checks and 20 simultaneous 12-writer destination races')
 
 
 if __name__ == '__main__':

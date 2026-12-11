@@ -34,7 +34,7 @@ public final class NativeSmokeTest {
             if(!root.mkdir())throw new IOException("Could not create native-test directory");
             descriptor=RemoteFiles.openDirectory(root.getAbsolutePath(),false);
             assertTrue(OsConstants.S_ISDIR(Os.fstat(descriptor.getFileDescriptor()).st_mode));
-            assertTrue((Os.fcntlInt(descriptor.getFileDescriptor(),OsConstants.F_GETFD,0)&OsConstants.FD_CLOEXEC)!=0);
+            assertTrue(NativeFiles.isCloseOnExec(descriptor.getFd()));
         }
         String path(String name){return "/proc/self/fd/"+descriptor.getFd()+"/"+name;}
         void put(String name,String text)throws IOException{Files.write(new File(root,name).toPath(),text.getBytes(StandardCharsets.UTF_8));}

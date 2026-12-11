@@ -27,7 +27,7 @@ public class ShellService extends IShellService.Stub {
         if (apk == null) return "-1\nAPK 文件无效";
         try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(apk)) {
             if (size <= 0 || size > MAX_APK) return "-1\nAPK 大小超出限制";
-            return execute(new String[]{"pm", "install", "--user", "0", "-r", "-S", String.valueOf(size)},
+            return execute(new String[]{"/system/bin/pm", "install", "--user", "0", "-r", "-S", String.valueOf(size), "-"},
                     in, size, 180);
         } catch (Exception e) { return "-1\n" + e; }
     }

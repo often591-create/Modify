@@ -35,26 +35,47 @@ final class ChangeLog {
 
     /** All currently supported system mutations must use this entry point. */
     static void apply(Context c, String title, String pkg, Planner planner, Shell.Callback cb) {
+        applyInternal(c, title, pkg, planner, false, cb);
+    }
+
+    // Only the confirmed APK-install entry may skip disable/uninstall guards.
+    // Android Package Manager still enforces signatures and installation policies.
+    static void applyInstall(Context c, String pkg, java.io.File apk, Shell.Callback cb) {
+        applyInternal(c, "安装 " + pkg, pkg, () -> {
+            if (apk == null || !apk.isFile() || apk.length() <= 0)
+                throw new IllegalStateException("APK 文件已失效，请重新选择");
+            android.content.pm.PackageInfo parsed = c.getApplicationContext().getPackageManager()
+                    .getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+            if (parsed == null || !pkg.equals(parsed.packageName))
+                throw new IllegalStateException("APK 与确认时的包名不一致，已阻止安装");
+            return new Plan(() -> Shell.installNow(apk), null);
+        }, true, cb);
+    }
+
+    private static void applyInternal(Context c, String title, String pkg, Planner planner,
+                                      boolean install, Shell.Callback cb) {
         Context app = c.getApplicationContext();
         Shell.background(() -> {
             Shell.Result result;
             try {
                 if (!primaryUser()) throw new IllegalStateException("当前版本仅支持主用户，已阻止修改");
                 if (!Shell.ready()) throw new IllegalStateException("Shizuku 未连接或授权已失效");
-                if (Guard.isProtected(app, pkg)) throw new IllegalStateException("关键组件受到保护，禁止修改");
+                if (!Guard.validPackage(pkg)) throw new IllegalStateException("无效包名");
+                if (!install && Guard.isProtected(app, pkg)) throw new IllegalStateException("关键组件受到保护，禁止修改");
                 Plan plan = planner.prepare();
                 if (plan == null || plan.operation == null) throw new IllegalStateException("没有可执行的改动");
                 JSONArray list = all(app);
                 JSONObject item = new JSONObject().put("id", UUID.randomUUID().toString())
                         .put("title", title).put("package", pkg).put("state", "pending")
                         .put("time", System.currentTimeMillis());
+                if (install && plan.undo != null) throw new IllegalStateException("安装不得携带其他修改指令");
                 if (plan.undo != null) {
                     item.put("undo", new JSONArray(Arrays.asList(plan.undo)));
                     if (validatedUndo(app, item) == null) throw new IllegalStateException("还原指令不安全，已阻止修改");
                 } else item.put("irreversible", true);
                 list.put(item);
                 save(app, list); // Fail closed before sending anything.
-                if (Guard.isProtected(app, pkg)) result = fail("关键组件状态发生变化，已阻止修改");
+                if (!install && Guard.isProtected(app, pkg)) result = fail("关键组件状态发生变化，已阻止修改");
                 else result = plan.operation.run();
                 item.put("state", result.ok ? "applied" : "uncertain");
                 item.put("result", result.output.length() > 500 ? result.output.substring(0, 500) : result.output);

@@ -6,6 +6,8 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
+import rikka.shizuku.Shizuku;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -19,7 +21,11 @@ import java.io.FileOutputStream;
 public class InstallActivity extends Activity {
     private static final long MAX_APK = 1024L * 1024 * 1024;
     private TextView info;
-    private Button install, open, choose;
+    private Button install, open, choose, authorize;
+    private TextView connection;
+    private final Shizuku.OnRequestPermissionResultListener permission = (code, result) -> {
+        if (code == 41) Shell.ui(this::refresh);
+    };
     private File apk;
     private String pkg;
     private boolean busy, installing;
@@ -28,6 +34,14 @@ public class InstallActivity extends Activity {
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         LinearLayout box = Ui.page(this);
+        connection = Ui.text(box, "", 14);
+        authorize = Ui.button(box, "连接 / 授权 Shizuku", v -> {
+            try {
+                if (Shell.running() && !Shell.granted()) Shizuku.requestPermission(41);
+                else Shell.connect();
+            } catch (RuntimeException e) { info.append("\n授权失败：" + e); }
+            refresh();
+        });
         info = Ui.text(box, "还没有选择 APK。", 16);
         install = Ui.button(box, "安装", v -> start());
         open = Ui.button(box, "打开", v -> {
@@ -43,9 +57,14 @@ public class InstallActivity extends Activity {
             try {
                 startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE)
-                        .setType("application/vnd.android.package-archive"), 1);
+                        .setType("*/*"), 1);
             } catch (RuntimeException e) { info.setText("无法打开文件选择器：" + e); }
         });
+        Ui.button(box, "复制安装信息", v -> {
+            android.content.ClipboardManager clipboard = getSystemService(android.content.ClipboardManager.class);
+            if (clipboard != null) clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Modify 安装信息", info.getText()));
+        });
+        Shizuku.addRequestPermissionResultListener(permission);
         refresh();
         if (getIntent().getData() != null) load(getIntent().getData());
     }
@@ -57,6 +76,7 @@ public class InstallActivity extends Activity {
         Shell.unlisten(shellChanged); super.onPause();
     }
     @Override protected void onDestroy() {
+        Shizuku.removeRequestPermissionResultListener(permission);
         if (!installing && apk != null) apk.delete();
         super.onDestroy();
     }
@@ -71,7 +91,11 @@ public class InstallActivity extends Activity {
         boolean ready = Shell.ready();
         install.setEnabled(apk != null && !busy && ready);
         choose.setEnabled(!busy);
-        install.setText(ready ? "安装" : "安装（等待 Shizuku，请在首页授权）");
+        String state = !Shell.running() ? "Shizuku 未启动" : !Shell.granted() ? "Shizuku 未授权"
+                : !ready ? "Shizuku 已授权，正在连接指令服务" : "Shizuku 指令服务已就绪";
+        connection.setText(state);
+        authorize.setEnabled(!busy && Shell.running() && !ready);
+        install.setText(ready ? "安装" : "安装（等待 Shizuku）");
     }
 
     private void load(Uri uri) {
@@ -99,6 +123,8 @@ public class InstallActivity extends Activity {
                 parsed = pm.getPackageArchiveInfo(f.getPath(), 0);
                 if (parsed == null || parsed.applicationInfo == null || !Guard.validPackage(parsed.packageName))
                     throw new IOException("不是有效的单个 APK");
+                if (parsed.applicationInfo.minSdkVersion > Build.VERSION.SDK_INT)
+                    throw new IOException("此 APK 需要 Android API " + parsed.applicationInfo.minSdkVersion + "，当前设备不支持");
                 parsed.applicationInfo.sourceDir = parsed.applicationInfo.publicSourceDir = f.getPath();
                 label = String.valueOf(parsed.applicationInfo.loadLabel(pm));
             } catch (IOException | RuntimeException e) { parsed = null; error = e.toString(); }
@@ -127,11 +153,11 @@ public class InstallActivity extends Activity {
         final File selected = apk;
         final String target = pkg;
         busy = true; installing = true; refresh(); info.append("\n\n安装中…");
-        ChangeLog.apply(this, "安装 " + target, target,
-                () -> new ChangeLog.Plan(() -> Shell.installNow(selected), null), r -> {
+        ChangeLog.applyInstall(this, target, selected, r -> {
                     installing = false; busy = false;
                     if (isDestroyed() || isFinishing()) { selected.delete(); return; }
-                    info.append("\n" + (r.ok ? "安装成功" : "安装未确认成功：" + r.output));
+                    info.append("\n" + (r.ok ? "安装成功" : "安装未确认成功：\n" + r.output
+                            + "\n" + InstallResult.hint(r.output)));
                     open.setEnabled(r.ok);
                     if (r.ok) { selected.delete(); apk = null; }
                     refresh();

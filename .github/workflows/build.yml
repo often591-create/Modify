@@ -14,12 +14,34 @@ jobs:
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
         run: |
-          if [ -n "$SIGNING_KEY" ]; then
-            mkdir -p ~/.android
-            echo "$SIGNING_KEY" | base64 -d > ~/.android/debug.keystore
-          else
-            echo "::warning::没有设置 SIGNING_KEY，这次用临时签名，无法覆盖安装"
+          set -euo pipefail
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "::error::SIGNING_KEY 缺失，禁止生成不同签名的 APK"
+            exit 1
           fi
+          umask 077
+          mkdir -p ~/.android
+          printf '%s' "$SIGNING_KEY" | base64 -d > ~/.android/debug.keystore
+          test -s ~/.android/debug.keystore
+          keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey >/dev/null
+      - name: Installer result regression tests
+        run: |
+          mkdir -p /tmp/modify-tests
+          javac -encoding UTF-8 -d /tmp/modify-tests app/src/main/java/com/often591/modify/InstallResult.java tools/InstallerResultTest.java
+          java -cp /tmp/modify-tests com.often591.modify.InstallerResultTest
       - run: gradle :app:assembleDebug --no-daemon
+      - name: Verify fixed APK signing certificate
+        run: |
+          set -euo pipefail
+          signer="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$signer"
+          "$signer" verify --print-certs app/build/outputs/apk/debug/app-debug.apk > /tmp/modify-signing.txt
+          actual="$(awk -F': ' '/^Signer #[0-9]+ certificate SHA-256 digest: / {print tolower($2)}' /tmp/modify-signing.txt)"
+          expected="6eb283f9ef02ab3d016102d92b8a12399387d06b2b96692816bc752989cc3d26"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::APK 签名与固定版本不一致，禁止上传"
+            exit 1
+          fi
+          echo "Fixed certificate SHA-256: $actual"
       - uses: actions/upload-artifact@v4
         with: { name: Modify-apk, path: app/build/outputs/apk/debug/app-debug.apk }

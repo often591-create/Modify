@@ -72,7 +72,10 @@ final class Shell {
                     if (token != generation) return;
                     binding = false;
                     service = b != null && granted() ? IShellService.Stub.asInterface(b) : null;
-                    if (service == null) retryAfter = SystemClock.elapsedRealtime() + 3000;
+                    if (service == null) {
+                        retryAfter = SystemClock.elapsedRealtime() + 3000;
+                        UI.postDelayed(Shell::changed, 3100);
+                    }
                     changed();
                 });
             }
@@ -81,7 +84,7 @@ final class Shell {
                     if (token != generation) return;
                     binding = false; service = null;
                     retryAfter = SystemClock.elapsedRealtime() + 3000;
-                    changed();
+                    changed(); UI.postDelayed(Shell::changed, 3100);
                 });
             }
         };
@@ -92,10 +95,12 @@ final class Shell {
             UI.postDelayed(() -> {
                 if (token == generation && binding) {
                     binding = false; retryAfter = SystemClock.elapsedRealtime() + 3000; changed();
+                    UI.postDelayed(Shell::changed, 3100);
                 }
             }, 15000);
         } catch (RuntimeException e) {
             binding = false; retryAfter = SystemClock.elapsedRealtime() + 3000; changed();
+            UI.postDelayed(Shell::changed, 3100);
         }
     }
 
@@ -125,7 +130,7 @@ final class Shell {
         if (apk == null || !apk.isFile() || apk.length() <= 0) return new Result(false, "APK 文件无效");
         try (ParcelFileDescriptor fd = ParcelFileDescriptor.open(apk, ParcelFileDescriptor.MODE_READ_ONLY)) {
             Result r = parse(s.install(fd, apk.length()));
-            if (r.ok && !r.output.trim().equals("Success")) return new Result(false, "安装结果不确定：" + r.output);
+            if (r.ok && !InstallResult.confirmed(r.output)) return new Result(false, "系统未返回明确安装成功结果：" + r.output);
             return r;
         } catch (Exception e) { return new Result(false, "安装结果不确定：" + e); }
     }

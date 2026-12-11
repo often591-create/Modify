@@ -41,11 +41,11 @@ jobs:
           signer="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$signer"
           "$signer" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk 2>&1 | tee /tmp/modify-signing.txt
-          actual="$(python3 -c 'import re,sys; s=open(sys.argv[1]).read(); h=re.findall(r"(?im)^\s*Signer\s+#\d+\s+certificate\s+SHA-256\s+digest\s*:\s*([a-f0-9:]+)\s*$",s); print(h[0].replace(":","").lower() if len(h)==1 else "")' /tmp/modify-signing.txt)"
-          expected="6eb283f9ef02ab3d016102d92b8a12399387d06b2b96692816bc752989cc3d26"
+          actual="$(python3 tools/verify_signer.py /tmp/modify-signing.txt)"
+          expected="6915564d906ef4e4e0391acf724655245c8ef5549dcd5599e15cdcf5d8107428"
           echo "APK certificate SHA-256: $actual"
           if [ "$MODIFY_RESTORED_CERT" != "$expected" ]; then
-            echo "::error::仓库密钥与上次固定签名 APK 不一致，禁止上传"
+            echo "::error::仓库密钥与永久签名基准不一致，禁止上传"
             exit 1
           fi
           if ! [[ "$actual" =~ ^[0-9a-f]{64}$ ]]; then

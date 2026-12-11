@@ -1,0 +1,61 @@
+package com.often591.modify;
+
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Parsers used before app mutations. Unknown OEM output fails closed. */
+final class AppCommandPolicy {
+    private AppCommandPolicy() {}
+
+    static String backgroundMode(String output) {
+        if (output == null) throw new IllegalArgumentException("系统没有返回后台模式");
+        String text = output.trim();
+        if (text.equals("No operations.") || text.equals("No operations")) return "default";
+        Matcher matcher = Pattern.compile("(?m)^\\s*RUN_ANY_IN_BACKGROUND:\\s*(allow|ignore|deny|default|foreground)(?:\\s*;[^\\r\\n]*|\\s*)$")
+                .matcher(text);
+        String mode = null;
+        while (matcher.find()) {
+            if (mode != null) throw new IllegalArgumentException("系统返回了多个后台模式，已阻止改动");
+            mode = matcher.group(1);
+        }
+        if (mode == null) throw new IllegalArgumentException("无法识别原始后台模式，已阻止改动");
+        return mode;
+    }
+
+    static boolean supportsCacheOnly(String help) {
+        if (help == null || help.contains("[输出已截断]")) return false;
+        return Pattern.compile("(?m)^\\s*clear\\s+[^\\r\\n]*\\[--cache-only\\][^\\r\\n]*PACKAGE\\s*$")
+                .matcher(help).find();
+    }
+
+    static boolean success(String output) {
+        if (output == null) return false;
+        String text = output.trim();
+        String lower = text.toLowerCase(Locale.ROOT);
+        if (lower.contains("failure") || lower.contains("failed") || lower.contains("error:")
+                || lower.contains("exception") || lower.contains("permission denial")) return false;
+        return Pattern.compile("(?m)^Success(?:\\s*|:.*)$").matcher(text).find();
+    }
+
+    static boolean validPermission(String name) {
+        return name != null && name.length() <= 255
+                && name.matches("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+");
+    }
+
+    static String permissionFailure(String output) {
+        String text = output == null ? "" : output;
+        String lower = text.toLowerCase(Locale.ROOT);
+        if (lower.contains("not a changeable permission type") || lower.contains("not a runtime permission"))
+            return "此权限属于普通、签名或系统权限，ADB 无法当作运行时权限授予。\n" + text;
+        if (lower.contains("fixed") || lower.contains("policy"))
+            return "权限被系统或设备管理策略固定，Modify 不会绕过该限制。\n" + text;
+        if (lower.contains("restricted") || lower.contains("not whitelisted") || lower.contains("allowlist"))
+            return "这是受限制的权限，安装来源或系统策略未允许授予。\n" + text;
+        if (lower.contains("not requested"))
+            return "该应用没有在安装包中声明这个权限，不能强行授予。\n" + text;
+        if (lower.contains("securityexception") || lower.contains("permission denial") || lower.contains("not allowed"))
+            return "当前系统拒绝了 ADB 权限操作，可能由厂商安全设置或设备策略限制。\n" + text;
+        return text.isEmpty() ? "系统未确认权限操作完成，请刷新核对。" : text;
+    }
+}

@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Compile and exercise the production atomic rename implementation on Linux."""
+import ctypes
+import errno
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import threading
+
+
+def main():
+    repository = Path(__file__).resolve().parent.parent
+    source = repository / 'app/src/main/cpp/modify_fs.cpp'
+    checks = 0
+
+    def check(condition, message):
+        nonlocal checks
+        checks += 1
+        if not condition:
+            raise AssertionError(message)
+
+    with tempfile.TemporaryDirectory(prefix='modify-native-test-') as workspace:
+        library = Path(workspace) / 'libmodify_fs_host.so'
+        subprocess.run([
+            os.environ.get('CXX', 'g++'), '-std=c++17', '-Wall', '-Wextra', '-Werror',
+            '-DMODIFY_FS_HOST_TEST', '-shared', '-fPIC', str(source), '-o', str(library)
+        ], check=True)
+        native = ctypes.CDLL(str(library))
+        rename = native.modify_rename_noreplace
+        rename.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+        rename.restype = ctypes.c_int
+        directory = Path(workspace) / 'files'
+        directory.mkdir()
+        descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            def anchored(name):
+                return f'/proc/self/fd/{descriptor}/{name}'.encode('utf-8')
+
+            (directory / 'source.txt').write_text('original', encoding='utf-8')
+            check(rename(anchored('source.txt'), anchored('target.txt')) == 0, 'ordinary rename')
+            check(not (directory / 'source.txt').exists()
+                  and (directory / 'target.txt').read_text(encoding='utf-8') == 'original', 'data preserved')
+            (directory / 'source.txt').write_text('new', encoding='utf-8')
+            check(rename(anchored('source.txt'), anchored('target.txt')) == -errno.EEXIST, 'occupied target denied')
+            check((directory / 'source.txt').read_text(encoding='utf-8') == 'new'
+                  and (directory / 'target.txt').read_text(encoding='utf-8') == 'original', 'no clobber on error')
+            original, destination = '中文📁來源.txt', '中文🧪目標.txt'
+            (directory / original).write_text('UTF-8 four-byte names', encoding='utf-8')
+            check(rename(anchored(original), anchored(destination)) == 0
+                  and (directory / destination).read_text(encoding='utf-8') == 'UTF-8 four-byte names', 'Unicode byte paths')
+            (directory / 'folder').mkdir()
+            (directory / 'folder-target').mkdir()
+            check(rename(anchored('folder'), anchored('folder-target')) == -errno.EEXIST, 'directory target denied')
+            invalid_paths = [
+                None, b'/tmp/elsewhere', anchored('../bad'), anchored('nested/file'),
+                anchored('.'), anchored('..'), anchored('bad\\name'), anchored('bad\nname'),
+                b'/proc/self/fd/2147483648/a', b'/proc/self/fd/x/a', anchored('a' * 256),
+                anchored('坏' * 100), anchored('bad') + b'\xff',
+            ]
+            for invalid in invalid_paths:
+                check(rename(invalid, anchored('safe')) == -errno.EINVAL, 'invalid source rejected')
+                check(rename(anchored('source.txt'), invalid) == -errno.EINVAL, 'invalid destination rejected')
+            for iteration in range(20):
+                destination = f'contested-{iteration}'
+                names = [f'race-{iteration}-{n}' for n in range(12)]
+                for name in names:
+                    (directory / name).write_text(name, encoding='utf-8')
+                barrier = threading.Barrier(len(names))
+                results = [None] * len(names)
+                errors = []
+
+                def compete(index):
+                    try:
+                        barrier.wait(timeout=10)
+                        results[index] = rename(anchored(names[index]), anchored(destination))
+                    except BaseException as error:
+                        errors.append(error)
+
+                workers = [threading.Thread(target=compete, args=(index,)) for index in range(len(names))]
+                for worker in workers:
+                    worker.start()
+                for worker in workers:
+                    worker.join(timeout=15)
+                check(not errors and not any(worker.is_alive() for worker in workers)
+                      and results.count(0) == 1 and all(value in (0, -errno.EEXIST) for value in results),
+                      f'exactly one race winner: {results}, {errors}')
+                winner = results.index(0)
+                check((directory / destination).read_text(encoding='utf-8') == names[winner]
+                      and all((directory / name).exists() == (index != winner) for index, name in enumerate(names)),
+                      'losing sources and winning target intact')
+        finally:
+            os.close(descriptor)
+    print(f'Native rename: {checks} checks passed, including 20 simultaneous 12-writer destination races')
+
+
+if __name__ == '__main__':
+    main()

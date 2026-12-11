@@ -1,0 +1,113 @@
+package com.often591.modify;
+
+import android.content.Context;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+
+/** Planners run in ChangeLog's serialized worker immediately before journaling. */
+final class AppOperations {
+    enum Action {
+        DISABLE("停用"), ENABLE("启用"), UNINSTALL("卸载／移除"), RESTORE("装回系统应用"),
+        FORCE_STOP("强制停止"), RESTRICT("限制后台"), UNRESTRICT("解除后台限制"), CACHE("清理缓存");
+        final String title;
+        Action(String title) { this.title = title; }
+    }
+    static boolean installed(ApplicationInfo app) { return (app.flags & ApplicationInfo.FLAG_INSTALLED) != 0; }
+    static boolean system(ApplicationInfo app) {
+        return (app.flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0;
+    }
+    static ChangeLog.Plan plan(Context context, String pkg, Action action) throws Exception {
+        PackageManager pm = context.getPackageManager();
+        if (!Guard.validPackage(pkg) || Guard.isProtected(context, pkg))
+            throw new IllegalStateException("关键组件受到保护，禁止改动");
+        ApplicationInfo app = pm.getApplicationInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES);
+        boolean present = installed(app), system = system(app);
+        if (action == Action.RESTORE) {
+            if (!system || present) throw new IllegalStateException("只能装回已为主用户移除的系统应用");
+            String[] command = {"cmd", "package", "install-existing", "--user", "0", pkg};
+            return new ChangeLog.Plan(() -> {
+                Shell.Result result = Shell.runNow(command);
+                if (!result.ok) return result;
+                try {
+                    return installed(pm.getApplicationInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES))
+                            ? new Shell.Result(true, "已装回系统应用")
+                            : new Shell.Result(false, "系统未确认装回，请刷新核对：" + result.output);
+                } catch (Exception e) { return new Shell.Result(false, "装回结果待确认：" + e.getMessage()); }
+            }, new String[]{"pm", "uninstall", "-k", "--user", "0", pkg});
+        }
+        if (!present) throw new IllegalStateException("此应用已移除，请先装回或刷新列表");
+        if (action == Action.DISABLE || action == Action.ENABLE) {
+            boolean enable = action == Action.ENABLE;
+            String previous = enabledCommand(pm.getApplicationEnabledSetting(pkg));
+            return new ChangeLog.Plan(() -> {
+                Shell.Result result = Shell.runNow("pm", enable ? "enable" : "disable-user", "--user", "0", pkg);
+                if (!result.ok) return result;
+                int expected = enable ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER;
+                try {
+                    return pm.getApplicationEnabledSetting(pkg) == expected ? result
+                            : new Shell.Result(false, "系统未确认启用状态，可能被厂商策略限制：" + result.output);
+                } catch (RuntimeException e) { return new Shell.Result(false, "无法核实启用状态：" + e.getMessage()); }
+            }, new String[]{"pm", previous, "--user", "0", pkg});
+        }
+        if (action == Action.UNINSTALL) {
+            String[] command = system ? new String[]{"pm", "uninstall", "-k", "--user", "0", pkg}
+                    : new String[]{"pm", "uninstall", "--user", "0", pkg};
+            String previous = system ? enabledCommand(pm.getApplicationEnabledSetting(pkg)) : null;
+            ChangeLog.Operation uninstall = () -> {
+                Shell.Result result = confirmed(Shell.runNow(command));
+                if (!result.ok) return result;
+                try {
+                    if (installed(pm.getApplicationInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES)))
+                        return new Shell.Result(false, "系统报告成功，但应用仍标记为已安装，请刷新核对");
+                } catch (PackageManager.NameNotFoundException expected) {
+                    // A fully removed user app no longer has a package record.
+                } catch (RuntimeException e) {
+                    return new Shell.Result(false, "无法核实卸载结果：" + e.getMessage());
+                }
+                return result;
+            };
+            return system ? ChangeLog.Plan.withUndo(uninstall, new String[][]{
+                    {"cmd", "package", "install-existing", "--user", "0", pkg},
+                    {"pm", previous, "--user", "0", pkg}
+            }) : new ChangeLog.Plan(uninstall, null);
+        }
+        if (action == Action.FORCE_STOP)
+            return new ChangeLog.Plan(new String[]{"am", "force-stop", "--user", "0", pkg}, null);
+        if (action == Action.RESTRICT || action == Action.UNRESTRICT) {
+            Shell.Result read = Shell.runNow("cmd", "appops", "get", "--user", "0", pkg, "RUN_ANY_IN_BACKGROUND");
+            if (!read.ok) throw new IllegalStateException("无法读取原始后台模式：" + read.output);
+            String old = AppCommandPolicy.backgroundMode(read.output);
+            String desired = action == Action.RESTRICT ? "ignore" : "allow";
+            return new ChangeLog.Plan(() -> {
+                Shell.Result result = Shell.runNow("cmd", "appops", "set", "--user", "0", pkg, "RUN_ANY_IN_BACKGROUND", desired);
+                if (!result.ok) return result;
+                Shell.Result after = Shell.runNow("cmd", "appops", "get", "--user", "0", pkg, "RUN_ANY_IN_BACKGROUND");
+                try {
+                    if (after.ok && desired.equals(AppCommandPolicy.backgroundMode(after.output))) return result;
+                } catch (IllegalArgumentException ignored) {}
+                return new Shell.Result(false, "后台限制结果待确认：" + after.output);
+            }, new String[]{"cmd", "appops", "set", "--user", "0", pkg, "RUN_ANY_IN_BACKGROUND", old});
+        }
+        if (action == Action.CACHE) {
+            Shell.Result help = Shell.runNow("cmd", "package", "help");
+            if (!help.ok || !AppCommandPolicy.supportsCacheOnly(help.output))
+                throw new IllegalStateException("当前系统不支持安全的单应用缓存清理；请使用系统应用详情中的清理缓存。Modify 不会改用清除全部数据");
+            return new ChangeLog.Plan(() -> confirmed(Shell.runNow("pm", "clear", "--user", "0", "--cache-only", pkg)), null);
+        }
+        throw new IllegalStateException("不支持的应用操作");
+    }
+    private static String enabledCommand(int state) {
+        switch (state) {
+            case PackageManager.COMPONENT_ENABLED_STATE_DEFAULT: return "default-state";
+            case PackageManager.COMPONENT_ENABLED_STATE_ENABLED: return "enable";
+            case PackageManager.COMPONENT_ENABLED_STATE_DISABLED: return "disable";
+            case PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER: return "disable-user";
+            case PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED: return "disable-until-used";
+            default: throw new IllegalStateException("无法识别原始启用状态");
+        }
+    }
+    private static Shell.Result confirmed(Shell.Result result) {
+        return result.ok && AppCommandPolicy.success(result.output) ? result
+                : new Shell.Result(false, "系统未确认完成：" + result.output);
+    }
+}

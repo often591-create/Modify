@@ -6,17 +6,42 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /** Durable write-ahead journal. A failed/unknown mutation is never silently discarded. */
 final class ChangeLog {
     interface Operation { Shell.Result run(); }
     interface Planner { Plan prepare() throws Exception; }
+    interface ExternalCallback { void ready(Shell.Result result, android.content.Intent intent, String id); }
     static final class Plan {
         final Operation operation;
-        final String[] undo;
+        final String[][] undo;
+        private String displayToken;
+        private String[] targets;
         Plan(String[] cmd, String[] undo) { this(() -> Shell.runNow(cmd), undo); }
-        Plan(Operation operation, String[] undo) { this.operation = operation; this.undo = undo; }
+        Plan(Operation operation, String[] undo) { this(operation, undo == null ? null : new String[][]{undo}, true); }
+        private Plan(Operation operation, String[][] undo, boolean unused) {
+            this.operation = operation;
+            this.undo = undo;
+        }
+        static Plan withUndo(Operation operation, String[][] undo) { return new Plan(operation, undo, true); }
+        static Plan sequence(String[][] commands, String[][] undo) {
+            return withUndo(() -> {
+                for (int i = 0; i < commands.length; i++) {
+                    Shell.Result r = Shell.runNow(commands[i]);
+                    if (!r.ok) return fail("第 " + (i + 1) + " 步未确认完成：" + r.output);
+                }
+                return new Shell.Result(true, "完成");
+            }, undo);
+        }
+        Plan withDisplayToken(String token) {
+            if (token == null || !token.matches("[a-f0-9]{32}")) throw new IllegalArgumentException("无效显示预览编号");
+            this.displayToken = token;
+            return this;
+        }
+        Plan withTargets(String... keys) { this.targets = keys == null ? null : keys.clone(); return this; }
     }
 
     private static SharedPreferences prefs(Context c) {
@@ -32,6 +57,20 @@ final class ChangeLog {
     }
     private static Shell.Result fail(String s) { return new Shell.Result(false, s); }
     static boolean primaryUser() { return android.os.Process.myUid() / 100000 == 0; }
+
+    private static boolean protectedScope(Context c, String key) {
+        if (!UndoPolicy.scope(key)) return true;
+        if (UndoPolicy.packageName(key)) return Guard.isProtected(c, key);
+        if (key.startsWith("@file:")) {
+            String path = key.substring(6);
+            String root = path.startsWith("/storage/emulated/0/Android/data/")
+                    ? "/storage/emulated/0/Android/data/" : "/storage/emulated/0/Android/obb/";
+            String rest = path.substring(root.length()); int slash = rest.indexOf('/');
+            String pkg = slash < 0 ? rest : rest.substring(0, slash);
+            return Guard.isFileScopeProtected(c, pkg);
+        }
+        return false;
+    }
 
     /** All currently supported system mutations must use this entry point. */
     static void apply(Context c, String title, String pkg, Planner planner, Shell.Callback cb) {
@@ -52,6 +91,67 @@ final class ChangeLog {
         }, true, cb);
     }
 
+    /** One already-confirmed package, possibly consisting of a base and multiple splits. */
+    static void apply(Context c, ArchiveReader.InstallSet set, Shell.TransferProgress progress, Shell.Callback cb) {
+        applyInternal(c, "安装 " + set.pkg + "（" + set.parts.size() + " 个 APK）", set.pkg, () -> {
+            if (set.parts.isEmpty() || progress.cancelled()) throw new IllegalStateException("安装已取消或文件为空");
+            for (ArchiveReader.Part part : set.parts) {
+                ApkManifest checked = ApkManifest.read(part.file);
+                if (!checked.packageName.equals(set.pkg) || checked.versionCode != set.version
+                        || !checked.split.equals(part.manifest.split)) throw new IllegalStateException("APK 与确认内容不一致");
+            }
+            return new Plan(() -> Shell.installSetNow(set.files(), progress), null);
+        }, true, cb);
+    }
+
+    /** Normal Android installer: durable request first, Android supplies the user confirmation. */
+    static void apply(Context c, ArchiveReader.InstallSet set, ExternalCallback cb) {
+        Context app = c.getApplicationContext();
+        Shell.background(() -> {
+            android.content.Intent intent = null; String id = null; Shell.Result result;
+            try {
+                if (!primaryUser() || set.parts.size() != 1 || !set.obbs.isEmpty()) throw new IllegalStateException("系统安装入口仅支持主用户的完整单 APK");
+                java.io.File file = set.parts.get(0).file;
+                ApkManifest checked = ApkManifest.read(file);
+                if (!checked.packageName.equals(set.pkg) || checked.versionCode != set.version) throw new IllegalStateException("APK 与确认内容不同");
+                intent = SystemInstallBridge.create(app, file);
+                id = UUID.randomUUID().toString();
+                JSONArray list = all(app);
+                list.put(new JSONObject().put("id", id).put("title", "系统安装 " + set.pkg).put("package", set.pkg)
+                        .put("state", "pending").put("irreversible", true).put("time", System.currentTimeMillis())
+                        .put("expectedVersion", set.version).put("external", true).put("result", "等待 Android 系统安装器确认"));
+                save(app, list); result = new Shell.Result(true, "等待系统确认");
+            } catch (Exception e) { result = fail("无法打开系统安装：" + e.getMessage()); }
+            android.content.Intent request = intent; String token = id; Shell.Result done = result;
+            Shell.ui(() -> cb.ready(done, request, token));
+        });
+    }
+
+    static void externalResult(Context c, String id, int activityResult, Shell.Callback cb) {
+        Context app = c.getApplicationContext();
+        Shell.background(() -> {
+            Shell.Result result = fail("没有找到该系统安装记录");
+            try {
+                JSONArray list = all(app);
+                for (int i = 0; i < list.length(); i++) {
+                    JSONObject item = list.optJSONObject(i);
+                    if (item == null || !item.optBoolean("external") || !id.equals(item.optString("id"))) continue;
+                    String state = "uncertain";
+                    if (activityResult == android.app.Activity.RESULT_CANCELED) {
+                        state = "cancelled"; result = fail("系统安装已取消；若系统未返回准确结果，请在应用列表核对");
+                    } else if (activityResult == android.app.Activity.RESULT_OK) {
+                        android.content.pm.PackageInfo installed = app.getPackageManager().getPackageInfo(item.optString("package"), 0);
+                        long version = android.os.Build.VERSION.SDK_INT >= 28 ? installed.getLongVersionCode() : installed.versionCode & 0xffffffffL;
+                        if (version == item.optLong("expectedVersion")) { state = "applied"; result = new Shell.Result(true, "系统安装成功，已核对版本"); }
+                        else result = fail("系统返回成功，但版本与预期不同，请核对");
+                    } else result = fail("系统安装结果待确认，请在应用列表核对");
+                    item.put("state", state).put("result", result.output); save(app, list); break;
+                }
+            } catch (Exception e) { result = fail("系统安装结果待确认：" + e.getMessage()); }
+            Shell.Result done = result; Shell.ui(() -> cb.done(done));
+        });
+    }
+
     private static void applyInternal(Context c, String title, String pkg, Planner planner,
                                       boolean install, Shell.Callback cb) {
         Context app = c.getApplicationContext();
@@ -60,8 +160,9 @@ final class ChangeLog {
             try {
                 if (!primaryUser()) throw new IllegalStateException("当前版本仅支持主用户，已阻止修改");
                 if (!Shell.ready()) throw new IllegalStateException("Shizuku 未连接或授权已失效");
-                if (!Guard.validPackage(pkg)) throw new IllegalStateException("无效包名");
-                if (!install && Guard.isProtected(app, pkg)) throw new IllegalStateException("关键组件受到保护，禁止修改");
+                if (!UndoPolicy.scope(pkg)) throw new IllegalStateException("无效操作范围");
+                if ("@system:display".equals(pkg)) reconcileDisplay(app);
+                if (!install && protectedScope(app, pkg)) throw new IllegalStateException("关键组件受到保护，禁止修改");
                 Plan plan = planner.prepare();
                 if (plan == null || plan.operation == null) throw new IllegalStateException("没有可执行的改动");
                 JSONArray list = all(app);
@@ -70,12 +171,24 @@ final class ChangeLog {
                         .put("time", System.currentTimeMillis());
                 if (install && plan.undo != null) throw new IllegalStateException("安装不得携带其他修改指令");
                 if (plan.undo != null) {
-                    item.put("undo", new JSONArray(Arrays.asList(plan.undo)));
-                    if (validatedUndo(app, item) == null) throw new IllegalStateException("还原指令不安全，已阻止修改");
+                    if (plan.undo.length == 0 || plan.undo.length > 16) throw new IllegalStateException("还原步骤数量无效");
+                    JSONArray commands = new JSONArray();
+                    for (String[] cmd : plan.undo) commands.put(new JSONArray(Arrays.asList(cmd)));
+                    item.put("undoSteps", commands);
+                    if (validatedUndoSteps(app, item) == null) throw new IllegalStateException("还原指令不安全，已阻止修改");
                 } else item.put("irreversible", true);
+                if (plan.displayToken != null) item.put("displayToken", plan.displayToken);
+                if (plan.targets != null) {
+                    if (install || plan.targets.length > 8) throw new IllegalStateException("无效的关联对象");
+                    for (String key : plan.targets) if (protectedScope(app, key)) throw new IllegalStateException("目标路径属于关键组件或范围无效");
+                    item.put("targets", new JSONArray(Arrays.asList(plan.targets)));
+                }
+                if (list.length() >= 10000) throw new IllegalStateException("记录已达上限，请先导出与整理记录");
                 list.put(item);
                 save(app, list); // Fail closed before sending anything.
-                if (!install && Guard.isProtected(app, pkg)) result = fail("关键组件状态发生变化，已阻止修改");
+                boolean blocked = !install && protectedScope(app, pkg);
+                if (plan.targets != null) for (String key : plan.targets) blocked |= protectedScope(app, key);
+                if (blocked) result = fail("关键组件状态发生变化，已阻止修改");
                 else result = plan.operation.run();
                 item.put("state", result.ok ? "applied" : "uncertain");
                 item.put("result", result.output.length() > 500 ? result.output.substring(0, 500) : result.output);
@@ -88,7 +201,7 @@ final class ChangeLog {
 
     static boolean outstanding(JSONObject o) {
         return o != null && !o.optBoolean("irreversible") && !"restored".equals(o.optString("state"))
-                && o.optJSONArray("undo") != null;
+                && (o.optJSONArray("undo") != null || o.optJSONArray("undoSteps") != null);
     }
     private static String packageOf(JSONObject o) {
         if (o == null) return "";
@@ -102,31 +215,97 @@ final class ChangeLog {
         return "";
     }
 
-    // Legacy v0.2 undo arrays are normalized to explicit primary-user commands.
-    private static String[] validatedUndo(Context c, JSONObject item) {
-        JSONArray u = item.optJSONArray("undo");
-        String pkg = packageOf(item);
-        if (u == null || !primaryUser() || Guard.isProtected(c, pkg)) return null;
-        String[] a = new String[u.length()];
-        for (int i = 0; i < a.length; i++) a[i] = u.optString(i, "");
-        if (a.length < 3) return null;
-        if ("pm".equals(a[0]) && Arrays.asList("enable","disable","disable-user","disable-until-used","default-state").contains(a[1])) {
-            if ((a.length == 3 && pkg.equals(a[2])) ||
-                    (a.length == 5 && "--user".equals(a[2]) && "0".equals(a[3]) && pkg.equals(a[4])))
-                return new String[]{"pm", a[1], "--user", "0", pkg};
+    // Only known command shapes and scopes may be replayed from durable data.
+    private static String[][] validatedUndoSteps(Context c, JSONObject item) {
+        String key = packageOf(item);
+        if (!primaryUser() || !UndoPolicy.scope(key)) return null;
+        if (protectedScope(c, key)) return null;
+        JSONArray targets = item.optJSONArray("targets");
+        if (targets != null) for (int i = 0; i < targets.length(); i++) if (protectedScope(c, targets.optString(i))) return null;
+        JSONArray steps = item.optJSONArray("undoSteps");
+        if (steps == null) {
+            JSONArray legacy = item.optJSONArray("undo");
+            if (legacy == null) return null;
+            steps = new JSONArray().put(legacy);
         }
-        if ("cmd".equals(a[0]) && "package".equals(a[1]) && "install-existing".equals(a[2])) {
-            if ((a.length == 4 && pkg.equals(a[3])) ||
-                    (a.length == 6 && "--user".equals(a[3]) && "0".equals(a[4]) && pkg.equals(a[5])))
-                return new String[]{"cmd", "package", "install-existing", "--user", "0", pkg};
+        if (steps.length() < 1 || steps.length() > 16) return null;
+        String[][] commands = new String[steps.length()][];
+        for (int i = 0; i < commands.length; i++) {
+            JSONArray raw = steps.optJSONArray(i);
+            if (raw == null) return null;
+            String[] a = new String[raw.length()];
+            for (int j = 0; j < a.length; j++) {
+                Object value = raw.opt(j);
+                if (!(value instanceof String)) return null;
+                a[j] = (String) value;
+            }
+            commands[i] = UndoPolicy.normalize(key, a);
+            if (commands[i] == null) return null;
+            if (a[0].equals("modify-file") && (!FilePolicy.validRename(a[2], a[3]) || protectedScope(c, "@file:" + a[2]))) return null;
+            // A stored inverse uninstall must never remove a user's installed app.
+            if (a[0].equals("pm") && a[1].equals("uninstall")) {
+                try {
+                    android.content.pm.ApplicationInfo info = c.getPackageManager().getApplicationInfo(key,
+                            android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES);
+                    if ((info.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0) return null;
+                } catch (Exception e) { return null; }
+            }
+            if (a[0].equals("pm") && (a[1].equals("grant") || a[1].equals("revoke"))) {
+                try {
+                    android.content.pm.PermissionInfo info = c.getPackageManager().getPermissionInfo(a[5], 0);
+                    if ((info.protectionLevel & android.content.pm.PermissionInfo.PROTECTION_MASK_BASE)
+                            != android.content.pm.PermissionInfo.PROTECTION_DANGEROUS) return null;
+                    android.content.pm.PackageInfo target = c.getPackageManager().getPackageInfo(key,
+                            android.content.pm.PackageManager.GET_PERMISSIONS);
+                    if (target.requestedPermissions == null || !Arrays.asList(target.requestedPermissions).contains(a[5])) return null;
+                    if (target.applicationInfo == null || target.applicationInfo.targetSdkVersion < 23) return null;
+                } catch (Exception e) { return null; }
+            }
         }
-        if ("cmd".equals(a[0]) && "appops".equals(a[1]) && "set".equals(a[2])) {
-            int i = a.length == 6 ? 3 : a.length == 8 && "--user".equals(a[3]) && "0".equals(a[4]) ? 5 : -1;
-            if (i >= 0 && pkg.equals(a[i]) && "RUN_ANY_IN_BACKGROUND".equals(a[i+1]) &&
-                    Arrays.asList("allow","ignore","deny","default","foreground").contains(a[i+2]))
-                return new String[]{"cmd", "appops", "set", "--user", "0", pkg, a[i+1], a[i+2]};
+        return commands;
+    }
+
+    /** Reconcile only the watchdog's terminal state; a missing service is never called success. */
+    static void reconcileDisplay(Context c) {
+        if (!Shell.ready()) return;
+        try {
+            JSONArray list = all(c); boolean changed = false;
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject item = list.optJSONObject(i);
+                if (item == null || !outstanding(item)) continue;
+                String token = item.optString("displayToken");
+                if (!token.matches("[a-f0-9]{32}")) continue;
+                Shell.Result r = Shell.displayStatusNow(token);
+                if (r.ok && r.output.startsWith("restored\n")) {
+                    item.put("state", "restored").put("result", "显示预览已由独立看门狗自动还原"); changed = true;
+                }
+            }
+            if (changed) save(c, list);
+        } catch (Exception ignored) { /* caller retains unknown records */ }
+    }
+
+    private static List<String> affected(JSONObject item) {
+        List<String> keys = new ArrayList<>();
+        String key = packageOf(item); keys.add(key);
+        JSONArray targets = item.optJSONArray("targets");
+        if (targets != null) for (int i = 0; i < targets.length(); i++) keys.add(targets.optString(i));
+        JSONArray undo = item.optJSONArray("undoSteps");
+        if (key.startsWith("@file:") && undo != null) for (int i = 0; i < undo.length(); i++) {
+            JSONArray a = undo.optJSONArray(i);
+            if (a != null && a.length() == 4 && a.optString(0).equals("modify-file")) {
+                keys.add("@file:" + a.optString(2)); keys.add("@file:" + a.optString(3));
+            }
         }
-        return null;
+        return keys;
+    }
+
+    private static boolean conflict(JSONObject a, JSONObject b) {
+        for (String x : affected(a)) for (String y : affected(b)) {
+            if (x.isEmpty() || y.isEmpty() || x.equals(y)) return true;
+            if (x.startsWith("@file:") && y.startsWith("@file:") &&
+                    (x.startsWith(y + "/") || y.startsWith(x + "/"))) return true;
+        }
+        return false;
     }
 
     static boolean canRestore(JSONArray list, int index) {
@@ -137,9 +316,9 @@ final class ChangeLog {
         for (int i = index + 1; i < list.length(); i++) {
             JSONObject newer = list.optJSONObject(i);
             if (newer == null) return false;
-            if ("restored".equals(newer.optString("state"))) continue;
+            if ("restored".equals(newer.optString("state")) || "cancelled".equals(newer.optString("state"))) continue;
             String np = packageOf(newer);
-            if (pkg.isEmpty() || np.isEmpty() || pkg.equals(np)) return false;
+            if (conflict(o, newer)) return false;
         }
         return true;
     }
@@ -147,11 +326,46 @@ final class ChangeLog {
     private static Shell.Result restore(Context c, JSONArray list, int index) throws JSONException {
         JSONObject item = list.optJSONObject(index);
         if (!canRestore(list, index)) return fail("请先处理该应用较新的改动");
-        String[] cmd = validatedUndo(c, item);
-        if (cmd == null) return fail("还原指令不安全、关键组件受保护或用户不受支持");
+        String[][] commands = validatedUndoSteps(c, item);
+        if (commands == null) return fail("还原指令不安全、关键组件受保护或用户不受支持");
         if (!Shell.ready()) return fail("Shizuku 未连接或授权已失效");
         item.put("state", "restoring"); save(c, list);
-        Shell.Result r = Shell.runNow(cmd);
+        Shell.Result r = new Shell.Result(true, "还原完成");
+        String display = item.optString("displayToken");
+        if (!display.isEmpty()) {
+            Shell.Result state = Shell.displayStatusNow(display);
+            if (!state.ok) return fail("无法核实显示预览状态：" + state.output);
+            if (state.output.startsWith("restored\n")) {
+                item.put("state", "restored"); save(c, list); return new Shell.Result(true, "显示设置已自动还原");
+            }
+            if (!state.output.startsWith("kept\n")) {
+                r = Shell.displayDecisionNow(display, false);
+                if (!r.ok) return fail("无法确认显示还原：" + r.output);
+                item.put("state", "restored"); save(c, list); return r;
+            }
+        }
+        int completed = item.optInt("restoreStep", 0);
+        if (completed < 0 || completed > commands.length) return fail("还原步骤记录损坏");
+        for (int i = completed; i < commands.length; i++) {
+            if (validatedUndoSteps(c, item) == null) { r = fail("保护状态发生变化，已停止还原"); break; }
+            String[] cmd = commands[i];
+            if (cmd[0].equals("pm") && (cmd[1].equals("grant") || cmd[1].equals("revoke"))) {
+                Shell.Result dump = Shell.runNow("dumpsys", "package", cmd[4]);
+                try {
+                    if (!dump.ok) throw new IllegalStateException(dump.output);
+                    AppPermissionPolicy.State permission = AppPermissionPolicy.parse(dump.output, cmd[4], cmd[5]);
+                    String blocked = permission.blockedReason();
+                    if (blocked != null) throw new IllegalStateException(blocked);
+                } catch (Exception e) { r = fail("无法安全还原权限：" + e.getMessage()); break; }
+            }
+            if (cmd[0].equals("wm")) {
+                Shell.Result user = Shell.runNow("am", "get-current-user");
+                if (!user.ok || !user.output.trim().equals("0")) { r = fail("当前前台用户不是主用户，已阻止显示还原"); break; }
+            }
+            r = cmd[0].equals("modify-file") ? Shell.fileOperationNow(cmd[1], cmd[2], cmd[3]) : Shell.runNow(cmd);
+            if (!r.ok) break;
+            item.put("restoreStep", i + 1); save(c, list);
+        }
         item.put("state", r.ok ? "restored" : "uncertain");
         save(c, list);
         return r;
@@ -168,6 +382,7 @@ final class ChangeLog {
 
     static Shell.Result restoreAll(Context c) {
         try {
+            reconcileDisplay(c);
             JSONArray list = all(c);
             int restored = 0, skipped = 0;
             for (int i = list.length() - 1; i >= 0; i--) {
@@ -181,5 +396,16 @@ final class ChangeLog {
             }
             return new Shell.Result(true, "已还原 " + restored + " 项；不可还原记录 " + skipped + " 项");
         } catch (Exception e) { return fail("还原未确认完成：" + e.getMessage()); }
+    }
+
+    static Shell.Result clearRestored(Context c) {
+        try {
+            JSONArray list = all(c), retained = new JSONArray(); int count = 0;
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject item = list.optJSONObject(i);
+                if (item != null && "restored".equals(item.optString("state"))) count++; else retained.put(list.get(i));
+            }
+            save(c, retained); return new Shell.Result(true, "已清除 " + count + " 条已还原记录");
+        } catch (Exception e) { return fail("记录未清除：" + e.getMessage()); }
     }
 }

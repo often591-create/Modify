@@ -1,166 +1,176 @@
 package com.often591.modify;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
-import android.content.pm.PackageInfo;
-import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Build;
-import rikka.shizuku.Shizuku;
+import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
-import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.List;
+import rikka.shizuku.Shizuku;
 
-/** External callers can preview only; the user must press install once. */
+/** External callers provide files only. The user must confirm the entire visible plan once. */
 public class InstallActivity extends Activity {
-    private static final long MAX_APK = 1024L * 1024 * 1024;
-    private TextView info;
-    private Button install, open, choose, authorize;
-    private TextView connection;
+    private TextView connection, stage, details, results;
+    private ProgressBar progress;
+    private Button install, systemInstall, choose, cancel, open, authorize;
+    private InstallWork work;
+    private String externalId;
+    private Uri externalUri;
+    private final Runnable observer = this::refresh;
     private final Shizuku.OnRequestPermissionResultListener permission = (code, result) -> {
         if (code == 41) Shell.ui(this::refresh);
     };
-    private File apk;
-    private String pkg;
-    private boolean busy, installing;
-    private final Runnable shellChanged = this::refresh;
-
     @Override protected void onCreate(Bundle saved) {
-        super.onCreate(saved);
+        super.onCreate(saved); setTitle("安装与解压");
         LinearLayout box = Ui.page(this);
+        Ui.text(box, "APK / ZIP / XAPK / APKS / APKM", 20);
+        Ui.text(box, "选择已下载的本地文件，自动解压与识别分包。批次开始前统一确认一次；遇到失败立即停止后续项目。", 14);
         connection = Ui.text(box, "", 14);
         authorize = Ui.button(box, "连接 / 授权 Shizuku", v -> {
-            try {
-                if (Shell.running() && !Shell.granted()) Shizuku.requestPermission(41);
-                else Shell.connect();
-            } catch (RuntimeException e) { info.append("\n授权失败：" + e); }
+            try { if (Shell.running() && !Shell.granted()) Shizuku.requestPermission(41); else Shell.connect(); }
+            catch (RuntimeException e) { message("授权失败：" + e.getMessage()); }
             refresh();
         });
-        info = Ui.text(box, "还没有选择 APK。", 16);
-        install = Ui.button(box, "安装", v -> start());
-        open = Ui.button(box, "打开", v -> {
-            if (pkg == null) return;
+        stage = Ui.text(box, "请选择安装文件", 16);
+        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(1000); box.addView(progress);
+        choose = Ui.button(box, "选择文件（可多选）", v -> {
             try {
-                Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
-                if (i != null) startActivity(i);
-                else info.append("\n此应用没有可打开的界面。");
-            } catch (RuntimeException e) { info.append("\n无法打开：" + e); }
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 1);
+            } catch (RuntimeException e) { message("无法打开系统文件选择器：" + e.getMessage()); }
         });
-        open.setEnabled(false);
-        choose = Ui.button(box, "选择 APK 文件", v -> {
+        details = Ui.text(box, "", 14); details.setTextIsSelectable(true);
+        install = Ui.button(box, "确认安装", v -> { if (work != null) work.install(); refresh(); });
+        systemInstall = Ui.button(box, "使用系统安装（普通权限，单 APK）", v -> startSystemInstall());
+        cancel = Ui.button(box, "停止当前任务", v -> { if (work != null) work.cancel(); refresh(); });
+        open = Ui.button(box, "打开最近安装的应用", v -> {
+            if (work == null || work.lastInstalled == null) return;
             try {
-                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                        .addCategory(Intent.CATEGORY_OPENABLE)
-                        .setType("*/*"), 1);
-            } catch (RuntimeException e) { info.setText("无法打开文件选择器：" + e); }
+                Intent intent = getPackageManager().getLaunchIntentForPackage(work.lastInstalled);
+                if (intent == null) message("此应用没有可打开的界面。"); else startActivity(intent);
+            } catch (RuntimeException e) { message("无法打开应用：" + e.getMessage()); }
         });
-        Ui.button(box, "复制安装信息", v -> {
-            android.content.ClipboardManager clipboard = getSystemService(android.content.ClipboardManager.class);
-            if (clipboard != null) clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Modify 安装信息", info.getText()));
+        results = Ui.text(box, "", 13); results.setTextIsSelectable(true);
+        Ui.button(box, "复制结果", v -> {
+            ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+            if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("Modify 安装信息", connection.getText() + "\n" + stage.getText() + "\n" + details.getText() + "\n" + results.getText()));
         });
+        Ui.button(box, "从其他 App 打开 / 默认安装器", v -> new AlertDialog.Builder(this).setTitle("从文件管理器或下载页面使用")
+                .setMessage("下载完成后选择“打开”或“分享”，再选择 Modify。系统若提供“始终使用”，可将 Modify 作为这种文件的默认处理程序。\n\n是否允许替换默认安装器由手机系统决定；部分 vivo、OPPO、红米机型会要求额外的 USB 安装授权。Modify 不会绕过系统限制。\n\n加密压缩包、AAB 源包、APEX 系统模块及需要在线下发的资源包会给出具体原因。")
+                .setPositiveButton("知道了", null).show());
         Shizuku.addRequestPermissionResultListener(permission);
+        attach(InstallWork.current());
+        if (saved != null) {
+            externalId = saved.getString("externalId");
+            externalUri = saved.getParcelable("externalUri");
+        }
+        if (saved == null) receive(getIntent());
         refresh();
-        if (getIntent().getData() != null) load(getIntent().getData());
     }
-
-    @Override protected void onResume() {
-        super.onResume(); Shell.listen(shellChanged); refresh();
+    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); receive(intent); }
+    @Override protected void onResume() { super.onResume(); Shell.listen(observer); attach(InstallWork.current()); refresh(); }
+    @Override protected void onPause() { Shell.unlisten(observer); if (work != null) work.unlisten(observer); super.onPause(); }
+    @Override protected void onDestroy() { if (work != null) work.unlisten(observer); Shizuku.removeRequestPermissionResultListener(permission); super.onDestroy(); }
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putString("externalId", externalId); state.putParcelable("externalUri", externalUri);
+        super.onSaveInstanceState(state);
     }
-    @Override protected void onPause() {
-        Shell.unlisten(shellChanged); super.onPause();
-    }
-    @Override protected void onDestroy() {
-        Shizuku.removeRequestPermissionResultListener(permission);
-        if (!installing && apk != null) apk.delete();
-        super.onDestroy();
-    }
-    @Override protected void onActivityResult(int req, int res, Intent data) {
-        super.onActivityResult(req, res, data);
-        if (req == 1 && res == RESULT_OK && data != null && data.getData() != null) load(data.getData());
-    }
-
-    private void refresh() {
-        if (isDestroyed() || isFinishing()) return;
-        Shell.connect();
-        boolean ready = Shell.ready();
-        install.setEnabled(apk != null && !busy && ready);
-        choose.setEnabled(!busy);
-        String state = !Shell.running() ? "Shizuku 未启动" : !Shell.granted() ? "Shizuku 未授权"
-                : !ready ? "Shizuku 已授权，正在连接指令服务" : "Shizuku 指令服务已就绪";
-        connection.setText(state);
-        authorize.setEnabled(!busy && Shell.running() && !ready);
-        install.setText(ready ? "安装" : "安装（等待 Shizuku）");
-    }
-
-    private void load(Uri uri) {
-        if (busy || isDestroyed() || isFinishing()) return;
-        if (apk != null) apk.delete();
-        apk = null; pkg = null; busy = true;
-        open.setEnabled(false); info.setText("读取中…"); refresh();
-        new Thread(() -> {
-            File f = null; PackageInfo parsed = null; String label = "", error = "";
-            try {
-                if (uri == null || !"content".equals(uri.getScheme())) throw new IOException("仅接受有读取授权的 content URI");
-                f = File.createTempFile("modify-apk-", ".apk", getCacheDir());
-                try (InputStream in = getContentResolver().openInputStream(uri);
-                     OutputStream out = new FileOutputStream(f)) {
-                    if (in == null) throw new IOException("文件无法读取");
-                    byte[] buf = new byte[65536];
-                    long total = 0;
-                    for (int n; (n = in.read(buf)) != -1;) {
-                        total += n;
-                        if (total > MAX_APK) throw new IOException("APK 超过 1 GiB");
-                        out.write(buf, 0, n);
-                    }
-                }
-                PackageManager pm = getPackageManager();
-                parsed = pm.getPackageArchiveInfo(f.getPath(), 0);
-                if (parsed == null || parsed.applicationInfo == null || !Guard.validPackage(parsed.packageName))
-                    throw new IOException("不是有效的单个 APK");
-                if (parsed.applicationInfo.minSdkVersion > Build.VERSION.SDK_INT)
-                    throw new IOException("此 APK 需要 Android API " + parsed.applicationInfo.minSdkVersion + "，当前设备不支持");
-                parsed.applicationInfo.sourceDir = parsed.applicationInfo.publicSourceDir = f.getPath();
-                label = String.valueOf(parsed.applicationInfo.loadLabel(pm));
-            } catch (IOException | RuntimeException e) { parsed = null; error = e.toString(); }
-            final File file = f;
-            final PackageInfo found = parsed;
-            final String name = label, reason = error;
-            Shell.ui(() -> {
-                if (isDestroyed() || isFinishing()) { if (file != null) file.delete(); return; }
-                busy = false;
-                if (found == null) {
-                    if (file != null) file.delete();
-                    info.setText("读取失败：" + reason + "\n目前只支持单个 APK。");
-                } else {
-                    apk = file; pkg = found.packageName;
-                    info.setText(name + "\n" + pkg + "\n版本 " + found.versionName
-                            + "\n大小 " + android.text.format.Formatter.formatFileSize(this, file.length())
-                            + "\n请核对来源。安装或覆盖更新无法自动还原。");
-                }
-                refresh();
+    private void attach(InstallWork next) { if (work != null) work.unlisten(observer); work = next; if (work != null) work.listen(observer); }
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == 1 && result == RESULT_OK && data != null) receive(data);
+        if (request == 62 && externalId != null) {
+            String id = externalId; externalId = null;
+            if (externalUri != null) { revokeUriPermission(externalUri, Intent.FLAG_GRANT_READ_URI_PERMISSION); externalUri = null; }
+            InstallWork selected = work;
+            ChangeLog.externalResult(getApplicationContext(), id, result, value -> {
+                if (selected != null) selected.externalFinished(value);
+                if (!isDestroyed() && !isFinishing()) { message(value.output); refresh(); }
             });
-        }, "modify-apk-preview").start();
+        }
     }
-
-    private void start() {
-        if (busy || apk == null || pkg == null || !Shell.ready()) return;
-        final File selected = apk;
-        final String target = pkg;
-        busy = true; installing = true; refresh(); info.append("\n\n安装中…");
-        ChangeLog.applyInstall(this, target, selected, r -> {
-                    installing = false; busy = false;
-                    if (isDestroyed() || isFinishing()) { selected.delete(); return; }
-                    info.append("\n" + (r.ok ? "安装成功" : "安装未确认成功：\n" + r.output
-                            + "\n" + InstallResult.hint(r.output)));
-                    open.setEnabled(r.ok);
-                    if (r.ok) { selected.delete(); apk = null; }
-                    refresh();
-                });
+    private void startSystemInstall() {
+        if (work == null || work.state != InstallWork.State.READY) return;
+        if (!SystemInstallBridge.canRequestInstalls(this)) {
+            new AlertDialog.Builder(this).setMessage("请允许 Modify 请求安装应用。返回后再点击系统安装，Android 会显示自己的安装确认。")
+                    .setPositiveButton("打开设置", (d,w) -> {
+                        try { startActivity(SystemInstallBridge.settingsIntent(this)); }
+                        catch (RuntimeException e) { message("系统未提供安装授权页面：" + e.getMessage()); }
+                    }).setNegativeButton("取消", null).show(); return;
+        }
+        if (!work.reserveSystemInstall()) { message("普通权限安装只支持完整单 APK；分包、批次和 OBB 请使用 Shizuku。"); return; }
+        InstallWork selected = work;
+        ChangeLog.apply(getApplicationContext(), selected.packages.get(0), (result, intent, id) -> {
+            if (!result.ok || isDestroyed() || isFinishing()) {
+                if (id != null) ChangeLog.externalResult(getApplicationContext(), id, 2, selected::externalFinished);
+                else selected.externalFinished(result);
+                if (!isDestroyed() && !isFinishing()) message(result.output); return;
+            }
+            externalId = id; externalUri = intent.getData(); selected.externalId = id;
+            try { startActivityForResult(intent, 62); }
+            catch (RuntimeException e) {
+                externalId = null;
+                if (externalUri != null) { revokeUriPermission(externalUri, Intent.FLAG_GRANT_READ_URI_PERMISSION); externalUri = null; }
+                ChangeLog.externalResult(getApplicationContext(), id, 2, selected::externalFinished);
+                message("无法启动系统安装器：" + e.getMessage());
+            }
+        });
+        refresh();
     }
+    private void receive(Intent intent) {
+        if (intent == null) return;
+        List<Uri> uris = new ArrayList<>();
+        try {
+            if (intent.getData() != null) uris.add(intent.getData());
+            if (Intent.ACTION_SEND.equals(intent.getAction())) {
+                Uri shared = intent.getParcelableExtra(Intent.EXTRA_STREAM); if (shared != null && !uris.contains(shared)) uris.add(shared);
+            }
+            if (Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) {
+                ArrayList<Uri> shared = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                if (shared != null) for (Uri uri : shared) if (uri != null && !uris.contains(uri)) uris.add(uri);
+            }
+            ClipData clip = intent.getClipData();
+            if (clip != null) for (int i = 0; i < clip.getItemCount() && uris.size() <= ArchivePolicy.MAX_INPUTS; i++) {
+                Uri uri = clip.getItemAt(i).getUri(); if (uri != null && !uris.contains(uri)) uris.add(uri);
+            }
+            if (uris.isEmpty()) return;
+            if (work != null && work.busy()) { message("已有任务正在处理，请先等待完成或停止，再打开这些文件。"); return; }
+            if (uris.size() > ArchivePolicy.MAX_INPUTS) { message("一次最多选择 64 个文件。"); return; }
+            attach(InstallWork.prepare(this, uris)); refresh();
+        } catch (RuntimeException e) { message("无法读取外部应用传入的文件：" + e.getMessage()); }
+    }
+    private void refresh() {
+        if (isDestroyed() || isFinishing() || connection == null) return;
+        Shell.connect(); boolean ready = Shell.ready();
+        connection.setText(!Shell.running() ? "Shizuku 未启动：可以先解压与查看，安装前请启动服务。"
+                : !Shell.granted() ? "Shizuku 已启动，尚未授权。" : ready ? "Shizuku / ADB 权限已就绪。" : "正在连接 Shizuku 指令服务…");
+        authorize.setEnabled(Shell.running() && !ready);
+        boolean busy = work != null && work.busy();
+        choose.setEnabled(!busy); cancel.setEnabled(busy); cancel.setVisibility(busy ? View.VISIBLE : View.GONE);
+        install.setEnabled(work != null && work.state == InstallWork.State.READY && ready);
+        systemInstall.setEnabled(work != null && work.state == InstallWork.State.READY && work.packages.size() == 1
+                && work.packages.get(0).parts.size() == 1 && work.packages.get(0).obbs.isEmpty());
+        cancel.setEnabled(busy && work.externalId == null && externalId == null);
+        install.setText(work != null && !work.packages.isEmpty() ? "确认安装这 " + work.packages.size() + " 个应用" : "确认安装");
+        open.setEnabled(work != null && work.lastInstalled != null && !busy);
+        progress.setVisibility(work == null ? View.GONE : View.VISIBLE);
+        if (work == null) return;
+        boolean indeterminate = work.total <= 0 || work.stage.contains("提交");
+        progress.setIndeterminate(busy && indeterminate);
+        if (!indeterminate) progress.setProgress((int)Math.min(1000, work.done * 1000.0 / work.total));
+        String amounts = work.done > 0 && work.state != InstallWork.State.DONE
+                ? String.format(java.util.Locale.ROOT, "\n%.1f MiB%s", work.done / 1048576.0,
+                    work.total > 0 ? String.format(java.util.Locale.ROOT, " / %.1f MiB", work.total / 1048576.0) : "") : "";
+        stage.setText(work.stage + amounts); details.setText(work.preview); results.setText(work.results());
+    }
+    private void message(String value) { if (!isDestroyed() && !isFinishing()) new AlertDialog.Builder(this).setMessage(value).setPositiveButton("知道了", null).show(); }
 }

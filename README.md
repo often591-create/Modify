@@ -1,3 +1,33 @@
 # Modify
 
-系统工具箱：用 Shizuku（ADB 级权限）管理手机。APK 由 GitHub Actions 编译。
+基于 Shizuku 的离线 Android 系统工具箱。主要代码为 Java；需要 ADB／Shell 权限的操作通过 Shizuku UserService 执行，无需 Root。普通权限下也可读取设备信息、准备安装包、导出可访问的 APK 和使用系统单 APK 安装器。
+
+## 下载
+
+[最新 APK 发布页](https://github.com/often591-create/Modify/releases/latest) · [GitHub Actions](https://github.com/often591-create/Modify/actions)
+
+正式版本发布后，直接下载 release 下的 `.apk`，无需解压 Actions 压缩包。包名固定为 `com.often591.modify`，Android 8.0 起可用。APK 签名固定在仓库 `SIGNING_KEY`，缺失或指纹不符时禁止发布。
+
+## 功能
+
+- 本地 APK／ZIP／XAPK／APKS／APKM、自动解压、分包与批次安装、实际传输进度、OBB 导入。
+- 应用分类／搜索、启用／停用、卸载／装回、权限、后台限制、批次、APK 导出和按机型检测的仅缓存清理。
+- 动画、分辨率、DPI、刷新率上限；显示变更有独立 10 秒确认看门狗。
+- 电池、内存、CPU、温度、进程、耗电与日志；不可读项目显示原因。
+- `Android/data`／`Android/obb` 文件管理，复制不覆盖、原子安全改名、删除二次确认。
+- 截图、最长 180 秒无音频录屏、单次点击／滑动。
+- 持久改动记录、原值还原、单项／全部还原和记录导出。
+
+界面使用简体中文。没有 `INTERNET` 权限、广告、遥测或自动下载；从浏览器／聊天 App 下载的文件可通过“打开／分享”交给 Modify。
+
+## 权限与限制
+
+Shizuku 的 ADB／Shell 能力仍受 Android、设备管理和厂商策略限制，不等于 Root 或系统签名。关键系统组件在操作和还原时均受保护。系统修改仅支持主使用者。涉及厂商差异、不可逆操作或尚不能可靠恢复的能力会给出说明。
+
+详见 [v0.5 变更与已知边界](docs/RELEASE-v0.5.md) 和 [质量检查与真机验收](docs/QUALITY.md)。
+
+## 开发与发布
+
+JDK 17、Gradle 8.9、Android SDK 35、NDK 27.0.12077973、CMake 3.22.1。小型 JNI 模块只负责 `renameat2(RENAME_NOREPLACE)`，用于避免“先检查再改名”覆盖竞争，不提供任意命令执行。
+
+GitHub Actions 恢复既有签名、构建 release APK／测试 APK、运行 Android lint、主机回归、Android 26／35 离线模拟器检查；全部通过后仅在 main 发布不可覆盖的版本。发版必须同时增加 `versionCode`／版本名称并提供对应的 release notes。私钥不写入源码、日志或缓存。

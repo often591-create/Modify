@@ -27,7 +27,7 @@ final class InstallResult {
                 || text.contains("SECURITYEXCEPTION") || text.contains("PERMISSION DENIAL"))
             return "系统或厂商拒绝安装，请检查手机的安装权限、USB 安装选项及设备管理限制。";
         if (text.contains("INSTALL_FAILED_MISSING_SPLIT"))
-            return "缺少拆分 APK，当前仅支持完整单 APK。";
+            return "缺少必要的拆分 APK。请重新选择含基础包与完整分包的 ZIP、APKS、XAPK 或 APKM。";
         if (text.contains("INSTALL_FAILED_NO_MATCHING_ABIS"))
             return "APK 的 CPU 架构与当前设备不兼容。";
         if (text.contains("INSTALL_FAILED_OLDER_SDK") || text.contains("INSTALL_FAILED_DEPRECATED_SDK_VERSION"))

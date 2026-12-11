@@ -1,0 +1,239 @@
+package com.often591.modify;
+
+import android.content.Context;
+import android.content.pm.FeatureInfo;
+import android.content.pm.PackageInfo;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
+import android.os.CancellationSignal;
+import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
+import android.provider.OpenableColumns;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InterruptedIOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArraySet;
+
+/** Process-owned task: rotations never duplicate an install or retain an Activity. */
+final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgress {
+    enum State { PREPARING, READY, INSTALLING, DONE, ERROR }
+    private static volatile InstallWork active;
+    private static final java.util.concurrent.atomic.AtomicInteger readers = new java.util.concurrent.atomic.AtomicInteger();
+    final Context app; final File directory;
+    volatile State state = State.PREPARING;
+    volatile long done, total = -1;
+    volatile String stage = "准备读取", preview = "", lastInstalled;
+    volatile String externalId;
+    volatile List<ArchiveReader.InstallSet> packages = Collections.emptyList();
+    private volatile boolean cancelled;
+    private volatile CancellationSignal readSignal;
+    private volatile ParcelFileDescriptor reading;
+    private final Set<Runnable> listeners = new CopyOnWriteArraySet<>();
+    private final StringBuilder results = new StringBuilder();
+    private long lastNotice;
+    private volatile long lastActivity = SystemClock.elapsedRealtime();
+
+    private InstallWork(Context c) {
+        app = c.getApplicationContext();
+        directory = new File(new File(app.getCacheDir(), "installer"), UUID.randomUUID().toString().replace("-", ""));
+    }
+    static InstallWork current() { return active; }
+    static synchronized InstallWork prepare(Context c, List<Uri> uris) {
+        if (active != null && active.busy()) return active;
+        InstallWork previous = active;
+        InstallWork work = new InstallWork(c); active = work;
+        if (readers.incrementAndGet() > 2) {
+            readers.decrementAndGet(); work.state = State.ERROR; work.stage = "文件提供者尚未响应";
+            work.append("已有两个文件读取任务未能结束，请关闭无响应的文件提供者后重新打开 Modify。"); return work;
+        }
+        InstallService.begin(c);
+        new Thread(() -> {
+            java.util.concurrent.ScheduledExecutorService timer = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "modify-read-timeout"); t.setDaemon(true); return t;
+            });
+            timer.scheduleAtFixedRate(() -> {
+                if (work.state == State.PREPARING && SystemClock.elapsedRealtime() - work.lastActivity > 60000) {
+                    work.append("文件提供者超过 60 秒没有返回数据，已停止本次准备。"); work.cancel();
+                }
+            }, 5, 5, java.util.concurrent.TimeUnit.SECONDS);
+            try { if (previous != null) delete(previous.directory); work.load(new ArrayList<>(uris)); }
+            finally { timer.shutdownNow(); readers.decrementAndGet(); }
+        }, "modify-package-reader").start();
+        return work;
+    }
+    boolean busy() { return state == State.PREPARING || state == State.INSTALLING; }
+    void listen(Runnable listener) { listeners.add(listener); }
+    void unlisten(Runnable listener) { listeners.remove(listener); }
+    synchronized String results() { return results.toString(); }
+    private synchronized void append(String value) {
+        if (results.length() < 32000) results.append(value.length() > 3000 ? value.substring(0, 3000) + "…" : value).append('\n');
+    }
+    @Override public boolean cancelled() { return cancelled; }
+    synchronized void cancel() {
+        cancelled = true;
+        if (state == State.PREPARING) state = State.ERROR;
+        stage = state == State.INSTALLING ? "正在停止：本项提交如已开始，将先等待系统返回，再停止后续项目" : "正在取消读取";
+        notifyUi(true);
+        new Thread(() -> {
+            CancellationSignal signal = readSignal; if (signal != null) signal.cancel();
+            ParcelFileDescriptor fd = reading; if (fd != null) try { fd.close(); } catch (Exception ignored) {}
+        }, "modify-cancel-reader").start();
+    }
+    @Override public void update(long done, long total, String stage) {
+        lastActivity = SystemClock.elapsedRealtime();
+        this.done = done; this.total = total;
+        if (!cancelled) this.stage = stage;
+        notifyUi(false);
+    }
+    private synchronized void notifyUi(boolean force) {
+        long now = SystemClock.elapsedRealtime();
+        if (!force && now - lastNotice < 120) return;
+        lastNotice = now;
+        Shell.ui(() -> { for (Runnable listener : listeners) listener.run(); });
+    }
+
+    private void load(List<Uri> uris) {
+        try {
+            if (uris.isEmpty() || uris.size() > ArchivePolicy.MAX_INPUTS) throw new IllegalArgumentException("一次请选择 1–64 个安装文件");
+            if (!directory.mkdirs()) throw new IllegalStateException("无法建立私有临时目录");
+            cleanupOld(directory.getParentFile());
+            List<File> inputs = new ArrayList<>(); long allBytes = 0;
+            for (int i = 0; i < uris.size(); i++) {
+                if (cancelled) throw new InterruptedIOException("已取消");
+                Uri uri = uris.get(i);
+                if (uri == null || !"content".equals(uri.getScheme())) throw new IllegalArgumentException("只接受获得读取授权的本地文件，请从文件选择器打开");
+                String name = "文件 " + (i + 1); long expected = -1;
+                CancellationSignal signal = new CancellationSignal(); readSignal = signal;
+                try (Cursor cursor = app.getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE}, null, null, null, signal)) {
+                    if (cursor != null && cursor.moveToFirst()) {
+                        int ni = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME), si = cursor.getColumnIndex(OpenableColumns.SIZE);
+                        if (ni >= 0 && !cursor.isNull(ni)) name = cursor.getString(ni);
+                        if (si >= 0 && !cursor.isNull(si)) expected = cursor.getLong(si);
+                    }
+                } catch (RuntimeException ignored) { /* size is optional; actual bytes are bounded below */ }
+                if (cancelled || signal.isCanceled()) throw new InterruptedIOException("已取消");
+                if (name.length() > 200) name = name.substring(0, 200);
+                if (expected > ArchivePolicy.MAX_SOURCE || (expected > 0 && expected > directory.getUsableSpace() - 32L*1024*1024))
+                    throw new IllegalStateException("文件太大或可用空间不足：" + name);
+                File target = new File(directory, "source-" + i + ".apk");
+                long copied = 0;
+                try (ParcelFileDescriptor fd = app.getContentResolver().openFileDescriptor(uri, "r", signal)) {
+                    if (fd == null) throw new IllegalStateException("文件提供者没有返回内容");
+                    reading = fd;
+                    try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(fd); FileOutputStream out = new FileOutputStream(target)) {
+                        byte[] buffer = new byte[65536];
+                        for (int n; (n = in.read(buffer)) != -1;) {
+                            if (cancelled) throw new InterruptedIOException("已取消");
+                            if (n > ArchivePolicy.MAX_SOURCE - copied || n > ArchivePolicy.MAX_EXPANDED - allBytes)
+                                throw new IllegalStateException("输入文件总大小超出安全上限");
+                            out.write(buffer, 0, n); copied += n; allBytes += n;
+                            update(copied, expected > 0 ? expected : -1, "读取 " + (i + 1) + "/" + uris.size() + "：" + name);
+                        }
+                    }
+                } finally { reading = null; readSignal = null; }
+                if (copied == 0) throw new IllegalStateException("选择的文件为空：" + name);
+                inputs.add(target);
+            }
+            update(0, -1, "检查压缩包及分包关系");
+            Set<String> features = new HashSet<>();
+            FeatureInfo[] infos = app.getPackageManager().getSystemAvailableFeatures();
+            if (infos != null) for (FeatureInfo info : infos) {
+                if (info.name != null) { features.add(info.name); features.add(info.name + "=" + info.version); }
+                if (info.reqGlEsVersion > 0) features.add("reqGlEsVersion=" + info.reqGlEsVersion);
+            }
+            android.os.LocaleList locales = app.getResources().getConfiguration().getLocales();
+            String[] languages = new String[locales.size()]; for (int i = 0; i < locales.size(); i++) languages[i] = locales.get(i).getLanguage();
+            ArchiveReader.Device device = new ArchiveReader.Device(Build.VERSION.SDK_INT,
+                    app.getResources().getDisplayMetrics().densityDpi, Build.SUPPORTED_ABIS, languages, features);
+            List<ArchiveReader.InstallSet> sets = new ArchiveReader(directory, device, this).read(inputs);
+            sets.sort((a,b) -> Boolean.compare(a.pkg.equals(app.getPackageName()), b.pkg.equals(app.getPackageName())));
+            StringBuilder summary = new StringBuilder("已识别 " + sets.size() + " 个应用。确认后按顺序安装。\n");
+            for (ArchiveReader.InstallSet set : sets) {
+                try {
+                    PackageInfo info = app.getPackageManager().getPackageArchiveInfo(set.parts.get(0).file.getAbsolutePath(), 0);
+                    if (info != null && info.applicationInfo != null) {
+                        info.applicationInfo.sourceDir = set.parts.get(0).file.getAbsolutePath();
+                        info.applicationInfo.publicSourceDir = info.applicationInfo.sourceDir;
+                        set.label = String.valueOf(info.applicationInfo.loadLabel(app.getPackageManager()));
+                    }
+                } catch (RuntimeException ignored) {}
+                summary.append('\n').append(set.label).append('\n').append(set.pkg).append(" · versionCode ")
+                        .append(set.version).append("\n").append(set.parts.size()).append(" 个 APK，")
+                        .append(String.format(java.util.Locale.ROOT, "%.1f MiB", set.bytes() / 1048576.0));
+                if (!set.obbs.isEmpty()) summary.append("，另有 ").append(set.obbs.size()).append(" 个 OBB（不覆盖已有文件）");
+                summary.append('\n');
+                if (set.pkg.equals(app.getPackageName())) summary.append("更新 Modify 自身时应用可能重启；该项安排在最后。\n");
+            }
+            if (cancelled) throw new InterruptedIOException("已取消");
+            synchronized (this) {
+                if (cancelled || active != this) throw new InterruptedIOException("该准备任务已取消或被替换");
+                packages = Collections.unmodifiableList(sets); preview = summary.toString(); state = State.READY;
+                stage = "准备完成，请核对后确认安装"; done = 0; total = -1; notifyUi(true);
+            }
+        } catch (Exception e) {
+            state = State.ERROR; stage = cancelled ? "已取消" : "无法准备安装";
+            append((cancelled ? "" : "读取／解压失败：") + String.valueOf(e.getMessage()));
+            delete(directory); notifyUi(true);
+        }
+    }
+
+    synchronized void install() {
+        if (state != State.READY || packages.isEmpty() || active != this || cancelled) return;
+        if (!Shell.ready()) { append("Shizuku 未连接，请先授权或重新连接。"); notifyUi(true); return; }
+        cancelled = false; state = State.INSTALLING; stage = "开始安装"; done = 0; total = -1;
+        InstallService.begin(app); notifyUi(true); installNext(0);
+    }
+    synchronized boolean reserveSystemInstall() {
+        if (active != this || cancelled || state != State.READY || packages.size() != 1 || packages.get(0).parts.size() != 1 || !packages.get(0).obbs.isEmpty()) return false;
+        state = State.INSTALLING; stage = "等待 Android 系统安装确认"; done = 0; total = -1; notifyUi(true); return true;
+    }
+    void externalFinished(Shell.Result result) {
+        append(result.output); if (result.ok && !packages.isEmpty()) lastInstalled = packages.get(0).pkg;
+        externalId = null; finish(result.ok, result.ok ? "系统安装完成" : "系统安装未确认完成");
+    }
+
+    private void installNext(int index) {
+        if (cancelled || index >= packages.size()) { finish(!cancelled, cancelled ? "已停止后续安装；已完成的项目保留" : "所有项目安装完成"); return; }
+        ArchiveReader.InstallSet set = packages.get(index);
+        stage = "安装 " + (index + 1) + "/" + packages.size() + "：" + set.label; notifyUi(true);
+        ChangeLog.apply(app, set, this, result -> {
+            append(set.pkg + "：" + (result.ok ? "安装成功" : result.output + "\n" + InstallResult.hint(result.output)));
+            if (!result.ok) { finish(false, "此项安装未确认完成，已停止批次"); return; }
+            lastInstalled = set.pkg; importObb(set, 0, () -> installNext(index + 1));
+        });
+    }
+    private void importObb(ArchiveReader.InstallSet set, int index, Runnable next) {
+        if (cancelled) { finish(false, "应用已安装，已停止剩余 OBB 导入及后续安装"); return; }
+        if (index >= set.obbs.size()) { next.run(); return; }
+        ArchiveReader.Obb obb = set.obbs.get(index);
+        ChangeLog.apply(app, "导入 OBB " + obb.target, "@file:" + obb.target,
+                () -> new ChangeLog.Plan(() -> Shell.importObbNow(obb.file, obb.target, this), null), result -> {
+                    append(obb.target + "：" + result.output);
+                    if (!result.ok) finish(false, "应用已安装，但 OBB 未全部导入；已停止批次");
+                    else importObb(set, index + 1, next);
+                });
+    }
+    private void finish(boolean success, String text) {
+        state = success ? State.DONE : State.ERROR; stage = text;
+        if (success) { done = 1; total = 1; }
+        notifyUi(true);
+        new Thread(() -> delete(directory), "modify-install-cleanup").start();
+    }
+    private void cleanupOld(File root) {
+        File[] children = root.listFiles(); if (children == null) return;
+        long cutoff = System.currentTimeMillis() - 24L * 60 * 60 * 1000;
+        for (File f : children) if (!f.equals(directory) && f.getName().matches("[a-f0-9]{32}") && f.lastModified() < cutoff) delete(f);
+    }
+    static void delete(File file) {
+        File[] children = file.listFiles(); if (children != null) for (File child : children) delete(child);
+        file.delete();
+    }
+}

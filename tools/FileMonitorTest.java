@@ -1,0 +1,57 @@
+package com.often591.modify;
+
+/** Host regression cases for privileged file boundaries and absent/ambiguous CPU data. */
+public final class FileMonitorTest {
+    private static int assertions;
+    private static void check(boolean condition,String message) {
+        assertions++;
+        if (!condition) throw new AssertionError(message);
+    }
+    public static void main(String[] args) {
+        String root = FilePolicy.DATA;
+        check(FilePolicy.allowed(root,true),"browse data root");
+        check(FilePolicy.allowed(FilePolicy.OBB,true),"browse obb root");
+        check(!FilePolicy.allowed(root,false),"cannot delete data root");
+        check(!FilePolicy.allowed(FilePolicy.OBB,false),"cannot delete obb root");
+        for (String bad : new String[]{null,"", "/", "/storage/emulated/10/Android/data/x",
+                "/storage/emulated/0/Android/database/x", root+"/../obb/x",root+"//x",root+"/x/",
+                root+"/x/./a",root+"/x/../../a",root+"/a\nname",root+"/x/\\..",root+"/a\u0000name",
+                "/data/local/tmp/test","/sdcard/Android/data/x"}) {
+            check(!FilePolicy.allowed(bad,true),"reject path: "+bad);
+        }
+        check(FilePolicy.allowed(root+"/com.example/文件 名称.apk",false),"UTF-8 paths and spaces supported");
+        check(FilePolicy.validName("'$(id);.apk"),"argv/descriptor access does not evaluate shell punctuation");
+        check(!FilePolicy.validName(".."),"parent leaf denied");
+        check(!FilePolicy.validName("界".repeat(86)),"byte length bounded");
+        check(FilePolicy.child(root,"new.apk").equals(root+"/new.apk"),"valid child");
+        check(FilePolicy.child(root,"../escape") == null,"child traversal denied");
+        check(FilePolicy.validRename(root+"/com.x/a",root+"/com.x/b"),"same-directory rename");
+        check(!FilePolicy.validRename(root+"/com.x/a",root+"/com.y/b"),"rename cannot cross package dirs");
+        check(!FilePolicy.validRename(root+"/com.x/a",root+"/com.x/a"),"rename no-op rejected");
+        check(FilePolicy.nested(root+"/app",root+"/app/sub"),"descendant copy denied");
+        check(!FilePolicy.nested(root+"/app",root+"/app2"),"sibling prefix not descendant");
+        check(FilePolicy.validObbTarget(FilePolicy.OBB+"/com.game/main.42.com.game.obb"),"valid main OBB");
+        check(FilePolicy.validObbTarget(FilePolicy.OBB+"/com.game/patch.43.com.game.obb"),"valid patch OBB");
+        for (String bad : new String[]{root+"/com.game/main.42.com.game.obb",
+                FilePolicy.OBB+"/com.game/main.42.com.other.obb",FilePolicy.OBB+"/com.game/sub/main.42.com.game.obb",
+                FilePolicy.OBB+"/com.game/arbitrary.bin",FilePolicy.OBB+"/com.game/main.-1.com.game.obb",
+                FilePolicy.OBB+"/com.game/main.123456789012345678901.com.game.obb"}) {
+            check(!FilePolicy.validObbTarget(bad),"reject OBB target: "+bad);
+        }
+        MonitorData.Cpu first = MonitorData.cpu("cpu 100 20 30 400 10 5 5 0 80 4\ncpu0 1 1 1 1\n");
+        check(first != null && first.total == 570 && first.idle == 410,"guest not double-counted; iowait idle");
+        MonitorData.Cpu second = MonitorData.cpu("cpu 110 20 40 420 10 5 5 0 90 4");
+        Double percent = MonitorData.usage(first,second);
+        check(percent != null && Math.abs(percent - 50d)<0.00001,"known delta computes 50%");
+        for (String bad : new String[]{null,"","Permission denied","cpu0 1 2 3 4","cpu 1 2 3","cpu -1 2 3 4",
+                "cpu 9223372036854775807 2 3 4","cpu 1 x 3 4"}) {
+            check(MonitorData.cpu(bad) == null,"invalid CPU data: "+bad);
+        }
+        check(MonitorData.usage(null,first) == null,"first sample not fabricated zero");
+        check(MonitorData.usage(first,first) == null,"no elapsed ticks not zero");
+        check(MonitorData.usage(second,first) == null,"counter reset rejected");
+        check(MonitorData.usage(new MonitorData.Cpu(10,9),new MonitorData.Cpu(12,12)) == null,"invalid idle delta rejected");
+        check(MonitorData.limit("abcdef",3).startsWith("abc\n["),"display limit marked");
+        System.out.println("File/monitor regression checks passed: " + assertions);
+    }
+}

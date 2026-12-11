@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(modify_fs LANGUAGES CXX)
+add_library(modify_fs SHARED modify_fs.cpp)
+target_compile_features(modify_fs PRIVATE cxx_std17)
+target_compile_options(modify_fs PRIVATE -Wall -Wextra -Werror -fvisibility=hidden)

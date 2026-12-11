@@ -1,22 +1,27 @@
 name: build
 on: [push, workflow_dispatch]
+permissions:
+  contents: read
+concurrency:
+  group: modify-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
-      # 固定签名：密钥放在仓库 Secrets。不要放进 cache，公开仓库的 cache 别人读得到
-      - name: signing key
+      - name: Restore permanent repository signing key
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
         run: |
           set -euo pipefail
           if [ -z "$SIGNING_KEY" ]; then
-            echo "::error::SIGNING_KEY 缺失，禁止生成不同签名的 APK"
+            echo '::error::SIGNING_KEY 缺失，禁止生成不同签名的 APK'
             exit 1
           fi
           umask 077
@@ -26,36 +31,66 @@ jobs:
           test -s "$key"
           keytool -exportcert -keystore "$key" -storepass android -alias androiddebugkey -file "$RUNNER_TEMP/modify-signing/cert.der" >/dev/null
           restored="$(sha256sum "$RUNNER_TEMP/modify-signing/cert.der" | cut -d' ' -f1)"
-          echo "Restored signing certificate SHA-256: $restored"
+          test "$restored" = '6915564d906ef4e4e0391acf724655245c8ef5549dcd5599e15cdcf5d8107428'
           echo "MODIFY_KEYSTORE=$key" >> "$GITHUB_ENV"
           echo "MODIFY_RESTORED_CERT=$restored" >> "$GITHUB_ENV"
-      - name: Installer result regression tests
-        run: |
-          mkdir -p /tmp/modify-tests
-          javac -encoding UTF-8 -d /tmp/modify-tests app/src/main/java/com/often591/modify/InstallResult.java tools/InstallerResultTest.java
-          java -cp /tmp/modify-tests com.often591.modify.InstallerResultTest
-      - run: gradle :app:assembleDebug --no-daemon
-      - name: Verify fixed APK signing certificate
+      - name: Compile APK, instrumentation and run Android lint
+        run: gradle :app:assembleRelease :app:assembleDebugAndroidTest :app:lintRelease --no-daemon --stacktrace
+      - name: Policy, archive and detached-watchdog regressions
+        run: bash tools/run_host_tests.sh app/build/outputs/apk/release/app-release.apk
+      - name: Verify permanent certificate and package contents
         run: |
           set -euo pipefail
           signer="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          test -x "$signer"
-          "$signer" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk 2>&1 | tee /tmp/modify-signing.txt
+          "$signer" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk | tee /tmp/modify-signing.txt
           actual="$(python3 tools/verify_signer.py /tmp/modify-signing.txt)"
-          expected="6915564d906ef4e4e0391acf724655245c8ef5549dcd5599e15cdcf5d8107428"
-          echo "APK certificate SHA-256: $actual"
-          if [ "$MODIFY_RESTORED_CERT" != "$expected" ]; then
-            echo "::error::仓库密钥与永久签名基准不一致，禁止上传"
-            exit 1
-          fi
-          if ! [[ "$actual" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "::error::未取得唯一有效的 APK 签名指纹，禁止上传"
-            exit 1
-          fi
-          if [ "$actual" != "$MODIFY_RESTORED_CERT" ]; then
-            echo "::error::APK 未使用仓库固定密钥，禁止上传"
-            exit 1
-          fi
-          echo "Fixed certificate SHA-256: $actual"
+          test "$actual" = "$MODIFY_RESTORED_CERT"
+          echo "Verified certificate SHA-256: $actual"
+          "$signer" verify --verbose --print-certs app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk | tee /tmp/modify-test-signing.txt
+          test "$(python3 tools/verify_signer.py /tmp/modify-test-signing.txt)" = "$actual"
+          python3 tools/package_release.py
       - uses: actions/upload-artifact@v4
-        with: { name: Modify-apk, path: app/build/outputs/apk/debug/app-debug.apk }
+        with: { name: Modify-apk, path: ci-apks/Modify-v*.apk, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        with: { name: Modify-ci-input, path: ci-apks/, if-no-files-found: error }
+      - name: Preserve lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: Modify-lint, path: app/build/reports/lint-results-release.*, if-no-files-found: ignore }
+      - name: Remove signing material
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/modify-signing"
+  android-smoke:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [26, 35]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/download-artifact@v4
+        with: { name: Modify-ci-input, path: ci-apks }
+      - name: Android smoke tests without Shizuku
+        run: bash tools/emulator_smoke.sh '${{ matrix.api }}'
+      - name: Preserve device results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'Modify-android-${{ matrix.api }}', path: smoke-results/, if-no-files-found: ignore }
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: [apk, android-smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: Modify-ci-input, path: ci-apks }
+      - name: Publish fixed-signature APK after all gates pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/publish_release.py

@@ -20,7 +20,7 @@ final class Ui {
         // targetSdk 35 默认全屏绘制，要自己避开状态栏和导航栏
         s.setOnApplyWindowInsetsListener((v, in) -> {
             if (android.os.Build.VERSION.SDK_INT >= 30) {
-                Insets i = in.getInsets(WindowInsets.Type.systemBars());
+                Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
                 v.setPadding(i.left, i.top, i.right, i.bottom);
             }
             return in;

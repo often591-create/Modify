@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
-    <application android:label="Modify" android:allowBackup="false"
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <application android:label="Modify" android:allowBackup="false" android:extractNativeLibs="true"
         android:theme="@android:style/Theme.DeviceDefault.DayNight">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
@@ -10,8 +15,18 @@
             </intent-filter>
         </activity>
         <activity android:name=".ModuleActivity"/>
-        <activity android:name=".AppsActivity" android:label="应用管理"/>
-        <activity android:name=".InstallActivity" android:label="Modify 安装器" android:exported="true">
+        <activity android:name=".AppsActivity" android:label="应用管理" android:exported="false"/>
+        <activity android:name=".PermissionsActivity" android:label="应用权限" android:exported="false"/>
+        <activity android:name=".TuningActivity" android:label="优化" android:exported="false"/>
+        <activity android:name=".FilesActivity" android:label="文件" android:exported="false"/>
+        <activity android:name=".MonitorActivity" android:label="监测" android:exported="false"/>
+        <activity android:name=".CapabilityActivity" android:label="权限与能力" android:exported="false"/>
+        <activity android:name=".ToolsActivity" android:label="屏幕与操作" android:exported="false"/>
+        <service android:name=".InstallService" android:exported="false" android:foregroundServiceType="dataSync"/>
+        <service android:name=".CaptureService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-initiated screen recording through authorized Shizuku, with persistent stop notification"/>
+        </service>
+        <activity android:name=".InstallActivity" android:label="Modify 安装器" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -27,10 +42,34 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:scheme="content" android:mimeType="application/vnd.android.package-archive"/>
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="content"/>
+                <data android:mimeType="application/zip"/>
+                <data android:mimeType="application/x-zip-compressed"/>
+                <data android:mimeType="application/x-apks"/>
+                <data android:mimeType="application/x-xapk"/>
+                <data android:mimeType="application/vnd.apkm"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="application/vnd.android.package-archive"/>
+                <data android:mimeType="application/zip"/>
+                <data android:mimeType="application/x-zip-compressed"/>
+                <data android:mimeType="application/octet-stream"/>
+                <data android:mimeType="application/x-apks"/>
+                <data android:mimeType="application/x-xapk"/>
+                <data android:mimeType="application/vnd.apkm"/>
+            </intent-filter>
         </activity>
         <provider android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"
             android:enabled="true" android:exported="true" android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>
+        <provider android:name=".ApkShareProvider" android:authorities="${applicationId}.apkshare"
+            android:exported="false" android:grantUriPermissions="true"/>
     </application>
 </manifest>

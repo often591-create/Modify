@@ -3,11 +3,11 @@ set -euo pipefail
 classes="$(mktemp -d)"
 trap 'rm -rf "$classes"' EXIT
 sources=()
-for name in ConvertPolicy AppCommandPolicy AppPermissionPolicy ApkFacts ApkManifest ArchivePolicy ArchiveFormat ArchivePreflight Rar5Integrity ArchiveDecoder ArchiveReader BoundedCommandOutput BundleToc CapturePolicy ConnectionWorker DisplayWatchdog FilePolicy InstallCheck InstallResult InstallSessionPolicy MonitorData MonitorLoop TuningValues UndoPolicy ApkSharePath ZipSafety; do
+for name in TextConvert ConvertPolicy AppCommandPolicy AppPermissionPolicy ApkFacts ApkManifest ArchivePolicy ArchiveFormat ArchivePreflight Rar5Integrity ArchiveDecoder ArchiveReader BoundedCommandOutput BundleToc CapturePolicy ConnectionWorker DisplayWatchdog FilePolicy InstallCheck InstallResult InstallSessionPolicy MonitorData MonitorLoop TuningValues UndoPolicy ApkSharePath ZipSafety; do
   sources+=("app/src/main/java/com/often591/modify/$name.java")
 done
 java com.sun.tools.javac.Main -encoding UTF-8 -d "$classes" "${sources[@]}" tools/*Test.java
-for test in ConvertPolicyTest InstallerResultTest AppCommandPolicyTest AppPermissionPolicyTest ConnectionWorkerTest MonitorLoopTest BoundedCommandOutputTest TuningValuesTest DisplayWatchdogTest FileMonitorTest CapturePolicyTest BundleTocTest ArchiveSecurityTest ArchiveFormatTest ArchivePreflightTest Rar5IntegrityTest ApkSharePathTest ZipSafetyTest UndoPolicyTest RecyclePolicyTest; do
+for test in TextConvertTest ConvertPolicyTest InstallerResultTest AppCommandPolicyTest AppPermissionPolicyTest ConnectionWorkerTest MonitorLoopTest BoundedCommandOutputTest TuningValuesTest DisplayWatchdogTest FileMonitorTest CapturePolicyTest BundleTocTest ArchiveSecurityTest ArchiveFormatTest ArchivePreflightTest Rar5IntegrityTest ApkSharePathTest ZipSafetyTest UndoPolicyTest RecyclePolicyTest; do
   java -Xmx64m -cp "$classes" "com.often591.modify.$test"
 done
 java -Xmx64m -cp "$classes" com.often591.modify.InstallCheckTest

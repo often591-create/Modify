@@ -8,7 +8,20 @@ final class ConvertPolicy {
         WEBP("图片 → WebP","image/webp",".webp",false,false),
         IMAGE_PDF("图片 → PDF（支持多张合并）","application/pdf",".pdf",true,false),
         PDF_PNG("PDF → PNG 图片 ZIP","application/zip",".zip",false,true),
-        PDF_JPEG("PDF → JPEG 图片 ZIP","application/zip",".zip",false,true);
+        PDF_JPEG("PDF → JPEG 图片 ZIP","application/zip",".zip",false,true),
+        AUDIO_WAV("音频／视频 → WAV（提取音频）","audio/wav",".wav",false,false),
+        AUDIO_M4A("AAC 音轨 → M4A（无损重新封装）","audio/mp4",".m4a",false,false),
+        VIDEO_MP4("兼容视频轨 → MP4（重新封装）","video/mp4",".mp4",false,false),
+        CSV_JSON("CSV → JSON（字符串二维数组）","application/json",".json",false,false),
+        JSON_CSV("JSON 二维字符串数组 → CSV","text/csv",".csv",false,false),
+        TEXT_HTML("纯文字 → HTML","text/html",".html",false,false),
+        TEXT_UTF8("UTF-8／带 BOM UTF-16 文本 → UTF-8","text/plain",".txt",false,false),
+        TEXT_UTF16("UTF-8／带 BOM UTF-16 文本 → UTF-16LE","text/plain",".txt",false,false),
+        FILE_ZIP("任意文件 → ZIP（支持多选）","application/zip",".zip",true,false),
+        FILE_GZIP("单个文件 → GZIP","application/gzip",".gz",false,false),
+        ARCHIVE_ZIP("RAR／7Z／TAR／ZIP → ZIP（重新压缩）","application/zip",".zip",false,false);
+        boolean extended(){return ordinal()>=AUDIO_WAV.ordinal();}
+        boolean media(){return this==AUDIO_WAV||this==AUDIO_M4A||this==VIDEO_MP4;}
         final String label, mime, suffix;
         final boolean multiple, pdfInput;
         Mode(String label,String mime,String suffix,boolean multiple,boolean pdfInput){
@@ -36,8 +49,8 @@ final class ConvertPolicy {
         return factor;
     }
     static String filename(Mode mode,int count) {
-        return "Modify-"+(mode.pdfInput?"PDF页面":mode.multiple?"合并图片":"转换图片")
-                + (mode.multiple?"-"+count+"张":"")+mode.suffix;
+        return "Modify-"+(mode.extended()?"转换文件":mode.pdfInput?"PDF页面":mode.multiple?"合并图片":"转换图片")
+                + (mode.multiple?"-"+count+"个":"")+mode.suffix;
     }
     private ConvertPolicy(){}
 }

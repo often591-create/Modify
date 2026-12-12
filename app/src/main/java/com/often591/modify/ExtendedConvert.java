@@ -1,0 +1,156 @@
+package com.often591.modify;
+
+import android.content.Context;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.OpenableColumns;
+import android.util.JsonReader;
+import android.util.JsonToken;
+import android.util.JsonWriter;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.zip.*;
+
+/** Local file/data/archive conversions with bounded output and no shell execution. */
+final class ExtendedConvert {
+    static final long LIMIT=ConvertPolicy.MAX_INPUT_BYTES;
+    static void check(AtomicBoolean cancel)throws IOException{
+        if(cancel.get()||Thread.currentThread().isInterrupted())throw new InterruptedIOException("已取消转换");
+    }
+    static String displayName(Context app,Uri uri,int index){
+        String name=null;
+        try(Cursor cursor=app.getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
+            if(cursor!=null&&cursor.moveToFirst())name=cursor.getString(0);
+        }catch(RuntimeException ignored){}
+        if(name==null||name.isEmpty())return "file-"+(index+1);
+        name=name.replace('/','_').replace('\\','_').replace(':','_').replace('\n','_').replace('\r','_').replace('\0','_');
+        if(name.equals(".")||name.equals("..")||name.length()>200)return "file-"+(index+1);
+        return name;
+    }
+    static OutputStream boundedOutput(File file)throws IOException{
+        return new FilterOutputStream(new FileOutputStream(file)){
+            long count;
+            void reserve(int n)throws IOException{
+                if(n>LIMIT-count||file.getParentFile().getUsableSpace()<n+32L*1024*1024)throw new IOException("输出超过 1 GiB 或剩余空间不足");
+                count+=n;
+            }
+            @Override public void write(int b)throws IOException{reserve(1);out.write(b);}
+            @Override public void write(byte[] b,int off,int len)throws IOException{reserve(len);out.write(b,off,len);}
+        };
+    }
+    private static OutputStream shield(OutputStream out){return new FilterOutputStream(out){@Override public void close()throws IOException{flush();}@Override public void write(byte[] b,int o,int l)throws IOException{out.write(b,o,l);}};}
+    static void convert(Context app,List<File> inputs,List<String> names,OutputStream out,ConvertPolicy.Mode mode,AtomicBoolean cancel,ConvertEngine.Progress progress)throws IOException{
+        check(cancel);
+        switch(mode){
+            case CSV_JSON: {
+                List<List<String>> rows=TextConvert.csv(TextConvert.read(inputs.get(0)));
+                JsonWriter json=new JsonWriter(new OutputStreamWriter(shield(out),StandardCharsets.UTF_8));
+                json.beginArray();for(List<String> row:rows){check(cancel);json.beginArray();for(String s:row)json.value(s);json.endArray();}json.endArray();json.flush();break;
+            }
+            case JSON_CSV:{
+                JsonReader json=new JsonReader(new StringReader(TextConvert.read(inputs.get(0))));
+                json.setLenient(false);
+                Writer csv=new OutputStreamWriter(shield(out),StandardCharsets.UTF_8);int cells=0,rows=0;
+                try{
+                    json.beginArray();while(json.hasNext()){
+                        check(cancel);if(++rows>TextConvert.MAX_CELLS)throw new IOException("JSON 行数过多");
+                        json.beginArray();boolean first=true;
+                        while(json.hasNext()){
+                            if(++cells>TextConvert.MAX_CELLS||json.peek()!=JsonToken.STRING)throw new IOException("仅支持字符串二维数组，拒绝自动改变数字、对象或 null");
+                            if(!first)csv.write(',');first=false;TextConvert.csvCell(csv,json.nextString());
+                        }
+                        if(first)throw new IOException("不能无损表示空数组行");
+                        json.endArray();csv.write("\r\n");
+                    }
+                    json.endArray();if(json.peek()!=JsonToken.END_DOCUMENT)throw new IOException("JSON 末尾有额外数据");
+                }catch(IllegalStateException e){throw new IOException("需要 JSON 二维字符串数组",e);}
+                csv.flush();break;
+            }
+            case TEXT_HTML:out.write(TextConvert.html(TextConvert.read(inputs.get(0))).getBytes(StandardCharsets.UTF_8));break;
+            case TEXT_UTF8:out.write(TextConvert.read(inputs.get(0)).getBytes(StandardCharsets.UTF_8));break;
+            case TEXT_UTF16:out.write(new byte[]{(byte)255,(byte)254});out.write(TextConvert.read(inputs.get(0)).getBytes(StandardCharsets.UTF_16LE));break;
+            case FILE_ZIP:{
+                try(ZipOutputStream zip=new ZipOutputStream(shield(out))){
+                    Set<String> used=new HashSet<>();
+                    for(int i=0;i<inputs.size();i++){
+                        String name=i<names.size()?names.get(i):"file-"+(i+1);
+                        ArchivePolicy.safeName(name);
+                        String unique=name;for(int n=2;!used.add(unique);n++)unique=n+"-"+name;
+                        zip.putNextEntry(new ZipEntry(unique));
+                        try(InputStream in=new FileInputStream(inputs.get(i))){copy(in,zip,cancel,LIMIT,null);}
+                        zip.closeEntry();progress.update(i+1,inputs.size(),"压缩 "+unique);
+                    }
+                    zip.finish();
+                }break;
+            }
+            case FILE_GZIP:{
+                try(GZIPOutputStream gzip=new GZIPOutputStream(shield(out));InputStream in=new FileInputStream(inputs.get(0))){copy(in,gzip,cancel,LIMIT,null);gzip.finish();}
+                break;
+            }
+            case ARCHIVE_ZIP:repack(app,inputs.get(0),out,cancel,progress);break;
+            default:throw new IOException("转换模式需要媒体文件输出");
+        }
+        check(cancel);progress.update(1,1,"转换完成");
+    }
+    private static long copy(InputStream in,OutputStream out,AtomicBoolean cancel,long max,CRC32 crc)throws IOException{
+        byte[] buffer=new byte[65536];long size=0;
+        for(int n;(n=in.read(buffer))!=-1;){
+            check(cancel);if(n==0)throw new IOException("读取无进展");
+            if(n>max-size)throw new IOException("数据超过安全上限");
+            size+=n;out.write(buffer,0,n);if(crc!=null)crc.update(buffer,0,n);
+        }return size;
+    }
+    private static void repack(Context app,File file,OutputStream out,AtomicBoolean cancel,ConvertEngine.Progress progress)throws IOException{
+        ArchiveFormat format=ArchiveFormat.detect(file);
+        if(format==ArchiveFormat.UNKNOWN||format.compressedStream())throw new IOException("当前重压缩支持 ZIP、RAR/RAR5、7Z、TAR；单流压缩文件暂不支持重封装");
+        Set<String> used=new HashSet<>();long expanded=0;int count=0;
+        try(ZipOutputStream target=new ZipOutputStream(shield(out))){
+            if(format==ArchiveFormat.ZIP){
+                ZipSafety.check(file);
+                try(ZipFile zip=new ZipFile(file)){
+                    if(zip.getEntry("AndroidManifest.xml")!=null||zip.getEntry("BundleConfig.pb")!=null)throw new IOException("Android 安装包不能作为普通压缩包重写");
+                    Enumeration<? extends ZipEntry> entries=zip.entries();
+                    while(entries.hasMoreElements()){
+                        check(cancel);ZipEntry e=entries.nextElement();
+                        String name=ArchivePolicy.safeName(e.getName());
+                        if(!used.add(name)||++count>ArchivePolicy.MAX_ENTRIES)throw new IOException("重复或过多条目");
+                        long size=e.getSize();ArchivePolicy.sizes(e.getCompressedSize(),size,expanded);
+                        target.putNextEntry(new ZipEntry(name+(e.isDirectory()?"/":"")));
+                        CRC32 crc=new CRC32();long actual;
+                        try(InputStream in=zip.getInputStream(e)){actual=copy(in,target,cancel,Math.min(LIMIT-expanded,size),crc);}
+                        if(actual!=size||crc.getValue()!=e.getCrc())throw new IOException("ZIP 条目完整性检查失败");
+                        expanded+=actual;target.closeEntry();progress.update(count,-1,"重新压缩 "+name);
+                    }
+                }
+            }else{
+                try(RemoteArchiveDecoder decoder=new RemoteArchiveDecoder(app,new ArchiveReader.Progress(){
+                    public boolean cancelled(){return cancel.get();}
+                    public void update(long done,long total,String stage){}
+                });ArchiveDecoder.Reader reader=decoder.open(file,format)){
+                    byte[] buffer=new byte[65536];
+                    for(ArchiveDecoder.Entry e;(e=reader.next())!=null;){
+                        check(cancel);if(e.directory&&".".equals(e.name))continue;
+                        String name=ArchivePolicy.safeName(e.name);
+                        if(!used.add(name)||++count>ArchivePolicy.MAX_ENTRIES||e.size>LIMIT-expanded)throw new IOException("重复、过多或过大条目");
+                        target.putNextEntry(new ZipEntry(name+(e.directory?"/":"")));
+                        long length=0;
+                        for(int n;(n=reader.read(buffer,0,buffer.length))!=-1;){
+                            check(cancel);
+                            if(n<=0||e.directory||n>LIMIT-expanded||e.size>=0&&n>e.size-length)throw new IOException("条目大小异常");
+                            length+=n;expanded+=n;target.write(buffer,0,n);
+                            if(expanded>16*1024*1024L&&expanded/Math.max(1,file.length())>1000)throw new IOException("压缩比异常");
+                        }
+                        if(e.size>=0&&e.size!=length)throw new IOException("条目不完整");
+                        target.closeEntry();progress.update(count,-1,"重新压缩 "+name);
+                    }
+                }
+            }
+            target.finish();
+        }
+    }
+    static void media(File source,File target,ConvertPolicy.Mode mode,AtomicBoolean cancel,ConvertEngine.Progress progress)throws IOException{
+        MediaConvert.convert(source,target,mode,cancel,progress);
+    }
+}

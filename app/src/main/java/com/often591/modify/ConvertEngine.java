@@ -27,6 +27,7 @@ final class ConvertEngine {
     private final AtomicBoolean cancelled;
     private final Progress progress;
     private final ArrayList<File> temporary=new ArrayList<>();
+    private final ArrayList<String> names=new ArrayList<>();
     private ConvertEngine(Context app,AtomicBoolean cancelled,Progress progress){
         this.app=app.getApplicationContext();this.cancelled=cancelled;this.progress=progress;
     }
@@ -34,6 +35,7 @@ final class ConvertEngine {
                     AtomicBoolean cancelled,Progress progress) throws IOException {
         ConvertPolicy.validate(mode,inputs.size());
         if(output==null||!"content".equals(output.getScheme())) throw new IOException("输出必须通过 Android 文档选择器指定");
+        if(inputs.contains(output))throw new IOException("不能用原文件作为输出位置");
         ConvertEngine engine=new ConvertEngine(context,cancelled,progress);
         try{engine.convert(inputs,output,mode);}finally{engine.cleanup();}
     }
@@ -48,6 +50,7 @@ final class ConvertEngine {
         if(uri==null||!"content".equals(uri.getScheme()))throw new IOException("只接受文档选择器授权的本地文件");
         File file=File.createTempFile("modify-convert-"+index+"-", ".input",app.getCacheDir());
         temporary.add(file);
+        names.add(ExtendedConvert.displayName(app,uri,index));
         long copied=0;
         try(InputStream input=app.getContentResolver().openInputStream(uri);
             OutputStream output=new FileOutputStream(file)){
@@ -76,20 +79,41 @@ final class ConvertEngine {
     private void convert(List<Uri> inputs,Uri output,ConvertPolicy.Mode mode) throws IOException {
         ConvertPolicy.validate(mode,inputs.size());
         ArrayList<File> files=new ArrayList<>();
+        long sourceBytes=0;
         for(int i=0;i<inputs.size();i++){
             notifyProgress(i,inputs.size(),"读取文件 "+(i+1)+"/"+inputs.size());
-            files.add(copyInput(inputs.get(i),i));
+            File file=copyInput(inputs.get(i),i);
+            sourceBytes+=file.length();
+            if(sourceBytes>ConvertPolicy.MAX_INPUT_BYTES)throw new IOException("单次输入总量超过 1 GiB");
+            files.add(file);
         }
         check();
         // Inspect the source before opening/truncating the target SAF document.
         validateSources(files,mode);
-        try(OutputStream out=app.getContentResolver().openOutputStream(output,"wt")){
-            if(out==null)throw new IOException("无法写入所选保存位置");
+        // Finish conversion in private cache before opening the user-selected output.
+        File stage=File.createTempFile("modify-convert-output-",mode.suffix,app.getCacheDir());
+        temporary.add(stage);
+        if(mode.media()) ExtendedConvert.media(files.get(0),stage,mode,cancelled,progress);
+        else try(OutputStream out=ExtendedConvert.boundedOutput(stage)){
             writeFiles(files,out,mode);
             check();out.flush();
-        }catch(OutOfMemoryError e){throw new IOException("图片解码时内存不足，请使用更小的文件",e);}
+        }
+        check();
+        notifyProgress(0,1,"保存转换结果");
+        try(InputStream in=new FileInputStream(stage);
+            OutputStream out=app.getContentResolver().openOutputStream(output,"wt")){
+            if(out==null)throw new IOException("无法写入所选保存位置");
+            byte[] buffer=new byte[65536];long done=0;
+            for(int n;(n=in.read(buffer))!=-1;){
+                check();out.write(buffer,0,n);done+=n;
+                notifyProgress((int)Math.min(1000,done*1000/Math.max(1,stage.length())),1000,"保存转换结果");
+            }
+            out.flush();check();
+        }
+        notifyProgress(1,1,"转换并保存完成");
     }
     private void validateSources(List<File> files,ConvertPolicy.Mode mode) throws IOException{
+        if(mode.extended())return;
         if(mode.pdfInput){
             try(ParcelFileDescriptor fd=ParcelFileDescriptor.open(files.get(0),ParcelFileDescriptor.MODE_READ_ONLY);
                 PdfRenderer pdf=new PdfRenderer(fd)) {
@@ -106,7 +130,8 @@ final class ConvertEngine {
     }
     private void writeFiles(List<File> files,OutputStream out,ConvertPolicy.Mode mode) throws IOException {
         try {
-            if(mode.pdfInput)pdfImages(files.get(0),out,mode);
+            if(mode.extended())ExtendedConvert.convert(app,files,names,out,mode,cancelled,progress);
+            else if(mode.pdfInput)pdfImages(files.get(0),out,mode);
             else if(mode==ConvertPolicy.Mode.IMAGE_PDF)imagesPdf(files,out);
             else imageFile(files.get(0),out,mode);
             check();out.flush();

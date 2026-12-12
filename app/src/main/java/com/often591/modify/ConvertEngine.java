@@ -73,8 +73,11 @@ final class ConvertEngine {
             ConvertPolicy.Mode mode,AtomicBoolean cancel,Progress progress) throws IOException {
         ConvertPolicy.validate(mode,files.size());
         ConvertEngine engine=new ConvertEngine(context,cancel,progress);
-        engine.validateSources(files,mode);
-        engine.writeFiles(files,output,mode);
+        try {
+            List<File> prepared=engine.preparePdf(files,mode);
+            engine.validateSources(prepared,mode);
+            engine.writeFiles(prepared,output,mode);
+        } finally {engine.cleanup();}
     }
     private void convert(List<Uri> inputs,Uri output,ConvertPolicy.Mode mode) throws IOException {
         ConvertPolicy.validate(mode,inputs.size());
@@ -89,6 +92,7 @@ final class ConvertEngine {
         }
         check();
         // Inspect the source before opening/truncating the target SAF document.
+        files=new ArrayList<>(preparePdf(files,mode));
         validateSources(files,mode);
         // Finish conversion in private cache before opening the user-selected output.
         File stage=File.createTempFile("modify-convert-output-",mode.suffix,app.getCacheDir());
@@ -111,6 +115,29 @@ final class ConvertEngine {
             out.flush();check();
         }
         notifyProgress(1,1,"转换并保存完成");
+    }
+    private List<File> preparePdf(List<File> files,ConvertPolicy.Mode mode)throws IOException {
+        if(!mode.pdfInput)return files;
+        File source=files.get(0);
+        try(ParcelFileDescriptor fd=ParcelFileDescriptor.open(source,ParcelFileDescriptor.MODE_READ_ONLY);
+            PdfRenderer pdf=new PdfRenderer(fd)){
+            return files;
+        }catch(IOException unsupported){
+            check();
+            if(source.length()>64L*1024*1024)throw new IOException("旧版 Android 无法读取此 PDF，兼容修复仅支持 64 MiB 以内",unsupported);
+            com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(app);
+            File normalized=File.createTempFile("modify-pdf-compatible-",".pdf",app.getCacheDir());
+            temporary.add(normalized);
+            com.tom_roush.pdfbox.io.MemoryUsageSetting memory=com.tom_roush.pdfbox.io.MemoryUsageSetting.setupMixed(16L*1024*1024,128L*1024*1024);
+            memory.setTempDir(app.getCacheDir());
+            try(com.tom_roush.pdfbox.pdmodel.PDDocument document=com.tom_roush.pdfbox.pdmodel.PDDocument.load(source,memory)){
+                if(document.isEncrypted())throw new IOException("不支持加密 PDF");
+                if(document.getNumberOfPages()<1||document.getNumberOfPages()>ConvertPolicy.MAX_PAGES)throw new IOException("PDF 页数必须在 1–100 页");
+                check();notifyProgress(0,-1,"正在生成兼容 PDF");
+                try(OutputStream out=ExtendedConvert.boundedOutput(normalized)){document.save(out);}
+                check();return Collections.singletonList(normalized);
+            }catch(RuntimeException|OutOfMemoryError failure){throw new IOException("PDF 兼容解析失败",failure);}
+        }
     }
     private void validateSources(List<File> files,ConvertPolicy.Mode mode) throws IOException{
         if(mode.extended())return;

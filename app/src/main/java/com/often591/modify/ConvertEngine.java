@@ -65,6 +65,14 @@ final class ConvertEngine {
         if(copied==0)throw new IOException("输入文件为空");
         return file;
     }
+    /** Package-private seam for emulator round-trip tests; never exposed by intents. */
+    static void convertLocalForTest(Context context,List<File> files,OutputStream output,
+            ConvertPolicy.Mode mode,AtomicBoolean cancel,Progress progress) throws IOException {
+        ConvertPolicy.validate(mode,files.size());
+        ConvertEngine engine=new ConvertEngine(context,cancel,progress);
+        engine.validateSources(files,mode);
+        engine.writeFiles(files,output,mode);
+    }
     private void convert(List<Uri> inputs,Uri output,ConvertPolicy.Mode mode) throws IOException {
         ConvertPolicy.validate(mode,inputs.size());
         ArrayList<File> files=new ArrayList<>();
@@ -74,6 +82,14 @@ final class ConvertEngine {
         }
         check();
         // Inspect the source before opening/truncating the target SAF document.
+        validateSources(files,mode);
+        try(OutputStream out=app.getContentResolver().openOutputStream(output,"wt")){
+            if(out==null)throw new IOException("无法写入所选保存位置");
+            writeFiles(files,out,mode);
+            check();out.flush();
+        }catch(OutOfMemoryError e){throw new IOException("图片解码时内存不足，请使用更小的文件",e);}
+    }
+    private void validateSources(List<File> files,ConvertPolicy.Mode mode) throws IOException{
         if(mode.pdfInput){
             try(ParcelFileDescriptor fd=ParcelFileDescriptor.open(files.get(0),ParcelFileDescriptor.MODE_READ_ONLY);
                 PdfRenderer pdf=new PdfRenderer(fd)) {
@@ -87,10 +103,11 @@ final class ConvertEngine {
                 ConvertPolicy.sample(opts.outWidth,opts.outHeight);
             }
         }
-        try(OutputStream out=app.getContentResolver().openOutputStream(output,"wt")){
-            if(out==null)throw new IOException("无法写入所选保存位置");
-            if(mode.pdfInput) pdfImages(files.get(0),out,mode);
-            else if(mode==ConvertPolicy.Mode.IMAGE_PDF) imagesPdf(files,out);
+    }
+    private void writeFiles(List<File> files,OutputStream out,ConvertPolicy.Mode mode) throws IOException {
+        try {
+            if(mode.pdfInput)pdfImages(files.get(0),out,mode);
+            else if(mode==ConvertPolicy.Mode.IMAGE_PDF)imagesPdf(files,out);
             else imageFile(files.get(0),out,mode);
             check();out.flush();
         }catch(OutOfMemoryError e){throw new IOException("图片解码时内存不足，请使用更小的文件",e);}
@@ -166,7 +183,10 @@ final class ConvertEngine {
     }
     private void pdfImages(File file,OutputStream out,ConvertPolicy.Mode mode)throws IOException{
         try(ParcelFileDescriptor fd=ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY);
-            PdfRenderer pdf=new PdfRenderer(fd);ZipOutputStream zip=new ZipOutputStream(out)){
+            PdfRenderer pdf=new PdfRenderer(fd);
+            ZipOutputStream zip=new ZipOutputStream(new FilterOutputStream(out){
+                @Override public void close() throws IOException { flush(); }
+            })){
             int pages=pdf.getPageCount();
             if(pages<1||pages>ConvertPolicy.MAX_PAGES)throw new IOException("PDF 页数必须在 1–100 页");
             for(int i=0;i<pages;i++){
@@ -178,6 +198,8 @@ final class ConvertEngine {
                     int sample=ConvertPolicy.sample((int)Math.min(Integer.MAX_VALUE,w*2L),
                             (int)Math.min(Integer.MAX_VALUE,h*2L));
                     int width=Math.max(1,(int)Math.ceil(w*2d/sample)),height=Math.max(1,(int)Math.ceil(h*2d/sample));
+                    if((long)width*height>ConvertPolicy.MAX_PIXELS || width>ConvertPolicy.MAX_SIDE || height>ConvertPolicy.MAX_SIDE)
+                        throw new IOException("PDF 页面像素过大");
                     Bitmap bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
                     try{
                         bitmap.eraseColor(Color.WHITE);

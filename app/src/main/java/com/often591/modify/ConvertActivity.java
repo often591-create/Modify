@@ -52,6 +52,39 @@ public final class ConvertActivity extends Activity {
             if(uris!=null)for(String uri:uris)sources.add(Uri.parse(uri));
             modes.setSelection(saved.getInt("mode",0));
         }
+        if(saved==null)receive(getIntent());
+        refresh();
+    }
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);setIntent(intent);receive(intent);
+    }
+    private void receive(Intent intent){
+        if(intent==null||busy)return;
+        ArrayList<Uri> found=new ArrayList<>();
+        if(intent.getData()!=null)found.add(intent.getData());
+        if(Intent.ACTION_SEND.equals(intent.getAction())){
+            Uri value=intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            if(value!=null&&!found.contains(value))found.add(value);
+        }
+        if(Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())){
+            ArrayList<Uri> values=intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if(values!=null)for(Uri uri:values)if(uri!=null&&!found.contains(uri))found.add(uri);
+        }
+        ClipData clip=intent.getClipData();
+        if(clip!=null)for(int i=0;i<clip.getItemCount()&&found.size()<=ConvertPolicy.MAX_IMAGES;i++){
+            Uri uri=clip.getItemAt(i).getUri();
+            if(uri!=null&&!found.contains(uri))found.add(uri);
+        }
+        if(found.isEmpty())return;
+        for(Uri uri:found)if(!"content".equals(uri.getScheme())){
+            state.setText("只接受 Android 分享或文档选择器授权的文件");return;
+        }
+        if(found.size()>ConvertPolicy.MAX_IMAGES){state.setText("一次最多选择 32 个文件");return;}
+        sources.clear();sources.addAll(found);
+        if(intent.getType()!=null&&intent.getType().equals("application/pdf"))
+            modes.setSelection(ConvertPolicy.Mode.PDF_PNG.ordinal());
+        else if(found.size()>1)modes.setSelection(ConvertPolicy.Mode.IMAGE_PDF.ordinal());
+        state.setText("已接收外部文件，选择转换格式和保存位置");
         refresh();
     }
     @Override protected void onSaveInstanceState(Bundle state){

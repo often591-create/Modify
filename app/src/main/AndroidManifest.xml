@@ -20,7 +20,22 @@
             </intent-filter>
         </activity>
         <activity android:name=".ModuleActivity"/>
-        <activity android:name=".ConvertActivity" android:label="文件转换" android:exported="false"/>
+        <activity android:name=".ConvertActivity" android:label="文件转换" android:exported="true" android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="content"/>
+                <data android:mimeType="image/*"/>
+                <data android:mimeType="application/pdf"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="image/*"/>
+                <data android:mimeType="application/pdf"/>
+            </intent-filter>
+        </activity>
         <activity android:name=".AppsActivity" android:label="应用管理" android:exported="false"/>
         <activity android:name=".PermissionsActivity" android:label="应用权限" android:exported="false"/>
         <activity android:name=".FilesActivity" android:label="文件" android:exported="false"/>

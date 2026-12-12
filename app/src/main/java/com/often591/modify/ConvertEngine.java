@@ -95,7 +95,7 @@ final class ConvertEngine {
                 PdfRenderer pdf=new PdfRenderer(fd)) {
                 if(pdf.getPageCount()<1||pdf.getPageCount()>ConvertPolicy.MAX_PAGES)
                     throw new IOException("PDF 页数必须在 1–100 页");
-            }catch(SecurityException|RuntimeException e){throw new IOException("不是可读取的 PDF，或 PDF 受到保护",e);}
+            }catch(RuntimeException e){throw new IOException("不是可读取的 PDF，或 PDF 受到保护",e);}
         }else{
             for(File file:files){BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;
                 BitmapFactory.decodeFile(file.getAbsolutePath(),opts);
@@ -213,7 +213,7 @@ final class ConvertEngine {
                 notifyProgress(i+1,pages,"正在转换 PDF 第 "+(i+1)+"/"+pages+" 页");
             }
             check();zip.finish();
-        }catch(IllegalStateException|SecurityException e){throw new IOException("PDF 渲染失败或文件受到保护",e);}
+        }catch(RuntimeException e){throw new IOException("PDF 渲染失败或文件受到保护",e);}
     }
     private void cleanup(){for(File f:temporary)if(f!=null)f.delete();}
 }

@@ -1,4 +1,4 @@
-# Modify v0.9 (candidate; not a release until main CI succeeds)
+# Modify v0.9
 
 Base: v0.8 commit 54ec7162def293c0605ca0c0e89c1608c597a9eb. Android 8.0+; package com.often591.modify; versionCode 9. Fixed signing certificate unchanged.
 
@@ -15,6 +15,14 @@ Base: v0.8 commit 54ec7162def293c0605ca0c0e89c1608c597a9eb. Android 8.0+; packag
 
 - Media encoding/transcoding (MP4, MP3, AAC, etc.), Office documents, PDF OCR, password-protected PDFs, multi-volume archives, or converting AAB / source project directly to an Android application.
 - No false guarantee of lossless round trips: JPEG and WebP can be lossy; image-to-PDF uses an A4 page.
+
+## 开发分支已完成的验收
+
+[develop/v0.9 run 48942675174](https://github.com/often591-create/Modify/actions/runs/48942675174)：Android APK 编译、lint、主机回归、固定签名核验全部通过；API 26／35 各完成 **33 项离线测试和 9 项真实 Shizuku 测试**。新增的图片 JPEG/PNG/WebP 转换、两张图片合成 PDF、PDF 转两种图片 ZIP 并回读、无效文件拒绝与外部 URI 安全检查均包含在本轮设备测试中。
+
+早期两轮失败已修复：run 48942078888 为 Java 多重捕获写法错误；run 48942253011 为旧测试未将新增分享入口列入允许导出 Activity 清单。后来加入了非 content URI 必须拒绝的测试，不允许绕过 Android 文件授权。
+
+正式 APK 只有合并 main 后，在同一提交的 GitHub Actions 全部通过并成功创建 Release，才算发布。本次转档仍未在 vivo／OPPO／红米真机验证。转换的中途停止或应用被杀可能在所选文档提供方留下部分输出；使用者应自行删除不完整文件。
 
 ## QA requirements
 

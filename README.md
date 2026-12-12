@@ -6,7 +6,7 @@
 
 [最新 APK 发布页](https://github.com/often591-create/Modify/releases/latest) · [GitHub Actions](https://github.com/often591-create/Modify/actions)
 
-正式版本发布后，直接下载 release 下的 `.apk`，无需解压 Actions 压缩包。包名固定为 `com.often591.modify`，Android 8.0 起可用。APK 签名固定在仓库 `SIGNING_KEY`，缺失或指纹不符时禁止发布。
+正式版本发布后，直接下载 release 下的 `.apk`，无需解压 Actions 压缩包。包名固定为 `com.often591.modify`，Android 12（API 31）起可用。APK 签名固定在仓库 `SIGNING_KEY`，缺失或指纹不符时禁止发布。
 
 ## 功能
 
@@ -35,9 +35,9 @@ Modify 本身的容量预算为 1–2 GB 以内，实际发行包以必要功能
 
 ## 开发与发布
 
-JDK 17、Android Gradle Plugin 9.4.0、Gradle 9.6.0、Android compile SDK 37.2（minSdk 26、targetSdk 35）、NDK 27.0.12077973、CMake 3.22.1。小型 JNI 模块负责 `renameat2(RENAME_NOREPLACE)`、固定用途的安全开档及描述符检查，用于避免改名覆盖竞争与描述符继承；不提供任意命令执行。
+JDK 17、Android Gradle Plugin 9.4.0、Gradle 9.6.0、Android compile SDK 37.2（minSdk 31、targetSdk 35）、NDK 27.0.12077973、CMake 3.22.1。小型 JNI 模块负责 `renameat2(RENAME_NOREPLACE)`、固定用途的安全开档及描述符检查，用于避免改名覆盖竞争与描述符继承；不提供任意命令执行。
 
-GitHub Actions 恢复既有签名、构建 release APK／测试 APK、运行 Android lint、主机回归，以及 Android 26／35 的离线与真实 Shizuku 安装、取消、断线重连检查；全部通过后仅在 main 发布不可覆盖的版本。发版必须同时增加 `versionCode`／版本名称并提供对应的 release notes。私钥不写入源码、日志或缓存。
+GitHub Actions 恢复既有签名、构建 release APK／测试 APK、运行 Android lint、主机回归，以及 Android API 31／35 的离线与真实 Shizuku 安装、取消、断线重连检查；全部通过后仅在 main 发布不可覆盖的版本。发版必须同时增加 `versionCode`／版本名称并提供对应的 release notes。私钥不写入源码、日志或缓存。
 
 扩展解压通过 libarchive-android 1.1.7 提供。随 APK 分发的 [第三方组件说明与许可证](app/src/main/assets/licenses/README.txt) 记录了固定来源及原始版权声明。
 
@@ -45,6 +45,6 @@ GitHub Actions 恢复既有签名、构建 release APK／测试 APK、运行 And
 
 新增本地图片格式转换、图片合并 PDF、PDF 转 PNG/JPEG 页图 ZIP。文件读取和保存使用 Android 系统文件选择器，不需要 Shizuku，不上传文件。图片解码能力依手机版本而不同。视频、音频与 Office 等复杂格式尚未加入。
 
-### 通用转换候选（v0.10）
+### 通用转换候选（v0.92）
 
 新增音轨 WAV、兼容轨 MP4/M4A 重封装、CSV/JSON 二维字符串数组、UTF 文本与 HTML、ZIP/GZIP 打包和普通档案重压缩。实际发布须通过完整 CI；完整影音转码与 Office 等尚未实现。

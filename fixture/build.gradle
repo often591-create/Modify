@@ -7,7 +7,7 @@ android {
     compileSdkMinor = 2
     defaultConfig {
         applicationId 'com.often591.modify.fixture'
-        minSdk 26
+        minSdk 31
         targetSdk 35
         versionCode 1
         versionName '1'

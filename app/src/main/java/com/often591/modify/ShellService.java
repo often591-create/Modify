@@ -14,8 +14,8 @@ public class ShellService extends IShellService.Stub {
     private static final int LIMIT = 200_000;
     private static final long MAX_APK = 4L * 1024 * 1024 * 1024;
     private final java.util.Set<Integer> sessions = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
-    public ShellService() { /* Old Shizuku may not provide Context; native capability fails closed. */ }
-    public ShellService(android.content.Context context) { NativeFiles.init(context); }
+    public ShellService() { throw new SecurityException(OfficialSignature.DENIED); }
+    public ShellService(android.content.Context context) { OfficialSignature.require(context); NativeFiles.init(context); }
 
     @Override public void destroy() {
         RemoteCapture.shutdown();

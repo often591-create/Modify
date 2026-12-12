@@ -120,6 +120,23 @@ run_stage 'Disable animator animations' 20s adb -e shell settings put global ani
 run_stage 'Unlock emulator' 20s adb -e shell input keyevent 82
 apk_files=(ci-apks/Modify-v*.apk)
 test "${#apk_files[@]}" -eq 1
+# Fresh install of a copy signed by an unrelated test-only key must fail at startup.
+signer="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+test -x "$signer"
+wrong_dir="$(mktemp -d)"
+keytool -genkeypair -keystore "$wrong_dir/wrong.jks" -storepass testonly -keypass testonly -alias wrong -keyalg RSA -keysize 2048 -validity 2 -dname 'CN=CI wrong signer' >/dev/null 2>&1
+"$signer" sign --ks "$wrong_dir/wrong.jks" --ks-pass pass:testonly --key-pass pass:testonly --out "$wrong_dir/wrong.apk" "${apk_files[0]}"
+run_stage 'Install deliberately re-signed APK' 120s adb -e install "$wrong_dir/wrong.apk"
+for component in MainActivity ConvertActivity InstallActivity; do
+  run_stage 'Clear log before signature denial' 20s adb -e shell am force-stop com.often591.modify
+  timeout --kill-after=2s 10s adb -e logcat -c || true
+  timeout --kill-after=2s 20s adb -e shell am start -W -n "com.often591.modify/.$component" || true
+  sleep 2
+  timeout --kill-after=2s 15s adb -e logcat -d -b crash > "smoke-results/wrong-signer-$component.txt"
+  grep -Fq 'Modify: official signing certificate required' "smoke-results/wrong-signer-$component.txt"
+done
+run_stage 'Remove deliberately re-signed APK' 30s adb -e uninstall com.often591.modify
+rm -rf "$wrong_dir"
 run_stage 'Install release APK' 120s adb -e install -r "${apk_files[0]}"
 run_stage 'Install instrumentation APK' 120s adb -e install -r ci-apks/Modify-tests.apk
 run_suite() {
@@ -161,7 +178,7 @@ for i, line in enumerate(lines):
 PY
   stage "$result_name: all configured assertions passed"
 }
-run_suite instrumentation -e class 'com.often591.modify.OfflineSmokeTest,com.often591.modify.NativeSmokeTest,com.often591.modify.InstallerCacheTest,com.often591.modify.ExtendedArchiveTest,com.often591.modify.ArchiveCompressionTest,com.often591.modify.ConvertDeviceTest,com.often591.modify.ExtendedConvertDeviceTest,com.often591.modify.PublicSampleTest'
+run_suite instrumentation -e class 'com.often591.modify.OfficialSignatureTest,com.often591.modify.OfflineSmokeTest,com.often591.modify.NativeSmokeTest,com.often591.modify.InstallerCacheTest,com.often591.modify.ExtendedArchiveTest,com.often591.modify.ArchiveCompressionTest,com.often591.modify.ConvertDeviceTest,com.often591.modify.ExtendedConvertDeviceTest,com.often591.modify.PublicSampleTest'
 run_stage 'Initialize official Shizuku' 600s bash tools/start_ci_shizuku.sh
 run_suite shizuku-instrumentation -e class com.often591.modify.ShizukuInstallTest -e shizuku true
 run_stage 'Collect live monitoring screenshot' 20s adb -e exec-out cat /sdcard/Android/data/com.often591.modify/files/monitor.png > smoke-results/monitor.png

@@ -142,6 +142,10 @@ public final class PublicSampleTest {
                             ExtendedConvert.media(source,out,mode,new AtomicBoolean(),(d,t,st)->{});
                             assertTrue(out.length()>0);
                             android.util.Log.i("PublicSampleTest",name+" -> "+mode.name()+" bytes="+out.length());
+                        }else if(mode.folder()){
+                            File folder=new File(dir,"extract-"+name);assertTrue(folder.mkdir());
+                            assertTrue(ArchiveExtract.extract(app(),source,new ArchiveExtract.FileTarget(folder),new AtomicBoolean(),(d,t,st)->{})>0);
+                            continue;
                         }else out=convert(dir,source,mode);
                         if(mode==ConvertPolicy.Mode.AUDIO_WAV){
                             byte[] h=new byte[12];

@@ -65,6 +65,62 @@ final class FilePolicy {
                 + java.util.regex.Pattern.quote(parts[0]) + "\\.obb");
     }
 
+    // Recycle bin: <root>/<package>/.modify-recycle/<id>/<original name>. A rename
+    // inside the same package directory never crosses storage or quota projects.
+    static final String RECYCLE = ".modify-recycle";
+    private static final java.util.regex.Pattern RECYCLE_ID = java.util.regex.Pattern.compile("[0-9]{8}-[0-9]{6}-[0-9a-f]{6}");
+
+    private static String[] tail(String path) {
+        if (!allowed(path, false)) return null;
+        return path.substring(root(path).length() + 1).split("/", -1);
+    }
+    /** The top-level package directory that owns a path, e.g. Android/data/com.example. */
+    static String packageDir(String path) {
+        String[] parts = tail(path);
+        return parts == null ? null : root(path) + "/" + parts[0];
+    }
+    static boolean inRecycle(String path) {
+        String[] parts = tail(path);
+        return parts != null && parts.length >= 2 && RECYCLE.equals(parts[1]);
+    }
+    static boolean validRecycleId(String id) { return id != null && RECYCLE_ID.matcher(id).matches(); }
+    /** True only for a recycled entry itself: root/package/.modify-recycle/id/name. */
+    static boolean recycleItem(String path) {
+        String[] parts = tail(path);
+        return parts != null && parts.length == 4 && RECYCLE.equals(parts[1]) && validRecycleId(parts[2]);
+    }
+    /** The per-deletion container: root/package/.modify-recycle/id. */
+    static boolean recycleSlot(String path) {
+        String[] parts = tail(path);
+        return parts != null && parts.length == 3 && RECYCLE.equals(parts[1]) && validRecycleId(parts[2]);
+    }
+    /** Items below a package directory can be recycled; the package directory itself cannot. */
+    static boolean recyclable(String source) {
+        String[] parts = tail(source);
+        return parts != null && parts.length >= 2 && !inRecycle(source);
+    }
+    static String recycleTarget(String source, String id) {
+        if (!recyclable(source) || !validRecycleId(id)) return null;
+        String target = packageDir(source) + "/" + RECYCLE + "/" + id + "/" + name(source);
+        return allowed(target, false) ? target : null;
+    }
+    static String recycleIdOf(String item) { return recycleItem(item) ? tail(item)[2] : null; }
+    /** A move into the bin stays inside the source's package directory; the slot may keep an earlier name. */
+    static boolean validRecycle(String source, String item) {
+        return recycleItem(item) && recyclable(source) && packageDir(source).equals(packageDir(item));
+    }
+    /** Shapes of journaled file inverses: same-directory rename, or a move into / out of the bin. */
+    static boolean validFileUndo(String operation, String from, String to) {
+        if ("rename".equals(operation)) return validRename(from, to);
+        if ("restore".equals(operation)) return validRestore(from, to);
+        if ("recycle".equals(operation)) return validRecycle(from, to);
+        return false;
+    }
+    /** A restore stays in the same package directory and never lands inside the bin. */
+    static boolean validRestore(String item, String destination) {
+        return recycleItem(item) && recyclable(destination) && packageDir(item).equals(packageDir(destination));
+    }
+
     static boolean nested(String parent, String child) {
         return child != null && parent != null && (child.equals(parent) || child.startsWith(parent + "/"));
     }

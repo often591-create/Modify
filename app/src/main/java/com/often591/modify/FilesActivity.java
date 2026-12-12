@@ -39,7 +39,7 @@ public class FilesActivity extends Activity {
     private boolean busy, loading;
     private TextView location, status;
     private ProgressBar progress;
-    private Button up, next, paste, data, obb, refresh;
+    private Button up, next, paste, data, obb, refresh, recycle;
     private ListView list;
     private ArrayAdapter<Entry> adapter;
     private final List<Entry> shown = new ArrayList<>();
@@ -67,10 +67,11 @@ public class FilesActivity extends Activity {
             }
             return insets;
         });
-        Ui.text(box,"浏览 Android/data 和 Android/obb；点击目录进入，长按项目操作。",14);
+        Ui.text(box,"浏览 Android/data 和 Android/obb；点击目录进入，长按项目操作。删除默认移入回收桶，可还原。",14);
         LinearLayout roots = row(box);
         data = button(roots,"Android/data", () -> navigate(FilePolicy.DATA));
         obb = button(roots,"Android/obb", () -> navigate(FilePolicy.OBB));
+        recycle = button(roots,"回收桶", this::openRecycle);
         location = Ui.text(box,current,13); location.setTextIsSelectable(true);
         LinearLayout navigation = row(box);
         up = button(navigation,"上一级", () -> navigate(FilePolicy.parent(current)));
@@ -123,9 +124,9 @@ public class FilesActivity extends Activity {
     }
     private void updateButtons() {
         boolean enabled = !busy && !loading;
-        data.setEnabled(enabled); obb.setEnabled(enabled); refresh.setEnabled(enabled);
+        data.setEnabled(enabled); obb.setEnabled(enabled); refresh.setEnabled(enabled); recycle.setEnabled(enabled);
         up.setEnabled(enabled && FilePolicy.parent(current) != null);
-        paste.setEnabled(enabled && copied != null && Shell.ready());
+        paste.setEnabled(enabled && copied != null && Shell.ready() && !FilePolicy.inRecycle(current));
         next.setVisibility(nextOffset >= 0 ? View.VISIBLE : View.GONE); next.setEnabled(enabled && nextOffset >= 0);
         list.setEnabled(enabled); progress.setVisibility(busy || loading ? View.VISIBLE : View.GONE);
     }
@@ -178,10 +179,16 @@ public class FilesActivity extends Activity {
         if (!entry.supported()) {
             message("不支持的项目",entry.reason.isEmpty() ? "符号链接、特殊文件或已失效的项目不能操作。" : entry.reason); return;
         }
-        new AlertDialog.Builder(this).setTitle(entry.name).setItems(new String[]{"复制","重命名","删除"},(dialog,index) -> {
+        if (FilePolicy.inRecycle(entry.path)) {
+            new AlertDialog.Builder(this).setTitle("回收桶中的项目")
+                    .setMessage("这里是 Modify 的回收桶。请在“回收桶”页面还原或永久删除，不要直接修改。")
+                    .setPositiveButton("打开回收桶",(d,w) -> openRecycle()).setNegativeButton("取消",null).show();
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle(entry.name).setItems(new String[]{"复制","重命名","移入回收桶","永久删除"},(dialog,index) -> {
             if (index == 0) {
                 copied = entry.path; status.setText("已选择 " + entry.name + "。进入目标目录后点击粘贴。"); updateButtons();
-            } else if (index == 1) rename(entry); else delete(entry);
+            } else if (index == 1) rename(entry); else if (index == 2) moveToRecycle(entry); else delete(entry);
         }).setNegativeButton("取消",null).show();
     }
 
@@ -215,13 +222,65 @@ public class FilesActivity extends Activity {
         dialog.show();
     }
 
+    private void openRecycle() {
+        try { startActivity(new android.content.Intent(this, RecycleActivity.class)); }
+        catch (RuntimeException e) { message("无法打开回收桶", String.valueOf(e.getMessage())); }
+    }
+
+    /** Measures first so a full bin is reported before anything moves; nothing is deleted automatically. */
+    private void moveToRecycle(Entry entry) {
+        if (busy || loading) return;
+        if (!FilePolicy.recyclable(entry.path)) {
+            new AlertDialog.Builder(this).setTitle("不能移入回收桶")
+                    .setMessage(entry.path + "\n这是应用的顶层目录，回收桶就放在它里面，所以不能把它自己移进去。只能永久删除（需要二次确认）。")
+                    .setPositiveButton("永久删除…",(d,w) -> delete(entry)).setNegativeButton("取消",null).show();
+            return;
+        }
+        busy = true; status.setText("正在检查回收桶空间…"); updateButtons();
+        final int token = loadGeneration;
+        Shell.background(() -> {
+            String problem = null; long size = -1, used = -1;
+            try {
+                RecycleBin.Scan scan = RecycleBin.scanNow(getApplicationContext());
+                used = scan.total; size = RecycleBin.measureNow(entry.path);
+            } catch (Exception e) { problem = e.getMessage(); }
+            final String failure = problem; final long itemSize = size, inBin = used;
+            Shell.ui(() -> {
+                if (isDestroyed() || isFinishing() || token != loadGeneration) { busy = false; return; }
+                busy = false; updateButtons();
+                long cap = RecycleBin.cap(this);
+                if (failure != null) { message("未移入回收桶", failure); return; }
+                if (inBin + itemSize > cap) {
+                    new AlertDialog.Builder(this).setTitle("回收桶空间不足")
+                            .setMessage("已用 " + InstallCheck.bytes(inBin) + " / 上限 " + InstallCheck.bytes(cap) + "，此项 " + InstallCheck.bytes(itemSize)
+                                    + "。\n回收桶不会自动永久删除旧项目。请先清理回收桶或调高上限；也可以直接永久删除此项（需要二次确认）。")
+                            .setPositiveButton("打开回收桶",(d,w) -> openRecycle())
+                            .setNeutralButton("永久删除…",(d,w) -> delete(entry))
+                            .setNegativeButton("取消",null).show();
+                    return;
+                }
+                busy = true; status.setText("正在移入回收桶…请等待结果，不要重复操作。"); updateButtons();
+                RecycleBin.moveIn(getApplicationContext(), entry.path, result -> {
+                    if (isDestroyed() || isFinishing()) return;
+                    busy = false;
+                    if (result.ok && FilePolicy.nested(entry.path, copied)) copied = null;
+                    updateButtons();
+                    message(result.ok ? "已移入回收桶" : "未确认移入回收桶", result.ok
+                            ? entry.name + "（" + InstallCheck.bytes(itemSize) + "）已移入回收桶，可在“回收桶”页面还原。此操作已写入改动记录。"
+                            : result.output);
+                    load(false);
+                });
+            });
+        });
+    }
+
     private void delete(Entry entry) {
-        new AlertDialog.Builder(this).setTitle("删除 " + entry.name + "？")
+        new AlertDialog.Builder(this).setTitle("永久删除 " + entry.name + "？")
                 .setMessage(entry.path + "\n" + ("directory".equals(entry.type) ? "整个目录及其内容都将被删除。\n" : "")
-                        + "删除可能损坏对应应用的数据，且无法自动还原。")
+                        + "永久删除不经过回收桶，可能损坏对应应用的数据，且无法还原。")
                 .setPositiveButton("继续",(d,w) -> new AlertDialog.Builder(this).setTitle("再次确认永久删除")
                         .setMessage(entry.path + "\n请确认已备份。")
-                        .setPositiveButton("确认删除",(dd,ww) -> mutate("删除 " + entry.name,"delete",entry.path,"",null))
+                        .setPositiveButton("确认永久删除",(dd,ww) -> mutate("永久删除 " + entry.name,"delete",entry.path,"",null))
                         .setNegativeButton("取消",null).show())
                 .setNegativeButton("取消",null).show();
     }

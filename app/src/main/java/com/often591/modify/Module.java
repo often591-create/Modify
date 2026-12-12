@@ -5,6 +5,7 @@ enum Module {
     APPS("应用管理", "搜索、批次、权限、导出、缓存、后台限制"),
     MONITOR("系统监测", "实时更新耗电、CPU、内存、温度、进程与日志"),
     FILES("文件", "Android/data、obb、复制、重命名、删除"),
+    RECYCLE("回收桶", "经 Modify 删除的文件：还原或永久删除"),
     CAPABILITIES("权限与能力", "普通应用权限与 Shizuku / ADB 权限"),
     TOOLS("屏幕与操作", "截图、录屏、点击与滑动"),
     HISTORY("改动记录", "查看和一键还原");
@@ -17,6 +18,7 @@ enum Module {
             case APPS: return AppsActivity.class;
             case MONITOR: return MonitorActivity.class;
             case FILES: return FilesActivity.class;
+            case RECYCLE: return RecycleActivity.class;
             case CAPABILITIES: return CapabilityActivity.class;
             case TOOLS: return ToolsActivity.class;
             default: return ModuleActivity.class;

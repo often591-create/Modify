@@ -7,7 +7,7 @@ for name in AppCommandPolicy AppPermissionPolicy ApkFacts ApkManifest ArchivePol
   sources+=("app/src/main/java/com/often591/modify/$name.java")
 done
 java com.sun.tools.javac.Main -encoding UTF-8 -d "$classes" "${sources[@]}" tools/*Test.java
-for test in InstallerResultTest AppCommandPolicyTest AppPermissionPolicyTest ConnectionWorkerTest MonitorLoopTest BoundedCommandOutputTest TuningValuesTest DisplayWatchdogTest FileMonitorTest CapturePolicyTest BundleTocTest ArchiveSecurityTest ArchiveFormatTest ArchivePreflightTest Rar5IntegrityTest ApkSharePathTest ZipSafetyTest UndoPolicyTest; do
+for test in InstallerResultTest AppCommandPolicyTest AppPermissionPolicyTest ConnectionWorkerTest MonitorLoopTest BoundedCommandOutputTest TuningValuesTest DisplayWatchdogTest FileMonitorTest CapturePolicyTest BundleTocTest ArchiveSecurityTest ArchiveFormatTest ArchivePreflightTest Rar5IntegrityTest ApkSharePathTest ZipSafetyTest UndoPolicyTest RecyclePolicyTest; do
   java -Xmx64m -cp "$classes" "com.often591.modify.$test"
 done
 java -Xmx64m -cp "$classes" com.often591.modify.InstallCheckTest

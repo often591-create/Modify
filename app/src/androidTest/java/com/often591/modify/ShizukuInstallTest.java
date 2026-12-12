@@ -205,6 +205,81 @@ public final class ShizukuInstallTest {
         assertFalse(after.text(), after.blocked());
     }
 
+    private interface Action { void start(Shell.Callback callback); }
+    private static Shell.Result await(Action action) throws Exception {
+        CountDownLatch done = new CountDownLatch(1); AtomicReference<Shell.Result> value = new AtomicReference<>();
+        action.start(result -> { value.set(result); done.countDown(); });
+        assertTrue("Journaled file operation did not return within 60 seconds", done.await(60, TimeUnit.SECONDS));
+        return value.get();
+    }
+    private static String text(File file) throws Exception { return new String(java.nio.file.Files.readAllBytes(file.toPath()), "UTF-8"); }
+    private static void write(File file, String value) throws Exception {
+        try (FileOutputStream out = new FileOutputStream(file)) { out.write(value.getBytes("UTF-8")); }
+    }
+    private static RecycleBin.Item binItem(RecycleBin.Scan scan, String original) {
+        for (RecycleBin.Item item : scan.items) if (original.equals(item.original)) return item;
+        return null;
+    }
+
+    @Test public void test08_recycleBinRenamesRestoresWithoutOverwriteAndPurges() throws Exception {
+        Context owner = InstrumentationRegistry.getInstrumentation().getContext();
+        File files = owner.getExternalFilesDir(null); assertNotNull("Test package has no Android/data directory", files);
+        String packageDir = FilePolicy.DATA + "/" + owner.getPackageName();
+        assertEquals(packageDir + "/files", files.getAbsolutePath());
+        File dir = new File(files, "recycle-" + UUID.randomUUID()); assertTrue(dir.mkdirs());
+        File original = new File(dir, "note.txt"); write(original, "first");
+        String source = original.getAbsolutePath(); String slot = null;
+        try {
+            Shell.Result moved = await(cb -> RecycleBin.moveIn(app, source, cb));
+            assertTrue(moved.output, moved.ok); assertFalse("Recycled file is still in place", original.exists());
+            RecycleBin.Item item = binItem(io(() -> RecycleBin.scanNow(app)), source);
+            assertNotNull("Recycled file is missing from the bin", item); slot = item.slot;
+            assertTrue(item.item, item.item.startsWith(packageDir + "/" + FilePolicy.RECYCLE + "/"));
+            assertEquals(5L, item.size); assertTrue(item.deleted > 0);
+            assertFalse("Bin items must not be deleted through the ordinary path",
+                    io(() -> Shell.fileOperationNow("delete", item.item, "")).ok);
+            assertFalse("Bin items must not be renamed through the ordinary path",
+                    io(() -> Shell.fileOperationNow("rename", item.item, FilePolicy.parent(item.item) + "/other.txt")).ok);
+
+            write(original, "second");
+            String keepBoth = io(() -> RecycleBin.freeNameNow(source));
+            assertEquals(dir.getAbsolutePath() + "/note (2).txt", keepBoth);
+            Shell.Result refused = await(cb -> RecycleBin.restore(app, item.item, source, cb));
+            assertFalse("Restore overwrote an existing file: " + refused.output, refused.ok);
+            assertTrue(refused.output, refused.output.contains("目标已存在"));
+            assertEquals("second", text(original));
+
+            Shell.Result restored = await(cb -> RecycleBin.restore(app, item.item, keepBoth, cb));
+            assertTrue(restored.output, restored.ok);
+            assertEquals("second", text(original)); assertEquals("first", text(new File(keepBoth)));
+            JSONArray records = ChangeLog.all(app); int index = records.length() - 1;
+            JSONObject last = records.getJSONObject(index);
+            assertTrue(last.toString(), last.getString("title").startsWith("从回收桶还原"));
+            assertEquals("applied", last.getString("state"));
+
+            String expected = last.toString();
+            Shell.Result undone = io(() -> ChangeLog.restoreOne(app, index, expected));
+            assertTrue("Journal undo of a restore did not move it back: " + undone.output, undone.ok);
+            assertFalse(new File(keepBoth).exists());
+            RecycleBin.Item again = binItem(io(() -> RecycleBin.scanNow(app)), source);
+            assertNotNull("Undo did not return the file to its slot", again); assertEquals(item.item, again.item);
+
+            Shell.Result purged = await(cb -> RecycleBin.purge(app, item.slot, "note.txt", cb));
+            assertTrue(purged.output, purged.ok); slot = null;
+            assertNull("Purged item is still listed", binItem(io(() -> RecycleBin.scanNow(app)), source));
+            JSONObject purgeRecord = ChangeLog.all(app).getJSONObject(ChangeLog.all(app).length() - 1);
+            assertTrue(purgeRecord.optBoolean("irreversible"));
+
+            Shell.Result blocked = await(cb -> RecycleBin.moveIn(app, FilePolicy.DATA + "/com.android.systemui/files/x.txt", cb));
+            assertFalse("A protected package directory was modified", blocked.ok);
+            assertTrue(blocked.output, blocked.output.contains("关键组件"));
+        } finally {
+            if (slot != null) { String leftover = slot; io(() -> Shell.fileOperationNow("purge", leftover, "")); }
+            File[] children = dir.listFiles(); if (children != null) for (File child : children) child.delete();
+            dir.delete();
+        }
+    }
+
     @Test public void test03_failedPackageCommandNeverReportsSuccess() throws Exception {
         assertFalse(isInstalled());
         Shell.Result result = io(() -> Shell.runNow("/system/bin/pm", "path", FIXTURE));

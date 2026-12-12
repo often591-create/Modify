@@ -235,7 +235,9 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
             if (cancelled) append(String.valueOf(e.getMessage()));
             else {
                 String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-                append(InstallCheck.failure(failedFile(), phase, reason, InstallResult.prepareHint(reason)));
+                ArchiveReader reader = activeReader;
+                String where = reader != null && reader.currentInput < 0 ? "核对分包关系" : phase;
+                append(InstallCheck.failure(failedFile(), where, reason, InstallResult.prepareHint(reason)));
             }
             delete(directory); notifyUi(true);
         }
@@ -247,7 +249,7 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
             int index = reader.currentInput;
             file = index >= 0 && index < names.size() ? names.get(index) : names.size() == 1 ? names.get(0) : "全部输入文件（分包关系检查）";
         }
-        String entry = lastEntry;
+        String entry = reader != null && reader.currentInput < 0 ? null : lastEntry;
         return entry == null || file == null || file.isEmpty() ? file : file + " → 压缩包内的 " + entry;
     }
 

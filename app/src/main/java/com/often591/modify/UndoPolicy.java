@@ -25,9 +25,8 @@ final class UndoPolicy {
         for (String part : a) if (part == null || part.length() > 4096 || part.indexOf('\0') >= 0) return null;
         if (scope.startsWith("@system:")) return system(scope, a) ? a.clone() : null;
         if (scope.startsWith("@file:")) {
-            return a.length == 4 && a[0].equals("modify-file") && a[1].equals("rename")
-                    && FilePolicy.validRename(a[2], a[3]) && scope.substring(6).equals(a[3])
-                    ? a.clone() : null;
+            return a.length == 4 && a[0].equals("modify-file") && FilePolicy.validFileUndo(a[1], a[2], a[3])
+                    && scope.substring(6).equals(a[3]) ? a.clone() : null;
         }
         if (!packageName(scope)) return null;
         if (a[0].equals("pm") && Arrays.asList("enable", "disable", "disable-user", "disable-until-used", "default-state").contains(a[1])) {

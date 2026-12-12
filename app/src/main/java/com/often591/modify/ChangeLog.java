@@ -271,7 +271,7 @@ final class ChangeLog {
             }
             commands[i] = UndoPolicy.normalize(key, a);
             if (commands[i] == null) return null;
-            if (a[0].equals("modify-file") && (!FilePolicy.validRename(a[2], a[3]) || protectedScope(c, "@file:" + a[2]))) return null;
+            if (a[0].equals("modify-file") && (!FilePolicy.validFileUndo(a[1], a[2], a[3]) || protectedScope(c, "@file:" + a[2]))) return null;
             // A stored inverse uninstall must never remove a user's installed app.
             if (a[0].equals("pm") && a[1].equals("uninstall")) {
                 try {

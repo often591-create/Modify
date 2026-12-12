@@ -134,12 +134,27 @@ final class RemoteFiles {
     }
 
     static String operation(String operation, String source, String destination) {
+        if ("recycleScan".equals(operation)) return recycleScan();
         synchronized (MUTATION_LOCK) {
             boolean started = false;
             try {
                 if (!FilePolicy.allowed(source, false)) throw new IOException("不能修改目录根或越界路径");
+                switch (operation) {
+                    case "measure": return measure(source);
+                    case "freeName": return freeName(source);
+                    case "purge": started = true; return purge(source);
+                    case "recycle":
+                        if (!FilePolicy.validRecycle(source, destination)) throw new IOException("回收桶目标无效");
+                        return recycle(source, destination);
+                    case "restore":
+                        if (!FilePolicy.validRestore(source, destination)) throw new IOException("还原目标必须在原应用目录内，且不能在回收桶中");
+                        return restore(source, destination);
+                    default: break;
+                }
                 if (!"copy".equals(operation) && !"rename".equals(operation) && !"delete".equals(operation))
                     throw new IOException("不支持的文件操作");
+                if (FilePolicy.inRecycle(source) || FilePolicy.inRecycle(destination))
+                    throw new IOException("回收桶中的项目只能在“回收桶”页面还原或永久删除");
                 if (!"delete".equals(operation)) {
                     if (!FilePolicy.allowed(destination, false) || FilePolicy.nested(source, destination))
                         throw new IOException("目标路径无效，或目标位于源目录内部");
@@ -253,6 +268,174 @@ final class RemoteFiles {
         }
     }
 
+    // ---- Recycle bin ------------------------------------------------------------
+    // Every move is a no-replace rename inside one package directory, so it never
+    // copies data or crosses a storage/quota boundary. The bin is not a recovery
+    // tool: it only holds what Modify itself moved there.
+
+    private static long size(Directory parent, String name, int depth, Budget budget) throws Exception {
+        budget.node(depth);
+        StructStat stat = checkedStat(parent, name);
+        if (!OsConstants.S_ISDIR(stat.st_mode)) return stat.st_size;
+        long total = 0;
+        try (Directory directory = parent.child(name)) {
+            for (String child : children(directory)) total += size(directory, child, depth + 1, budget);
+        }
+        return total;
+    }
+
+    private static String measure(String path) throws Exception {
+        try (Directory parent = open(FilePolicy.parent(path))) {
+            String name = FilePolicy.name(path);
+            StructStat stat = checkedStat(parent, name);
+            Budget budget = new Budget();
+            long bytes = size(parent, name, 0, budget);
+            return "0\n" + new JSONObject().put("size", bytes).put("nodes", budget.nodes)
+                    .put("type", OsConstants.S_ISDIR(stat.st_mode) ? "directory" : "file").toString();
+        }
+    }
+
+    /** First name in the destination directory that does not exist yet: name, name (2), name (3)… */
+    private static String freeName(String desired) throws Exception {
+        if (!FilePolicy.recyclable(desired)) throw new IOException("目标必须位于应用目录内");
+        String directory = FilePolicy.parent(desired), name = FilePolicy.name(desired);
+        int dot = name.lastIndexOf('.');
+        String base = dot > 0 ? name.substring(0, dot) : name, extension = dot > 0 ? name.substring(dot) : "";
+        try (Directory target = open(directory)) {
+            for (int i = 1; i <= 99; i++) {
+                String candidate = i == 1 ? name : base + " (" + i + ")" + extension;
+                if (!FilePolicy.validName(candidate)) break;
+                try { Os.lstat(target.entry(candidate)); }
+                catch (ErrnoException e) {
+                    if (e.errno == OsConstants.ENOENT) return "0\n" + directory + "/" + candidate;
+                    throw e;
+                }
+            }
+        } catch (ErrnoException e) {
+            if (e.errno == OsConstants.ENOENT) throw new IOException("原目录已不存在");
+            throw e;
+        }
+        throw new IOException("同名文件过多，请手动指定名称");
+    }
+
+    private static boolean makeDirectory(Directory parent, String name) throws Exception {
+        try { Os.mkdir(parent.entry(name), 0700); return true; }
+        catch (ErrnoException e) { if (e.errno != OsConstants.EEXIST) throw e; }
+        if (!OsConstants.S_ISDIR(checkedStat(parent, name).st_mode)) throw new IOException("回收桶路径被普通文件占用");
+        return false;
+    }
+
+    private static String recycle(String source, String item) throws Exception {
+        try (Directory parent = open(FilePolicy.parent(source))) {
+            String name = FilePolicy.name(source);
+            StructStat original = checkedStat(parent, name);
+            long bytes = size(parent, name, 0, new Budget());
+            String id = FilePolicy.recycleIdOf(item);
+            try (Directory pkg = open(FilePolicy.packageDir(source))) {
+                makeDirectory(pkg, FilePolicy.RECYCLE);
+                try (Directory bin = pkg.child(FilePolicy.RECYCLE)) {
+                    boolean made = makeDirectory(bin, id);
+                    boolean moved = false;
+                    String slotName = FilePolicy.name(item);
+                    try (Directory slot = bin.child(id)) {
+                        absent(slot, slotName);
+                        if (!same(original, checkedStat(parent, name))) throw new IOException("源文件已变化，请刷新");
+                        NativeFiles.renameNoReplace(parent.entry(name), slot.entry(slotName));
+                        moved = true;
+                        if (!same(original, checkedStat(slot, slotName))) throw new IOException("移入回收桶后的文件身份不一致，请检查回收桶");
+                    } finally {
+                        if (!moved && made) try { Os.remove(bin.entry(id)); } catch (Exception ignored) { /* keep a non-empty slot */ }
+                    }
+                }
+            }
+            return "0\n" + new JSONObject().put("item", item).put("size", bytes).put("message", "已移入回收桶，可还原").toString();
+        }
+    }
+
+    private static String restore(String item, String destination) throws Exception {
+        String slotPath = FilePolicy.parent(item), id = FilePolicy.recycleIdOf(item);
+        try (Directory slot = open(slotPath)) {
+            String name = FilePolicy.name(item);
+            StructStat original = checkedStat(slot, name);
+            Directory target;
+            try { target = open(FilePolicy.parent(destination)); }
+            catch (ErrnoException e) {
+                if (e.errno == OsConstants.ENOENT) throw new IOException("原目录已不存在");
+                throw e;
+            }
+            try {
+                String targetName = FilePolicy.name(destination);
+                absent(target, targetName);
+                NativeFiles.renameNoReplace(slot.entry(name), target.entry(targetName));
+                if (!same(original, checkedStat(target, targetName))) throw new IOException("还原后的文件身份不一致，请检查目录");
+            } finally { target.close(); }
+        }
+        try (Directory bin = open(FilePolicy.parent(slotPath))) { Os.remove(bin.entry(id)); }
+        catch (Exception ignored) { /* An unexpected leftover keeps the slot visible in the bin. */ }
+        return "0\n" + new JSONObject().put("item", destination).put("message", "已还原到 " + destination).toString();
+    }
+
+    private static String purge(String slotPath) throws Exception {
+        if (!FilePolicy.recycleSlot(slotPath)) throw new IOException("只能永久删除回收桶中的项目");
+        try (Directory bin = open(FilePolicy.parent(slotPath))) {
+            String id = FilePolicy.name(slotPath);
+            StructStat original = checkedStat(bin, id);
+            if (!OsConstants.S_ISDIR(original.st_mode)) throw new IOException("回收桶项目结构异常");
+            inspect(bin, id, 0, new Budget());
+            remove(bin, id, original, 0, new Budget());
+            return "0\n已永久删除；此操作不可还原";
+        }
+    }
+
+    /** Read-only listing of every package's bin, bounded by the shared node and time budget. */
+    static String recycleScan() {
+        try {
+            JSONArray items = new JSONArray(); Budget budget = new Budget(); boolean truncated = false;
+            for (String root : new String[]{FilePolicy.DATA, FilePolicy.OBB}) {
+                try (Directory top = open(root)) {
+                    List<String> packages = names(top); Collections.sort(packages);
+                    for (String pkg : packages) {
+                        if (!FilePolicy.validName(pkg)) continue;
+                        StructStat bin;
+                        try { bin = Os.lstat(top.entry(pkg) + "/" + FilePolicy.RECYCLE); }
+                        catch (ErrnoException e) { continue; }
+                        if (!OsConstants.S_ISDIR(bin.st_mode)) continue;
+                        try (Directory owner = top.child(pkg); Directory recycle = owner.child(FilePolicy.RECYCLE)) {
+                            List<String> slots = names(recycle); Collections.sort(slots);
+                            for (String id : slots) {
+                                if (!FilePolicy.validRecycleId(id)) continue;
+                                if (items.length() >= 2000) { truncated = true; break; }
+                                String slotPath = root + "/" + pkg + "/" + FilePolicy.RECYCLE + "/" + id;
+                                try (Directory slot = recycle.child(id)) {
+                                    List<String> entries = names(slot);
+                                    if (entries.isEmpty()) items.put(new JSONObject().put("slot", slotPath).put("empty", true));
+                                    for (String name : entries) {
+                                        JSONObject entry = new JSONObject().put("slot", slotPath).put("name", name);
+                                        if (!FilePolicy.validName(name)) { items.put(entry.put("type", "unavailable")); continue; }
+                                        entry.put("item", slotPath + "/" + name);
+                                        try {
+                                            StructStat stat = checkedStat(slot, name);
+                                            entry.put("type", OsConstants.S_ISDIR(stat.st_mode) ? "directory" : "file")
+                                                    .put("modified", stat.st_mtime * 1000);
+                                            try { entry.put("size", size(slot, name, 0, budget)); }
+                                            catch (IOException tooLarge) { entry.put("size", -1); }
+                                        } catch (Exception e) { entry.put("type", "unavailable").put("reason", reason(e)); }
+                                        items.put(entry);
+                                    }
+                                } catch (Exception e) {
+                                    items.put(new JSONObject().put("slot", slotPath).put("type", "unavailable").put("reason", reason(e)));
+                                }
+                            }
+                        } catch (Exception e) { /* An unreadable package directory is skipped, not fatal. */ }
+                        if (truncated) break;
+                    }
+                }
+                if (truncated) break;
+            }
+            return "0\n" + new JSONObject().put("items", items).put("truncated", truncated).toString();
+        } catch (Exception e) { return "-1\n" + reason(e); }
+    }
+
     private static boolean same(StructStat a, StructStat b) {
         return a.st_dev == b.st_dev && a.st_ino == b.st_ino && a.st_mode == b.st_mode;
     }
@@ -360,6 +543,8 @@ final class RemoteFiles {
             if (errno == OsConstants.EROFS) return "目标存储为只读，无法修改";
             if (errno == OsConstants.ENOENT) return "文件或目录已不存在，请刷新";
             if (errno == OsConstants.EEXIST) return "目标已存在，禁止覆盖；请先检查现有文件";
+            if (errno == OsConstants.EXDEV) return "系统不允许在这两个目录之间直接移动（跨存储或配额限制），文件保持原位";
+            if (errno == OsConstants.ENOTEMPTY) return "目录不为空，已停止";
         }
         String message = error.getMessage();
         return message == null ? error.getClass().getSimpleName() : message;

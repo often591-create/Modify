@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="net_title">網路診斷</string>
+    <string name="net_description">查看連線及 Android 驗證狀態</string>
+    <string name="net_privacy">唯讀擷取預設連線狀態；不主動探測網路、不讀取定位或識別碼、不上傳。</string>
+    <string name="net_status">連線狀態</string>
+    <string name="net_refresh">重新整理</string>
+    <string name="net_no_default">沒有預設網路</string>
+    <string name="net_portal">偵測到需要登入的入口網站</string>
+    <string name="net_local">沒有網際網路能力（區域或受限網路）</string>
+    <string name="net_unvalidated">已設定網際網路，尚未驗證</string>
+    <string name="net_validated">Android 已驗證網際網路</string>
+    <string name="net_unknown">無法取得網路狀態</string>
+    <string name="net_retry">請確認連線並重新整理；缺少資料不會視為連線成功。</string>
+    <string name="net_cellular">行動數據</string>
+    <string name="net_ethernet">乙太網路</string>
+    <string name="net_bluetooth">藍牙</string>
+    <string name="net_other">其他或未指定</string>
+    <string name="net_transport">連線類型：%1$s</string>
+    <string name="net_unmetered">系統標記為不限流量計費網路</string>
+    <string name="net_metered">此連線可能按流量計費</string>
+    <string name="net_explanation">Android 的驗證是系統觀察結果，並不保證每個網站都可使用。本頁未測量網速、延遲或 Wi-Fi 訊號。</string>
+</resources>

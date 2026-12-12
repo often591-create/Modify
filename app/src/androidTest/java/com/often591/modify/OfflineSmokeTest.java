@@ -81,6 +81,21 @@ public final class OfflineSmokeTest {
         }
         assertEquals("Opening pages must not mutate system state",before,ChangeLog.all(context).toString());
     }
+    @Test public void networkSnapshotIsReadOnlyAndRefreshable() {
+        String before = ChangeLog.all(context).toString();
+        try (ActivityScenario<Activity> screen = ActivityScenario.launch(intent(NetworkActivity.class))) {
+            screen.onActivity(activity -> {
+                assertPage(activity);
+                assertTrue(contents(activity.getWindow().getDecorView()).contains(activity.getString(R.string.net_privacy)));
+                Button refresh = button(activity.getWindow().getDecorView(), activity.getString(R.string.net_refresh));
+                assertNotNull(refresh);
+                assertTrue(refresh.performClick());
+                assertPage(activity);
+            });
+            screen.recreate(); screen.onActivity(OfflineSmokeTest::assertPage);
+        }
+        assertEquals(before, ChangeLog.all(context).toString());
+    }
     private void assertBlockedConnectionKeepsMainResponsive() throws Exception {
         android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         ConnectionWorker worker = new ConnectionWorker(new ConnectionWorker.Dispatch() {

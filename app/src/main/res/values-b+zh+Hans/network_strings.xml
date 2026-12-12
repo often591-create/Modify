@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="net_title">网络诊断</string>
+    <string name="net_description">查看连接及 Android 验证状态</string>
+    <string name="net_privacy">只读获取默认连接状态；不主动探测网络、不读取定位或标识符、不上传。</string>
+    <string name="net_status">连接状态</string>
+    <string name="net_refresh">刷新快照</string>
+    <string name="net_no_default">没有默认网络</string>
+    <string name="net_portal">检测到需要登录的门户</string>
+    <string name="net_local">没有互联网能力（局域或受限网络）</string>
+    <string name="net_unvalidated">已配置互联网，尚未验证</string>
+    <string name="net_validated">Android 已验证互联网</string>
+    <string name="net_unknown">无法获取网络状态</string>
+    <string name="net_retry">请确认连接并刷新；缺少数据不会视为连接成功。</string>
+    <string name="net_cellular">移动数据</string>
+    <string name="net_ethernet">以太网</string>
+    <string name="net_bluetooth">蓝牙</string>
+    <string name="net_other">其他或未指定</string>
+    <string name="net_transport">连接类型：%1$s</string>
+    <string name="net_unmetered">系统标记为非按流量计费网络</string>
+    <string name="net_metered">此连接可能按流量计费</string>
+    <string name="net_explanation">Android 的验证是系统观察结果，并不保证每个网站都可用。本页未测量网速、延迟或 Wi-Fi 信号。</string>
+</resources>

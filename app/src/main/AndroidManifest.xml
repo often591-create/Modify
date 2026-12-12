@@ -5,6 +5,8 @@
          The package list stays on this device; this APK has no INTERNET permission. -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- Read system network status only; no sockets, location, Wi-Fi scans or INTERNET. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
@@ -57,6 +59,7 @@
         <activity android:name=".FilesActivity" android:label="文件" android:exported="false"/>
         <activity android:name=".RecycleActivity" android:label="回收桶" android:exported="false"/>
         <activity android:name=".PreinstalledActivity" android:label="预装软件清单" android:exported="false"/>
+        <activity android:name=".NetworkActivity" android:label="@string/net_title" android:exported="false"/>
         <activity android:name=".MonitorActivity" android:label="系统监测" android:exported="false"/>
         <activity android:name=".CapabilityActivity" android:label="权限与能力" android:exported="false"/>
         <activity android:name=".ToolsActivity" android:label="屏幕与操作" android:exported="false"/>

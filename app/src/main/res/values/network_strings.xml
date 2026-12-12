@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="net_title">Network diagnostics</string>
+    <string name="net_description">Connection and Android validation status</string>
+    <string name="net_privacy">Read-only snapshot of the default connection. No network probes, location, identifiers or uploads.</string>
+    <string name="net_status">Connection status</string>
+    <string name="net_refresh">Refresh snapshot</string>
+    <string name="net_no_default">No default network</string>
+    <string name="net_portal">Sign-in portal detected</string>
+    <string name="net_local">Internet capability absent (local or restricted network)</string>
+    <string name="net_unvalidated">Internet configured, not validated</string>
+    <string name="net_validated">Internet validated by Android</string>
+    <string name="net_unknown">Network status unavailable</string>
+    <string name="net_retry">Check the connection and refresh. No missing value is treated as a successful connection.</string>
+    <string name="net_cellular">Mobile data</string>
+    <string name="net_ethernet">Ethernet</string>
+    <string name="net_bluetooth">Bluetooth</string>
+    <string name="net_other">Other or unspecified</string>
+    <string name="net_transport">Transport: %1$s</string>
+    <string name="net_unmetered">System marks connection as unmetered</string>
+    <string name="net_metered">Connection may be metered</string>
+    <string name="net_explanation">Android validation is a system observation, not a guarantee that every site works. This page does not measure throughput, latency or Wi-Fi signal.</string>
+</resources>

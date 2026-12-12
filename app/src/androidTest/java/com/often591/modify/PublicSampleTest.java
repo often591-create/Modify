@@ -135,7 +135,14 @@ public final class PublicSampleTest {
                 }
                 for(ConvertPolicy.Mode mode:offered){
                     try{
-                        File out=convert(dir,source,mode);
+                        File out;
+                        if(mode.media()){
+                            // Same call the real engine makes for media: private staging file, no stream path.
+                            out=new File(dir,mode.name()+"-"+name+mode.suffix);
+                            ExtendedConvert.media(source,out,mode,new AtomicBoolean(),(d,t,st)->{});
+                            assertTrue(out.length()>0);
+                            android.util.Log.i("PublicSampleTest",name+" -> "+mode.name()+" bytes="+out.length());
+                        }else out=convert(dir,source,mode);
                         if(mode==ConvertPolicy.Mode.AUDIO_WAV){
                             byte[] h=new byte[12];
                             try(InputStream in=new FileInputStream(out)){assertEquals(12,in.read(h));}

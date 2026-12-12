@@ -33,13 +33,13 @@ public final class ConvertActivity extends Activity {
         super.onCreate(saved);setTitle("文件转换");
         LinearLayout page=Ui.page(this);
         Ui.text(page,"文件转换 · 完全离线",23);
-        Ui.text(page,"选择图片或 PDF → 选择输出格式 → 指定保存位置。图片可转 JPEG／PNG／WebP、多张合成 PDF；PDF 可逐页导出 PNG／JPEG ZIP。不需要 Shizuku。",14);
-        Ui.text(page,"单次最多 32 张图片、PDF 最多 100 页；大图片自动缩放以避免内存耗尽。转换不会改动原文件；PDF 密码和不支持的编码会显示错误。",13);
+        Ui.text(page,"选择文件 → 选择输出格式 → 指定保存位置。支持图片、PDF、音频 WAV、兼容轨道 MP4／M4A、CSV／JSON、文本编码与压缩包。完全离线，不需要 Shizuku。",14);
+        Ui.text(page,"单次最多 32 个文件、总输入 1 GiB。PDF 最多 100 页；图片自动限制解码像素。MP4／M4A 只重新封装兼容轨道，不是任意视频编码转换。",13);
         String[] titles=new String[ConvertPolicy.Mode.values().length];
         for(int i=0;i<titles.length;i++)titles[i]=ConvertPolicy.Mode.values()[i].label;
         modes=new Spinner(this);
         modes.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,titles));page.addView(modes);
-        choose=Ui.button(page,"1. 选择文件（图片可多选）",v -> pick());
+        choose=Ui.button(page,"1. 选择文件（支持多选）",v -> pick());
         summary=Ui.text(page,"尚未选择文件",14);
         convert=Ui.button(page,"2. 选择保存位置并转换",v -> save());
         cancel=Ui.button(page,"停止转换",v->{AtomicBoolean current=job;if(current!=null)current.set(true);state.setText("已请求停止，正在结束本次转换…");});
@@ -52,11 +52,14 @@ public final class ConvertActivity extends Activity {
             if(uris!=null)for(String uri:uris)sources.add(Uri.parse(uri));
             modes.setSelection(saved.getInt("mode",0));
         }
-        if(saved==null)receive(getIntent());
+        if(saved==null)receiveSafely(getIntent());
         refresh();
     }
     @Override protected void onNewIntent(Intent intent){
-        super.onNewIntent(intent);setIntent(intent);receive(intent);
+        super.onNewIntent(intent);setIntent(intent);receiveSafely(intent);
+    }
+    private void receiveSafely(Intent intent){
+        try{receive(intent);}catch(RuntimeException e){state.setText("无法读取分享内容：格式无效");}
     }
     private void receive(Intent intent){
         if(intent==null||busy)return;
@@ -83,7 +86,10 @@ public final class ConvertActivity extends Activity {
         sources.clear();sources.addAll(found);
         if(intent.getType()!=null&&intent.getType().equals("application/pdf"))
             modes.setSelection(ConvertPolicy.Mode.PDF_PNG.ordinal());
-        else if(found.size()>1)modes.setSelection(ConvertPolicy.Mode.IMAGE_PDF.ordinal());
+        else if(intent.getType()!=null&&(intent.getType().startsWith("audio/")||intent.getType().startsWith("video/")))modes.setSelection(ConvertPolicy.Mode.AUDIO_WAV.ordinal());
+        else if(intent.getType()!=null&&intent.getType().equals("text/csv"))modes.setSelection(ConvertPolicy.Mode.CSV_JSON.ordinal());
+        else if(intent.getType()!=null&&intent.getType().equals("application/json"))modes.setSelection(ConvertPolicy.Mode.JSON_CSV.ordinal());
+        else if(found.size()>1)modes.setSelection(ConvertPolicy.Mode.FILE_ZIP.ordinal());
         state.setText("已接收外部文件，选择转换格式和保存位置");
         refresh();
     }

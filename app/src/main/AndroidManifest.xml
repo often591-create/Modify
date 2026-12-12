@@ -27,6 +27,14 @@
                 <data android:scheme="content"/>
                 <data android:mimeType="image/*"/>
                 <data android:mimeType="application/pdf"/>
+                <data android:mimeType="audio/*"/>
+                <data android:mimeType="video/*"/>
+                <data android:mimeType="text/*"/>
+                <data android:mimeType="application/json"/>
+                <data android:mimeType="application/zip"/>
+                <data android:mimeType="application/vnd.rar"/>
+                <data android:mimeType="application/x-7z-compressed"/>
+                <data android:mimeType="application/x-tar"/>
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
@@ -34,6 +42,14 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="image/*"/>
                 <data android:mimeType="application/pdf"/>
+                <data android:mimeType="audio/*"/>
+                <data android:mimeType="video/*"/>
+                <data android:mimeType="text/*"/>
+                <data android:mimeType="application/json"/>
+                <data android:mimeType="application/zip"/>
+                <data android:mimeType="application/vnd.rar"/>
+                <data android:mimeType="application/x-7z-compressed"/>
+                <data android:mimeType="application/x-tar"/>
             </intent-filter>
         </activity>
         <activity android:name=".AppsActivity" android:label="应用管理" android:exported="false"/>

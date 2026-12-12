@@ -44,3 +44,7 @@ GitHub Actions 恢复既有签名、构建 release APK／测试 APK、运行 And
 ### 文件转换（v0.9）
 
 新增本地图片格式转换、图片合并 PDF、PDF 转 PNG/JPEG 页图 ZIP。文件读取和保存使用 Android 系统文件选择器，不需要 Shizuku，不上传文件。图片解码能力依手机版本而不同。视频、音频与 Office 等复杂格式尚未加入。
+
+### 通用转换候选（v0.10）
+
+新增音轨 WAV、兼容轨 MP4/M4A 重封装、CSV/JSON 二维字符串数组、UTF 文本与 HTML、ZIP/GZIP 打包和普通档案重压缩。实际发布须通过完整 CI；完整影音转码与 Office 等尚未实现。

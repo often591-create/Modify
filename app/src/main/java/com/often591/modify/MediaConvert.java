@@ -1,0 +1,205 @@
+package com.often591.modify;
+
+import android.media.AudioFormat;
+import android.media.MediaCodec;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import android.media.MediaMuxer;
+import android.os.SystemClock;
+import java.io.*;
+import java.nio.*;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/** Platform media conversion. WAV is decoded PCM; MP4/M4A preserve compatible encoded tracks. */
+final class MediaConvert {
+    private static final long LIMIT=ConvertPolicy.MAX_INPUT_BYTES;
+    private static final int MAX_SAMPLE=16*1024*1024;
+    static void convert(File source,File target,ConvertPolicy.Mode mode,AtomicBoolean cancel,
+                        ConvertEngine.Progress progress)throws IOException{
+        if(source.equals(target))throw new IOException("输入和输出不能相同");
+        try{
+            if(mode==ConvertPolicy.Mode.AUDIO_WAV)wav(source,target,cancel,progress);
+            else remux(source,target,mode,cancel,progress);
+        }catch(RuntimeException e){throw new IOException("设备媒体编解码器拒绝该格式："+e.getMessage(),e);}
+        ExtendedConvert.check(cancel);
+        if(target.length()<=0||target.length()>LIMIT)throw new IOException("媒体输出为空或超过安全上限");
+        progress.update(1,1,"媒体转换完成");
+    }
+    private static long duration(MediaFormat f){
+        return f.containsKey(MediaFormat.KEY_DURATION)?f.getLong(MediaFormat.KEY_DURATION):0;
+    }
+    private static void progress(ConvertEngine.Progress p,long current,long duration,String step){
+        p.update(duration>0?(int)Math.max(0,Math.min(1000,current*1000d/duration)):0,duration>0?1000:-1,step);
+    }
+    private static void space(File output,long size)throws IOException{
+        if(size<0||size>LIMIT||output.getParentFile().getUsableSpace()<32L*1024*1024)
+            throw new IOException("媒体输出超过 1 GiB 或剩余空间不足");
+    }
+    private static void remux(File source,File target,ConvertPolicy.Mode mode,AtomicBoolean cancel,
+                              ConvertEngine.Progress progress)throws IOException{
+        MediaExtractor extractor=new MediaExtractor();MediaMuxer muxer=null;
+        boolean started=false,completed=false;
+        try{
+            extractor.setDataSource(source.getAbsolutePath());
+            int audio=-1,video=-1;
+            for(int i=0;i<extractor.getTrackCount();i++){
+                String mime=extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME);
+                if(mime==null)continue;
+                if(audio<0&&mime.startsWith("audio/"))audio=i;
+                if(video<0&&mime.startsWith("video/"))video=i;
+            }
+            boolean audioOnly=mode==ConvertPolicy.Mode.AUDIO_M4A;
+            if(audioOnly&&audio<0||!audioOnly&&video<0)throw new IOException("找不到目标音轨或视频轨");
+            int[] tracks=audioOnly?new int[]{audio}:audio<0?new int[]{video}:new int[]{video,audio};
+            muxer=new MediaMuxer(target.getAbsolutePath(),MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+            Map<Integer,Integer> outputTracks=new HashMap<>();long duration=0;
+            for(int track:tracks){
+                MediaFormat f=extractor.getTrackFormat(track);String mime=f.getString(MediaFormat.KEY_MIME);
+                boolean supported="audio/mp4a-latm".equals(mime)||"video/avc".equals(mime)||"video/hevc".equals(mime)||"video/mp4v-es".equals(mime);
+                if(!supported)throw new IOException("轨道 "+mime+" 不能无损封装为 MP4/M4A；需要另一个转码引擎");
+                if(track==video&&f.containsKey(MediaFormat.KEY_ROTATION)){
+                    int angle=f.getInteger(MediaFormat.KEY_ROTATION);
+                    if(angle==0||angle==90||angle==180||angle==270)muxer.setOrientationHint(angle);
+                }
+                outputTracks.put(track,muxer.addTrack(f));extractor.selectTrack(track);duration=Math.max(duration,duration(f));
+            }
+            muxer.start();started=true;
+            ByteBuffer buffer=ByteBuffer.allocateDirect(MAX_SAMPLE);
+            MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
+            long bytes=0,lastNotice=0;int samples=0;
+            while(true){
+                ExtendedConvert.check(cancel);
+                int track=extractor.getSampleTrackIndex();if(track<0)break;
+                Integer dest=outputTracks.get(track);
+                if(dest==null)throw new IOException("媒体轨道映射错误");
+                if((extractor.getSampleFlags()&MediaExtractor.SAMPLE_FLAG_ENCRYPTED)!=0)
+                    throw new IOException("受保护媒体不能转换");
+                buffer.clear();int n=extractor.readSampleData(buffer,0);
+                if(n<0)break;
+                if(n>MAX_SAMPLE||n>LIMIT-bytes)throw new IOException("媒体样本超过安全上限");
+                long time=extractor.getSampleTime();if(time<0)throw new IOException("媒体时间戳无效");
+                int flags=(extractor.getSampleFlags()&MediaExtractor.SAMPLE_FLAG_SYNC)!=0?MediaCodec.BUFFER_FLAG_KEY_FRAME:0;
+                buffer.position(0);buffer.limit(n);info.set(0,n,time,flags);
+                muxer.writeSampleData(dest,buffer,info);bytes+=n;samples++;
+                if((samples&31)==0)space(target,Math.max(bytes,target.length()));
+                long now=SystemClock.elapsedRealtime();
+                if(now-lastNotice>=120){progress(progress,time,duration,"重新封装媒体轨道");lastNotice=now;}
+                if(!extractor.advance())break;
+            }
+            if(samples==0)throw new IOException("媒体没有可转换的样本");
+            ExtendedConvert.check(cancel);muxer.stop();started=false;completed=true;
+        }finally{
+            try{extractor.release();}finally{
+                if(muxer!=null){if(started)try{muxer.stop();}catch(RuntimeException ignored){}muxer.release();}
+                if(!completed)target.delete();
+            }
+        }
+    }
+    private static void wav(File source,File target,AtomicBoolean cancel,
+                            ConvertEngine.Progress progress)throws IOException{
+        MediaExtractor extractor=new MediaExtractor();MediaCodec decoder=null;
+        boolean started=false,completed=false;
+        try(RandomAccessFile output=new RandomAccessFile(target,"rw")){
+            extractor.setDataSource(source.getAbsolutePath());int track=-1;
+            for(int i=0;i<extractor.getTrackCount();i++){
+                String mime=extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME);
+                if(mime!=null&&mime.startsWith("audio/")){track=i;break;}
+            }
+            if(track<0)throw new IOException("文件没有音轨");
+            MediaFormat input=extractor.getTrackFormat(track);String mime=input.getString(MediaFormat.KEY_MIME);
+            if(mime==null)throw new IOException("音轨编码未知");
+            extractor.selectTrack(track);
+            output.setLength(0);output.write(new byte[44]);
+            long duration=duration(input),bytes=0,lastNotice=0;
+            int rate=input.getInteger(MediaFormat.KEY_SAMPLE_RATE),channels=input.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
+            boolean raw="audio/raw".equals(mime);
+            if(raw){
+                int encoding=input.containsKey(MediaFormat.KEY_PCM_ENCODING)?input.getInteger(MediaFormat.KEY_PCM_ENCODING):AudioFormat.ENCODING_PCM_16BIT;
+                validatePcm(rate,channels,encoding);
+                ByteBuffer buffer=ByteBuffer.allocateDirect(MAX_SAMPLE);byte[] block=new byte[65536];
+                while(true){
+                    ExtendedConvert.check(cancel);buffer.clear();int size=extractor.readSampleData(buffer,0);
+                    if(size<0)break;
+                    if(size>MAX_SAMPLE||size>LIMIT-44-bytes)throw new IOException("PCM 数据过大");
+                    if((extractor.getSampleFlags()&MediaExtractor.SAMPLE_FLAG_ENCRYPTED)!=0)throw new IOException("受保护媒体不能转换");
+                    buffer.position(0);buffer.limit(size);
+                    while(buffer.hasRemaining()){int n=Math.min(block.length,buffer.remaining());buffer.get(block,0,n);output.write(block,0,n);}
+                    bytes+=size;space(target,bytes+44);
+                    long now=SystemClock.elapsedRealtime();
+                    if(now-lastNotice>=120){progress(progress,extractor.getSampleTime(),duration,"读取 PCM 音频");lastNotice=now;}
+                    if(!extractor.advance())break;
+                }
+            }else{
+                decoder=MediaCodec.createDecoderByType(mime);
+                input.setInteger(MediaFormat.KEY_PCM_ENCODING,AudioFormat.ENCODING_PCM_16BIT);
+                decoder.configure(input,null,null,0);decoder.start();started=true;
+                MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
+                boolean inputDone=false,outputDone=false,formatSeen=false;
+                byte[] block=new byte[65536];long activity=SystemClock.elapsedRealtime();
+                while(!outputDone){
+                    ExtendedConvert.check(cancel);
+                    if(SystemClock.elapsedRealtime()-activity>30000)throw new IOException("音频解码器 30 秒无进展");
+                    if(!inputDone){
+                        int index=decoder.dequeueInputBuffer(10000);
+                        if(index>=0){
+                            ByteBuffer buffer=decoder.getInputBuffer(index);if(buffer==null)throw new IOException("解码器输入缓冲区不可用");
+                            buffer.clear();int n=extractor.readSampleData(buffer,0);
+                            if(n<0){decoder.queueInputBuffer(index,0,0,0,MediaCodec.BUFFER_FLAG_END_OF_STREAM);inputDone=true;}
+                            else{
+                                if(n>buffer.capacity()||(extractor.getSampleFlags()&MediaExtractor.SAMPLE_FLAG_ENCRYPTED)!=0)throw new IOException("音轨样本过大或受保护");
+                                long time=extractor.getSampleTime();if(time<0)throw new IOException("音轨时间戳无效");
+                                decoder.queueInputBuffer(index,0,n,time,0);extractor.advance();
+                            }
+                            activity=SystemClock.elapsedRealtime();
+                        }
+                    }
+                    int index=decoder.dequeueOutputBuffer(info,10000);
+                    if(index==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED){
+                        MediaFormat f=decoder.getOutputFormat();
+                        int newRate=f.getInteger(MediaFormat.KEY_SAMPLE_RATE),newChannels=f.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
+                        int encoding=f.containsKey(MediaFormat.KEY_PCM_ENCODING)?f.getInteger(MediaFormat.KEY_PCM_ENCODING):AudioFormat.ENCODING_PCM_16BIT;
+                        validatePcm(newRate,newChannels,encoding);
+                        if(bytes>0&&(newRate!=rate||newChannels!=channels))throw new IOException("音轨中途改变采样率或声道");
+                        rate=newRate;channels=newChannels;formatSeen=true;activity=SystemClock.elapsedRealtime();
+                    }else if(index>=0){
+                        try{
+                            if(info.size>0&&(info.flags&MediaCodec.BUFFER_FLAG_CODEC_CONFIG)==0){
+                                if(!formatSeen)throw new IOException("解码器未确认 PCM 格式");
+                                if(info.size>LIMIT-44-bytes)throw new IOException("WAV 超过 1 GiB");
+                                ByteBuffer buffer=decoder.getOutputBuffer(index);
+                                if(buffer==null||info.offset<0||info.size<0||info.offset>buffer.capacity()-info.size)
+                                    throw new IOException("解码器输出长度无效");
+                                buffer.clear();buffer.position(info.offset);buffer.limit(info.offset+info.size);
+                                while(buffer.hasRemaining()){int n=Math.min(block.length,buffer.remaining());buffer.get(block,0,n);output.write(block,0,n);}
+                                bytes+=info.size;space(target,bytes+44);
+                            }
+                            outputDone=(info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0;
+                        }finally{decoder.releaseOutputBuffer(index,false);}
+                        activity=SystemClock.elapsedRealtime();
+                        if(activity-lastNotice>=120){progress(progress,info.presentationTimeUs,duration,"解码音频为 PCM WAV");lastNotice=activity;}
+                    }
+                }
+            }
+            validatePcm(rate,channels,AudioFormat.ENCODING_PCM_16BIT);
+            if(bytes==0||bytes%(channels*2)!=0)throw new IOException("PCM 音频为空或不完整");
+            ExtendedConvert.check(cancel);output.seek(0);
+            output.writeBytes("RIFF");little(output,36+bytes,4);output.writeBytes("WAVEfmt ");
+            little(output,16,4);little(output,1,2);little(output,channels,2);
+            little(output,rate,4);little(output,(long)rate*channels*2,4);little(output,channels*2,2);little(output,16,2);
+            output.writeBytes("data");little(output,bytes,4);completed=true;
+        }finally{
+            try{extractor.release();}finally{
+                if(decoder!=null){if(started)try{decoder.stop();}catch(RuntimeException ignored){}decoder.release();}
+                if(!completed)target.delete();
+            }
+        }
+    }
+    private static void validatePcm(int rate,int channels,int encoding)throws IOException{
+        if(rate<1000||rate>384000||channels<1||channels>2||encoding!=AudioFormat.ENCODING_PCM_16BIT)
+            throw new IOException("当前 WAV 输出只支持 16 位 PCM、单声道或双声道");
+    }
+    private static void little(RandomAccessFile out,long value,int count)throws IOException{
+        for(int i=0;i<count;i++)out.write((int)(value>>(8*i))&255);
+    }
+}

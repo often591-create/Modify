@@ -392,7 +392,10 @@ final class RemoteFiles {
         try {
             JSONArray items = new JSONArray(); Budget budget = new Budget(); boolean truncated = false;
             for (String root : new String[]{FilePolicy.DATA, FilePolicy.OBB}) {
-                try (Directory top = open(root)) {
+                Directory opened;
+                try { opened = open(root); }
+                catch (Exception e) { if (missing(root)) continue; throw e; } // e.g. no Android/obb yet
+                try (Directory top = opened) {
                     List<String> packages = names(top); Collections.sort(packages);
                     for (String pkg : packages) {
                         if (!FilePolicy.validName(pkg)) continue;
@@ -434,6 +437,11 @@ final class RemoteFiles {
             }
             return "0\n" + new JSONObject().put("items", items).put("truncated", truncated).toString();
         } catch (Exception e) { return "-1\n" + reason(e); }
+    }
+
+    private static boolean missing(String path) {
+        try { Os.lstat(path); return false; }
+        catch (ErrnoException e) { return e.errno == OsConstants.ENOENT; }
     }
 
     private static boolean same(StructStat a, StructStat b) {

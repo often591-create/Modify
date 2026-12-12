@@ -86,11 +86,12 @@ public class RecycleActivity extends Activity {
     }
     private void showSummary() {
         long cap = RecycleBin.cap(this);
-        if (last == null) { summary.setText("空间上限：" + InstallCheck.bytes(cap) + "。满了只提示清理，不会自动永久删除。"); return; }
+        if (last == null) { summary.setText("空间上限：" + InstallCheck.bytes(cap) + "。满了只提示清理，不会自动永久删除。\n回收桶的文件存放在原应用的 Android/data（或 obb）文件夹里：该应用被卸载或清除数据时，里面的回收内容会被系统一并删除，无法还原。"); return; }
         String used = InstallCheck.bytes(last.total) + (last.sizeUnknown ? " 以上" : "");
         summary.setText("已用 " + used + " / 上限 " + InstallCheck.bytes(cap) + " · " + countItems() + " 项"
                 + (last.total >= cap ? "\n回收桶已满：新的删除不会移入回收桶。请永久删除不需要的项目或调高上限。" : "")
-                + (last.truncated ? "\n项目过多，只显示前 2000 项。" : ""));
+                + (last.truncated ? "\n项目过多，只显示前 2000 项。" : "")
+                + "\n回收桶的文件存放在原应用的 Android/data（或 obb）文件夹里：该应用被卸载或清除数据时，里面的回收内容会被系统一并删除，无法还原。");
     }
     private int countItems() { int n = 0; for (Row r : rows) if (!r.item.empty) n++; return n; }
 

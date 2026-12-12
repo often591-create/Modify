@@ -270,7 +270,7 @@ public class FilesActivity extends Activity {
                                 .setMessage(result.output + "\n\n文件保持原位，没有被改动。这台手机的存储不支持“不覆盖的移动”，Modify 不会用可能覆盖文件的方式代替。如确定不需要，可以永久删除（需要二次确认）。")
                                 .setPositiveButton("永久删除…",(d,w) -> delete(entry)).setNegativeButton("取消",null).show();
                     } else message(result.ok ? "已移入回收桶" : "未确认移入回收桶", result.ok
-                            ? entry.name + "（" + InstallCheck.bytes(itemSize) + "）已移入回收桶，可在“回收桶”页面还原。此操作已写入改动记录。"
+                            ? entry.name + "（" + InstallCheck.bytes(itemSize) + "）已移入回收桶，可在“回收桶”页面还原。此操作已写入改动记录。\n注意：若所属应用被卸载或清除数据，回收桶里的这项会被系统一并删除。"
                             : result.output);
                     load(false);
                 });

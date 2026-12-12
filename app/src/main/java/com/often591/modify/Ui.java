@@ -62,8 +62,16 @@ final class Ui {
         Button b = new Button(c);
         b.setText(s);
         b.setAllCaps(false);
-        b.setTextColor(Color.WHITE);
-        b.setBackground(round(accent(c), 14, c));
+        // Disabled buttons must look disabled (e.g. install blocked by the pre-install check),
+        // and a press must give visible feedback.
+        b.setTextColor(new android.content.res.ColorStateList(
+                new int[][]{{-android.R.attr.state_enabled}, {}},
+                new int[]{dark(c) ? 0xFF8A93A6 : 0xFF7A8496, Color.WHITE}));
+        android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
+        states.addState(new int[]{-android.R.attr.state_enabled}, round(dark(c) ? 0xFF343B4A : 0xFFD5DAE3, 14, c));
+        states.addState(new int[]{}, round(accent(c), 14, c));
+        b.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x40FFFFFF), states, round(Color.WHITE, 14, c)));
         b.setStateListAnimator(null);
         b.setOnClickListener(l);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -92,7 +100,9 @@ final class Ui {
         Context c = box.getContext();
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(round(cardColor(c), 16, c));
+        card.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(dark(c) ? 0x33FFFFFF : 0x22000000),
+                round(cardColor(c), 16, c), round(Color.WHITE, 16, c)));
         card.setPadding(dp(c, 16), dp(c, 14), dp(c, 16), dp(c, 14));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);

@@ -22,6 +22,10 @@ final class FileDetector {
     /** Facts only the device can find out (media tracks) or that need the whole head (JSON shape). */
     static final class Facts {
         boolean audio,audioAac,video,videoRemux,jsonTable;
+        /** Source sample rate of the first audio track; 0 when unknown. */
+        int audioRate;
+        /** A text file whose start is neither valid UTF-8 nor BOM-marked UTF-16 (e.g. Big5 or GBK). */
+        boolean textNotUtf8;
     }
     static final int HEAD=512;
 
@@ -97,19 +101,21 @@ final class FileDetector {
                 case PDF:add(out,count,ConvertPolicy.Mode.PDF_PNG,ConvertPolicy.Mode.PDF_JPEG);break;
                 case AUDIO:case VIDEO:
                     if(count==1){
-                        if(f.audio)add(out,count,ConvertPolicy.Mode.AUDIO_WAV,ConvertPolicy.Mode.AAC_96,ConvertPolicy.Mode.AAC_128,
-                            ConvertPolicy.Mode.AAC_192,ConvertPolicy.Mode.AAC_256);
+                        if(f.audio)add(out,count,ConvertPolicy.Mode.AUDIO_WAV);
+                        if(f.audio&&(f.audioRate<=0||PcmMix.aacRate(f.audioRate)>0))add(out,count,ConvertPolicy.Mode.AAC_96,
+                            ConvertPolicy.Mode.AAC_128,ConvertPolicy.Mode.AAC_192,ConvertPolicy.Mode.AAC_256);
                         if(f.audio&&f.audioAac)add(out,count,ConvertPolicy.Mode.AUDIO_M4A);
                         if(f.video&&f.videoRemux&&(!f.audio||f.audioAac))add(out,count,ConvertPolicy.Mode.VIDEO_MP4);
                     }break;
-                case CSV:
+                case CSV:case JSON:case TEXT:
+                    if(f.textNotUtf8)break; // the strict UTF-8/UTF-16 reader would reject it
+                    if(kind==Kind.JSON){
+                        if(f.jsonTable)add(out,count,ConvertPolicy.Mode.JSON_CSV);
+                        add(out,count,ConvertPolicy.Mode.TEXT_HTML,ConvertPolicy.Mode.TEXT_UTF8,ConvertPolicy.Mode.TEXT_UTF16);break;
+                    }
+                    if(kind==Kind.TEXT){add(out,count,ConvertPolicy.Mode.TEXT_HTML,ConvertPolicy.Mode.TEXT_UTF8,ConvertPolicy.Mode.TEXT_UTF16);break;}
                     add(out,count,ConvertPolicy.Mode.CSV_JSON,ConvertPolicy.Mode.TEXT_HTML,
                         ConvertPolicy.Mode.TEXT_UTF8,ConvertPolicy.Mode.TEXT_UTF16);break;
-                case JSON:
-                    if(f.jsonTable)add(out,count,ConvertPolicy.Mode.JSON_CSV);
-                    add(out,count,ConvertPolicy.Mode.TEXT_HTML,ConvertPolicy.Mode.TEXT_UTF8,ConvertPolicy.Mode.TEXT_UTF16);break;
-                case TEXT:
-                    add(out,count,ConvertPolicy.Mode.TEXT_HTML,ConvertPolicy.Mode.TEXT_UTF8,ConvertPolicy.Mode.TEXT_UTF16);break;
                 case ARCHIVE:
                     if(count==1&&files[0].extract)add(out,count,ConvertPolicy.Mode.ARCHIVE_EXTRACT);
                     if(count==1&&files[0].repack)add(out,count,ConvertPolicy.Mode.ARCHIVE_ZIP);break;
@@ -156,6 +162,32 @@ final class FileDetector {
             int c=b[i]&255;
             if(c==0||c<9||c>13&&c<32&&c!=27)return false;
         }
+        return true;
+    }
+    /**
+     * Strict UTF-8 check of a file's first bytes. A BOM-marked UTF-16 start counts as readable.
+     * When {@code truncated}, an incomplete multi-byte sequence at the very end is accepted.
+     */
+    static boolean readableText(byte[] b,int n,boolean truncated){
+        if(n>=2&&((b[0]&255)==0xFF&&(b[1]&255)==0xFE||(b[0]&255)==0xFE&&(b[1]&255)==0xFF))return true;
+        int i=n>=3&&(b[0]&255)==0xEF&&(b[1]&255)==0xBB&&(b[2]&255)==0xBF?3:0;
+        while(i<n){
+            int c=b[i]&255,need,min;
+            if(c<0x80){i++;continue;}
+            if(c>=0xC2&&c<=0xDF){need=1;min=0x80;}
+            else if(c>=0xE0&&c<=0xEF){need=2;min=0x800;}
+            else if(c>=0xF0&&c<=0xF4){need=3;min=0x10000;}
+            else return false;
+            if(i+need>=n)return truncated&&tailOk(b,i+1,n); // sequence cut off by the sample end
+            int v=c&(0x3F>>need);
+            for(int k=1;k<=need;k++){int d=b[i+k]&255;if((d&0xC0)!=0x80)return false;v=v<<6|(d&0x3F);}
+            if(v<min||v>0x10FFFF||v>=0xD800&&v<=0xDFFF)return false;
+            i+=need+1;
+        }
+        return true;
+    }
+    private static boolean tailOk(byte[] b,int from,int n){
+        for(int k=from;k<n;k++)if((b[k]&0xC0)!=0x80)return false;
         return true;
     }
     static String extension(String name){

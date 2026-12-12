@@ -9,7 +9,10 @@ final class MediaProbe {
         for(int i=0;i<extractor.getTrackCount();i++){
             MediaFormat f=extractor.getTrackFormat(i);String mime=f.getString(MediaFormat.KEY_MIME);
             if(mime==null)continue;
-            if(mime.startsWith("audio/")&&!facts.audio){facts.audio=true;facts.audioAac="audio/mp4a-latm".equals(mime);}
+            if(mime.startsWith("audio/")&&!facts.audio){
+                facts.audio=true;facts.audioAac="audio/mp4a-latm".equals(mime);
+                if(f.containsKey(MediaFormat.KEY_SAMPLE_RATE))facts.audioRate=f.getInteger(MediaFormat.KEY_SAMPLE_RATE);
+            }
             if(mime.startsWith("video/")&&!facts.video){
                 facts.video=true;
                 facts.videoRemux="video/avc".equals(mime)||"video/hevc".equals(mime)||"video/mp4v-es".equals(mime);

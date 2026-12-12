@@ -78,6 +78,26 @@ public final class FileDetectorTest {
         for(List<ConvertPolicy.Mode> l:new List[]{img,manyImg,pdf,aac,mixed,opts(null,zip)})
             for(ConvertPolicy.Mode m:(List<ConvertPolicy.Mode>)l)ConvertPolicy.validate(m,l==manyImg||l==mixed?2:1);
         for(ConvertPolicy.Mode m:ConvertPolicy.Mode.values())check(FileDetector.category(m)!=null);
+        // v0.97: never offer a conversion the engine is known to reject.
+        byte[] utf8="中文 text\n".getBytes(StandardCharsets.UTF_8);
+        check(FileDetector.readableText(utf8,utf8.length,false));
+        byte[] big5=bytes(0xA4,0xA4,0xA4,0xE5,'\n');
+        check(!FileDetector.readableText(big5,5,false));
+        check(FileDetector.readableText(bytes(0xFF,0xFE,'a',0),4,false));
+        byte[] cut={'a',(byte)0xE4,(byte)0xB8};
+        check(FileDetector.readableText(cut,3,true)&&!FileDetector.readableText(cut,3,false));
+        check(!FileDetector.readableText(bytes(0xC0,0x80),2,false));        // overlong
+        check(!FileDetector.readableText(bytes(0xED,0xA0,0x80),3,false));   // surrogate
+        FileDetector.Result csvFile=new FileDetector.Result(FileDetector.Kind.CSV,"CSV 表格",false);
+        FileDetector.Facts legacy=new FileDetector.Facts();legacy.textNotUtf8=true;
+        List<ConvertPolicy.Mode> l=opts(legacy,csvFile);
+        check(!has(l,ConvertPolicy.Mode.CSV_JSON)&&!has(l,ConvertPolicy.Mode.TEXT_UTF8)&&has(l,ConvertPolicy.Mode.FILE_ZIP));
+        check(has(opts(new FileDetector.Facts(),csvFile),ConvertPolicy.Mode.CSV_JSON));
+        FileDetector.Result wav=new FileDetector.Result(FileDetector.Kind.AUDIO,"WAV 音频",false);
+        FileDetector.Facts hires=new FileDetector.Facts();hires.audio=true;hires.audioRate=96000;
+        check(has(opts(hires,wav),ConvertPolicy.Mode.AAC_128)&&has(opts(hires,wav),ConvertPolicy.Mode.AUDIO_WAV));
+        FileDetector.Facts odd=new FileDetector.Facts();odd.audio=true;odd.audioRate=37800;
+        check(!has(opts(odd,wav),ConvertPolicy.Mode.AAC_128)&&has(opts(odd,wav),ConvertPolicy.Mode.AUDIO_WAV));
         System.out.println("FileDetectorTest: "+checks+" checks passed");
     }
 }

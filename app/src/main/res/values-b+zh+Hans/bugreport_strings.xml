@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bug_title">错误报告</string>
+    <string name="bug_description">离线汇总 Android 日志标记</string>
+    <string name="bug_privacy">由你选择报告。Modify 不显示、保存或上传原始日志，不需要 Shizuku。</string>
+    <string name="bug_limit">仅支持 UTF-8 文本。最多读取 32 MiB，跳过超过 8 KiB 的行。ZIP 报告请先解压主 TXT 文件。</string>
+    <string name="bug_pick">选择报告 TXT</string>
+    <string name="bug_cancel">取消</string>
+    <string name="bug_cancelling">正在取消…</string>
+    <string name="bug_summary">摘要</string>
+    <string name="bug_empty">尚无报告数据。</string>
+    <string name="bug_working">正在读取报告…</string>
+    <string name="bug_cancelled">已取消。</string>
+    <string name="bug_failed">无法读取此报告，请选择受支持的文本文件。</string>
+    <string name="bug_counts">ANR 无响应标记：%1$d\n崩溃标记：%2$d\n致命异常标记：%3$d\n低内存标记：%4$d\n进程终止标记：%5$d</string>
+    <string name="bug_read">已读 %1$d 字节；%2$d 行；跳过 %3$d 行。</string>
+    <string name="bug_truncated">已达大小限制，结果不完整。</string>
+    <string name="bug_explanation">以上是匹配的日志行数，不是独立事件数或健康评分。进程终止也可能是正常行为。零匹配不代表设备健康；其他格式和原因可能无法识别。</string>
+</resources>

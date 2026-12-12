@@ -96,6 +96,23 @@ public final class OfflineSmokeTest {
         }
         assertEquals(before, ChangeLog.all(context).toString());
     }
+    @Test public void bugReportPageIsPrivateAndReadOnly() {
+        String before = ChangeLog.all(context).toString();
+        try (ActivityScenario<Activity> screen = ActivityScenario.launch(intent(BugReportActivity.class))) {
+            screen.onActivity(activity -> {
+                assertPage(activity);
+                View root = activity.getWindow().getDecorView();
+                assertTrue(contents(root).contains(activity.getString(R.string.bug_privacy)));
+                assertTrue(contents(root).contains(activity.getString(R.string.bug_explanation)));
+                Button pick = button(root, activity.getString(R.string.bug_pick));
+                Button cancel = button(root, activity.getString(R.string.bug_cancel));
+                assertNotNull(pick); assertTrue(pick.isEnabled());
+                assertNotNull(cancel); assertFalse(cancel.isEnabled());
+            });
+            screen.recreate(); screen.onActivity(OfflineSmokeTest::assertPage);
+        }
+        assertEquals(before, ChangeLog.all(context).toString());
+    }
     private void assertBlockedConnectionKeepsMainResponsive() throws Exception {
         android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         ConnectionWorker worker = new ConnectionWorker(new ConnectionWorker.Dispatch() {

@@ -11,10 +11,21 @@ enum Module {
     CAPABILITIES("权限与能力", "普通应用权限与 Shizuku / ADB 权限"),
     TOOLS("屏幕与操作", "截图、录屏、点击与滑动"),
     NETWORK("网络诊断", "查看连接与系统验证状态"),
+    BUG_REPORT("错误报告", "离线汇总日志标记"),
     HISTORY("改动记录", "查看和一键还原");
 
     final String title, desc;
     Module(String title, String desc) { this.title = title; this.desc = desc; }
+    String title(android.content.Context context) {
+        if (this == NETWORK) return context.getString(R.string.net_title);
+        if (this == BUG_REPORT) return context.getString(R.string.bug_title);
+        return title;
+    }
+    String description(android.content.Context context) {
+        if (this == NETWORK) return context.getString(R.string.net_description);
+        if (this == BUG_REPORT) return context.getString(R.string.bug_description);
+        return desc;
+    }
     Class<?> screen() {
         switch (this) {
             case CONVERT: return ConvertActivity.class;
@@ -22,6 +33,7 @@ enum Module {
             case APPS: return AppsActivity.class;
             case PRELOADED: return PreinstalledActivity.class;
             case NETWORK: return NetworkActivity.class;
+            case BUG_REPORT: return BugReportActivity.class;
             case MONITOR: return MonitorActivity.class;
             case FILES: return FilesActivity.class;
             case RECYCLE: return RecycleActivity.class;

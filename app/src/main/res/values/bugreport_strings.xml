@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bug_title">Bug report</string>
+    <string name="bug_description">Summarize Android log markers locally</string>
+    <string name="bug_privacy">Choose a report yourself. Raw log text is not displayed, saved or uploaded by Modify. No Shizuku needed.</string>
+    <string name="bug_limit">Text only (UTF-8). Read up to 32 MiB; lines over 8 KiB are skipped. Extract the main TXT from a bug report ZIP first.</string>
+    <string name="bug_pick">Choose report TXT</string>
+    <string name="bug_cancel">Cancel</string>
+    <string name="bug_cancelling">Cancelling…</string>
+    <string name="bug_summary">Summary</string>
+    <string name="bug_empty">No report data yet.</string>
+    <string name="bug_working">Reading report…</string>
+    <string name="bug_cancelled">Cancelled.</string>
+    <string name="bug_failed">Unable to read this report. Choose a supported text file.</string>
+    <string name="bug_counts">ANR markers: %1$d\nCrash markers: %2$d\nFatal exception markers: %3$d\nLow-memory markers: %4$d\nProcess-kill markers: %5$d</string>
+    <string name="bug_read">Read %1$d bytes; %2$d lines; %3$d skipped.</string>
+    <string name="bug_truncated">Size limit reached. Results are partial.</string>
+    <string name="bug_explanation">These are matched log lines, not unique incidents or a health score. A process kill can be normal. Zero matches does not prove the device is healthy; other formats and causes may not be recognized.</string>
+</resources>

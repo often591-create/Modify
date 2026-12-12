@@ -19,8 +19,10 @@ final class ConvertPolicy {
         TEXT_UTF16("UTF-8／带 BOM UTF-16 文本 → UTF-16LE","text/plain",".txt",false,false),
         FILE_ZIP("任意文件 → ZIP（支持多选）","application/zip",".zip",true,false),
         FILE_GZIP("单个文件 → GZIP","application/gzip",".gz",false,false),
-        ARCHIVE_ZIP("RAR／7Z／TAR／ZIP → ZIP（重新压缩）","application/zip",".zip",false,false);
-        boolean extended(){return ordinal()>=AUDIO_WAV.ordinal();}
+        ARCHIVE_ZIP("RAR／7Z／TAR／ZIP → ZIP（重新压缩）","application/zip",".zip",false,false),
+        BMP("图片 → BMP（24 位）","image/bmp",".bmp",false,false),
+        ICO("图片 → ICO（256 像素以内）","image/x-icon",".ico",false,false);
+        boolean extended(){return ordinal()>=AUDIO_WAV.ordinal() && this!=BMP && this!=ICO;}
         boolean media(){return this==AUDIO_WAV||this==AUDIO_M4A||this==VIDEO_MP4;}
         final String label, mime, suffix;
         final boolean multiple, pdfInput;

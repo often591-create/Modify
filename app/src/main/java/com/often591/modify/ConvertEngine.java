@@ -206,11 +206,46 @@ final class ConvertEngine {
         Bitmap bitmap=decode(file),use=bitmap;
         try{
             check();notifyProgress(0,1,"正在转换图片");
+            if(mode==ConvertPolicy.Mode.BMP){writeBmp(bitmap,out);notifyProgress(1,1,"图片转换完成");return;}
+            if(mode==ConvertPolicy.Mode.ICO){writeIco(bitmap,out);notifyProgress(1,1,"图片转换完成");return;}
             Bitmap.CompressFormat format=mode==ConvertPolicy.Mode.JPEG?Bitmap.CompressFormat.JPEG
                     :mode==ConvertPolicy.Mode.PNG?Bitmap.CompressFormat.PNG:Bitmap.CompressFormat.WEBP;
             if(mode==ConvertPolicy.Mode.JPEG)use=opaque(bitmap);
             encode(use,out,format);notifyProgress(1,1,"图片转换完成");
         }finally{if(use!=bitmap)use.recycle();bitmap.recycle();}
+    }
+    private static void le(OutputStream out,int value,int bytes)throws IOException{
+        for(int i=0;i<bytes;i++)out.write(value >>> (8*i));
+    }
+    private void writeBmp(Bitmap bitmap,OutputStream out)throws IOException{
+        int w=bitmap.getWidth(),h=bitmap.getHeight(),stride=(w*3+3)&~3;
+        int size=stride*h;
+        out.write('B');out.write('M');le(out,54+size,4);le(out,0,4);le(out,54,4);
+        le(out,40,4);le(out,w,4);le(out,h,4);le(out,1,2);le(out,24,2);
+        le(out,0,4);le(out,size,4);le(out,2835,4);le(out,2835,4);le(out,0,4);le(out,0,4);
+        int[] pixels=new int[w];byte[] row=new byte[stride];
+        for(int y=h-1;y>=0;y--){
+            check();bitmap.getPixels(pixels,0,w,0,y,w,1);
+            for(int x=0;x<w;x++){
+                int p=pixels[x],a=p>>>24;
+                for(int c=0;c<3;c++){int v=(p>>>(8*c))&255;row[x*3+c]=(byte)((v*a+255*(255-a)+127)/255);}
+            }
+            out.write(row);
+        }
+    }
+    private void writeIco(Bitmap bitmap,OutputStream out)throws IOException{
+        int w=bitmap.getWidth(),h=bitmap.getHeight();
+        double scale=Math.min(1d,256d/Math.max(w,h));
+        int width=Math.max(1,(int)Math.round(w*scale)),height=Math.max(1,(int)Math.round(h*scale));
+        Bitmap icon=Bitmap.createScaledBitmap(bitmap,width,height,true);
+        try{
+            check();ByteArrayOutputStream png=new ByteArrayOutputStream();
+            encode(icon,png,Bitmap.CompressFormat.PNG);check();
+            le(out,0,2);le(out,1,2);le(out,1,2);
+            out.write(width==256?0:width);out.write(height==256?0:height);
+            out.write(0);out.write(0);le(out,1,2);le(out,32,2);le(out,png.size(),4);le(out,22,4);
+            png.writeTo(out);
+        }finally{if(icon!=bitmap)icon.recycle();}
     }
     private void imagesPdf(List<File> files,OutputStream out)throws IOException{
         PdfDocument document=new PdfDocument();

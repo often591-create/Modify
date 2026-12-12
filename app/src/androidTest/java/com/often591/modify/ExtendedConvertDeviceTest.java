@@ -64,6 +64,26 @@ public final class ExtendedConvertDeviceTest {
             try(InputStream in=new GZIPInputStream(new FileInputStream(gzip))){assertArrayEquals(a,bytes(in));}
         }finally{delete(dir);}
     }
+    @Test public void bmpAndIcoHaveValidHeadersAndReadablePixels()throws Exception{
+        File dir=root();
+        try{
+            android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(3,2,android.graphics.Bitmap.Config.ARGB_8888);
+            image.eraseColor(android.graphics.Color.RED);
+            File input=new File(dir,"source.png");
+            try(OutputStream out=new FileOutputStream(input)){assertTrue(image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out));}
+            finally{image.recycle();}
+            byte[] bmp=read(convert(dir,ConvertPolicy.Mode.BMP,input));
+            assertEquals(78,bmp.length);assertEquals('B',bmp[0]);assertEquals('M',bmp[1]);
+            assertEquals(54,bmp[10]);assertEquals(3,bmp[18]);assertEquals(2,bmp[22]);assertEquals(24,bmp[28]);
+            assertEquals(0,bmp[54]);assertEquals(0,bmp[55]);assertEquals(255,bmp[56]&255);
+            android.graphics.Bitmap decoded=android.graphics.BitmapFactory.decodeByteArray(bmp,0,bmp.length);
+            assertNotNull(decoded);assertEquals(android.graphics.Color.RED,decoded.getPixel(0,0));decoded.recycle();
+            byte[] ico=read(convert(dir,ConvertPolicy.Mode.ICO,input));
+            assertEquals(1,ico[2]);assertEquals(1,ico[4]);assertEquals(3,ico[6]);assertEquals(2,ico[7]);assertEquals(22,ico[18]);
+            decoded=android.graphics.BitmapFactory.decodeByteArray(ico,22,ico.length-22);
+            assertNotNull(decoded);assertEquals(android.graphics.Color.RED,decoded.getPixel(0,0));decoded.recycle();
+        }finally{delete(dir);}
+    }
     private static byte[] bytes(InputStream in)throws IOException{
         ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[1024];
         for(int n;(n=in.read(b))!=-1;)out.write(b,0,n);return out.toByteArray();

@@ -162,4 +162,36 @@ public final class PublicSampleTest {
             }
         }finally{clean(dir);}
     }
+    @Test public void realZipExtractsExactlyAndRefusesUnsafePaths()throws Exception{
+        File dir=Files.createTempDirectory(app().getCacheDir().toPath(),"public-samples-").toFile();
+        try{
+            File zip=sample(dir,"sample.zip");File out=new File(dir,"out");assertTrue(out.mkdir());
+            int count=ArchiveExtract.extract(app(),zip,new ArchiveExtract.FileTarget(out),new AtomicBoolean(),(d,t,s)->{});
+            assertTrue(count>0);
+            try(ZipFile z=new ZipFile(zip)){
+                Enumeration<? extends ZipEntry> entries=z.entries();
+                while(entries.hasMoreElements()){
+                    ZipEntry e=entries.nextElement();File f=new File(out,e.getName());
+                    if(e.isDirectory()){assertTrue(f.isDirectory());continue;}
+                    assertTrue(e.getName(),f.isFile());assertEquals(e.getSize(),f.length());
+                    java.util.zip.CRC32 crc=new java.util.zip.CRC32();
+                    try(InputStream in=new FileInputStream(f)){byte[] b=new byte[8192];for(int n;(n=in.read(b))>0;)crc.update(b,0,n);}
+                    assertEquals(e.getCrc(),crc.getValue());
+                }
+            }
+            // extracting again into the same folder must refuse to overwrite
+            try{ArchiveExtract.extract(app(),zip,new ArchiveExtract.FileTarget(out),new AtomicBoolean(),(d,t,s)->{});fail("overwrote files");}
+            catch(IOException expected){}
+            File evil=new File(dir,"evil.zip");
+            try(ZipOutputStream z=new ZipOutputStream(new FileOutputStream(evil))){
+                z.putNextEntry(new ZipEntry("../escape.txt"));z.write(1);z.closeEntry();
+            }
+            File out2=new File(dir,"out2");assertTrue(out2.mkdir());
+            try{ArchiveExtract.extract(app(),evil,new ArchiveExtract.FileTarget(out2),new AtomicBoolean(),(d,t,s)->{});fail("path escape accepted");}
+            catch(IOException expected){}
+            assertFalse(new File(dir,"escape.txt").exists());
+            assertEquals("sample",ArchiveExtract.folderName("sample.zip"));
+            assertEquals("解压结果",ArchiveExtract.folderName(".."));
+        }finally{clean(dir);}
+    }
 }

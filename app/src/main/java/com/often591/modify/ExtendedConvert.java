@@ -94,7 +94,7 @@ final class ExtendedConvert {
         }
         check(cancel);progress.update(1,1,"转换完成");
     }
-    private static long copy(InputStream in,OutputStream out,AtomicBoolean cancel,long max,CRC32 crc)throws IOException{
+    static long copy(InputStream in,OutputStream out,AtomicBoolean cancel,long max,CRC32 crc)throws IOException{
         byte[] buffer=new byte[65536];long size=0;
         for(int n;(n=in.read(buffer))!=-1;){
             check(cancel);if(n==0)throw new IOException("读取无进展");

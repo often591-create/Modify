@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** One-page offline converter: choose, pick a target, and watch a cancellable progress bar. */
 public final class ConvertActivity extends Activity {
-    private static final int PICK=71,SAVE=72;
+    private static final int PICK=71,SAVE=72,TREE=73;
     private final ArrayList<Uri> sources=new ArrayList<>();
     private LinearLayout choices;
     private TextView detected;
@@ -106,6 +106,12 @@ public final class ConvertActivity extends Activity {
             if(selected==null||!offered.contains(selected))throw new IllegalArgumentException("请先在上面选择要转换成的格式");
             pending=selected;ConvertPolicy.validate(pending,sources.size());
         }catch(IllegalArgumentException e){state.setText(e.getMessage());return;}
+        if(pending.folder()){
+            Intent tree=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            state.setText("请选择一个文件夹，解压结果会放进其中新建的子文件夹。Android 不允许直接选 Download 等根目录，请选其下的子文件夹。");
+            try{startActivityForResult(tree,TREE);}catch(RuntimeException e){state.setText("无法打开文件夹选择器："+e.getMessage());}
+            return;
+        }
         Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType(pending.mime).putExtra(Intent.EXTRA_TITLE,ConvertPolicy.filename(pending,sources.size()));
         try{startActivityForResult(intent,SAVE);}catch(RuntimeException e){state.setText("无法打开保存位置："+e.getMessage());}
@@ -124,7 +130,7 @@ public final class ConvertActivity extends Activity {
             if(sources.size()>ConvertPolicy.MAX_IMAGES){sources.clear();state.setText("一次最多选择 32 个文件");}
             else{state.setText("文件已选好，正在识别…");analyze();}
             refresh();
-        }else if(request==SAVE&&pending!=null&&data.getData()!=null&&!busy)start(data.getData(),pending);
+        }else if((request==SAVE||request==TREE)&&pending!=null&&data.getData()!=null&&!busy)start(data.getData(),pending);
     }
     private void start(Uri target,ConvertPolicy.Mode mode){
         List<Uri> input=new ArrayList<>(sources);
@@ -134,12 +140,14 @@ public final class ConvertActivity extends Activity {
         new Thread(()->{
             String error=null;
             try{
-                ConvertEngine.run(getApplicationContext(),input,target,mode,token,(done,total,step)->runOnUiThread(()->{
+                ConvertEngine.Progress report=(done,total,step)->runOnUiThread(()->{
                     if(isDestroyed()||isFinishing()||job!=token)return;
                     bar.setIndeterminate(total<=0);
                     if(total>0)bar.setProgress((int)(done*1000d/total));
                     state.setText(step);
-                }));
+                });
+                if(mode.folder())ArchiveExtract.run(getApplicationContext(),input.get(0),target,token,report);
+                else ConvertEngine.run(getApplicationContext(),input,target,mode,token,report);
             }catch(Exception e){error=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
             final String failure=error;
             runOnUiThread(()->{
@@ -147,7 +155,7 @@ public final class ConvertActivity extends Activity {
                 job=null;busy=false;
                 if(isDestroyed()||isFinishing())return;
                 bar.setIndeterminate(false);
-                state.setText(failure==null?"转换完成，已保存到指定位置。":"转换未完成："+failure+"\n目标位置可能保留不完整文件。");
+                state.setText(failure==null?(mode.folder()?"解压完成，文件在所选文件夹里新建的子文件夹中。":"转换完成，已保存到指定位置。"):"转换未完成："+failure+"\n目标位置可能保留不完整文件。");
                 refresh();
             });
         },"modify-converter").start();

@@ -15,8 +15,9 @@ final class FileDetector {
     }
     /** What was recognised: a kind, a human label, and whether an archive can be re-packed to ZIP. */
     static final class Result {
-        final Kind kind;final String label;final boolean repack;
-        Result(Kind kind,String label,boolean repack){this.kind=kind;this.label=label;this.repack=repack;}
+        final Kind kind;final String label;final boolean repack,extract;
+        Result(Kind kind,String label,boolean repack){this(kind,label,repack,false);}
+        Result(Kind kind,String label,boolean repack,boolean extract){this.kind=kind;this.label=label;this.repack=repack;this.extract=extract;}
     }
     /** Facts only the device can find out (media tracks) or that need the whole head (JSON shape). */
     static final class Facts {
@@ -52,9 +53,9 @@ final class FileDetector {
         if(is(b,n,0,'I','D','3')||n>=2&&(b[0]&255)==0xFF&&(b[1]&0xE0)==0xE0)return new Result(Kind.AUDIO,"MP3／AAC 音频",false);
         ArchiveFormat archive=ArchiveFormat.detect(b,n);
         if(archive==ArchiveFormat.ZIP&&containerExtension(ext))
-            return new Result(Kind.OTHER,ext.toUpperCase(Locale.ROOT)+" 文件（ZIP 容器）",false);
+            return new Result(Kind.OTHER,ext.toUpperCase(Locale.ROOT)+" 文件（ZIP 容器）",false,true);
         if(archive!=ArchiveFormat.UNKNOWN)
-            return new Result(Kind.ARCHIVE,archive.name().replace("SEVEN_Z","7Z")+" 压缩包",!archive.compressedStream());
+            return new Result(Kind.ARCHIVE,archive.name().replace("SEVEN_Z","7Z")+" 压缩包",!archive.compressedStream(),true);
         if(textLike(b,n)){
             if("csv".equals(ext)||type.equals("text/csv"))return new Result(Kind.CSV,"CSV 表格",false);
             if("json".equals(ext)||type.equals("application/json"))return new Result(Kind.JSON,"JSON 数据",false);
@@ -108,7 +109,10 @@ final class FileDetector {
                     add(out,count,ConvertPolicy.Mode.TEXT_HTML,ConvertPolicy.Mode.TEXT_UTF8,ConvertPolicy.Mode.TEXT_UTF16);break;
                 case TEXT:
                     add(out,count,ConvertPolicy.Mode.TEXT_HTML,ConvertPolicy.Mode.TEXT_UTF8,ConvertPolicy.Mode.TEXT_UTF16);break;
-                case ARCHIVE:if(count==1&&files[0].repack)add(out,count,ConvertPolicy.Mode.ARCHIVE_ZIP);break;
+                case ARCHIVE:
+                    if(count==1&&files[0].extract)add(out,count,ConvertPolicy.Mode.ARCHIVE_EXTRACT);
+                    if(count==1&&files[0].repack)add(out,count,ConvertPolicy.Mode.ARCHIVE_ZIP);break;
+                case OTHER:if(count==1&&files[0].extract)add(out,count,ConvertPolicy.Mode.ARCHIVE_EXTRACT);break;
                 default:break;
             }
         }

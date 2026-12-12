@@ -21,8 +21,10 @@ final class ConvertPolicy {
         FILE_GZIP("单个文件 → GZIP","application/gzip",".gz",false,false),
         ARCHIVE_ZIP("RAR／7Z／TAR／ZIP → ZIP（重新压缩）","application/zip",".zip",false,false),
         BMP("图片 → BMP（24 位）","image/bmp",".bmp",false,false),
-        ICO("图片 → ICO（256 像素以内）","image/x-icon",".ico",false,false);
-        boolean extended(){return ordinal()>=AUDIO_WAV.ordinal() && this!=BMP && this!=ICO;}
+        ICO("图片 → ICO（256 像素以内）","image/x-icon",".ico",false,false),
+        ARCHIVE_EXTRACT("压缩包 → 解压到新文件夹（不覆盖已有文件）","application/octet-stream","",false,false);
+        boolean extended(){return ordinal()>=AUDIO_WAV.ordinal() && this!=BMP && this!=ICO && this!=ARCHIVE_EXTRACT;}
+        boolean folder(){return this==ARCHIVE_EXTRACT;}
         boolean media(){return this==AUDIO_WAV||this==AUDIO_M4A||this==VIDEO_MP4;}
         final String label, mime, suffix;
         final boolean multiple, pdfInput;

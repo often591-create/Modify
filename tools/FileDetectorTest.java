@@ -66,12 +66,15 @@ public final class FileDetectorTest {
         check(has(opts(null,d(csv,"text/csv","a.csv")),ConvertPolicy.Mode.CSV_JSON));
         check(!has(opts(null,d(csv,null,"a.txt")),ConvertPolicy.Mode.CSV_JSON));
         check(has(opts(null,zip),ConvertPolicy.Mode.ARCHIVE_ZIP)&&!has(opts(null,gz),ConvertPolicy.Mode.ARCHIVE_ZIP));
+        check(has(opts(null,zip),ConvertPolicy.Mode.ARCHIVE_EXTRACT)&&has(opts(null,gz),ConvertPolicy.Mode.ARCHIVE_EXTRACT));
+        check(has(opts(null,one(bytes('P','K',3,4),null,"a.xapk")),ConvertPolicy.Mode.ARCHIVE_EXTRACT));
+        check(!has(opts(null,png),ConvertPolicy.Mode.ARCHIVE_EXTRACT)&&!has(opts(null,zip,zip),ConvertPolicy.Mode.ARCHIVE_EXTRACT));
         // mixed selection: only pack together
         List<ConvertPolicy.Mode> mixed=opts(null,png,one(bytes('%','P','D','F','-'),null,null));
         check(mixed.size()==1&&mixed.get(0)==ConvertPolicy.Mode.FILE_ZIP);
         check(opts(null,new FileDetector.Result[0]).isEmpty());
         // every offered mode must pass policy validation for that count
-        for(List<ConvertPolicy.Mode> l:new List[]{img,manyImg,pdf,aac,mixed})
+        for(List<ConvertPolicy.Mode> l:new List[]{img,manyImg,pdf,aac,mixed,opts(null,zip)})
             for(ConvertPolicy.Mode m:(List<ConvertPolicy.Mode>)l)ConvertPolicy.validate(m,l==manyImg||l==mixed?2:1);
         for(ConvertPolicy.Mode m:ConvertPolicy.Mode.values())check(FileDetector.category(m)!=null);
         System.out.println("FileDetectorTest: "+checks+" checks passed");

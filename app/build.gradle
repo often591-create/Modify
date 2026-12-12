@@ -6,7 +6,7 @@ android {
     ndkVersion '27.0.12077973'
     defaultConfig {
         applicationId 'com.often591.modify'
-        minSdk 31
+        minSdk 26
         targetSdk 35
         versionCode 11
         versionName '0.92'

@@ -125,6 +125,28 @@ public final class OfflineSmokeTest {
         }
         assertEquals(before,ChangeLog.all(context).toString());
     }
+    @Test public void converterAcceptsContentSharesButRejectsRemoteSchemes() throws Exception {
+        Intent bad=intent(ConvertActivity.class).setAction(Intent.ACTION_SEND).setType("image/png")
+                .putExtra(Intent.EXTRA_STREAM,Uri.parse("https://example.invalid/remote.png"));
+        try(ActivityScenario<ConvertActivity> page=ActivityScenario.launch(bad)){
+            page.onActivity(activity->{
+                String content=contents(activity.getWindow().getDecorView());
+                assertTrue(content,content.contains("只接受 Android 分享或文档选择器授权的文件"));
+                Button save=button(activity.getWindow().getDecorView(),"2. 选择保存位置");
+                assertNotNull(save);assertFalse(save.isEnabled());
+            });
+        }
+        Intent accepted=intent(ConvertActivity.class).setAction(Intent.ACTION_SEND).setType("image/png")
+                .putExtra(Intent.EXTRA_STREAM,Uri.parse("content://example.invalid/authorized.png"));
+        try(ActivityScenario<ConvertActivity> page=ActivityScenario.launch(accepted)){
+            page.onActivity(activity->{
+                String content=contents(activity.getWindow().getDecorView());
+                assertTrue(content,content.contains("已选择 1 个文件"));
+                Button save=button(activity.getWindow().getDecorView(),"2. 选择保存位置");
+                assertNotNull(save);assertTrue(save.isEnabled());
+            });
+        }
+    }
     @Test public void unavailablePrivilegeActionsStayDisabledAndExplained()throws Exception {
         try(ActivityScenario<Activity> files=ActivityScenario.launch(intent(FilesActivity.class))){
             files.onActivity(activity->{View decor=activity.getWindow().getDecorView();assertTrue(contents(decor).contains("Shizuku 未连接"));
@@ -345,7 +367,7 @@ public final class OfflineSmokeTest {
         for(ActivityInfo activity:info.activities){
             assertNotEquals("Removed optimization activity must not be launchable",context.getPackageName()+".TuningActivity",activity.name);
             if(activity.exported)
-                assertTrue("Unexpected exported activity: "+activity.name,activity.name.equals(MainActivity.class.getName())||activity.name.equals(InstallActivity.class.getName()));
+                assertTrue("Unexpected exported activity: "+activity.name,activity.name.equals(MainActivity.class.getName())||activity.name.equals(InstallActivity.class.getName())||activity.name.equals(ConvertActivity.class.getName()));
         }
     }
 }

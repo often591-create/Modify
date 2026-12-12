@@ -13,5 +13,6 @@ done
 java -Xmx64m -cp "$classes" com.often591.modify.InstallCheckTest
 java -Xmx128m -cp "$classes" com.often591.modify.ApkFactsTest "${1:-app/build/outputs/apk/debug/app-debug.apk}"
 java -Xmx128m -cp "$classes" com.often591.modify.ArchiveInstallTest "${1:-app/build/outputs/apk/debug/app-debug.apk}"
+python3 tools/check_preinstalled.py
 python3 tools/native_rename_test.py
 bash tools/undo_verifier_tests/run.sh

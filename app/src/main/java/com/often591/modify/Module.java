@@ -3,6 +3,7 @@ package com.often591.modify;
 enum Module {
     INSTALL("安装与解压", "APK、ZIP、XAPK、APKS、APKM、批量与进度"),
     APPS("应用管理", "搜索、批次、权限、导出、缓存、后台限制"),
+    PRELOADED("预装软件清单", "vivo、OPPO、小米常见预装：用途与停用风险"),
     MONITOR("系统监测", "实时更新耗电、CPU、内存、温度、进程与日志"),
     FILES("文件", "Android/data、obb、复制、重命名、删除"),
     RECYCLE("回收桶", "经 Modify 删除的文件：还原或永久删除"),
@@ -16,6 +17,7 @@ enum Module {
         switch (this) {
             case INSTALL: return InstallActivity.class;
             case APPS: return AppsActivity.class;
+            case PRELOADED: return PreinstalledActivity.class;
             case MONITOR: return MonitorActivity.class;
             case FILES: return FilesActivity.class;
             case RECYCLE: return RecycleActivity.class;

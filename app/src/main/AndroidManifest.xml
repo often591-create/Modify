@@ -24,6 +24,7 @@
         <activity android:name=".PermissionsActivity" android:label="应用权限" android:exported="false"/>
         <activity android:name=".FilesActivity" android:label="文件" android:exported="false"/>
         <activity android:name=".RecycleActivity" android:label="回收桶" android:exported="false"/>
+        <activity android:name=".PreinstalledActivity" android:label="预装软件清单" android:exported="false"/>
         <activity android:name=".MonitorActivity" android:label="系统监测" android:exported="false"/>
         <activity android:name=".CapabilityActivity" android:label="权限与能力" android:exported="false"/>
         <activity android:name=".ToolsActivity" android:label="屏幕与操作" android:exported="false"/>

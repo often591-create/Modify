@@ -287,6 +287,26 @@ public final class OfflineSmokeTest {
         InstallCheck.Report downgrade=InstallCheck.inspect(candidate,self,InstallInspector.device());
         assertTrue("A lower versionCode must block before calling Android: "+downgrade.text(),downgrade.blocked());
     }
+    @Test public void preinstalledReferenceListParsesStrictlyAndLeavesProtectionToGuard()throws Exception {
+        PreinstalledList list=PreinstalledList.load(context);
+        assertEquals(3,list.brands.size());
+        int total=0;
+        for(PreinstalledList.Brand brand:list.brands)for(PreinstalledList.App app:brand.apps){
+            total++;assertTrue(app.pkg,Guard.validPackage(app.pkg));assertFalse(app.pkg,app.purpose.trim().isEmpty());
+        }
+        assertTrue("Reference list unexpectedly small: "+total,total>=60);
+        assertEquals(0,list.detect("vivo","iQOO"));assertEquals(1,list.detect("OnePlus","OnePlus"));
+        assertEquals(2,list.detect("Xiaomi","Redmi"));assertEquals(-1,list.detect("Google","google"));
+        assertNotNull("A list label must never replace the live protection check",Guard.protectionReason(context,"com.android.systemui"));
+        try{
+            PreinstalledList.parse("{\"schema\":1,\"brands\":[{\"id\":\"x\",\"name\":\"x\",\"match\":[\"x\"],\"apps\":[{\"package\":\"bad pkg\",\"name\":\"n\",\"edition\":\"cn\",\"level\":\"safe\",\"purpose\":\"p\"}]}]}");
+            fail("Invalid package names must reject the list");
+        }catch(IllegalArgumentException expected){}
+        try{
+            PreinstalledList.parse("{\"schema\":1,\"brands\":[{\"id\":\"x\",\"name\":\"x\",\"match\":[\"x\"],\"apps\":[{\"package\":\"a.b\",\"name\":\"n\",\"edition\":\"cn\",\"level\":\"maybe\",\"purpose\":\"p\"}]}]}");
+            fail("Unknown levels must reject the list");
+        }catch(IllegalArgumentException expected){}
+    }
     @Test public void externalNetworkUriAndWrongParcelableFailSafely()throws Exception {
         String before=ChangeLog.all(context).toString();
         Intent remote=intent(InstallActivity.class).setAction(Intent.ACTION_VIEW)

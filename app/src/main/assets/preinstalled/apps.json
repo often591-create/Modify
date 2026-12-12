@@ -1,0 +1,711 @@
+{
+ "schema": 1,
+ "updated": "2026-12-12",
+ "note": "仅供参考：同一品牌不同机型与系统版本的预装应用不同。能否停用以 Modify 的关键组件保护为准；停用后可在改动记录还原。不确定的项目一律标为“小心”。",
+ "brands": [
+  {
+   "id": "vivo",
+   "name": "vivo / iQOO（OriginOS · Funtouch OS）",
+   "match": [
+    "vivo",
+    "iqoo"
+   ],
+   "apps": [
+    {
+     "package": "com.vivo.browser",
+     "name": "vivo 浏览器",
+     "edition": "both",
+     "level": "safe",
+     "purpose": "vivo 自带浏览器；已改用其他浏览器时可停用"
+    },
+    {
+     "package": "com.vivo.space",
+     "name": "vivo 官网",
+     "edition": "cn",
+     "level": "safe",
+     "purpose": "vivo 商城、社区与售后入口"
+    },
+    {
+     "package": "com.iqoo.website",
+     "name": "iQOO 官网",
+     "edition": "cn",
+     "level": "safe",
+     "purpose": "iQOO 商城与社区入口"
+    },
+    {
+     "package": "com.vivo.vivokaraoke",
+     "name": "移动 KTV",
+     "edition": "cn",
+     "level": "safe",
+     "purpose": "K 歌混响与耳返功能"
+    },
+    {
+     "package": "com.vivo.compass",
+     "name": "指南针",
+     "edition": "both",
+     "level": "safe",
+     "purpose": "指南针与水平仪工具"
+    },
+    {
+     "package": "com.vivo.easyshare",
+     "name": "互传",
+     "edition": "both",
+     "level": "safe",
+     "purpose": "换机与设备间传文件；需要换机时再启用"
+    },
+    {
+     "package": "com.vivo.feedback",
+     "name": "用户反馈",
+     "edition": "both",
+     "level": "safe",
+     "purpose": "向厂商提交问题反馈"
+    },
+    {
+     "package": "com.vivo.nps",
+     "name": "体验评估",
+     "edition": "both",
+     "level": "safe",
+     "purpose": "满意度调查与体验评估问卷"
+    },
+    {
+     "package": "com.vivo.ewarranty",
+     "name": "电子保卡",
+     "edition": "global",
+     "level": "safe",
+     "purpose": "保修信息与电子保修卡"
+    },
+    {
+     "package": "com.vivo.magazine",
+     "name": "锁屏杂志",
+     "edition": "cn",
+     "level": "caution",
+     "purpose": "锁屏画报与图片推送；可能影响锁屏壁纸切换"
+    },
+    {
+     "package": "com.vivo.vhome",
+     "name": "智慧遥控",
+     "edition": "both",
+     "level": "safe",
+     "purpose": "红外遥控家电"
+    },
+    {
+     "package": "com.vivo.weather",
+     "name": "天气",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "天气应用；桌面与锁屏的天气组件可能依赖它"
+    },
+    {
+     "package": "com.bbk.theme",
+     "name": "i 主题",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "主题、壁纸与字体商店；停用后可能无法更换主题或锁屏壁纸"
+    },
+    {
+     "package": "com.android.bbkmusic",
+     "name": "i 音乐",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "音乐播放器；部分铃声与音效设置可能调用它"
+    },
+    {
+     "package": "com.vivo.game",
+     "name": "游戏中心",
+     "edition": "cn",
+     "level": "caution",
+     "purpose": "游戏下载与游戏空间入口；可能影响游戏模式"
+    },
+    {
+     "package": "com.vivo.hiboard",
+     "name": "负一屏",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "桌面左滑的信息卡片页"
+    },
+    {
+     "package": "com.vivo.assistant",
+     "name": "Jovi 智慧场景",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "根据场景推送的卡片与提醒"
+    },
+    {
+     "package": "com.vivo.globalsearch",
+     "name": "全局搜索",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "桌面下拉搜索；停用后桌面搜索不可用"
+    },
+    {
+     "package": "com.vivo.hybrid",
+     "name": "快应用",
+     "edition": "cn",
+     "level": "caution",
+     "purpose": "免安装小程序框架；部分应用的跳转可能依赖它"
+    },
+    {
+     "package": "com.bbk.appstore",
+     "name": "应用商店",
+     "edition": "cn",
+     "level": "caution",
+     "purpose": "vivo 应用商店，也负责部分系统应用更新"
+    },
+    {
+     "package": "com.vivo.appstore",
+     "name": "V-Appstore",
+     "edition": "global",
+     "level": "caution",
+     "purpose": "国际版应用商店，也负责部分系统应用更新"
+    },
+    {
+     "package": "com.vivo.wallet",
+     "name": "钱包",
+     "edition": "cn",
+     "level": "caution",
+     "purpose": "支付、交通卡与门禁卡；使用 NFC 卡片时不要停用"
+    },
+    {
+     "package": "com.vivo.quickpay",
+     "name": "快捷支付",
+     "edition": "cn",
+     "level": "caution",
+     "purpose": "支付快捷入口；与钱包和 NFC 支付相关"
+    },
+    {
+     "package": "com.vivo.email",
+     "name": "电子邮件",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "系统邮件应用；保存有邮件账户时不要停用"
+    },
+    {
+     "package": "com.vivo.notes",
+     "name": "便签",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "便签与待办；停用期间无法查看已有便签"
+    },
+    {
+     "package": "com.bbk.cloud",
+     "name": "云服务",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "备份、同步与云空间；停用会中断同步"
+    },
+    {
+     "package": "com.vivo.findphone",
+     "name": "查找手机",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "防盗定位与远程锁定；停用会降低防盗能力"
+    },
+    {
+     "package": "com.vivo.pushservice",
+     "name": "推送服务",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "系统消息推送通道；可能影响厂商应用通知"
+    },
+    {
+     "package": "com.vivo.doubleinstance",
+     "name": "应用分身",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "双开应用；停用可能导致分身应用及其数据不可用"
+    },
+    {
+     "package": "com.bbk.iqoo.logsystem",
+     "name": "用户体验服务",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "系统日志与体验数据收集"
+    }
+   ]
+  },
+  {
+   "id": "oppo",
+   "name": "OPPO / 一加 / realme（ColorOS）",
+   "match": [
+    "oppo",
+    "oneplus",
+    "realme"
+   ],
+   "apps": [
+    {
+     "package": "com.heytap.browser",
+     "name": "浏览器",
+     "edition": "both",
+     "level": "safe",
+     "purpose": "OPPO / 一加自带浏览器；已改用其他浏览器时可停用"
+    },
+    {
+     "package": "com.nearme.browser",
+     "name": "浏览器（旧版）",
+     "edition": "cn",
+     "level": "safe",
+     "purpose": "旧版 ColorOS 自带浏览器"
+    },
+    {
+     "package": "com.coloros.video",
+     "name": "视频",
+     "edition": "both",
+     "level": "safe",
+     "purpose": "视频播放器；相册播放视频可能改用其他播放器"
+    },
+    {
+     "package": "com.heytap.music",
+     "name": "音乐",
+     "edition": "both",
+     "level": "safe",
+     "purpose": "音乐播放器"
+    },
+    {
+     "package": "com.oppo.music",
+     "name": "音乐（旧版）",
+     "edition": "both",
+     "level": "safe",
+     "purpose": "旧版 ColorOS 音乐播放器"
+    },
+    {
+     "package": "com.nearme.gamecenter",
+     "name": "游戏中心",
+     "edition": "cn",
+     "level": "safe",
+     "purpose": "游戏下载与推荐"
+    },
+    {
+     "package": "com.coloros.compass2",
+     "name": "指南针",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "指南针工具；部分机型的其他功能可能调用它"
+    },
+    {
+     "package": "com.coloros.feedback",
+     "name": "用户反馈",
+     "edition": "both",
+     "level": "safe",
+     "purpose": "向厂商提交问题反馈"
+    },
+    {
+     "package": "com.nearme.statistics.rom",
+     "name": "用户体验计划",
+     "edition": "both",
+     "level": "safe",
+     "purpose": "系统使用统计上报"
+    },
+    {
+     "package": "com.oplus.statistics.rom",
+     "name": "用户体验计划（新版）",
+     "edition": "both",
+     "level": "safe",
+     "purpose": "系统使用统计上报"
+    },
+    {
+     "package": "com.coloros.ocrscanner",
+     "name": "扫一扫",
+     "edition": "cn",
+     "level": "caution",
+     "purpose": "文字识别与扫码；相机或相册的识别功能可能调用它"
+    },
+    {
+     "package": "com.heytap.themestore",
+     "name": "主题商店",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "主题、壁纸与字体；停用后可能无法更换主题"
+    },
+    {
+     "package": "com.nearme.themespace",
+     "name": "主题商店（旧版）",
+     "edition": "cn",
+     "level": "caution",
+     "purpose": "旧版主题、壁纸与字体商店"
+    },
+    {
+     "package": "com.coloros.gamespace",
+     "name": "游戏空间",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "游戏模式、性能与免打扰设置"
+    },
+    {
+     "package": "com.oplus.games",
+     "name": "游戏助手",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "游戏模式与游戏内工具"
+    },
+    {
+     "package": "com.heytap.market",
+     "name": "软件商店",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "应用商店，也负责部分系统应用更新"
+    },
+    {
+     "package": "com.oppo.market",
+     "name": "软件商店（旧版）",
+     "edition": "cn",
+     "level": "caution",
+     "purpose": "旧版应用商店，也负责部分系统应用更新"
+    },
+    {
+     "package": "com.coloros.wallet",
+     "name": "钱包",
+     "edition": "cn",
+     "level": "caution",
+     "purpose": "支付、交通卡与门禁卡；使用 NFC 卡片时不要停用"
+    },
+    {
+     "package": "com.heytap.pictorial",
+     "name": "乐划锁屏",
+     "edition": "cn",
+     "level": "caution",
+     "purpose": "锁屏画报；可能影响锁屏壁纸"
+    },
+    {
+     "package": "com.coloros.pictorial",
+     "name": "锁屏杂志",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "锁屏画报组件；部分机型停用后锁屏异常"
+    },
+    {
+     "package": "com.heytap.quicksearchbox",
+     "name": "全局搜索",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "桌面下拉搜索；停用后桌面搜索不可用"
+    },
+    {
+     "package": "com.heytap.speechassist",
+     "name": "小布语音",
+     "edition": "cn",
+     "level": "caution",
+     "purpose": "语音助手；设为默认助理时受保护"
+    },
+    {
+     "package": "com.coloros.assistantscreen",
+     "name": "负一屏（小布建议）",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "桌面左滑的信息卡片页"
+    },
+    {
+     "package": "com.nearme.instant.platform",
+     "name": "快应用",
+     "edition": "cn",
+     "level": "caution",
+     "purpose": "免安装小程序框架；部分应用的跳转可能依赖它"
+    },
+    {
+     "package": "com.heytap.cloud",
+     "name": "云服务",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "备份、同步与云空间；停用会中断同步"
+    },
+    {
+     "package": "com.coloros.findmyphone",
+     "name": "查找手机",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "防盗定位与远程锁定；停用会降低防盗能力"
+    },
+    {
+     "package": "com.heytap.mcs",
+     "name": "系统消息推送",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "厂商消息推送通道；可能影响通知"
+    },
+    {
+     "package": "com.coloros.childrenspace",
+     "name": "儿童空间",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "儿童模式与使用时长限制"
+    },
+    {
+     "package": "com.coloros.weather2",
+     "name": "天气",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "天气应用；有报告称部分机型移除后会反复重启"
+    },
+    {
+     "package": "com.coloros.soundrecorder",
+     "name": "录音",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "录音应用；停用期间无法查看已有录音"
+    }
+   ]
+  },
+  {
+   "id": "xiaomi",
+   "name": "小米 / 红米（HyperOS · MIUI）",
+   "match": [
+    "xiaomi",
+    "redmi",
+    "poco"
+   ],
+   "apps": [
+    {
+     "package": "com.mi.globalbrowser",
+     "name": "小米浏览器",
+     "edition": "global",
+     "level": "safe",
+     "purpose": "国际版自带浏览器；已改用其他浏览器时可停用"
+    },
+    {
+     "package": "com.miui.videoplayer",
+     "name": "小米视频",
+     "edition": "both",
+     "level": "safe",
+     "purpose": "视频播放器；相册播放视频可能改用其他播放器"
+    },
+    {
+     "package": "com.miui.player",
+     "name": "音乐",
+     "edition": "both",
+     "level": "safe",
+     "purpose": "音乐播放器"
+    },
+    {
+     "package": "com.miui.msa.global",
+     "name": "系统广告服务",
+     "edition": "global",
+     "level": "safe",
+     "purpose": "国际版系统广告推送"
+    },
+    {
+     "package": "com.miui.systemAdSolution",
+     "name": "智能服务（广告）",
+     "edition": "cn",
+     "level": "safe",
+     "purpose": "国行版系统广告与推荐服务"
+    },
+    {
+     "package": "com.miui.analytics",
+     "name": "小米统计",
+     "edition": "both",
+     "level": "safe",
+     "purpose": "使用数据统计上报"
+    },
+    {
+     "package": "com.xiaomi.gamecenter",
+     "name": "游戏中心",
+     "edition": "cn",
+     "level": "safe",
+     "purpose": "游戏下载与推荐"
+    },
+    {
+     "package": "com.xiaomi.glgm",
+     "name": "游戏",
+     "edition": "global",
+     "level": "safe",
+     "purpose": "国际版游戏推荐与下载"
+    },
+    {
+     "package": "com.mi.global.bbs",
+     "name": "小米社区",
+     "edition": "global",
+     "level": "safe",
+     "purpose": "国际版社区论坛"
+    },
+    {
+     "package": "com.miui.compass",
+     "name": "指南针",
+     "edition": "both",
+     "level": "safe",
+     "purpose": "指南针与水平仪工具"
+    },
+    {
+     "package": "com.duokan.phone.remotecontroller",
+     "name": "万能遥控",
+     "edition": "both",
+     "level": "safe",
+     "purpose": "红外遥控家电"
+    },
+    {
+     "package": "com.duokan.reader",
+     "name": "多看阅读",
+     "edition": "cn",
+     "level": "safe",
+     "purpose": "电子书阅读与书城"
+    },
+    {
+     "package": "com.xiaomi.midrop",
+     "name": "快传",
+     "edition": "global",
+     "level": "safe",
+     "purpose": "设备间传文件"
+    },
+    {
+     "package": "com.miui.bugreport",
+     "name": "服务与反馈",
+     "edition": "both",
+     "level": "safe",
+     "purpose": "向厂商提交问题反馈"
+    },
+    {
+     "package": "com.xiaomi.shop",
+     "name": "小米商城",
+     "edition": "cn",
+     "level": "safe",
+     "purpose": "小米官方商城"
+    },
+    {
+     "package": "com.mi.global.shop",
+     "name": "小米商城（国际版）",
+     "edition": "global",
+     "level": "safe",
+     "purpose": "国际版官方商城"
+    },
+    {
+     "package": "com.xiaomi.youpin",
+     "name": "小米有品",
+     "edition": "cn",
+     "level": "safe",
+     "purpose": "购物商城"
+    },
+    {
+     "package": "com.xiaomi.jr",
+     "name": "天星金融",
+     "edition": "cn",
+     "level": "safe",
+     "purpose": "贷款与理财服务入口"
+    },
+    {
+     "package": "com.miui.huanji",
+     "name": "小米换机",
+     "edition": "both",
+     "level": "safe",
+     "purpose": "换机迁移数据；需要换机时再启用"
+    },
+    {
+     "package": "com.miui.contentextension",
+     "name": "传送门",
+     "edition": "cn",
+     "level": "safe",
+     "purpose": "长按识别屏幕文字并推荐内容"
+    },
+    {
+     "package": "com.android.browser",
+     "name": "小米浏览器（国行）",
+     "edition": "cn",
+     "level": "caution",
+     "purpose": "国行版自带浏览器；包名与原生浏览器相同，部分应用跳转可能用到"
+    },
+    {
+     "package": "com.miui.yellowpage",
+     "name": "黄页",
+     "edition": "cn",
+     "level": "caution",
+     "purpose": "来电号码识别与商家号码；停用后来电识别减少"
+    },
+    {
+     "package": "com.miui.newhome",
+     "name": "内容中心",
+     "edition": "cn",
+     "level": "caution",
+     "purpose": "桌面资讯信息流"
+    },
+    {
+     "package": "com.miui.hybrid",
+     "name": "快应用服务框架",
+     "edition": "cn",
+     "level": "caution",
+     "purpose": "免安装小程序框架；部分应用的跳转可能依赖它"
+    },
+    {
+     "package": "com.miui.android.fashiongallery",
+     "name": "锁屏画报",
+     "edition": "global",
+     "level": "caution",
+     "purpose": "锁屏壁纸轮播；可能影响锁屏壁纸"
+    },
+    {
+     "package": "com.xiaomi.mipicks",
+     "name": "应用商店 GetApps",
+     "edition": "global",
+     "level": "caution",
+     "purpose": "国际版应用商店，也负责部分系统应用更新"
+    },
+    {
+     "package": "com.xiaomi.market",
+     "name": "应用商店",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "应用商店与系统应用更新服务"
+    },
+    {
+     "package": "com.xiaomi.scanner",
+     "name": "扫一扫",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "扫码与文字识别；相机扫码可能调用它"
+    },
+    {
+     "package": "com.miui.weather2",
+     "name": "天气",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "天气应用；桌面与锁屏的天气组件依赖它"
+    },
+    {
+     "package": "com.miui.voiceassist",
+     "name": "小爱同学",
+     "edition": "cn",
+     "level": "caution",
+     "purpose": "语音助手；设为默认助理时受保护"
+    },
+    {
+     "package": "com.miui.personalassistant",
+     "name": "负一屏（智能助理）",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "桌面左滑的信息卡片页"
+    },
+    {
+     "package": "com.mipay.wallet",
+     "name": "小米钱包",
+     "edition": "cn",
+     "level": "caution",
+     "purpose": "支付与金融服务；与 NFC 卡片相关"
+    },
+    {
+     "package": "com.miui.tsmclient",
+     "name": "智能卡",
+     "edition": "cn",
+     "level": "caution",
+     "purpose": "交通卡与门卡；使用 NFC 卡片时不要停用"
+    },
+    {
+     "package": "com.miui.notes",
+     "name": "笔记",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "笔记与待办；停用期间无法查看已有笔记"
+    },
+    {
+     "package": "com.miui.cloudservice",
+     "name": "小米云服务",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "备份、同步与查找设备相关；停用会中断同步"
+    },
+    {
+     "package": "com.xiaomi.finddevice",
+     "name": "查找设备",
+     "edition": "both",
+     "level": "caution",
+     "purpose": "防盗定位与远程锁定；停用会降低防盗能力"
+    }
+   ]
+  }
+ ]
+}

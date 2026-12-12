@@ -1,0 +1,79 @@
+package com.often591.modify;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+public final class FileDetectorTest {
+    private static int checks;
+    private static void check(boolean ok){checks++;if(!ok)throw new AssertionError("check #"+checks);}
+    private static byte[] bytes(int... v){byte[] b=new byte[Math.max(v.length,16)];for(int i=0;i<v.length;i++)b[i]=(byte)v[i];return b;}
+    private static FileDetector.Result d(byte[] b,String mime,String name){return FileDetector.detect(b,b.length,mime,name);}
+    private static FileDetector.Result one(byte[] b,String mime,String name){return d(b,mime,name);}
+    private static boolean has(List<ConvertPolicy.Mode> l,ConvertPolicy.Mode m){return l.contains(m);}
+    private static List<ConvertPolicy.Mode> opts(FileDetector.Facts f,FileDetector.Result... r){return FileDetector.options(r,f);}
+    public static void main(String[] args){
+        FileDetector.Result png=one(bytes(0x89,'P','N','G'),"application/octet-stream","x");
+        check(png.kind==FileDetector.Kind.IMAGE&&png.label.startsWith("PNG"));
+        check(one(bytes(0xFF,0xD8,0xFF,0xE0),null,null).kind==FileDetector.Kind.IMAGE);
+        check(one(bytes('R','I','F','F',0,0,0,0,'W','A','V','E'),null,"a.bin").kind==FileDetector.Kind.AUDIO);
+        check(one(bytes('R','I','F','F',0,0,0,0,'W','E','B','P'),null,null).kind==FileDetector.Kind.IMAGE);
+        check(one(bytes(0,0,0,24,'f','t','y','p','M','4','A',' '),null,null).kind==FileDetector.Kind.AUDIO);
+        check(one(bytes(0,0,0,24,'f','t','y','p','i','s','o','m'),null,null).kind==FileDetector.Kind.VIDEO);
+        check(one(bytes('%','P','D','F','-','1'),null,null).kind==FileDetector.Kind.PDF);
+        check(one(bytes('I','D','3',3),null,null).kind==FileDetector.Kind.AUDIO);
+        // suffix lies, content wins
+        check(one(bytes(0x89,'P','N','G'),"application/pdf","fake.pdf").kind==FileDetector.Kind.IMAGE);
+        FileDetector.Result zip=one(bytes('P','K',3,4),null,"a.zip");
+        check(zip.kind==FileDetector.Kind.ARCHIVE&&zip.repack);
+        check(one(bytes('P','K',3,4),null,"a.docx").kind==FileDetector.Kind.OTHER);
+        FileDetector.Result gz=one(bytes(0x1f,0x8b,8),null,"a.gz");
+        check(gz.kind==FileDetector.Kind.ARCHIVE&&!gz.repack);
+        byte[] csv="a,b\n1,2\n".getBytes(StandardCharsets.UTF_8);
+        check(d(csv,"text/csv","t.csv").kind==FileDetector.Kind.CSV);
+        check(d(csv,null,"t.txt").kind==FileDetector.Kind.TEXT);
+        check(d("[[\"a\"]]".getBytes(StandardCharsets.UTF_8),null,"t.json").kind==FileDetector.Kind.JSON);
+        check(d(new byte[]{1,2,0,3},null,"x.dat").kind==FileDetector.Kind.OTHER);
+        check(FileDetector.detect(new byte[0],0,null,null).kind==FileDetector.Kind.OTHER);
+        check(FileDetector.jsonTable("[[\"a\",\"b\"],[\"c\"]]".getBytes(StandardCharsets.UTF_8),19));
+        check(FileDetector.jsonTable(" [ [ \"a\"]]".getBytes(StandardCharsets.UTF_8),11));
+        check(!FileDetector.jsonTable("[1,2]".getBytes(StandardCharsets.UTF_8),5));
+        check(!FileDetector.jsonTable("{\"a\":1}".getBytes(StandardCharsets.UTF_8),7));
+        check(!FileDetector.jsonTable("[[1]]".getBytes(StandardCharsets.UTF_8),5));
+        // options: only possible conversions
+        List<ConvertPolicy.Mode> img=opts(null,png);
+        check(has(img,ConvertPolicy.Mode.JPEG)&&has(img,ConvertPolicy.Mode.ICO)&&has(img,ConvertPolicy.Mode.IMAGE_PDF));
+        check(!has(img,ConvertPolicy.Mode.PDF_PNG)&&!has(img,ConvertPolicy.Mode.AUDIO_WAV)&&!has(img,ConvertPolicy.Mode.CSV_JSON));
+        List<ConvertPolicy.Mode> manyImg=opts(null,png,png);
+        check(has(manyImg,ConvertPolicy.Mode.IMAGE_PDF)&&has(manyImg,ConvertPolicy.Mode.FILE_ZIP));
+        check(!has(manyImg,ConvertPolicy.Mode.PNG)&&!has(manyImg,ConvertPolicy.Mode.FILE_GZIP));
+        List<ConvertPolicy.Mode> pdf=opts(null,one(bytes('%','P','D','F','-'),null,null));
+        check(has(pdf,ConvertPolicy.Mode.PDF_PNG)&&!has(pdf,ConvertPolicy.Mode.JPEG));
+        check(!has(opts(null,one(bytes('%','P','D','F','-'),null,null),one(bytes('%','P','D','F','-'),null,null)),ConvertPolicy.Mode.PDF_PNG));
+        FileDetector.Result mp4=one(bytes(0,0,0,24,'f','t','y','p','i','s','o','m'),null,null);
+        FileDetector.Facts f=new FileDetector.Facts();
+        List<ConvertPolicy.Mode> unreadable=opts(f,mp4);
+        check(!has(unreadable,ConvertPolicy.Mode.AUDIO_WAV)&&!has(unreadable,ConvertPolicy.Mode.VIDEO_MP4)&&has(unreadable,ConvertPolicy.Mode.FILE_ZIP));
+        f.audio=true;f.video=true;f.videoRemux=true;
+        List<ConvertPolicy.Mode> noAac=opts(f,mp4);
+        check(has(noAac,ConvertPolicy.Mode.AUDIO_WAV)&&!has(noAac,ConvertPolicy.Mode.AUDIO_M4A)&&!has(noAac,ConvertPolicy.Mode.VIDEO_MP4));
+        f.audioAac=true;
+        List<ConvertPolicy.Mode> aac=opts(f,mp4);
+        check(has(aac,ConvertPolicy.Mode.AUDIO_M4A)&&has(aac,ConvertPolicy.Mode.VIDEO_MP4));
+        FileDetector.Facts js=new FileDetector.Facts();
+        FileDetector.Result json=d("{}".getBytes(StandardCharsets.UTF_8),null,"a.json");
+        check(!has(opts(js,json),ConvertPolicy.Mode.JSON_CSV)&&has(opts(js,json),ConvertPolicy.Mode.TEXT_UTF8));
+        js.jsonTable=true;check(has(opts(js,json),ConvertPolicy.Mode.JSON_CSV));
+        check(has(opts(null,d(csv,"text/csv","a.csv")),ConvertPolicy.Mode.CSV_JSON));
+        check(!has(opts(null,d(csv,null,"a.txt")),ConvertPolicy.Mode.CSV_JSON));
+        check(has(opts(null,zip),ConvertPolicy.Mode.ARCHIVE_ZIP)&&!has(opts(null,gz),ConvertPolicy.Mode.ARCHIVE_ZIP));
+        // mixed selection: only pack together
+        List<ConvertPolicy.Mode> mixed=opts(null,png,one(bytes('%','P','D','F','-'),null,null));
+        check(mixed.size()==1&&mixed.get(0)==ConvertPolicy.Mode.FILE_ZIP);
+        check(opts(null,new FileDetector.Result[0]).isEmpty());
+        // every offered mode must pass policy validation for that count
+        for(List<ConvertPolicy.Mode> l:new List[]{img,manyImg,pdf,aac,mixed})
+            for(ConvertPolicy.Mode m:(List<ConvertPolicy.Mode>)l)ConvertPolicy.validate(m,l==manyImg||l==mixed?2:1);
+        for(ConvertPolicy.Mode m:ConvertPolicy.Mode.values())check(FileDetector.category(m)!=null);
+        System.out.println("FileDetectorTest: "+checks+" checks passed");
+    }
+}

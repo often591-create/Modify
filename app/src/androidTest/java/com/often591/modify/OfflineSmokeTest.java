@@ -114,7 +114,7 @@ public final class OfflineSmokeTest {
                 assertPage(activity);
                 String text=contents(activity.getWindow().getDecorView());
                 assertTrue(text.contains("完全离线"));
-                assertTrue(text.contains("JPEG"));
+                assertFalse("formats stay hidden until a file is detected",text.contains("JPEG"));
                 assertTrue(text.contains("PDF"));
                 Button action=button(activity.getWindow().getDecorView(),"2. 选择保存位置");
                 assertNotNull(action);
@@ -143,7 +143,7 @@ public final class OfflineSmokeTest {
                 String content=contents(activity.getWindow().getDecorView());
                 assertTrue(content,content.contains("已选择 1 个文件"));
                 Button save=button(activity.getWindow().getDecorView(),"2. 选择保存位置");
-                assertNotNull(save);assertTrue(save.isEnabled());
+                assertNotNull(save);assertFalse("a target format must be chosen first",save.isEnabled());
             });
         }
     }

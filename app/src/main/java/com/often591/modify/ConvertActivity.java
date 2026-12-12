@@ -4,17 +4,19 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.Intent;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
-import android.widget.Spinner;
+import android.widget.RadioButton;
 import android.widget.TextView;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -22,7 +24,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class ConvertActivity extends Activity {
     private static final int PICK=71,SAVE=72;
     private final ArrayList<Uri> sources=new ArrayList<>();
-    private Spinner modes;
+    private LinearLayout choices;
+    private TextView detected;
+    private volatile int generation;
+    private final ArrayList<ConvertPolicy.Mode> offered=new ArrayList<>();
+    private ConvertPolicy.Mode selected;
     private TextView state,summary;
     private ProgressBar bar;
     private Button choose,convert,cancel;
@@ -33,14 +39,12 @@ public final class ConvertActivity extends Activity {
         super.onCreate(saved);setTitle("文件转换");
         LinearLayout page=Ui.page(this);
         Ui.text(page,"文件转换 · 完全离线",23);
-        Ui.text(page,"选择文件 → 选择输出格式 → 指定保存位置。支持图片、PDF、音频 WAV、兼容轨道 MP4／M4A、CSV／JSON、文本编码与压缩包。完全离线，不需要 Shizuku。",14);
+        Ui.text(page,"选择文件 → 自动识别类型，只显示这个文件真正能转的格式 → 指定保存位置。支持图片、PDF、音频 WAV、兼容轨道 MP4／M4A、CSV／JSON、文本编码与压缩包。完全离线，不需要 Shizuku。",14);
         Ui.text(page,"单次最多 32 个文件、总输入 1 GiB。PDF 最多 100 页；图片自动限制解码像素。MP4／M4A 只重新封装兼容轨道，不是任意视频编码转换。",13);
-        String[] titles=new String[ConvertPolicy.Mode.values().length];
-        for(int i=0;i<titles.length;i++)titles[i]=ConvertPolicy.Mode.values()[i].label;
-        modes=new Spinner(this);
-        modes.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,titles));page.addView(modes);
         choose=Ui.button(page,"1. 选择文件（支持多选）",v -> pick());
         summary=Ui.text(page,"尚未选择文件",14);
+        detected=Ui.text(page,"",14);detected.setTextIsSelectable(true);
+        choices=new LinearLayout(this);choices.setOrientation(LinearLayout.VERTICAL);page.addView(choices);
         convert=Ui.button(page,"2. 选择保存位置并转换",v -> save());
         cancel=Ui.button(page,"停止转换",v->{AtomicBoolean current=job;if(current!=null)current.set(true);state.setText("已请求停止，正在结束本次转换…");});
         bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
@@ -50,9 +54,9 @@ public final class ConvertActivity extends Activity {
         if(saved!=null){
             ArrayList<String> uris=saved.getStringArrayList("uris");
             if(uris!=null)for(String uri:uris)sources.add(Uri.parse(uri));
-            modes.setSelection(saved.getInt("mode",0));
         }
         if(saved==null)receiveSafely(getIntent());
+        else if(!sources.isEmpty())analyze();
         refresh();
     }
     @Override protected void onNewIntent(Intent intent){
@@ -84,18 +88,13 @@ public final class ConvertActivity extends Activity {
         }
         if(found.size()>ConvertPolicy.MAX_IMAGES){state.setText("一次最多选择 32 个文件");return;}
         sources.clear();sources.addAll(found);
-        if(intent.getType()!=null&&intent.getType().equals("application/pdf"))
-            modes.setSelection(ConvertPolicy.Mode.PDF_PNG.ordinal());
-        else if(intent.getType()!=null&&(intent.getType().startsWith("audio/")||intent.getType().startsWith("video/")))modes.setSelection(ConvertPolicy.Mode.AUDIO_WAV.ordinal());
-        else if(intent.getType()!=null&&intent.getType().equals("text/csv"))modes.setSelection(ConvertPolicy.Mode.CSV_JSON.ordinal());
-        else if(intent.getType()!=null&&intent.getType().equals("application/json"))modes.setSelection(ConvertPolicy.Mode.JSON_CSV.ordinal());
-        else if(found.size()>1)modes.setSelection(ConvertPolicy.Mode.FILE_ZIP.ordinal());
-        state.setText("已接收外部文件，选择转换格式和保存位置");
+        state.setText("已接收外部文件，正在识别…");
+        analyze();
         refresh();
     }
     @Override protected void onSaveInstanceState(Bundle state){
         ArrayList<String> values=new ArrayList<>();for(Uri uri:sources)values.add(uri.toString());
-        state.putStringArrayList("uris",values);state.putInt("mode",modes.getSelectedItemPosition());
+        state.putStringArrayList("uris",values);
         super.onSaveInstanceState(state);
     }
     private void pick(){
@@ -104,8 +103,9 @@ public final class ConvertActivity extends Activity {
         try{startActivityForResult(intent,PICK);}catch(RuntimeException e){state.setText("无法打开文件选择器："+e.getMessage());}
     }
     private void save(){
-        try{pending=ConvertPolicy.Mode.fromIndex(modes.getSelectedItemPosition());
-            ConvertPolicy.validate(pending,sources.size());
+        try{
+            if(selected==null||!offered.contains(selected))throw new IllegalArgumentException("请先在上面选择要转换成的格式");
+            pending=selected;ConvertPolicy.validate(pending,sources.size());
         }catch(IllegalArgumentException e){state.setText(e.getMessage());return;}
         Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType(pending.mime).putExtra(Intent.EXTRA_TITLE,ConvertPolicy.filename(pending,sources.size()));
@@ -123,7 +123,7 @@ public final class ConvertActivity extends Activity {
                 if(uri!=null&&!sources.contains(uri))sources.add(uri);
             }
             if(sources.size()>ConvertPolicy.MAX_IMAGES){sources.clear();state.setText("一次最多选择 32 个文件");}
-            else state.setText("文件已选好，请选择转换格式和保存位置");
+            else{state.setText("文件已选好，正在识别…");analyze();}
             refresh();
         }else if(request==SAVE&&pending!=null&&data.getData()!=null&&!busy)start(data.getData(),pending);
     }
@@ -153,10 +153,87 @@ public final class ConvertActivity extends Activity {
             });
         },"modify-converter").start();
     }
+    /** Sniff every chosen file off the UI thread, then show only the conversions that can really run. */
+    private void analyze(){
+        final int mine=++generation;final List<Uri> input=new ArrayList<>(sources);
+        offered.clear();selected=null;choices.removeAllViews();detected.setText("正在识别文件类型…");refresh();
+        new Thread(()->{
+            FileDetector.Result[] results=new FileDetector.Result[input.size()];
+            StringBuilder text=new StringBuilder();FileDetector.Facts facts=new FileDetector.Facts();
+            for(int i=0;i<input.size()&&mine==generation;i++){
+                Uri uri=input.get(i);String name=ExtendedConvert.displayName(getApplicationContext(),uri,i);
+                byte[] head=new byte[FileDetector.HEAD*8];int n=0;
+                try(InputStream in=getContentResolver().openInputStream(uri)){
+                    if(in==null)throw new IOException("无法打开");
+                    while(n<head.length){int c=in.read(head,n,head.length-n);if(c<=0)break;n+=c;}
+                }catch(IOException|RuntimeException e){n=0;}
+                String mime;try{mime=getContentResolver().getType(uri);}catch(RuntimeException e){mime=null;}
+                FileDetector.Result r=FileDetector.detect(head,Math.min(n,FileDetector.HEAD),mime,name);
+                results[i]=r;
+                if(input.size()==1){
+                    if(r.kind==FileDetector.Kind.JSON)facts.jsonTable=FileDetector.jsonTable(head,n);
+                    if(r.kind==FileDetector.Kind.AUDIO||r.kind==FileDetector.Kind.VIDEO)probe(uri,facts);
+                }
+                if(i<8)text.append(name).append("  →  ").append(r.label).append('\n');
+            }
+            if(input.size()>8)text.append("…另有 ").append(input.size()-8).append(" 个文件\n");
+            final List<ConvertPolicy.Mode> modes=mine==generation?FileDetector.options(results,facts):null;
+            final String shown=text.toString().trim();
+            final boolean mixed=results.length>1&&results[0]!=null&&mixedKinds(results);
+            runOnUiThread(()->{
+                if(mine!=generation||isDestroyed()||isFinishing()||modes==null)return;
+                showChoices(shown,modes,mixed);refresh();
+            });
+        },"modify-detect").start();
+    }
+    private static boolean mixedKinds(FileDetector.Result[] results){
+        for(FileDetector.Result r:results)if(r==null||r.kind!=results[0].kind)return true;
+        return false;
+    }
+    private void probe(Uri uri,FileDetector.Facts facts){
+        MediaExtractor extractor=new MediaExtractor();
+        try{
+            extractor.setDataSource(getApplicationContext(),uri,null);
+            for(int i=0;i<extractor.getTrackCount();i++){
+                MediaFormat f=extractor.getTrackFormat(i);String mime=f.getString(MediaFormat.KEY_MIME);
+                if(mime==null)continue;
+                if(mime.startsWith("audio/")&&!facts.audio){facts.audio=true;facts.audioAac="audio/mp4a-latm".equals(mime);}
+                if(mime.startsWith("video/")&&!facts.video){
+                    facts.video=true;facts.videoRemux="video/avc".equals(mime)||"video/hevc".equals(mime)||"video/mp4v-es".equals(mime);
+                }
+            }
+        }catch(IOException|RuntimeException ignored){}
+        finally{extractor.release();}
+    }
+    private void showChoices(String shown,List<ConvertPolicy.Mode> modes,boolean mixed){
+        offered.clear();offered.addAll(modes);selected=null;choices.removeAllViews();
+        detected.setText("识别结果：\n"+shown+(mixed?"\n（类型不同的文件只能一起打包成 ZIP）":""));
+        state.setText(modes.isEmpty()?"这些文件无法转换（数量超过 32 个或文件无法读取）":"请选择要转换成的格式（只列出这些文件真正能转的）");
+        for(String category:FileDetector.CATEGORIES){
+            boolean header=false;
+            for(ConvertPolicy.Mode mode:modes){
+                if(!category.equals(FileDetector.category(mode)))continue;
+                if(!header){
+                    header=true;TextView title=new TextView(this);
+                    title.setText("▍"+category);title.setTextSize(16);title.setPadding(0,18,0,4);choices.addView(title);
+                }
+                final RadioButton radio=new RadioButton(this);radio.setText(mode.label);choices.addView(radio);
+                radio.setOnClickListener(v->{
+                    selected=mode;
+                    for(int k=0;k<choices.getChildCount();k++){
+                        View other=choices.getChildAt(k);
+                        if(other instanceof RadioButton&&other!=radio)((RadioButton)other).setChecked(false);
+                    }
+                    refresh();
+                });
+            }
+        }
+    }
     private void refresh(){
         if(summary==null)return;
         summary.setText(sources.isEmpty()?"尚未选择文件":"已选择 "+sources.size()+" 个文件");
-        choose.setEnabled(!busy);convert.setEnabled(!busy&&!sources.isEmpty());modes.setEnabled(!busy);
+        choose.setEnabled(!busy);convert.setEnabled(!busy&&selected!=null&&offered.contains(selected));
+        for(int i=0;i<choices.getChildCount();i++)choices.getChildAt(i).setEnabled(!busy);
         cancel.setVisibility(busy?View.VISIBLE:View.GONE);cancel.setEnabled(busy);
     }
     @Override protected void onDestroy(){

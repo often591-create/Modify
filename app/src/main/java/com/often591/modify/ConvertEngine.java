@@ -146,7 +146,7 @@ final class ConvertEngine {
                 PdfRenderer pdf=new PdfRenderer(fd)) {
                 if(pdf.getPageCount()<1||pdf.getPageCount()>ConvertPolicy.MAX_PAGES)
                     throw new IOException("PDF 页数必须在 1–100 页");
-            }catch(RuntimeException e){throw new IOException("不是可读取的 PDF，或 PDF 受到保护",e);}
+            }catch(IOException|RuntimeException e){throw new IOException("无法读取此 PDF：这台手机的系统自带 PDF 渲染器不支持它（旧版 Android 的限制），或 PDF 受到保护",e);}
         }else{
             for(File file:files){BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;
                 BitmapFactory.decodeFile(file.getAbsolutePath(),opts);

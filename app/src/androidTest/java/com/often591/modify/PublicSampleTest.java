@@ -44,7 +44,17 @@ public final class PublicSampleTest {
             }
             File pdf=sample(dir,"sample1_small.pdf");
             for(ConvertPolicy.Mode mode:new ConvertPolicy.Mode[]{ConvertPolicy.Mode.PDF_PNG,ConvertPolicy.Mode.PDF_JPEG}){
-                try(ZipFile zip=new ZipFile(convert(dir,pdf,mode))){
+                File converted;
+                try{converted=convert(dir,pdf,mode);}
+                catch(IOException unsupported){
+                    // The platform PDF renderer before Android 15 cannot open this real-world sample
+                    // (API 26, 31 and 34 fail; API 35 passes). It must say so in plain words, never crash.
+                    assertTrue("Android 15+ must convert the public PDF: "+unsupported,android.os.Build.VERSION.SDK_INT<35);
+                    assertTrue(String.valueOf(unsupported.getMessage()),String.valueOf(unsupported.getMessage()).contains("无法读取此 PDF"));
+                    android.util.Log.i("PublicSampleTest","PDF sample rejected cleanly on API "+android.os.Build.VERSION.SDK_INT);
+                    continue;
+                }
+                try(ZipFile zip=new ZipFile(converted)){
                     assertTrue(zip.size()>0);
                     Enumeration<? extends ZipEntry> entries=zip.entries();
                     while(entries.hasMoreElements())try(InputStream in=zip.getInputStream(entries.nextElement())){

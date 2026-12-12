@@ -1,6 +1,7 @@
 package com.often591.modify;
 
 enum Module {
+    CONVERT("文件转换", "图片互转、图片合并 PDF、PDF 转图片 ZIP"),
     INSTALL("安装与解压", "APK、ZIP、XAPK、APKS、APKM、批量与进度"),
     APPS("应用管理", "搜索、批次、权限、导出、缓存、后台限制"),
     PRELOADED("预装软件清单", "vivo、OPPO、小米常见预装：用途与停用风险"),
@@ -15,6 +16,7 @@ enum Module {
     Module(String title, String desc) { this.title = title; this.desc = desc; }
     Class<?> screen() {
         switch (this) {
+            case CONVERT: return ConvertActivity.class;
             case INSTALL: return InstallActivity.class;
             case APPS: return AppsActivity.class;
             case PRELOADED: return PreinstalledActivity.class;

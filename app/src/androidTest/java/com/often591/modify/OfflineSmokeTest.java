@@ -107,6 +107,24 @@ public final class OfflineSmokeTest {
             release.countDown(); assertTrue(complete.await(3, TimeUnit.SECONDS)); assertNull(failure.get());
         } finally { release.countDown(); worker.close(); }
     }
+    @Test public void converterOpensWithoutShizukuAndDoesNotTouchChangeLog() throws Exception {
+        String before=ChangeLog.all(context).toString();
+        try(ActivityScenario<ConvertActivity> screen=ActivityScenario.launch(intent(ConvertActivity.class))){
+            screen.onActivity(activity -> {
+                assertPage(activity);
+                String text=contents(activity.getWindow().getDecorView());
+                assertTrue(text.contains("完全离线"));
+                assertTrue(text.contains("JPEG"));
+                assertTrue(text.contains("PDF"));
+                Button action=button(activity.getWindow().getDecorView(),"2. 选择保存位置");
+                assertNotNull(action);
+                assertFalse(action.isEnabled());
+            });
+            screen.recreate();
+            screen.onActivity(OfflineSmokeTest::assertPage);
+        }
+        assertEquals(before,ChangeLog.all(context).toString());
+    }
     @Test public void unavailablePrivilegeActionsStayDisabledAndExplained()throws Exception {
         try(ActivityScenario<Activity> files=ActivityScenario.launch(intent(FilesActivity.class))){
             files.onActivity(activity->{View decor=activity.getWindow().getDecorView();assertTrue(contents(decor).contains("Shizuku 未连接"));

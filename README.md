@@ -40,3 +40,7 @@ JDK 17、Android Gradle Plugin 9.4.0、Gradle 9.6.0、Android compile SDK 37.2�
 GitHub Actions 恢复既有签名、构建 release APK／测试 APK、运行 Android lint、主机回归，以及 Android 26／35 的离线与真实 Shizuku 安装、取消、断线重连检查；全部通过后仅在 main 发布不可覆盖的版本。发版必须同时增加 `versionCode`／版本名称并提供对应的 release notes。私钥不写入源码、日志或缓存。
 
 扩展解压通过 libarchive-android 1.1.7 提供。随 APK 分发的 [第三方组件说明与许可证](app/src/main/assets/licenses/README.txt) 记录了固定来源及原始版权声明。
+
+### 文件转换（v0.9）
+
+新增本地图片格式转换、图片合并 PDF、PDF 转 PNG/JPEG 页图 ZIP。文件读取和保存使用 Android 系统文件选择器，不需要 Shizuku，不上传文件。图片解码能力依手机版本而不同。视频、音频与 Office 等复杂格式尚未加入。

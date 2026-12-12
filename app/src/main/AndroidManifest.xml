@@ -20,6 +20,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".ModuleActivity"/>
+        <activity android:name=".ConvertActivity" android:label="文件转换" android:exported="false"/>
         <activity android:name=".AppsActivity" android:label="应用管理" android:exported="false"/>
         <activity android:name=".PermissionsActivity" android:label="应用权限" android:exported="false"/>
         <activity android:name=".FilesActivity" android:label="文件" android:exported="false"/>

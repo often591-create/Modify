@@ -238,6 +238,16 @@ public final class ShizukuInstallTest {
         try {
             assertEquals("Test file was not created through the shell", 5L, listedSize(dir, "note.txt"));
             Shell.Result moved = await(cb -> RecycleBin.moveIn(app, source, cb));
+            if (!moved.ok && moved.output.contains("不支持原子且不覆盖的重命名")) {
+                // Kernels/filesystems without RENAME_NOREPLACE (e.g. sdcardfs on older Android):
+                // the bin must fail closed, leave the file in place and leave no slot behind.
+                assertEquals("A refused move changed the source", 5L, listedSize(dir, "note.txt"));
+                assertNull("A refused move left a bin entry", binItem(io(() -> RecycleBin.scanNow(app)), source));
+                RecycleBin.Scan scan = io(() -> RecycleBin.scanNow(app));
+                for (RecycleBin.Item leftover : scan.items)
+                    assertFalse("Empty slot left behind: " + leftover.slot, leftover.empty && leftover.slot.startsWith(packageDir + "/"));
+                return;
+            }
             assertTrue(moved.output, moved.ok);
             assertEquals("Recycled file is still in place", -1L, listedSize(dir, "note.txt"));
             RecycleBin.Item item = binItem(io(() -> RecycleBin.scanNow(app)), source);

@@ -265,7 +265,11 @@ public class FilesActivity extends Activity {
                     busy = false;
                     if (result.ok && FilePolicy.nested(entry.path, copied)) copied = null;
                     updateButtons();
-                    message(result.ok ? "已移入回收桶" : "未确认移入回收桶", result.ok
+                    if (!result.ok && result.output.contains("不支持原子且不覆盖的重命名")) {
+                        new AlertDialog.Builder(this).setTitle("这台手机不能使用回收桶")
+                                .setMessage(result.output + "\n\n文件保持原位，没有被改动。这台手机的存储不支持“不覆盖的移动”，Modify 不会用可能覆盖文件的方式代替。如确定不需要，可以永久删除（需要二次确认）。")
+                                .setPositiveButton("永久删除…",(d,w) -> delete(entry)).setNegativeButton("取消",null).show();
+                    } else message(result.ok ? "已移入回收桶" : "未确认移入回收桶", result.ok
                             ? entry.name + "（" + InstallCheck.bytes(itemSize) + "）已移入回收桶，可在“回收桶”页面还原。此操作已写入改动记录。"
                             : result.output);
                     load(false);

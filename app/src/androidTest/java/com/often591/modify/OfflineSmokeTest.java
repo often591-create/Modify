@@ -162,7 +162,9 @@ public final class OfflineSmokeTest {
         for(Module module:Module.values())assertNotEquals("TUNE",module.name());
         // Old Binder transaction IDs remain compatible with outstanding history,
         // but even a direct old preview request may no longer change the display.
-        ShellService legacyService=new ShellService();
+        try { new ShellService(); fail("Context-free privileged service must be denied"); }
+        catch (SecurityException expected) { assertEquals(OfficialSignature.DENIED, expected.getMessage()); }
+        ShellService legacyService=new ShellService(context);
         for(String result:new String[]{legacyService.displayPreview("0123456789abcdef0123456789abcdef","density","420","reset"),
                 legacyService.displayPreview(null,null,null,null)}){
             assertFalse(Shell.parse(result).ok);assertTrue(result,result.contains("优化功能已移除"));

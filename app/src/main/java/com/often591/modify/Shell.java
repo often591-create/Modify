@@ -361,7 +361,8 @@ final class Shell {
             for (int i = 0; i < apks.size(); i++) {
                 if (progress.cancelled()) return new Result(false, "已取消，正在放弃尚未提交的安装会话");
                 File file = apks.get(i);
-                Result write = writeSession(s, session, "part" + i + ".apk", file, completed, total, progress);
+                Result write = writeSession(s, session, "part" + i + ".apk", file, completed, total, progress,
+                        "写入安装会话：第 " + (i + 1) + "/" + apks.size() + " 个 APK");
                 if (!write.ok) return write;
                 completed += file.length();
             }
@@ -382,7 +383,7 @@ final class Shell {
     }
 
     private static Result writeSession(IShellService s, int session, String name, File file,
-                                       long completed, long total, TransferProgress progress) {
+                                       long completed, long total, TransferProgress progress, String stage) {
         if (!freshReady(s)) return new Result(false, "Shizuku 授权已失效，未写入安装会话");
         ParcelFileDescriptor[] pipe = null;
         ExecutorService transfer = Executors.newSingleThreadExecutor();
@@ -401,7 +402,7 @@ final class Shell {
                         if (n < 0) throw new java.io.EOFException("APK 提前结束");
                         if (n == 0) continue;
                         out.write(buf, 0, n); sent += n;
-                        progress.update(completed + sent, total, "写入安装会话");
+                        progress.update(completed + sent, total, stage);
                     }
                     if (in.read() != -1) throw new java.io.IOException("APK 大小发生变化");
                 }

@@ -21,6 +21,8 @@ final class ApkManifest {
     String packageName, split = "", configFor = "";
     long versionCode;
     int minSdk = 1;
+    /** 0 until parsed; defaults to minSdk like Android; -1 for a preview codename. */
+    int targetSdk;
     boolean feature;
     boolean splitRequired;
     boolean vendingSplitsRequired;
@@ -116,6 +118,8 @@ final class ApkManifest {
                             if (!value.matches("[0-9]{1,5}")) throw new IOException("不支持预览版 Android SDK 的 APK");
                             result.minSdk = Integer.parseInt(value);
                         }
+                        if (usesSdk && ANDROID.equals(ns) && key.equals("targetSdkVersion"))
+                            result.targetSdk = value.matches("[0-9]{1,5}") ? Integer.parseInt(value) : -1;
                         if (depth == 1 && name.equals("uses-split") && ANDROID.equals(ns) && key.equals("name")) {
                             if (value.length() > 256 || result.dependencies.size() >= 256 || !value.matches("[A-Za-z0-9_.]+")) throw new IOException("分包依赖标识或数量无效");
                             result.dependencies.add(value);
@@ -145,6 +149,7 @@ final class ApkManifest {
                     result.split.length() > 256 || result.configFor.length() > 256 || result.requiredSplitTypes.length() > 1024 || result.splitTypes.length() > 1024 ||
                     !result.split.matches("[A-Za-z0-9_.]*") || !result.configFor.matches("[A-Za-z0-9_.]*"))
                 throw new IOException("APK 包名或分包标识无效");
+            if (result.targetSdk == 0) result.targetSdk = result.minSdk;
             return result;
         } catch (IndexOutOfBoundsException | IllegalArgumentException e) { throw new IOException("APK 清单损坏", e); }
     }

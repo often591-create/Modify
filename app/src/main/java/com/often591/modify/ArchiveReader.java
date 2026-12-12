@@ -52,8 +52,12 @@ final class ArchiveReader {
         this.directory = directory; this.device = device; this.progress = progress; this.decoder = decoder;
     }
 
+    /** Index of the top-level input being inspected; -1 before reading and while grouping. */
+    volatile int currentInput = -1;
+
     List<InstallSet> read(List<File> inputs) throws IOException {
-        for (File file : inputs) inspect(file, 0);
+        for (int i = 0; i < inputs.size(); i++) { currentInput = i; inspect(inputs.get(i), 0); }
+        currentInput = -1;
         if (parts.isEmpty()) throw new IOException("没有找到可安装的 Android APK。若下载的是源码，请获取开发者发布的 APK 或完整分包。");
         Map<String, InstallSet> groups = new LinkedHashMap<>();
         for (Part part : parts) {
@@ -104,8 +108,9 @@ final class ArchiveReader {
                 throw new IOException("这是 APEX 系统模块，不是普通 Android APK");
             if (zip.getEntry("AndroidManifest.xml") != null) {
                 if (file.length() > ArchivePolicy.MAX_APK || parts.size() >= ArchivePolicy.MAX_APKS) throw new IOException("APK 太大或分包数量过多");
+                // minSdk, targetSdk, ABI and signer fit are reported by the pre-install
+                // diagnosis, which blocks confirmation instead of hiding the details.
                 ApkManifest meta = ApkManifest.read(file);
-                if (meta.minSdk > device.sdk) throw new IOException(meta.packageName + " 要求 Android API " + meta.minSdk + "，当前为 " + device.sdk);
                 parts.add(new Part(file, meta)); return;
             }
             if (zip.getEntry("BundleConfig.pb") != null && zip.getEntry("base/manifest/AndroidManifest.xml") != null)

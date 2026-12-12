@@ -256,6 +256,11 @@ public final class OfflineSmokeTest {
             assertEquals(1,work.packages.size());
             assertEquals(InstrumentationRegistry.getInstrumentation().getContext().getPackageName(),work.packages.get(0).pkg);
             assertTrue("No installation may be attempted from intent extras",work.results().isEmpty());
+            assertNull("Reinstalling the same signed package must not be blocked: "+work.preview,work.blocked);
+            assertTrue(work.preview,work.preview.contains("安装类型：· 说明 — 相同版本"));
+            assertTrue(work.preview,work.preview.contains("签名：✓ 符合 — 与已安装版本一致"));
+            assertTrue(work.preview,work.preview.contains("Android 版本：✓ 符合"));
+            assertTrue(work.preview,work.preview.contains("存储空间："));
             assertNull(work.lastInstalled);
             screen.onActivity(activity->{Button confirm=button(activity.getWindow().getDecorView(),"确认安装这 1 个应用");
                 assertNotNull("A visible explicit confirmation is required",confirm);assertFalse(confirm.isEnabled());});
@@ -264,6 +269,23 @@ public final class OfflineSmokeTest {
             assertEquals(InstallWork.State.READY,work.state);assertTrue(work.results().isEmpty());
         }
         assertEquals(before,ChangeLog.all(context).toString());
+    }
+    @Test public void installedSignerMatchesItsOwnApkOnThisAndroidVersion()throws Exception {
+        InstallCheck.Installed self=InstallInspector.installed(context,context.getPackageName());
+        assertTrue(self.present);assertTrue(self.signersUnknown,self.signersKnown);assertNull(self.queryFailure);
+        assertEquals(java.util.Collections.singletonList("6915564d906ef4e4e0391acf724655245c8ef5549dcd5599e15cdcf5d8107428"),self.current);
+        ApkFacts facts=ApkFacts.read(new java.io.File(context.getApplicationInfo().sourceDir),android.os.Build.VERSION.SDK_INT);
+        assertTrue(facts.signers.unknown,facts.signers.known());
+        assertEquals("Package manager and APK pre-check must fingerprint the same certificate",self.current,facts.signers.current);
+        assertTrue("Release APK lacks this device's primary ABI: "+facts.nativeBytes,facts.nativeBytes.containsKey(android.os.Build.SUPPORTED_ABIS[0]));
+        InstallCheck.Installed absent=InstallInspector.installed(context,"com.often591.modify.absent.precheck");
+        assertFalse(absent.present);
+        assertTrue("Data partition free space is unreadable",InstallInspector.dataAvailable()>0);
+        InstallCheck.Candidate candidate=new InstallCheck.Candidate();candidate.pkg=context.getPackageName();
+        candidate.version=self.version-1;candidate.minSdk=26;candidate.targetSdk=35;
+        candidate.parts.add(new InstallCheck.Part("",1,facts));
+        InstallCheck.Report downgrade=InstallCheck.inspect(candidate,self,InstallInspector.device());
+        assertTrue("A lower versionCode must block before calling Android: "+downgrade.text(),downgrade.blocked());
     }
     @Test public void externalNetworkUriAndWrongParcelableFailSafely()throws Exception {
         String before=ChangeLog.all(context).toString();

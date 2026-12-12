@@ -3,13 +3,15 @@ set -euo pipefail
 classes="$(mktemp -d)"
 trap 'rm -rf "$classes"' EXIT
 sources=()
-for name in AppCommandPolicy AppPermissionPolicy ApkManifest ArchivePolicy ArchiveFormat ArchivePreflight Rar5Integrity ArchiveDecoder ArchiveReader BoundedCommandOutput BundleToc CapturePolicy ConnectionWorker DisplayWatchdog FilePolicy InstallResult InstallSessionPolicy MonitorData MonitorLoop TuningValues UndoPolicy ApkSharePath ZipSafety; do
+for name in AppCommandPolicy AppPermissionPolicy ApkFacts ApkManifest ArchivePolicy ArchiveFormat ArchivePreflight Rar5Integrity ArchiveDecoder ArchiveReader BoundedCommandOutput BundleToc CapturePolicy ConnectionWorker DisplayWatchdog FilePolicy InstallCheck InstallResult InstallSessionPolicy MonitorData MonitorLoop TuningValues UndoPolicy ApkSharePath ZipSafety; do
   sources+=("app/src/main/java/com/often591/modify/$name.java")
 done
 java com.sun.tools.javac.Main -encoding UTF-8 -d "$classes" "${sources[@]}" tools/*Test.java
 for test in InstallerResultTest AppCommandPolicyTest AppPermissionPolicyTest ConnectionWorkerTest MonitorLoopTest BoundedCommandOutputTest TuningValuesTest DisplayWatchdogTest FileMonitorTest CapturePolicyTest BundleTocTest ArchiveSecurityTest ArchiveFormatTest ArchivePreflightTest Rar5IntegrityTest ApkSharePathTest ZipSafetyTest UndoPolicyTest; do
   java -Xmx64m -cp "$classes" "com.often591.modify.$test"
 done
+java -Xmx64m -cp "$classes" com.often591.modify.InstallCheckTest
+java -Xmx128m -cp "$classes" com.often591.modify.ApkFactsTest "${1:-app/build/outputs/apk/debug/app-debug.apk}"
 java -Xmx128m -cp "$classes" com.often591.modify.ArchiveInstallTest "${1:-app/build/outputs/apk/debug/app-debug.apk}"
 python3 tools/native_rename_test.py
 bash tools/undo_verifier_tests/run.sh

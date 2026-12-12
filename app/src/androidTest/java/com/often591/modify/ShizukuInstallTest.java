@@ -190,6 +190,21 @@ public final class ShizukuInstallTest {
         assertEquals("applied", lastFixtureRecord().getString("state"));
     }
 
+    @Test public void test07_diagnosisSeesNewInstallThenSameVersionWithMatchingSigner() throws Exception {
+        InstallCheck.Device device = InstallInspector.device();
+        InstallCheck.Report before = io(() -> InstallCheck.inspect(InstallInspector.candidate(fixture, device.sdk),
+                InstallInspector.installed(app, FIXTURE), device));
+        assertTrue(before.text(), before.lines.get(0).text.startsWith("新安装"));
+        assertFalse(before.text(), before.blocked());
+        Shell.Result result = install(new Transfer());
+        assertTrue(result.output, result.ok); assertInstalledFixture();
+        InstallCheck.Report after = io(() -> InstallCheck.inspect(InstallInspector.candidate(fixture, device.sdk),
+                InstallInspector.installed(app, FIXTURE), device));
+        assertTrue(after.text(), after.lines.get(0).text.startsWith("相同版本"));
+        assertEquals(after.text(), InstallCheck.Level.OK, after.lines.get(1).level);
+        assertFalse(after.text(), after.blocked());
+    }
+
     @Test public void test03_failedPackageCommandNeverReportsSuccess() throws Exception {
         assertFalse(isInstalled());
         Shell.Result result = io(() -> Shell.runNow("/system/bin/pm", "path", FIXTURE));

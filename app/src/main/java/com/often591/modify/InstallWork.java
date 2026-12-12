@@ -32,6 +32,12 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
     volatile long done, total = -1;
     volatile String stage = "准备读取", preview = "", lastInstalled;
     volatile String externalId;
+    /** Non-null when the pre-install diagnosis found an item Android would refuse. */
+    volatile String blocked;
+    // Where a failure happened, for the "file / stage / reason / next step" explanation.
+    private volatile String phase = "读取文件", currentFile = "", lastEntry, installStage;
+    private volatile ArchiveReader activeReader;
+    private volatile List<String> inputNames = Collections.emptyList();
     volatile List<ArchiveReader.InstallSet> packages = Collections.emptyList();
     private volatile boolean cancelled;
     private volatile CancellationSignal readSignal;
@@ -107,6 +113,8 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
     @Override public void update(long done, long total, String stage) {
         lastActivity = SystemClock.elapsedRealtime();
         this.done = done; this.total = total;
+        if (stage != null && state == State.PREPARING && stage.startsWith("解压 ")) lastEntry = stage.substring(3);
+        if (stage != null && state == State.INSTALLING) installStage = stage;
         if (!cancelled) this.stage = stage;
         notifyUi(false);
     }
@@ -122,6 +130,7 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
             if (uris.isEmpty() || uris.size() > ArchivePolicy.MAX_INPUTS) throw new IllegalArgumentException("一次请选择 1–64 个安装文件");
             if (!directory.mkdirs()) throw new IllegalStateException("无法建立私有临时目录");
             List<File> inputs = new ArrayList<>(); long allBytes = 0;
+            List<String> names = new ArrayList<>(); inputNames = names;
             for (int i = 0; i < uris.size(); i++) {
                 if (cancelled) throw new InterruptedIOException("已取消");
                 Uri uri = uris.get(i);
@@ -140,6 +149,7 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
                 } catch (RuntimeException ignored) { /* size is optional; actual bytes are bounded below */ }
                 if (cancelled || signal.isCanceled()) throw new InterruptedIOException("已取消");
                 if (name.length() > 200) name = name.substring(0, 200);
+                names.add(name); currentFile = name; phase = "读取文件";
                 if (expected > ArchivePolicy.MAX_SOURCE || (expected > 0 && expected > directory.getUsableSpace() - 32L*1024*1024))
                     throw new IllegalStateException("文件太大或可用空间不足：" + name);
                 File target = new File(directory, "source-" + i + ".apk");
@@ -162,6 +172,7 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
                 if (copied == 0) throw new IllegalStateException("选择的文件为空：" + name);
                 inputs.add(target);
             }
+            phase = "识别与解压"; currentFile = "";
             update(0, -1, "检查压缩包及分包关系");
             Set<String> features = new HashSet<>();
             FeatureInfo[] infos = app.getPackageManager().getSystemAvailableFeatures();
@@ -176,37 +187,73 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
             List<ArchiveReader.InstallSet> sets;
             try (RemoteArchiveDecoder decoder = new RemoteArchiveDecoder(app, this)) {
                 archiveDecoder = decoder;
-                sets = new ArchiveReader(directory, device, this, decoder).read(inputs);
+                ArchiveReader reader = new ArchiveReader(directory, device, this, decoder);
+                activeReader = reader;
+                sets = reader.read(inputs);
             } finally { archiveDecoder = null; }
+            activeReader = null; lastEntry = null; currentFile = ""; phase = "安装前检查";
+            update(0, -1, "安装前检查：版本、签名、系统要求与空间");
             sets.sort((a,b) -> Boolean.compare(a.pkg.equals(app.getPackageName()), b.pkg.equals(app.getPackageName())));
-            StringBuilder summary = new StringBuilder("已识别 " + sets.size() + " 个应用。确认后按顺序安装。\n");
+            StringBuilder summary = new StringBuilder("已识别 " + sets.size() + " 个应用。请核对安装前检查，确认后按顺序安装。\n");
+            InstallCheck.Device checkDevice = InstallInspector.device();
+            long required = 0, written = 0; List<String> refused = new ArrayList<>();
             for (ArchiveReader.InstallSet set : sets) {
+                if (cancelled) throw new InterruptedIOException("已取消");
                 // Never expand untrusted resources.arsc in this process just to
                 // decorate a preview. A bounded literal label or package is enough.
                 String label = set.parts.get(0).manifest.literalLabel;
                 set.label = label == null || label.trim().isEmpty() ? set.pkg : label;
+                currentFile = set.label;
+                InstallCheck.Report report = InstallCheck.inspect(InstallInspector.candidate(set, checkDevice.sdk),
+                        InstallInspector.installed(app, set.pkg), checkDevice);
+                required += report.requiredBytes; written += report.apkBytes + report.obbBytes;
+                if (report.blocked()) refused.add(set.label);
                 summary.append('\n').append(set.label).append('\n').append(set.pkg).append(" · versionCode ")
                         .append(set.version).append("\n").append(set.parts.size()).append(" 个 APK，")
                         .append(String.format(java.util.Locale.ROOT, "%.1f MiB", set.bytes() / 1048576.0));
                 if (!set.obbs.isEmpty()) summary.append("，另有 ").append(set.obbs.size()).append(" 个 OBB（不覆盖已有文件）");
-                summary.append('\n');
+                summary.append('\n').append(report.text());
                 if (set.pkg.equals(app.getPackageName())) summary.append("更新 Modify 自身时应用可能重启；该项安排在最后。\n");
+            }
+            InstallCheck.Line space = InstallCheck.space(required, written, InstallInspector.dataAvailable());
+            summary.append('\n').append(sets.size() > 1 ? "全部项目" : "").append(space).append('\n');
+            String refusal = null;
+            if (!refused.isEmpty() || space.level == InstallCheck.Level.BLOCK) {
+                refusal = (refused.isEmpty() ? "存储空间不足" : "以下项目 Android 会拒绝安装：" + android.text.TextUtils.join("、", refused))
+                        + "。已停用安装按钮；请处理标记为“✗ 不能安装”的问题，或移除这些文件后重新选择。";
+                summary.append('\n').append(refusal).append('\n');
             }
             if (cancelled) throw new InterruptedIOException("已取消");
             synchronized (this) {
                 if (cancelled || active != this) throw new InterruptedIOException("该准备任务已取消或被替换");
-                packages = Collections.unmodifiableList(sets); preview = summary.toString(); state = State.READY;
-                stage = "准备完成，请核对后确认安装"; done = 0; total = -1; notifyUi(true);
+                packages = Collections.unmodifiableList(sets); preview = summary.toString(); blocked = refusal; state = State.READY;
+                stage = refusal == null ? "准备完成，请核对安装前检查后确认安装" : "安装前检查发现不能安装的项目";
+                done = 0; total = -1; notifyUi(true);
             }
         } catch (Exception e) {
             state = State.ERROR; stage = cancelled ? "已取消" : "无法准备安装";
-            append((cancelled ? "" : "读取／解压失败：") + String.valueOf(e.getMessage()));
+            if (cancelled) append(String.valueOf(e.getMessage()));
+            else {
+                String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                append(InstallCheck.failure(failedFile(), phase, reason, InstallResult.prepareHint(reason)));
+            }
             delete(directory); notifyUi(true);
         }
+    }
+    private String failedFile() {
+        ArchiveReader reader = activeReader; List<String> names = inputNames;
+        String file = currentFile;
+        if (reader != null) {
+            int index = reader.currentInput;
+            file = index >= 0 && index < names.size() ? names.get(index) : names.size() == 1 ? names.get(0) : "全部输入文件（分包关系检查）";
+        }
+        String entry = lastEntry;
+        return entry == null || file == null || file.isEmpty() ? file : file + " → 压缩包内的 " + entry;
     }
 
     synchronized void install() {
         if (state != State.READY || packages.isEmpty() || active != this || cancelled) return;
+        if (blocked != null) { append(blocked); notifyUi(true); return; }
         if (!Shell.ready()) { append("Shizuku 未连接，请先授权或重新连接。"); notifyUi(true); return; }
         cancelled = false; state = State.INSTALLING; stage = "开始安装"; done = 0; total = -1;
         String serviceError = InstallService.begin(app);
@@ -218,11 +265,14 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
         cancel();
     }
     synchronized boolean reserveSystemInstall() {
-        if (active != this || cancelled || state != State.READY || packages.size() != 1 || packages.get(0).parts.size() != 1 || !packages.get(0).obbs.isEmpty()) return false;
+        if (active != this || cancelled || blocked != null || state != State.READY || packages.size() != 1 || packages.get(0).parts.size() != 1 || !packages.get(0).obbs.isEmpty()) return false;
         state = State.INSTALLING; stage = "等待 Android 系统安装确认"; done = 0; total = -1; notifyUi(true); return true;
     }
     void externalFinished(Shell.Result result) {
-        append(result.output); if (result.ok && !packages.isEmpty()) lastInstalled = packages.get(0).pkg;
+        if (result.ok || packages.isEmpty()) append(result.output);
+        else append(InstallCheck.failure(packages.get(0).label + "（" + packages.get(0).pkg + "）", "Android 系统安装器",
+                result.output, InstallResult.hint(result.output)));
+        if (result.ok && !packages.isEmpty()) lastInstalled = packages.get(0).pkg;
         // The durable external lease owns this cache until its journal update
         // succeeds. A failed write must never delete a system installer's input.
         externalId = null; finish(result.ok, result.ok ? "系统安装完成" : "系统安装未确认完成", false);
@@ -231,9 +281,11 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
     private void installNext(int index) {
         if (cancelled || index >= packages.size()) { finish(!cancelled, cancelled ? "已停止后续安装；已完成的项目保留" : "所有项目安装完成"); return; }
         ArchiveReader.InstallSet set = packages.get(index);
-        stage = "安装 " + (index + 1) + "/" + packages.size() + "：" + set.label; notifyUi(true);
+        stage = "安装 " + (index + 1) + "/" + packages.size() + "：" + set.label; installStage = null; notifyUi(true);
         ChangeLog.apply(app, set, this, result -> {
-            append(set.pkg + "：" + (result.ok ? "安装成功" : result.output + "\n" + InstallResult.hint(result.output)));
+            if (result.ok) append(set.pkg + "：安装成功");
+            else append(InstallCheck.failure(installFile(set), installPhase(result.output), InstallResult.reason(result.output),
+                    InstallResult.hint(result.output)));
             if (!result.ok) { finish(false, "此项安装未确认完成，已停止批次"); return; }
             lastInstalled = set.pkg; importObb(set, 0, () -> installNext(index + 1));
         });
@@ -244,10 +296,32 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
         ArchiveReader.Obb obb = set.obbs.get(index);
         ChangeLog.apply(app, "导入 OBB " + obb.target, "@file:" + obb.target,
                 () -> new ChangeLog.Plan(() -> Shell.importObbNow(obb.file, obb.target, this), null), result -> {
-                    append(obb.target + "：" + result.output);
+                    if (result.ok) append(obb.target + "：" + result.output);
+                    else append(InstallCheck.failure(obb.target, "导入 OBB", result.output,
+                            "应用本身已安装。确认 Android/obb 可访问且空间足够后，可重新选择安装包导入；同名 OBB 不会被覆盖。"));
                     if (!result.ok) finish(false, "应用已安装，但 OBB 未全部导入；已停止批次");
                     else importObb(set, index + 1, next);
                 });
+    }
+    private String installFile(ArchiveReader.InstallSet set) {
+        String file = set.label + "（" + set.pkg + "）";
+        String current = installStage;
+        java.util.regex.Matcher m = current == null ? null : java.util.regex.Pattern.compile("第 ([0-9]+)/([0-9]+) 个 APK").matcher(current);
+        if (m != null && m.find()) {
+            int index = Integer.parseInt(m.group(1)) - 1;
+            if (index >= 0 && index < set.parts.size()) {
+                String split = set.parts.get(index).manifest.split;
+                file += "：" + (split.isEmpty() ? "基础 APK" : "分包 " + split);
+            }
+        }
+        return file;
+    }
+    private String installPhase(String output) {
+        String current = installStage;
+        if (current == null) return output != null && output.contains("会话") ? "创建安装会话" : "连接 Shizuku／创建安装会话";
+        if (current.contains("提交")) return "Android 校验签名并提交安装";
+        if (current.contains("写入安装会话")) return "写入安装会话（传输 APK）";
+        return current;
     }
     private void finish(boolean success, String text) {
         finish(success, text, true);

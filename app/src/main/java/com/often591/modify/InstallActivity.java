@@ -33,7 +33,7 @@ public class InstallActivity extends Activity {
         LinearLayout box = Ui.page(this);
         Ui.text(box, "Android 通用安装器", 20);
         Ui.text(box, "APK · XAPK · APKS · APKM · ZIP · RAR · 7Z · TAR · GZ · BZ2 · XZ · ZST · LZ4", 14);
-        Ui.text(box, "打开或分享下载文件给 Modify，也可在这里多选。自动识别、解压、匹配分包，核对一次后安装。遇到失败立即停止后续项目。", 14);
+        Ui.text(box, "打开或分享下载文件给 Modify，也可在这里多选。自动识别、解压、匹配分包，安装前检查版本、签名、系统要求和空间，核对一次后安装。遇到失败立即停止后续项目。", 14);
         connection = Ui.text(box, "", 14);
         authorize = Ui.button(box, "连接 / 授权 Shizuku", v -> {
             try { if (Shell.running() && !Shell.granted()) Shell.requestPermission(41); else Shell.connect(); }
@@ -112,6 +112,7 @@ public class InstallActivity extends Activity {
                         catch (RuntimeException e) { message("系统未提供安装授权页面：" + e.getMessage()); }
                     }).setNegativeButton("取消", null)); return;
         }
+        if (work.blocked != null) { message(work.blocked); return; }
         if (!work.reserveSystemInstall()) { message("普通权限安装只支持完整单 APK；分包、批次和 OBB 请使用 Shizuku。"); return; }
         InstallWork selected = work;
         ChangeLog.apply(getApplicationContext(), selected.packages.get(0), (result, intent, id) -> {
@@ -163,8 +164,9 @@ public class InstallActivity extends Activity {
         authorize.setEnabled(Shell.running() && !ready);
         boolean busy = work != null && work.busy();
         choose.setEnabled(!busy); cancel.setEnabled(busy); cancel.setVisibility(busy ? View.VISIBLE : View.GONE);
-        install.setEnabled(work != null && work.state == InstallWork.State.READY && ready);
-        systemInstall.setEnabled(work != null && work.state == InstallWork.State.READY && work.packages.size() == 1
+        boolean allowed = work != null && work.state == InstallWork.State.READY && work.blocked == null;
+        install.setEnabled(allowed && ready);
+        systemInstall.setEnabled(allowed && work.packages.size() == 1
                 && work.packages.get(0).parts.size() == 1 && work.packages.get(0).obbs.isEmpty());
         cancel.setEnabled(busy && work.externalId == null && externalId == null);
         install.setText(work != null && !work.packages.isEmpty() ? "确认安装这 " + work.packages.size() + " 个应用" : "确认安装");

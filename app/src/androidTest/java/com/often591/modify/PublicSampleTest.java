@@ -123,7 +123,10 @@ public final class PublicSampleTest {
                 java.util.List<ConvertPolicy.Mode> offered=FileDetector.options(new FileDetector.Result[]{found},facts);
                 android.util.Log.i("PublicSampleTest",name+" detected "+found.label+" offers "+offered);
                 assertFalse(name,offered.isEmpty());
-                if(name.equals("viper.mp3")||name.equals("viper.ogg"))assertTrue(name+" "+offered,offered.contains(ConvertPolicy.Mode.AUDIO_WAV));
+                if(name.equals("viper.mp3")||name.equals("viper.ogg")){
+                    assertTrue(name+" "+offered,offered.contains(ConvertPolicy.Mode.AUDIO_WAV));
+                    assertTrue(name+" "+offered,offered.contains(ConvertPolicy.Mode.AAC_96)&&offered.contains(ConvertPolicy.Mode.AAC_256));
+                }
                 if(name.equals("rabbit320.mp4")){
                     assertTrue(offered.toString(),offered.contains(ConvertPolicy.Mode.AUDIO_WAV));
                     assertTrue(offered.toString(),offered.contains(ConvertPolicy.Mode.AUDIO_M4A));
@@ -153,7 +156,12 @@ public final class PublicSampleTest {
                             assertEquals("RIFF",new String(h,0,4,"US-ASCII"));assertEquals("WAVE",new String(h,8,4,"US-ASCII"));
                             assertTrue(name+" WAV too short",out.length()>200000);
                         }
-                        if(mode==ConvertPolicy.Mode.VIDEO_MP4||mode==ConvertPolicy.Mode.AUDIO_M4A){
+                        if(mode.aac()){
+                            long src=audioDuration(source.getAbsolutePath()),dst=audioDuration(out.getAbsolutePath());
+                            assertTrue(name+" AAC duration "+dst+" vs "+src,src>0&&Math.abs(dst-src)<src/10+100000);
+                            assertTrue(name+" AAC size "+out.length(),out.length()>20000);
+                        }
+                        if(mode==ConvertPolicy.Mode.VIDEO_MP4||mode==ConvertPolicy.Mode.AUDIO_M4A||mode.aac()){
                             android.media.MediaExtractor ex=new android.media.MediaExtractor();
                             try{ex.setDataSource(out.getAbsolutePath());assertTrue(ex.getTrackCount()>0);}finally{ex.release();}
                         }
@@ -197,5 +205,18 @@ public final class PublicSampleTest {
             assertEquals("sample",ArchiveExtract.folderName("sample.zip"));
             assertEquals("解压结果",ArchiveExtract.folderName(".."));
         }finally{clean(dir);}
+    }
+    private static long audioDuration(String path)throws IOException{
+        android.media.MediaExtractor ex=new android.media.MediaExtractor();
+        try{
+            ex.setDataSource(path);
+            for(int i=0;i<ex.getTrackCount();i++){
+                android.media.MediaFormat f=ex.getTrackFormat(i);
+                String mime=f.getString(android.media.MediaFormat.KEY_MIME);
+                if(mime!=null&&mime.startsWith("audio/")&&f.containsKey(android.media.MediaFormat.KEY_DURATION))
+                    return f.getLong(android.media.MediaFormat.KEY_DURATION);
+            }
+            return 0;
+        }finally{ex.release();}
     }
 }

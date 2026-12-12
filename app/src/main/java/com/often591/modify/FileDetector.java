@@ -97,7 +97,8 @@ final class FileDetector {
                 case PDF:add(out,count,ConvertPolicy.Mode.PDF_PNG,ConvertPolicy.Mode.PDF_JPEG);break;
                 case AUDIO:case VIDEO:
                     if(count==1){
-                        if(f.audio)add(out,count,ConvertPolicy.Mode.AUDIO_WAV);
+                        if(f.audio)add(out,count,ConvertPolicy.Mode.AUDIO_WAV,ConvertPolicy.Mode.AAC_96,ConvertPolicy.Mode.AAC_128,
+                            ConvertPolicy.Mode.AAC_192,ConvertPolicy.Mode.AAC_256);
                         if(f.audio&&f.audioAac)add(out,count,ConvertPolicy.Mode.AUDIO_M4A);
                         if(f.video&&f.videoRemux&&(!f.audio||f.audioAac))add(out,count,ConvertPolicy.Mode.VIDEO_MP4);
                     }break;
@@ -123,7 +124,7 @@ final class FileDetector {
         switch(mode){
             case JPEG:case PNG:case WEBP:case BMP:case ICO:case PDF_PNG:case PDF_JPEG:return "图片";
             case IMAGE_PDF:return "文档";
-            case AUDIO_WAV:case AUDIO_M4A:return "音频";
+            case AUDIO_WAV:case AUDIO_M4A:case AAC_96:case AAC_128:case AAC_192:case AAC_256:return "音频";
             case VIDEO_MP4:return "视频";
             case CSV_JSON:case JSON_CSV:case TEXT_HTML:case TEXT_UTF8:case TEXT_UTF16:return "文本／数据";
             default:return "压缩／打包";

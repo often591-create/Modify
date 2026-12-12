@@ -55,7 +55,8 @@ public final class FileDetectorTest {
         check(!has(unreadable,ConvertPolicy.Mode.AUDIO_WAV)&&!has(unreadable,ConvertPolicy.Mode.VIDEO_MP4)&&has(unreadable,ConvertPolicy.Mode.FILE_ZIP));
         f.audio=true;f.video=true;f.videoRemux=true;
         List<ConvertPolicy.Mode> noAac=opts(f,mp4);
-        check(has(noAac,ConvertPolicy.Mode.AUDIO_WAV)&&!has(noAac,ConvertPolicy.Mode.AUDIO_M4A)&&!has(noAac,ConvertPolicy.Mode.VIDEO_MP4));
+        check(has(noAac,ConvertPolicy.Mode.AUDIO_WAV)&&has(noAac,ConvertPolicy.Mode.AAC_128)&&!has(noAac,ConvertPolicy.Mode.AUDIO_M4A)&&!has(noAac,ConvertPolicy.Mode.VIDEO_MP4));
+        check(!has(unreadable,ConvertPolicy.Mode.AAC_128));
         f.audioAac=true;
         List<ConvertPolicy.Mode> aac=opts(f,mp4);
         check(has(aac,ConvertPolicy.Mode.AUDIO_M4A)&&has(aac,ConvertPolicy.Mode.VIDEO_MP4));

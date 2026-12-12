@@ -9,8 +9,8 @@ final class ConvertPolicy {
         IMAGE_PDF("图片 → PDF（支持多张合并）","application/pdf",".pdf",true,false),
         PDF_PNG("PDF → PNG 图片 ZIP","application/zip",".zip",false,true),
         PDF_JPEG("PDF → JPEG 图片 ZIP","application/zip",".zip",false,true),
-        AUDIO_WAV("音频／视频 → WAV（提取音频）","audio/wav",".wav",false,false),
-        AUDIO_M4A("AAC 音轨 → M4A（无损重新封装）","audio/mp4",".m4a",false,false),
+        AUDIO_WAV("提取音频 → WAV（无损，文件很大）","audio/wav",".wav",false,false),
+        AUDIO_M4A("AAC 音轨 → M4A（原样封装，不重新编码）","audio/mp4",".m4a",false,false),
         VIDEO_MP4("兼容视频轨 → MP4（重新封装）","video/mp4",".mp4",false,false),
         CSV_JSON("CSV → JSON（字符串二维数组）","application/json",".json",false,false),
         JSON_CSV("JSON 二维字符串数组 → CSV","text/csv",".csv",false,false),
@@ -22,10 +22,16 @@ final class ConvertPolicy {
         ARCHIVE_ZIP("RAR／7Z／TAR／ZIP → ZIP（重新压缩）","application/zip",".zip",false,false),
         BMP("图片 → BMP（24 位）","image/bmp",".bmp",false,false),
         ICO("图片 → ICO（256 像素以内）","image/x-icon",".ico",false,false),
-        ARCHIVE_EXTRACT("压缩包 → 解压到新文件夹（不覆盖已有文件）","application/octet-stream","",false,false);
+        ARCHIVE_EXTRACT("压缩包 → 解压到新文件夹（不覆盖已有文件）","application/octet-stream","",false,false),
+        AAC_96("音频 → M4A（AAC 96 kbps，体积最小）","audio/mp4",".m4a",false,false),
+        AAC_128("音频 → M4A（AAC 128 kbps，通用）","audio/mp4",".m4a",false,false),
+        AAC_192("音频 → M4A（AAC 192 kbps，较高音质）","audio/mp4",".m4a",false,false),
+        AAC_256("音频 → M4A（AAC 256 kbps，高音质）","audio/mp4",".m4a",false,false);
         boolean extended(){return ordinal()>=AUDIO_WAV.ordinal() && this!=BMP && this!=ICO && this!=ARCHIVE_EXTRACT;}
         boolean folder(){return this==ARCHIVE_EXTRACT;}
-        boolean media(){return this==AUDIO_WAV||this==AUDIO_M4A||this==VIDEO_MP4;}
+        boolean media(){return this==AUDIO_WAV||this==AUDIO_M4A||this==VIDEO_MP4||aac();}
+        boolean aac(){return this==AAC_96||this==AAC_128||this==AAC_192||this==AAC_256;}
+        int kbps(){return this==AAC_96?96:this==AAC_128?128:this==AAC_192?192:this==AAC_256?256:0;}
         final String label, mime, suffix;
         final boolean multiple, pdfInput;
         Mode(String label,String mime,String suffix,boolean multiple,boolean pdfInput){

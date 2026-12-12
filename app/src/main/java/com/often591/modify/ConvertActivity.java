@@ -6,6 +6,7 @@ import android.content.ClipData;
 import android.content.Intent;
 import android.media.MediaExtractor;
 import android.net.Uri;
+import android.provider.DocumentsContract;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -28,6 +29,10 @@ public final class ConvertActivity extends Activity {
     private volatile int generation;
     private final ArrayList<ConvertPolicy.Mode> offered=new ArrayList<>();
     private ConvertPolicy.Mode selected;
+    private Button openPlace;
+    private Uri resultUri;private boolean resultIsFolder;
+    private volatile Uri createdOutput;
+    private volatile boolean deleteOnCancel;
     private TextView state,summary;
     private ProgressBar bar;
     private Button choose,convert,cancel;
@@ -45,7 +50,8 @@ public final class ConvertActivity extends Activity {
         detected=Ui.text(page,"",14);detected.setTextIsSelectable(true);
         choices=new LinearLayout(this);choices.setOrientation(LinearLayout.VERTICAL);page.addView(choices);
         convert=Ui.button(page,"2. 选择保存位置并转换",v -> save());
-        cancel=Ui.button(page,"停止转换",v->{AtomicBoolean current=job;if(current!=null)current.set(true);state.setText("已请求停止，正在结束本次转换…");});
+        cancel=Ui.button(page,"取消",v->askCancel());
+        openPlace=Ui.button(page,"打开保存位置（文件管理器）",v->openSavedPlace());
         bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         bar.setMax(1000);page.addView(bar);
         state=Ui.text(page,"等待选择文件",14);state.setTextIsSelectable(true);
@@ -135,7 +141,8 @@ public final class ConvertActivity extends Activity {
     private void start(Uri target,ConvertPolicy.Mode mode){
         List<Uri> input=new ArrayList<>(sources);
         try{ConvertPolicy.validate(mode,input.size());}catch(IllegalArgumentException e){state.setText(e.getMessage());return;}
-        AtomicBoolean token=new AtomicBoolean();job=token;busy=true;refresh();bar.setIndeterminate(true);
+        AtomicBoolean token=new AtomicBoolean();job=token;busy=true;
+        resultUri=null;createdOutput=mode.folder()?null:target;deleteOnCancel=false;refresh();bar.setIndeterminate(true);
         state.setText("准备转换…");
         new Thread(()->{
             String error=null;
@@ -146,19 +153,58 @@ public final class ConvertActivity extends Activity {
                     if(total>0)bar.setProgress((int)(done*1000d/total));
                     state.setText(step);
                 });
-                if(mode.folder())ArchiveExtract.run(getApplicationContext(),input.get(0),target,token,report);
+                if(mode.folder()){
+                    Uri[] made=new Uri[1];
+                    try{ArchiveExtract.run(getApplicationContext(),input.get(0),target,token,report,made);}
+                    finally{createdOutput=made[0];}
+                }
                 else ConvertEngine.run(getApplicationContext(),input,target,mode,token,report);
             }catch(Exception e){error=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
             final String failure=error;
+            final boolean discard=deleteOnCancel&&token.get();
+            final Uri partial=createdOutput;
+            if(discard&&partial!=null)try{DocumentsContract.deleteDocument(getContentResolver(),partial);}catch(Exception ignored){}
             runOnUiThread(()->{
                 if(job!=token)return;
                 job=null;busy=false;
+                if(failure==null&&!discard){resultUri=mode.folder()?partial:target;resultIsFolder=mode.folder();}
                 if(isDestroyed()||isFinishing())return;
                 bar.setIndeterminate(false);
+                if(discard){state.setText("已取消，并已删除未完成的结果。");refresh();return;}
                 state.setText(failure==null?(mode.folder()?"解压完成，文件在所选文件夹里新建的子文件夹中。":"转换完成，已保存到指定位置。"):"转换未完成："+failure+"\n目标位置可能保留不完整文件。");
                 refresh();
             });
         },"modify-converter").start();
+    }
+    private void askCancel(){
+        if(busy){
+            new AlertDialog.Builder(this).setTitle("确认取消？")
+                .setMessage("将停止当前转换，并删除已经产生的不完整结果。你手机里的原文件不会被动。")
+                .setPositiveButton("确认取消并删除",(d,w)->{
+                    AtomicBoolean current=job;
+                    if(current!=null){deleteOnCancel=true;current.set(true);state.setText("正在取消并清理…");}
+                }).setNegativeButton("继续转换",null).show();
+        }else if(!sources.isEmpty()){
+            new AlertDialog.Builder(this).setTitle("确认取消？")
+                .setMessage("将清除已选的文件和识别结果。不会删除手机里的任何文件。")
+                .setPositiveButton("确认清除",(d,w)->{
+                    generation++;sources.clear();offered.clear();selected=null;choices.removeAllViews();
+                    detected.setText("");resultUri=null;state.setText("已清除选择，等待选择文件");refresh();
+                }).setNegativeButton("保留",null).show();
+        }
+    }
+    private void openSavedPlace(){
+        Uri place=resultUri;if(place==null)return;
+        if(resultIsFolder){
+            try{startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(place,DocumentsContract.Document.MIME_TYPE_DIR)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_ACTIVITY_NEW_TASK));return;}
+            catch(RuntimeException ignored){}
+        }
+        try{
+            startActivity(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                    .putExtra(DocumentsContract.EXTRA_INITIAL_URI,place));
+            state.setText("已打开文件选择器并定位到保存位置；看完直接返回即可，不要选择文件。");
+        }catch(RuntimeException e){state.setText("这台手机无法自动跳到保存位置："+e.getMessage());}
     }
     /** Sniff every chosen file off the UI thread, then show only the conversions that can really run. */
     private void analyze(){
@@ -234,7 +280,8 @@ public final class ConvertActivity extends Activity {
         summary.setText(sources.isEmpty()?"尚未选择文件":"已选择 "+sources.size()+" 个文件");
         choose.setEnabled(!busy);convert.setEnabled(!busy&&selected!=null&&offered.contains(selected));
         for(int i=0;i<choices.getChildCount();i++)choices.getChildAt(i).setEnabled(!busy);
-        cancel.setVisibility(busy?View.VISIBLE:View.GONE);cancel.setEnabled(busy);
+        cancel.setEnabled(busy||!sources.isEmpty());
+        openPlace.setVisibility(!busy&&resultUri!=null?View.VISIBLE:View.GONE);
     }
     @Override protected void onDestroy(){
         AtomicBoolean token=job;if(token!=null)token.set(true);

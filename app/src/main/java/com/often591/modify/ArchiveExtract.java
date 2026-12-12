@@ -19,7 +19,7 @@ final class ArchiveExtract {
         void directory(String path)throws IOException;
         OutputStream file(String path)throws IOException;
     }
-    static void run(Context app,Uri source,Uri tree,AtomicBoolean cancel,ConvertEngine.Progress progress)throws IOException{
+    static void run(Context app,Uri source,Uri tree,AtomicBoolean cancel,ConvertEngine.Progress progress,Uri[] created)throws IOException{
         File file=File.createTempFile("modify-extract-",".bin",app.getCacheDir());
         try{
             progress.update(0,-1,"读取压缩包");
@@ -32,6 +32,7 @@ final class ArchiveExtract {
             Uri root=DocumentsContract.createDocument(cr,parent,DocumentsContract.Document.MIME_TYPE_DIR,
                     folderName(ExtendedConvert.displayName(app,source,0)));
             if(root==null)throw new IOException("无法在所选位置新建文件夹（Android 不允许直接选 Download 等根目录，请选其下的子文件夹）");
+            if(created!=null&&created.length>0)created[0]=root;
             extract(app,file,new SafTarget(cr,root),cancel,progress);
         }finally{file.delete();}
     }

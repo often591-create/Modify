@@ -20,6 +20,7 @@ final class MediaConvert {
         if(source.equals(target))throw new IOException("输入和输出不能相同");
         try{
             if(mode==ConvertPolicy.Mode.AUDIO_WAV)wav(source,target,cancel,progress);
+            else if(mode.aac())aac(source,target,mode.kbps()*1000,cancel,progress);
             else remux(source,target,mode,cancel,progress);
         }catch(RuntimeException e){throw new IOException("设备媒体编解码器拒绝该格式："+e.getMessage(),e);}
         ExtendedConvert.check(cancel);
@@ -94,6 +95,87 @@ final class MediaConvert {
                 if(muxer!=null){if(started)try{muxer.stop();}catch(RuntimeException ignored){}muxer.release();}
                 if(!completed)target.delete();
             }
+        }
+    }
+    /** Any decodable audio → AAC-LC in M4A: decode to a private PCM WAV, then encode with the phone's AAC encoder. */
+    private static void aac(File source,File target,int bitrate,AtomicBoolean cancel,
+                            ConvertEngine.Progress progress)throws IOException{
+        File pcm=File.createTempFile("modify-pcm-",".wav",target.getParentFile());
+        MediaCodec encoder=null;MediaMuxer muxer=null;boolean started=false,muxing=false,completed=false;
+        try{
+            wav(source,pcm,cancel,(d,t,s)->progress.update(d/2,1000,"解码音频…"));
+            int rate,channels;long dataBytes;
+            try(RandomAccessFile in=new RandomAccessFile(pcm,"r")){
+                byte[] h=new byte[44];in.readFully(h);
+                channels=(h[22]&255)|(h[23]&255)<<8;
+                rate=(h[24]&255)|(h[25]&255)<<8|(h[26]&255)<<16|(h[27]&255)<<24;
+                dataBytes=in.length()-44;
+            }
+            int[] okRates={8000,11025,12000,16000,22050,24000,32000,44100,48000};
+            boolean rateOk=false;for(int r:okRates)if(r==rate)rateOk=true;
+            if(!rateOk)throw new IOException("AAC 编码器不支持 "+rate+" Hz 采样率，请改用 WAV");
+            MediaFormat format=MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC,rate,channels);
+            format.setInteger(MediaFormat.KEY_AAC_PROFILE,android.media.MediaCodecInfo.CodecProfileLevel.AACObjectLC);
+            format.setInteger(MediaFormat.KEY_BIT_RATE,bitrate);
+            format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE,65536);
+            encoder=MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC);
+            encoder.configure(format,null,null,MediaCodec.CONFIGURE_FLAG_ENCODE);encoder.start();started=true;
+            muxer=new MediaMuxer(target.getAbsolutePath(),MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+            int track=-1;long read=0,written=0,lastNotice=0;int frame=channels*2;
+            boolean inputDone=false,outputDone=false;
+            MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
+            long activity=SystemClock.elapsedRealtime();
+            try(RandomAccessFile in=new RandomAccessFile(pcm,"r")){
+                in.seek(44);byte[] block=new byte[8192];
+                while(!outputDone){
+                    ExtendedConvert.check(cancel);
+                    if(SystemClock.elapsedRealtime()-activity>30000)throw new IOException("AAC 编码器 30 秒无进展");
+                    if(!inputDone){
+                        int index=encoder.dequeueInputBuffer(10000);
+                        if(index>=0){
+                            ByteBuffer buffer=encoder.getInputBuffer(index);if(buffer==null)throw new IOException("编码器输入缓冲区不可用");
+                            buffer.clear();
+                            int want=(int)Math.min(Math.min(buffer.capacity(),block.length),dataBytes-read);
+                            want-=want%frame;
+                            long pts=read/frame*1000000L/rate;
+                            if(want<=0){encoder.queueInputBuffer(index,0,0,pts,MediaCodec.BUFFER_FLAG_END_OF_STREAM);inputDone=true;}
+                            else{
+                                in.readFully(block,0,want);buffer.put(block,0,want);read+=want;
+                                encoder.queueInputBuffer(index,0,want,pts,0);
+                            }
+                            activity=SystemClock.elapsedRealtime();
+                        }
+                    }
+                    int index=encoder.dequeueOutputBuffer(info,10000);
+                    if(index==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED){
+                        if(track>=0)throw new IOException("编码器输出格式重复变化");
+                        track=muxer.addTrack(encoder.getOutputFormat());muxer.start();muxing=true;activity=SystemClock.elapsedRealtime();
+                    }else if(index>=0){
+                        try{
+                            if(info.size>0&&(info.flags&MediaCodec.BUFFER_FLAG_CODEC_CONFIG)==0){
+                                if(track<0)throw new IOException("编码器未给出输出格式");
+                                ByteBuffer out=encoder.getOutputBuffer(index);
+                                if(out==null)throw new IOException("编码器输出不可用");
+                                out.position(info.offset);out.limit(info.offset+info.size);
+                                muxer.writeSampleData(track,out,info);written+=info.size;space(target,written);
+                            }
+                            outputDone=(info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0;
+                        }finally{encoder.releaseOutputBuffer(index,false);}
+                        activity=SystemClock.elapsedRealtime();
+                    }
+                    long now=SystemClock.elapsedRealtime();
+                    if(now-lastNotice>=120&&dataBytes>0){progress.update((int)(500+500d*read/dataBytes),1000,"编码为 AAC");lastNotice=now;}
+                }
+            }
+            if(written==0)throw new IOException("编码结果为空");
+            ExtendedConvert.check(cancel);muxer.stop();muxing=false;completed=true;
+        }catch(RuntimeException e){
+            throw new IOException("设备 AAC 编码器拒绝该音频："+e.getMessage(),e);
+        }finally{
+            pcm.delete();
+            if(encoder!=null){if(started)try{encoder.stop();}catch(RuntimeException ignored){}encoder.release();}
+            if(muxer!=null){if(muxing)try{muxer.stop();}catch(RuntimeException ignored){}muxer.release();}
+            if(!completed)target.delete();
         }
     }
     private static void wav(File source,File target,AtomicBoolean cancel,

@@ -55,7 +55,7 @@ public final class ConvertActivity extends Activity {
         bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         bar.setMax(1000);page.addView(bar);
         state=Ui.text(page,"等待选择文件",14);state.setTextIsSelectable(true);
-        Ui.text(page,"转换在本机完成。请保持此页面开启；取消或失败时，Android 文件选择器创建的目标可能保留不完整内容，需要自行删除。",13);
+        Ui.text(page,"转换在本机完成。请保持此页面开启（旋转或展开、折叠屏幕不会中断）；离开页面会停止转换并删除未完成的结果。转换失败时，目标位置可能保留不完整文件，需要自行删除。",13);
         if(saved!=null){
             ArrayList<String> uris=saved.getStringArrayList("uris");
             if(uris!=null)for(String uri:uris)sources.add(Uri.parse(uri));
@@ -163,7 +163,7 @@ public final class ConvertActivity extends Activity {
             final String failure=error;
             final boolean discard=deleteOnCancel&&token.get();
             final Uri partial=createdOutput;
-            if(discard&&partial!=null)try{DocumentsContract.deleteDocument(getContentResolver(),partial);}catch(Exception ignored){}
+            if(discard&&partial!=null)try{DocumentsContract.deleteDocument(getApplicationContext().getContentResolver(),partial);}catch(Exception ignored){}
             runOnUiThread(()->{
                 if(job!=token)return;
                 job=null;busy=false;
@@ -222,6 +222,11 @@ public final class ConvertActivity extends Activity {
                 }catch(IOException|RuntimeException e){n=0;}
                 String mime;try{mime=getContentResolver().getType(uri);}catch(RuntimeException e){mime=null;}
                 FileDetector.Result r=FileDetector.detect(head,Math.min(n,FileDetector.HEAD),mime,name);
+                if((r.kind==FileDetector.Kind.TEXT||r.kind==FileDetector.Kind.CSV||r.kind==FileDetector.Kind.JSON)
+                        &&!FileDetector.readableText(head,n,n==head.length)){
+                    if(input.size()==1)facts.textNotUtf8=true;
+                    r=new FileDetector.Result(r.kind,r.label+"（不是 UTF-8 编码，可能是 Big5／GBK；文字转换暂不支持，只能打包）",r.repack,r.extract);
+                }
                 results[i]=r;
                 if(input.size()==1){
                     if(r.kind==FileDetector.Kind.JSON)facts.jsonTable=FileDetector.jsonTable(head,n);
@@ -284,7 +289,8 @@ public final class ConvertActivity extends Activity {
         openPlace.setVisibility(!busy&&resultUri!=null?View.VISIBLE:View.GONE);
     }
     @Override protected void onDestroy(){
-        AtomicBoolean token=job;if(token!=null)token.set(true);
+        // Leaving the page stops the job; the half-written result is removed like a confirmed cancel.
+        AtomicBoolean token=job;if(token!=null){deleteOnCancel=true;token.set(true);}
         super.onDestroy();
     }
 }

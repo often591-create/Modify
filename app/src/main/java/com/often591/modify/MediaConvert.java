@@ -111,22 +111,22 @@ final class MediaConvert {
                 rate=(h[24]&255)|(h[25]&255)<<8|(h[26]&255)<<16|(h[27]&255)<<24;
                 dataBytes=in.length()-44;
             }
-            int[] okRates={8000,11025,12000,16000,22050,24000,32000,44100,48000};
-            boolean rateOk=false;for(int r:okRates)if(r==rate)rateOk=true;
-            if(!rateOk)throw new IOException("AAC 编码器不支持 "+rate+" Hz 采样率，请改用 WAV");
-            MediaFormat format=MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC,rate,channels);
+            int encodeRate=PcmMix.aacRate(rate);
+            if(encodeRate<=0)throw new IOException("AAC 编码器不支持 "+rate+" Hz 采样率，请改用 WAV");
+            int factor=rate/encodeRate; // 1, or an exact reduction such as 96000 → 48000
+            MediaFormat format=MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC,encodeRate,channels);
             format.setInteger(MediaFormat.KEY_AAC_PROFILE,android.media.MediaCodecInfo.CodecProfileLevel.AACObjectLC);
             format.setInteger(MediaFormat.KEY_BIT_RATE,bitrate);
             format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE,65536);
             encoder=MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC);
             encoder.configure(format,null,null,MediaCodec.CONFIGURE_FLAG_ENCODE);encoder.start();started=true;
             muxer=new MediaMuxer(target.getAbsolutePath(),MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
-            int track=-1;long read=0,written=0,lastNotice=0;int frame=channels*2;
+            int track=-1;long read=0,written=0,fed=0,lastNotice=0;int frame=channels*2;
             boolean inputDone=false,outputDone=false;
             MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
             long activity=SystemClock.elapsedRealtime();
             try(RandomAccessFile in=new RandomAccessFile(pcm,"r")){
-                in.seek(44);byte[] block=new byte[8192];
+                in.seek(44);byte[] block=new byte[8192*factor],reduced=new byte[8192];
                 while(!outputDone){
                     ExtendedConvert.check(cancel);
                     if(SystemClock.elapsedRealtime()-activity>30000)throw new IOException("AAC 编码器 30 秒无进展");
@@ -135,13 +135,16 @@ final class MediaConvert {
                         if(index>=0){
                             ByteBuffer buffer=encoder.getInputBuffer(index);if(buffer==null)throw new IOException("编码器输入缓冲区不可用");
                             buffer.clear();
-                            int want=(int)Math.min(Math.min(buffer.capacity(),block.length),dataBytes-read);
-                            want-=want%frame;
-                            long pts=read/frame*1000000L/rate;
+                            int group=frame*factor;
+                            int want=(int)Math.min(Math.min((long)buffer.capacity()*factor,block.length),dataBytes-read);
+                            want-=want%group;
+                            long pts=fed/frame*1000000L/encodeRate;
                             if(want<=0){encoder.queueInputBuffer(index,0,0,pts,MediaCodec.BUFFER_FLAG_END_OF_STREAM);inputDone=true;}
                             else{
-                                in.readFully(block,0,want);buffer.put(block,0,want);read+=want;
-                                encoder.queueInputBuffer(index,0,want,pts,0);
+                                in.readFully(block,0,want);read+=want;
+                                int n=factor==1?want:PcmMix.decimate(block,want,channels,factor,reduced);
+                                buffer.put(factor==1?block:reduced,0,n);fed+=n;
+                                encoder.queueInputBuffer(index,0,n,pts,0);
                             }
                             activity=SystemClock.elapsedRealtime();
                         }
@@ -199,15 +202,14 @@ final class MediaConvert {
             if(raw){
                 int encoding=input.containsKey(MediaFormat.KEY_PCM_ENCODING)?input.getInteger(MediaFormat.KEY_PCM_ENCODING):AudioFormat.ENCODING_PCM_16BIT;
                 validatePcm(rate,channels,encoding);
-                ByteBuffer buffer=ByteBuffer.allocateDirect(MAX_SAMPLE);byte[] block=new byte[65536];
+                ByteBuffer buffer=ByteBuffer.allocateDirect(MAX_SAMPLE);byte[] block=new byte[65536],mixed=new byte[65536];
                 while(true){
                     ExtendedConvert.check(cancel);buffer.clear();int size=extractor.readSampleData(buffer,0);
                     if(size<0)break;
                     if(size>MAX_SAMPLE||size>LIMIT-44-bytes)throw new IOException("PCM 数据过大");
                     if((extractor.getSampleFlags()&MediaExtractor.SAMPLE_FLAG_ENCRYPTED)!=0)throw new IOException("受保护媒体不能转换");
                     buffer.position(0);buffer.limit(size);
-                    while(buffer.hasRemaining()){int n=Math.min(block.length,buffer.remaining());buffer.get(block,0,n);output.write(block,0,n);}
-                    bytes+=size;space(target,bytes+44);
+                    bytes+=pcm(buffer,channels,block,mixed,output);space(target,bytes+44);
                     long now=SystemClock.elapsedRealtime();
                     if(now-lastNotice>=120){progress(progress,extractor.getSampleTime(),duration,"读取 PCM 音频");lastNotice=now;}
                     if(!extractor.advance())break;
@@ -218,7 +220,7 @@ final class MediaConvert {
                 decoder.configure(input,null,null,0);decoder.start();started=true;
                 MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
                 boolean inputDone=false,outputDone=false,formatSeen=false;
-                byte[] block=new byte[65536];long activity=SystemClock.elapsedRealtime();
+                byte[] block=new byte[65536],mixed=new byte[65536];long activity=SystemClock.elapsedRealtime();
                 while(!outputDone){
                     ExtendedConvert.check(cancel);
                     if(SystemClock.elapsedRealtime()-activity>30000)throw new IOException("音频解码器 30 秒无进展");
@@ -253,8 +255,7 @@ final class MediaConvert {
                                 if(buffer==null||info.offset<0||info.size<0||info.offset>buffer.capacity()-info.size)
                                     throw new IOException("解码器输出长度无效");
                                 buffer.clear();buffer.position(info.offset);buffer.limit(info.offset+info.size);
-                                while(buffer.hasRemaining()){int n=Math.min(block.length,buffer.remaining());buffer.get(block,0,n);output.write(block,0,n);}
-                                bytes+=info.size;space(target,bytes+44);
+                                bytes+=pcm(buffer,channels,block,mixed,output);space(target,bytes+44);
                             }
                             outputDone=(info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0;
                         }finally{decoder.releaseOutputBuffer(index,false);}
@@ -264,6 +265,7 @@ final class MediaConvert {
                 }
             }
             validatePcm(rate,channels,AudioFormat.ENCODING_PCM_16BIT);
+            channels=Math.min(channels,2); // surround is folded to stereo while writing
             if(bytes==0||bytes%(channels*2)!=0)throw new IOException("PCM 音频为空或不完整");
             ExtendedConvert.check(cancel);output.seek(0);
             output.writeBytes("RIFF");little(output,36+bytes,4);output.writeBytes("WAVEfmt ");
@@ -278,8 +280,19 @@ final class MediaConvert {
         }
     }
     private static void validatePcm(int rate,int channels,int encoding)throws IOException{
-        if(rate<1000||rate>384000||channels<1||channels>2||encoding!=AudioFormat.ENCODING_PCM_16BIT)
-            throw new IOException("当前 WAV 输出只支持 16 位 PCM、单声道或双声道");
+        if(rate<1000||rate>384000||channels<1||channels>PcmMix.MAX_CHANNELS||encoding!=AudioFormat.ENCODING_PCM_16BIT)
+            throw new IOException("当前只支持 16 位 PCM、1–8 声道的音频");
+    }
+    /** Writes whole frames from {@code buffer}; 3–8 channels are folded to stereo. Returns bytes written. */
+    private static long pcm(ByteBuffer buffer,int channels,byte[] block,byte[] mixed,RandomAccessFile output)throws IOException{
+        int frame=channels*2,chunk=block.length/frame*frame;long written=0;
+        if(buffer.remaining()%frame!=0)throw new IOException("PCM 数据不是完整的音频帧");
+        while(buffer.hasRemaining()){
+            int n=Math.min(chunk,buffer.remaining());buffer.get(block,0,n);
+            if(channels<=2){output.write(block,0,n);written+=n;}
+            else{int m=PcmMix.toStereo(block,n,channels,mixed);output.write(mixed,0,m);written+=m;}
+        }
+        return written;
     }
     private static void little(RandomAccessFile out,long value,int count)throws IOException{
         for(int i=0;i<count;i++)out.write((int)(value>>(8*i))&255);

@@ -22,7 +22,8 @@
             </intent-filter>
         </activity>
         <activity android:name=".ModuleActivity"/>
-        <activity android:name=".ConvertActivity" android:label="文件转换" android:exported="true" android:launchMode="singleTop">
+        <activity android:name=".ConvertActivity" android:label="文件转换" android:exported="true" android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden|keyboard|navigation">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>

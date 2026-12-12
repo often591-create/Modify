@@ -108,4 +108,49 @@ public final class ExtendedConvertDeviceTest {
             assertArrayEquals(pcm,Arrays.copyOfRange(encoded,44,encoded.length));
         }finally{delete(dir);}
     }
+    /** 5.1 at 96 kHz (WAVE_FORMAT_EXTENSIBLE): WAV folds to stereo; AAC reduces to 48 kHz instead of refusing. */
+    @Test public void surroundHighRateAudioFoldsToStereoAndEncodesAac()throws Exception{
+        File dir=root();
+        try{
+            File source=new File(dir,"surround.wav");
+            int channels=6,rate=96000,frames=96000;
+            byte[] pcm=new byte[frames*channels*2];
+            for(int f=0;f<frames;f++){short v=(short)(Math.sin(f*2*Math.PI*440/rate)*8000);pcm[f*12]=(byte)v;pcm[f*12+1]=(byte)(v>>8);}
+            try(DataOutputStream out=new DataOutputStream(new FileOutputStream(source))){
+                out.writeBytes("RIFF");little(out,60+pcm.length,4);out.writeBytes("WAVEfmt ");
+                little(out,40,4);little(out,0xFFFE,2);little(out,channels,2);little(out,rate,4);little(out,rate*channels*2,4);
+                little(out,channels*2,2);little(out,16,2);little(out,22,2);little(out,16,2);little(out,0x3F,4);
+                out.write(new byte[]{1,0,0,0,0,0,0x10,0,(byte)0x80,0,0,(byte)0xAA,0,0x38,(byte)0x9B,0x71});
+                out.writeBytes("data");little(out,pcm.length,4);out.write(pcm);
+            }
+            File wav=new File(dir,"stereo.wav");
+            ExtendedConvert.media(source,wav,ConvertPolicy.Mode.AUDIO_WAV,new AtomicBoolean(),(d,t,s)->{});
+            byte[] encoded=read(wav);
+            assertEquals("WAV output must be stereo",2,(encoded[22]&255)|(encoded[23]&255)<<8);
+            assertEquals(rate,(encoded[24]&255)|(encoded[25]&255)<<8|(encoded[26]&255)<<16|(encoded[27]&255)<<24);
+            assertEquals(44+frames*4,encoded.length);
+            long leftEnergy=0,rightEnergy=0;
+            for(int f=0;f<frames;f++){
+                short l=(short)((encoded[44+f*4]&255)|(encoded[45+f*4]<<8)),r=(short)((encoded[46+f*4]&255)|(encoded[47+f*4]<<8));
+                leftEnergy+=Math.abs(l);rightEnergy+=Math.abs(r);
+            }
+            assertTrue("Front-left signal lost",leftEnergy>0);assertEquals("Front-left leaked to the right",0,rightEnergy);
+
+            File m4a=new File(dir,"out.m4a");
+            ExtendedConvert.media(source,m4a,ConvertPolicy.Mode.AAC_128,new AtomicBoolean(),(d,t,s)->{});
+            android.media.MediaExtractor extractor=new android.media.MediaExtractor();
+            try{
+                extractor.setDataSource(m4a.getAbsolutePath());
+                assertEquals(1,extractor.getTrackCount());
+                android.media.MediaFormat f=extractor.getTrackFormat(0);
+                assertEquals("audio/mp4a-latm",f.getString(android.media.MediaFormat.KEY_MIME));
+                assertEquals(48000,f.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE));
+                assertEquals(2,f.getInteger(android.media.MediaFormat.KEY_CHANNEL_COUNT));
+                if(f.containsKey(android.media.MediaFormat.KEY_DURATION)){
+                    long duration=f.getLong(android.media.MediaFormat.KEY_DURATION);
+                    assertTrue("AAC duration "+duration,Math.abs(duration-1_000_000L)<100_000L);
+                }
+            }finally{extractor.release();}
+        }finally{delete(dir);}
+    }
 }

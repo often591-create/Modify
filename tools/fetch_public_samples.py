@@ -10,3 +10,17 @@ for name in ("sample.jpg","sample.png","sample1_small.pdf","sample.csv","sample.
         raise ValueError(name)
     (root/name).write_bytes(data)
     print(name,len(data),hashlib.sha256(data).hexdigest())
+PINNED={'rabbit320.mp4': 'd0502ba7824940e90424847cd6094c858bab778703e382a0fbb71db533e4ad30', 'rabbit320.webm': '074b046f0832c1c262a7a3e015b042092fa226b1550b83a7d14cca9025d34e1e', 'viper.mp3': '600e0c5dd0f62a078cd42c854f0d18b66bc0ca48c63b952b88f4c9d6c8971d38', 'viper.ogg': '02c3fffefe8537f37f8002d0eff2ed3c49a98876a2f180ac432152674ccbb4ab'}
+# Real audio/video samples (MDN learning-area). Pinned by SHA-256 so upstream edits fail CI loudly.
+media="https://raw.githubusercontent.com/mdn/learning-area/main/html/multimedia-and-embedding/video-and-audio-content/"
+for name,digest in tuple((n,None) for n in PINNED):
+    with urllib.request.urlopen(media+name,timeout=60) as r:
+        data=r.read(20*1024*1024+1)
+    if not data or len(data)>20*1024*1024:
+        raise ValueError(name)
+    expected=PINNED[name]
+    actual=hashlib.sha256(data).hexdigest()
+    if actual!=expected:
+        raise ValueError(name+" changed upstream: "+actual)
+    (root/name).write_bytes(data)
+    print(name,len(data),actual)

@@ -5,7 +5,6 @@ import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.Intent;
 import android.media.MediaExtractor;
-import android.media.MediaFormat;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
@@ -194,14 +193,7 @@ public final class ConvertActivity extends Activity {
         MediaExtractor extractor=new MediaExtractor();
         try{
             extractor.setDataSource(getApplicationContext(),uri,null);
-            for(int i=0;i<extractor.getTrackCount();i++){
-                MediaFormat f=extractor.getTrackFormat(i);String mime=f.getString(MediaFormat.KEY_MIME);
-                if(mime==null)continue;
-                if(mime.startsWith("audio/")&&!facts.audio){facts.audio=true;facts.audioAac="audio/mp4a-latm".equals(mime);}
-                if(mime.startsWith("video/")&&!facts.video){
-                    facts.video=true;facts.videoRemux="video/avc".equals(mime)||"video/hevc".equals(mime)||"video/mp4v-es".equals(mime);
-                }
-            }
+            MediaProbe.fill(extractor,facts);
         }catch(IOException|RuntimeException ignored){}
         finally{extractor.release();}
     }

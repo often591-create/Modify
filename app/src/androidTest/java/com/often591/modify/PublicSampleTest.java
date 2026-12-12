@@ -94,4 +94,65 @@ public final class PublicSampleTest {
             }
         }finally{clean(dir);}
     }
+    /** Real downloaded files: whatever the detector offers must really convert, and media must be sniffed correctly. */
+    @Test public void everyOfferedConversionWorksOnRealFiles()throws Exception{
+        File dir=Files.createTempDirectory(app().getCacheDir().toPath(),"public-samples-").toFile();
+        try{
+            String[] names={"sample.jpg","sample.png","sample1_small.pdf","sample.csv","sample.json","sample.txt","sample.zip",
+                "sample.docx","sample.xlsx","sample.pptx","viper.mp3","viper.ogg","rabbit320.mp4","rabbit320.webm"};
+            java.util.Map<String,FileDetector.Kind> expected=new java.util.HashMap<>();
+            expected.put("sample.jpg",FileDetector.Kind.IMAGE);expected.put("sample.png",FileDetector.Kind.IMAGE);
+            expected.put("sample1_small.pdf",FileDetector.Kind.PDF);expected.put("sample.csv",FileDetector.Kind.CSV);
+            expected.put("sample.json",FileDetector.Kind.JSON);expected.put("sample.txt",FileDetector.Kind.TEXT);
+            expected.put("sample.zip",FileDetector.Kind.ARCHIVE);expected.put("sample.docx",FileDetector.Kind.OTHER);
+            expected.put("sample.xlsx",FileDetector.Kind.OTHER);expected.put("sample.pptx",FileDetector.Kind.OTHER);
+            expected.put("viper.mp3",FileDetector.Kind.AUDIO);expected.put("viper.ogg",FileDetector.Kind.AUDIO);
+            expected.put("rabbit320.mp4",FileDetector.Kind.VIDEO);expected.put("rabbit320.webm",FileDetector.Kind.VIDEO);
+            for(String name:names){
+                File source=sample(dir,name);
+                byte[] head=new byte[4096];int n;
+                try(InputStream in=new FileInputStream(source)){n=in.read(head);}
+                FileDetector.Result found=FileDetector.detect(head,Math.min(n,FileDetector.HEAD),null,name);
+                assertEquals(name,expected.get(name),found.kind);
+                FileDetector.Facts facts=new FileDetector.Facts();
+                facts.jsonTable=FileDetector.jsonTable(head,n);
+                if(found.kind==FileDetector.Kind.AUDIO||found.kind==FileDetector.Kind.VIDEO){
+                    android.media.MediaExtractor ex=new android.media.MediaExtractor();
+                    try{ex.setDataSource(source.getAbsolutePath());MediaProbe.fill(ex,facts);}finally{ex.release();}
+                }
+                java.util.List<ConvertPolicy.Mode> offered=FileDetector.options(new FileDetector.Result[]{found},facts);
+                android.util.Log.i("PublicSampleTest",name+" detected "+found.label+" offers "+offered);
+                assertFalse(name,offered.isEmpty());
+                if(name.equals("viper.mp3")||name.equals("viper.ogg"))assertTrue(name+" "+offered,offered.contains(ConvertPolicy.Mode.AUDIO_WAV));
+                if(name.equals("rabbit320.mp4")){
+                    assertTrue(offered.toString(),offered.contains(ConvertPolicy.Mode.AUDIO_WAV));
+                    assertTrue(offered.toString(),offered.contains(ConvertPolicy.Mode.AUDIO_M4A));
+                    assertTrue(offered.toString(),offered.contains(ConvertPolicy.Mode.VIDEO_MP4));
+                }
+                if(name.equals("rabbit320.webm")){
+                    assertFalse(offered.toString(),offered.contains(ConvertPolicy.Mode.VIDEO_MP4));
+                    assertFalse(offered.toString(),offered.contains(ConvertPolicy.Mode.AUDIO_M4A));
+                }
+                for(ConvertPolicy.Mode mode:offered){
+                    try{
+                        File out=convert(dir,source,mode);
+                        if(mode==ConvertPolicy.Mode.AUDIO_WAV){
+                            byte[] h=new byte[12];
+                            try(InputStream in=new FileInputStream(out)){assertEquals(12,in.read(h));}
+                            assertEquals("RIFF",new String(h,0,4,"US-ASCII"));assertEquals("WAVE",new String(h,8,4,"US-ASCII"));
+                            assertTrue(name+" WAV too short",out.length()>200000);
+                        }
+                        if(mode==ConvertPolicy.Mode.VIDEO_MP4||mode==ConvertPolicy.Mode.AUDIO_M4A){
+                            android.media.MediaExtractor ex=new android.media.MediaExtractor();
+                            try{ex.setDataSource(out.getAbsolutePath());assertTrue(ex.getTrackCount()>0);}finally{ex.release();}
+                        }
+                    }catch(IOException e){
+                        assertTrue(name+" -> "+mode+" offered but failed: "+e,
+                            mode==ConvertPolicy.Mode.PDF_PNG||mode==ConvertPolicy.Mode.PDF_JPEG);
+                        assertTrue(android.os.Build.VERSION.SDK_INT<35);
+                    }
+                }
+            }
+        }finally{clean(dir);}
+    }
 }

@@ -22,7 +22,11 @@ final class AppCommandPolicy {
     static String backgroundMode(String output) {
         if (output == null) throw new IllegalArgumentException("系统没有返回后台模式");
         String text = output.trim();
-        if (text.equals("No operations.") || text.equals("No operations")) return "default";
+        // Android 9+ adds a second line naming the op's default when the app was never changed.
+        // That named mode is what the app runs with, so it is also what an undo must set back.
+        Matcher unset = Pattern.compile("No operations\\.?(?:\\s*\\n\\s*Default mode:\\s*(allow|ignore|deny|default|foreground))?")
+                .matcher(text);
+        if (unset.matches()) return unset.group(1) == null ? "default" : unset.group(1);
         Matcher matcher = Pattern.compile("(?m)^\\s*RUN_ANY_IN_BACKGROUND:\\s*(allow|ignore|deny|default|foreground)(?:\\s*;[^\\r\\n]*|\\s*)$")
                 .matcher(text);
         String mode = null;

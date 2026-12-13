@@ -1,5 +1,6 @@
 package com.often591.modify;
 
+import android.graphics.BitmapFactory;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
@@ -247,9 +248,16 @@ public final class ConvertActivity extends Activity {
                     if(input.size()==1)facts.textNotUtf8=true;
                     r=new FileDetector.Result(r.kind,r.label+"（不是 UTF-8 编码，可能是 Big5／GBK；文字转换暂不支持，只能打包）",r.repack,r.extract);
                 }
+                // HEIF needs Android 9 and AVIF Android 12: ask this phone before offering picture formats.
+                if(r.kind==FileDetector.Kind.IMAGE&&r.label.startsWith("HEIF")&&!decodableImage(uri))
+                    r=new FileDetector.Result(FileDetector.Kind.OTHER,r.label+"（这台手机无法解码，只能打包）",false);
                 results[i]=r;
                 if(input.size()==1){
                     if(r.kind==FileDetector.Kind.JSON)facts.jsonTable=FileDetector.jsonTable(head,n);
+                    if(!facts.textNotUtf8&&(r.kind==FileDetector.Kind.TEXT||r.kind==FileDetector.Kind.CSV||r.kind==FileDetector.Kind.JSON)){
+                        String note=checkText(uri,r.kind,facts);
+                        if(note!=null){r=new FileDetector.Result(r.kind,r.label+"（"+note+"）",r.repack,r.extract);results[i]=r;}
+                    }
                     if(r.kind==FileDetector.Kind.AUDIO||r.kind==FileDetector.Kind.VIDEO)probe(uri,facts);
                 }
                 if(i<8)text.append(name).append("  →  ").append(r.label).append('\n');
@@ -263,6 +271,24 @@ public final class ConvertActivity extends Activity {
                 showChoices(shown,modes,mixed);refresh();
             });
         },"modify-detect").start();
+    }
+    private boolean decodableImage(Uri uri){
+        try(InputStream in=getContentResolver().openInputStream(uri)){
+            BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;
+            BitmapFactory.decodeStream(in,null,bounds);
+            return bounds.outWidth>0&&bounds.outHeight>0;
+        }catch(IOException|RuntimeException e){return false;}
+    }
+    /** Reads at most one byte past the text limit; an unreadable source is left for the conversion to report. */
+    private String checkText(Uri uri,FileDetector.Kind kind,FileDetector.Facts facts){
+        try(InputStream in=getContentResolver().openInputStream(uri)){
+            if(in==null)return null;
+            byte[] all=new byte[TextConvert.MAX_BYTES+1];int n=0;
+            while(n<all.length){int c=in.read(all,n,all.length-n);if(c<=0)break;n+=c;}
+            String note=FileDetector.checkWholeText(kind,all,n,facts);
+            if(note==null&&facts.jsonTable)facts.jsonTable=ExtendedConvert.convertsToCsv(TextConvert.decode(java.util.Arrays.copyOf(all,n)));
+            return note;
+        }catch(IOException|RuntimeException e){return null;}
     }
     private static boolean mixedKinds(FileDetector.Result[] results){
         for(FileDetector.Result r:results)if(r==null||r.kind!=results[0].kind)return true;

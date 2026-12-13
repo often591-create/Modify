@@ -45,6 +45,11 @@ public final class ExtendedConvertDeviceTest {
             assertTrue(new String(read(convert(dir,ConvertPolicy.Mode.TEXT_HTML,source)),StandardCharsets.UTF_8).contains("&lt;script&gt;&amp;"));
             File invalid=write(dir,"bad.json","[[1]]".getBytes(StandardCharsets.UTF_8));
             try{convert(dir,ConvertPolicy.Mode.JSON_CSV,invalid);fail("numeric cells must not silently become strings");}catch(IOException expected){}
+            // v1.0.3: detection runs the same parser, so these are never listed as JSON → CSV.
+            assertTrue(ExtendedConvert.convertsToCsv("[[\"a\",\"b\"],[\"c\",\"d\"]]"));
+            assertFalse(ExtendedConvert.convertsToCsv("[[\"name\",\"age\"],[\"bob\",3]]"));
+            assertFalse(ExtendedConvert.convertsToCsv("[[\"a\"],[]]"));
+            assertFalse(ExtendedConvert.convertsToCsv("[[\"a\"]] extra"));
         }finally{delete(dir);}
     }
     @Test public void arbitraryFilesCanBePackedAndRepacked()throws Exception{

@@ -275,6 +275,8 @@ final class ConvertEngine {
             PdfRenderer pdf=new PdfRenderer(fd);
             ZipOutputStream zip=new ZipOutputStream(new FilterOutputStream(out){
                 @Override public void close() throws IOException { flush(); }
+                // FilterOutputStream would otherwise forward every byte separately.
+                @Override public void write(byte[] b,int off,int len) throws IOException { out.write(b,off,len); }
             })){
             int pages=pdf.getPageCount();
             if(pages<1||pages>ConvertPolicy.MAX_PAGES)throw new IOException("PDF 页数必须在 1–100 页");

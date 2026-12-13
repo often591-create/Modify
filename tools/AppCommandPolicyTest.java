@@ -11,6 +11,11 @@ public final class AppCommandPolicyTest {
     }
     public static void main(String[] args) {
         check("default".equals(AppCommandPolicy.backgroundMode("No operations.")), "unset mode");
+        // v1.0.3: the two-line reply Android 9+ prints for an app that was never changed.
+        check("allow".equals(AppCommandPolicy.backgroundMode("No operations.\nDefault mode: allow\n")), "unset mode with default");
+        check("allow".equals(AppCommandPolicy.backgroundMode("No operations.\r\nDefault mode: allow")), "CRLF default");
+        try { AppCommandPolicy.backgroundMode("No operations.\nDefault mode: unknown"); throw new AssertionError("unknown default accepted"); }
+        catch (IllegalArgumentException expected) {}
         check("ignore".equals(AppCommandPolicy.backgroundMode("  RUN_ANY_IN_BACKGROUND: ignore; time=+1m2s ago")), "OEM timing suffix");
         check("foreground".equals(AppCommandPolicy.backgroundMode("RUN_ANY_IN_BACKGROUND: foreground\n")), "foreground");
         rejects(""); rejects("RUN_ANY_IN_BACKGROUND: unknown");

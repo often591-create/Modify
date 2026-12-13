@@ -111,6 +111,41 @@ public final class ExtendedArchiveTest {
             verify(root,zip,apk,"nested");
         }finally{delete(root);}
     }
+    @Test public void singleStreamArchivesKeepTheirNameAndTarInsideIsUnpacked()throws Exception{
+        File root=root();byte[] apk=fixture();
+        try{
+            File plain=new File(root,"stream.bin");
+            try(GZIPOutputStream out=new GZIPOutputStream(new FileOutputStream(plain))){out.write(apk);}
+            File first=output(root,"plain-out");
+            assertEquals(1,ArchiveExtract.extract(app(),plain,"photo.jpg.gz",new ArchiveExtract.FileTarget(first),new AtomicBoolean(),(d,t,s)->{}));
+            assertArrayEquals(apk,Files.readAllBytes(new File(first,"photo.jpg").toPath()));
+            int[] filters={Archive.FILTER_GZIP,Archive.FILTER_XZ};
+            for(int filter:filters){
+                File tar=new File(root,"packed-"+filter);
+                writeArchive(tar,filter,false,"folder/base.apk",apk);
+                File out=output(root,"tar-out-"+filter);
+                assertEquals(1,ArchiveExtract.extract(app(),tar,"backup.tar.gz",new ArchiveExtract.FileTarget(out),new AtomicBoolean(),(d,t,s)->{}));
+                assertArrayEquals(apk,Files.readAllBytes(new File(out,"folder/base.apk").toPath()));
+            }
+            assertEquals("backup.tar",ArchiveExtract.streamName("backup.tgz"));
+            assertEquals("解压结果",ArchiveExtract.streamName("..gz"));
+        }finally{delete(root);}
+    }
+    @Test public void chineseCodePageZipNamesOpenOnThisAndroidVersion()throws Exception{
+        File root=root();
+        try{
+            String[][] cases={{"GBK","安装说明.txt"},{"Big5","安裝說明.txt"}};
+            for(String[] one:cases){
+                File zip=new File(root,one[0]+".zip");
+                try(ZipOutputStream out=new ZipOutputStream(new FileOutputStream(zip),java.nio.charset.Charset.forName(one[0]))){
+                    out.putNextEntry(new ZipEntry(one[1]));out.write(7);out.closeEntry();
+                }
+                File out=output(root,one[0]+"-out");
+                assertEquals(1,ArchiveExtract.extract(app(),zip,new ArchiveExtract.FileTarget(out),new AtomicBoolean(),(d,t,s)->{}));
+                assertTrue(new File(out,one[1]).isFile());
+            }
+        }finally{delete(root);}
+    }
     private static void le(ByteArrayOutputStream out,long n,int count){for(int i=0;i<count;i++)out.write((int)(n>>(8*i))&255);}
     private static void append(ByteArrayOutputStream out,byte[] b){out.write(b,0,b.length);}
     private static long crc(byte[] b){CRC32 c=new CRC32();c.update(b);return c.getValue();}
@@ -137,6 +172,27 @@ public final class ExtendedArchiveTest {
         append(out,rar5Header(new byte[]{1,0,0}));
         ByteArrayOutputStream f=new ByteArrayOutputStream();vint(f,2);vint(f,2);vint(f,apk.length);vint(f,4);vint(f,apk.length);vint(f,0100644);le(f,crc(apk),4);vint(f,0);vint(f,1);vint(f,name.length);append(f,name);
         append(out,rar5Header(f.toByteArray()));append(out,apk);append(out,rar5Header(new byte[]{5,0,0}));return out.toByteArray();
+    }
+    /** WinRAR stores folder entries by default: a folder header followed by a stored file inside it. */
+    private static byte[] rar5WithFolder(byte[] apk){
+        byte[] dir="docs".getBytes(StandardCharsets.UTF_8),name="docs/base.apk".getBytes(StandardCharsets.UTF_8);
+        ByteArrayOutputStream out=new ByteArrayOutputStream();append(out,new byte[]{'R','a','r','!',26,7,1,0});
+        append(out,rar5Header(new byte[]{1,0,0}));
+        ByteArrayOutputStream d=new ByteArrayOutputStream();vint(d,2);vint(d,0);vint(d,1);vint(d,0);vint(d,040755);vint(d,0);vint(d,1);vint(d,dir.length);append(d,dir);
+        append(out,rar5Header(d.toByteArray()));
+        ByteArrayOutputStream f=new ByteArrayOutputStream();vint(f,2);vint(f,2);vint(f,apk.length);vint(f,4);vint(f,apk.length);vint(f,0100644);le(f,crc(apk),4);vint(f,0);vint(f,1);vint(f,name.length);append(f,name);
+        append(out,rar5Header(f.toByteArray()));append(out,apk);append(out,rar5Header(new byte[]{5,0,0}));return out.toByteArray();
+    }
+    @Test public void rar5FolderEntriesExtractAndInstall()throws Exception{
+        File root=root();byte[] apk=fixture();
+        try{
+            File rar=new File(root,"folders.rar");Files.write(rar.toPath(),rar5WithFolder(apk));
+            File out=output(root,"rar5-extract");
+            assertEquals(2,ArchiveExtract.extract(app(),rar,new ArchiveExtract.FileTarget(out),new AtomicBoolean(),(d,t,s)->{}));
+            assertTrue(new File(out,"docs").isDirectory());
+            assertArrayEquals(apk,Files.readAllBytes(new File(out,"docs/base.apk").toPath()));
+            verify(root,rar,apk,"rar5-folder");
+        }finally{delete(root);}
     }
     @Test public void rar4AndRar5StoredPackagesDecode()throws Exception{
         File root=root();byte[] apk=fixture();

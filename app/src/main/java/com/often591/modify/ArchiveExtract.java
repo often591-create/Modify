@@ -33,7 +33,7 @@ final class ArchiveExtract {
                     folderName(ExtendedConvert.displayName(app,source,0)));
             if(root==null)throw new IOException("无法在所选位置新建文件夹（Android 不允许直接选 Download 等根目录，请选其下的子文件夹）");
             if(created!=null&&created.length>0)created[0]=root;
-            extract(app,file,new SafTarget(cr,root),cancel,progress);
+            extract(app,file,ExtendedConvert.displayName(app,source,0),new SafTarget(cr,root),cancel,progress);
         }finally{file.delete();}
     }
     static String folderName(String name){
@@ -45,12 +45,16 @@ final class ArchiveExtract {
     }
     /** Core loop, shared with the emulator tests through a plain directory target. */
     static int extract(Context app,File archive,Target target,AtomicBoolean cancel,ConvertEngine.Progress progress)throws IOException{
+        return extract(app,archive,archive.getName(),target,cancel,progress);
+    }
+    static int extract(Context app,File archive,String sourceName,Target target,AtomicBoolean cancel,ConvertEngine.Progress progress)throws IOException{
         ArchiveFormat format=ArchiveFormat.detect(archive);
         if(format==ArchiveFormat.UNKNOWN)throw new IOException("无法识别压缩包格式");
+        if(format.compressedStream())return extractStream(app,archive,format,sourceName,target,cancel,progress);
         Set<String> used=new HashSet<>();long expanded=0;int count=0;
         if(format==ArchiveFormat.ZIP){
             ZipSafety.check(archive);
-            try(ZipFile zip=new ZipFile(archive)){
+            try(ZipFile zip=ZipNames.open(archive)){
                 Enumeration<? extends ZipEntry> entries=zip.entries();
                 while(entries.hasMoreElements()){
                     ExtendedConvert.check(cancel);ZipEntry e=entries.nextElement();
@@ -75,11 +79,12 @@ final class ArchiveExtract {
                 byte[] buffer=new byte[65536];
                 for(ArchiveDecoder.Entry e;(e=reader.next())!=null;){
                     ExtendedConvert.check(cancel);
-                    if(e.directory&&".".equals(e.name))continue;
+                    if(e.directory&&".".equals(e.name)){finishDirectory(reader,e);continue;}
                     String name=ArchivePolicy.safeName(e.name);
                     if(!used.add(name.toLowerCase(Locale.ROOT))||++count>ArchivePolicy.MAX_ENTRIES||e.size>ExtendedConvert.LIMIT-expanded)
                         throw new IOException("压缩包有重复、过多或过大条目");
-                    if(e.directory){target.directory(name);continue;}
+                    // RAR5 verifies every entry, folders included; a folder must be read to its end before the next entry.
+                    if(e.directory){finishDirectory(reader,e);target.directory(name);continue;}
                     long length=0;
                     try(OutputStream out=target.file(name)){
                         for(int n;(n=reader.read(buffer,0,buffer.length))!=-1;){
@@ -97,6 +102,48 @@ final class ArchiveExtract {
         if(count==0)throw new IOException("压缩包是空的");
         progress.update(1,1,"解压完成，共 "+count+" 项");
         return count;
+    }
+    /** GZ/BZ2/XZ/ZST/LZ4 hold one stream: a TAR inside is unpacked, anything else is saved under its own name. */
+    private static int extractStream(Context app,File archive,ArchiveFormat format,String sourceName,Target target,
+                                     AtomicBoolean cancel,ConvertEngine.Progress progress)throws IOException{
+        File staged=File.createTempFile("modify-unpack-",".bin",archive.getAbsoluteFile().getParentFile());
+        try{
+            try(RemoteArchiveDecoder decoder=new RemoteArchiveDecoder(app,new ArchiveReader.Progress(){
+                public boolean cancelled(){return cancel.get();}
+                public void update(long done,long total,String stage){}
+            });ArchiveDecoder.Reader reader=decoder.open(archive,format);OutputStream out=ExtendedConvert.boundedOutput(staged)){
+                if(reader.next()==null)throw new IOException("压缩包是空的");
+                byte[] buffer=new byte[65536];long length=0;
+                for(int n;(n=reader.read(buffer,0,buffer.length))!=-1;){
+                    ExtendedConvert.check(cancel);
+                    if(n<=0||n>ExtendedConvert.LIMIT-length)throw new IOException("条目大小异常");
+                    length+=n;out.write(buffer,0,n);
+                    if(length>16*1024*1024L&&length/Math.max(1,archive.length())>1000)throw new IOException("压缩比异常，已阻止解压");
+                }
+                if(reader.next()!=null)throw new IOException("压缩流包含异常数据");
+            }
+            if(ArchiveFormat.detect(staged)==ArchiveFormat.TAR)return extract(app,staged,sourceName,target,cancel,progress);
+            String name=ArchivePolicy.safeName(streamName(sourceName));
+            try(InputStream in=new FileInputStream(staged);OutputStream out=target.file(name)){
+                ExtendedConvert.copy(in,out,cancel,ExtendedConvert.LIMIT,null);
+            }
+            progress.update(1,1,"解压完成，共 1 项");
+            return 1;
+        }finally{staged.delete();}
+    }
+    /** "photo.jpg.gz" → "photo.jpg", "backup.tgz" → "backup.tar". */
+    static String streamName(String source){
+        String name=source==null?"":source.replace('/','_').replace('\\','_').replace(':','_').replace('\n','_').replace('\r','_');
+        String lower=name.toLowerCase(Locale.ROOT),base=name;
+        boolean matched=false;
+        for(String suffix:new String[]{".tgz",".tbz2",".txz",".tzst"})
+            if(!matched&&lower.endsWith(suffix)){base=name.substring(0,name.length()-suffix.length())+".tar";matched=true;}
+        for(String suffix:new String[]{".gz",".bz2",".xz",".zst",".lz4"})
+            if(!matched&&lower.endsWith(suffix)){base=name.substring(0,name.length()-suffix.length());matched=true;}
+        return base.isEmpty()||base.equals(".")||base.equals("..")||base.equals(".tar")?"解压结果":base;
+    }
+    private static void finishDirectory(ArchiveDecoder.Reader reader,ArchiveDecoder.Entry e)throws IOException{
+        if(e.size>0||reader.read(new byte[1],0,1)!=-1)throw new IOException("压缩包目录包含异常数据");
     }
     /** Plain directory target (tests). */
     static final class FileTarget implements Target {

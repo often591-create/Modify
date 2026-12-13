@@ -242,6 +242,8 @@ public final class ShizukuInstallTest {
                 // Kernels/filesystems without RENAME_NOREPLACE (e.g. sdcardfs on older Android):
                 // the bin must fail closed, leave the file in place and leave no slot behind.
                 assertEquals("A refused move changed the source", 5L, listedSize(dir, "note.txt"));
+                assertTrue(moved.output, moved.unchanged);
+                assertEquals("A refused move must not stay undoable", "unchanged", lastRecordState());
                 assertNull("A refused move left a bin entry", binItem(io(() -> RecycleBin.scanNow(app)), source));
                 RecycleBin.Scan scan = io(() -> RecycleBin.scanNow(app));
                 for (RecycleBin.Item leftover : scan.items)
@@ -265,6 +267,8 @@ public final class ShizukuInstallTest {
             Shell.Result refused = await(cb -> RecycleBin.restore(app, item.item, source, cb));
             assertFalse("Restore overwrote an existing file: " + refused.output, refused.ok);
             assertTrue(refused.output, refused.output.contains("目标已存在"));
+            assertTrue(refused.output, refused.unchanged);
+            assertEquals("unchanged", lastRecordState());
             assertEquals(7L, listedSize(dir, "note.txt"));
 
             Shell.Result restored = await(cb -> RecycleBin.restore(app, item.item, keepBoth, cb));
@@ -311,6 +315,64 @@ public final class ShizukuInstallTest {
         Shell.Result restored = io(() -> ChangeLog.restoreOne(app, index, expected));
         assertTrue("History restore did not undo the disable: " + restored.output, restored.ok);
         assertEquals(before, pm.getApplicationEnabledSetting(FIXTURE));
+    }
+
+    private String lastRecordState() throws Exception {
+        JSONArray records = ChangeLog.all(app);
+        return records.getJSONObject(records.length() - 1).getString("state");
+    }
+
+    @Test public void test10_refusedFileOperationsDoNotBlockRestoreAll() throws Exception {
+        String owner = InstrumentationRegistry.getInstrumentation().getContext().getPackageName();
+        String dir = FilePolicy.DATA + "/" + owner + "/files/refused-" + UUID.randomUUID();
+        shellCommand("mkdir -p " + dir);
+        String a = dir + "/a.txt", b = dir + "/b.txt";
+        Context isolated = new ContextWrapper(app) {
+            @Override public Context getApplicationContext() { return this; }
+            @Override public android.content.SharedPreferences getSharedPreferences(String name, int mode) {
+                return super.getSharedPreferences("test10-" + name, mode);
+            }
+        };
+        android.content.SharedPreferences journal = isolated.getSharedPreferences("changes", Context.MODE_PRIVATE);
+        try {
+            sized(a, 5); sized(b, 7);
+            // The same journaled call the file manager makes for a rename onto an existing name.
+            Shell.Result refused = await(cb -> ChangeLog.apply(app, "重命名 a.txt", "@file:" + a,
+                    () -> new ChangeLog.Plan(() -> Shell.fileOperationNow("rename", a, b),
+                            new String[]{"modify-file", "rename", b, a}).withTargets("@file:" + a, "@file:" + b), cb));
+            assertFalse(refused.output, refused.ok);
+            assertTrue(refused.output, refused.unchanged);
+            assertEquals("unchanged", lastRecordState());
+            assertFalse(ChangeLog.canRestore(ChangeLog.all(app), ChangeLog.all(app).length() - 1));
+            assertEquals(5L, listedSize(dir, "a.txt")); assertEquals(7L, listedSize(dir, "b.txt"));
+
+            // A trailing space survives the trimmed service reply.
+            assertEquals(dir + "/free ", io(() -> RecycleBin.freeNameNow(dir + "/free ")));
+
+            // What older versions left behind: an "uncertain" record for that refused rename,
+            // newer than a real change which "restore all" must still reach.
+            Shell.Result installed = install(new Transfer()); assertTrue(installed.output, installed.ok);
+            shellCommand("pm disable-user --user 0 " + FIXTURE);
+            PackageManager pm = app.getPackageManager();
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER, pm.getApplicationEnabledSetting(FIXTURE));
+            JSONArray old = new JSONArray()
+                    .put(new JSONObject().put("id", "older").put("title", "停用 测试应用").put("package", FIXTURE)
+                            .put("state", "applied").put("undoSteps", new JSONArray().put(new JSONArray()
+                                    .put("pm").put("default-state").put("--user").put("0").put(FIXTURE))))
+                    .put(new JSONObject().put("id", "stuck").put("title", "重命名 a.txt").put("package", "@file:" + a)
+                            .put("state", "uncertain").put("undoSteps", new JSONArray().put(new JSONArray()
+                                    .put("modify-file").put("rename").put(b).put(a))));
+            assertTrue(journal.edit().putString("list", old.toString()).commit());
+            Shell.Result all = io(() -> ChangeLog.restoreAll(isolated));
+            assertTrue(all.output, all.ok);
+            assertTrue(all.output, all.output.contains("已还原 1 项"));
+            assertTrue(all.output, all.output.contains("1 项文件还原被拒绝"));
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, pm.getApplicationEnabledSetting(FIXTURE));
+            assertEquals(5L, listedSize(dir, "a.txt")); assertEquals(7L, listedSize(dir, "b.txt"));
+        } finally {
+            journal.edit().clear().commit();
+            shellCommand("rm -rf " + dir);
+        }
     }
 
     @Test public void test03_failedPackageCommandNeverReportsSuccess() throws Exception {

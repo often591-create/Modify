@@ -35,7 +35,8 @@ final class UndoVerifier {
             if (systemInstall(cmd) || systemRemove(cmd)) requireSystem(pm, scope);
 
             Shell.Result result = Shell.runNow(cmd);
-            if (!result.ok) return result;
+            if (!result.ok) return alreadyOriginal(pm, cmd)
+                    ? success("系统拒绝了还原指令，但 " + scope + " 目前仍是改动前的状态，无需还原") : result;
             if (cmd[0].equals("pm") && enabledState(cmd[1]) >= 0) {
                 int expected = enabledState(cmd[1]);
                 int actual = pm.getApplicationEnabledSetting(cmd[4]);
@@ -90,6 +91,18 @@ final class UndoVerifier {
         } catch (Exception e) {
             return fail("还原状态未通过核对：" + String.valueOf(e.getMessage()) + "。请刷新检查，记录保持待确认。");
         }
+    }
+
+    /** Read-only check for the usual stuck case: the change itself was refused (vendor or policy). */
+    private static boolean alreadyOriginal(PackageManager pm, String[] cmd) {
+        try {
+            if (cmd[0].equals("pm") && enabledState(cmd[1]) >= 0)
+                return pm.getApplicationEnabledSetting(cmd[4]) == enabledState(cmd[1]);
+            if (permission(cmd))
+                return pm.checkPermission(cmd[5], cmd[4]) == (cmd[1].equals("grant")
+                        ? PackageManager.PERMISSION_GRANTED : PackageManager.PERMISSION_DENIED);
+            return false;
+        } catch (RuntimeException e) { return false; }
     }
 
     private static String scope(String[] cmd) {

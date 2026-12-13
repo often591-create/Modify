@@ -16,6 +16,10 @@ public final class UndoPolicyTest {
         if (!Arrays.equals(UndoPolicy.normalize(scope,command),expected))
             throw new AssertionError("Valid exact undo rejected or altered: "+Arrays.toString(command));
     }
+    private static void noState(boolean expected, boolean actual, String label) {
+        checks++;
+        if (expected!=actual) throw new AssertionError("leavesNoState: "+label);
+    }
     public static void main(String[] args) {
         accepted(PKG,new String[]{"pm","enable",PKG},new String[]{"pm","enable","--user","0",PKG});
         accepted(PKG,new String[]{"pm","default-state","--user","0",PKG},new String[]{"pm","default-state","--user","0",PKG});
@@ -56,6 +60,21 @@ public final class UndoPolicyTest {
         denied(null,"pm","enable",PKG);
         denied(PKG,(String[])null);
         denied(PKG,"pm",null,PKG);
+        // Force stop / cache clean must not block restoring older changes of the same app.
+        noState(true,UndoPolicy.leavesNoState(true,true,PKG,"任意标题"),"marked force stop");
+        noState(true,UndoPolicy.leavesNoState(true,false,PKG,"强制停止 演示"),"legacy force stop title");
+        noState(true,UndoPolicy.leavesNoState(true,false,PKG,"清理缓存 演示"),"legacy cache title");
+        noState(false,UndoPolicy.leavesNoState(true,false,PKG,"卸载／移除 演示"),"user uninstall still blocks");
+        noState(false,UndoPolicy.leavesNoState(true,false,PKG,"安装 "+PKG+"（1 个 APK）"),"install still blocks");
+        noState(false,UndoPolicy.leavesNoState(false,true,PKG,"强制停止 演示"),"reversible record is a real change");
+        noState(false,UndoPolicy.leavesNoState(true,true,"@file:"+FilePolicy.DATA+"/"+PKG+"/x","强制停止 x"),"file records never skipped");
+        noState(false,UndoPolicy.leavesNoState(true,true,"","强制停止 x"),"legacy record without package");
+        noState(false,UndoPolicy.leavesNoState(true,false,PKG,null),"no title");
+        // Copy records only protect the destination; rename, delete and purge still cover their source.
+        noState(true,UndoPolicy.copiedSource(true,"@file:"+old,"复制 old.txt"),"copy source is read only");
+        noState(false,UndoPolicy.copiedSource(true,"@file:"+old,"永久删除 old.txt"),"delete still blocks");
+        noState(false,UndoPolicy.copiedSource(false,"@file:"+old,"复制 old.txt"),"reversible record");
+        noState(false,UndoPolicy.copiedSource(true,PKG,"复制 x"),"app record");
         System.out.println("UndoPolicyTest: "+checks+" command-scope and exact-restore checks passed");
     }
 }

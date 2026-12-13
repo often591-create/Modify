@@ -34,6 +34,24 @@ public final class ArchiveInstallTest {
             for (int i=0;i<paths.length;i++) { ZipEntry entry=new ZipEntry(paths[i]); output.putNextEntry(entry); output.write(contents[i]); output.closeEntry(); }
         } return file;
     }
+    private static File encodedZip(File root, String name, String charset, String[] paths, byte[][] contents) throws Exception {
+        File file = new File(root,name);
+        try (ZipOutputStream output = new ZipOutputStream(Files.newOutputStream(file.toPath()), java.nio.charset.Charset.forName(charset))) {
+            for (int i=0;i<paths.length;i++) { output.putNextEntry(new ZipEntry(paths[i])); output.write(contents[i]); output.closeEntry(); }
+        } return file;
+    }
+    private static void codePageNames(File root) throws Exception {
+        String[][] cases={{"GBK","安装说明.txt","软件包/应用程序.bin"},{"Big5","安裝說明.txt","軟體包/應用程式.bin"},
+                {"Big5","一二三.txt","文件/中文.bin"},{"UTF-8","安裝說明.txt","软件/应用.bin"}};
+        for (int i=0;i<cases.length;i++) {
+            File file=encodedZip(root,"names"+i+".zip",cases[i][0],new String[]{cases[i][1],cases[i][2]},new byte[][]{new byte[]{1},new byte[]{2}});
+            try (ZipFile zip=ZipNames.open(file)) {
+                check(zip.getEntry(cases[i][1])!=null); check(zip.getEntry(cases[i][2])!=null);
+            }
+        }
+        check(ArchivePolicy.macMetadata("__MACOSX/._app.apk") && ArchivePolicy.macMetadata("folder/._app.apk"));
+        check(!ArchivePolicy.macMetadata("app.apk") && !ArchivePolicy.macMetadata("folder./app.apk"));
+    }
     private static File dir(File root,String name) { File dir=new File(root,name); check(dir.mkdir()); return dir; }
     private static void untrustedResources(File root, File realApk, ApkManifest expected) throws Exception {
         byte[] binaryManifest;
@@ -119,6 +137,10 @@ public final class ArchiveInstallTest {
             try {
                 untrustedResources(root, apk, manifest);
                 vendingSplitSets(root);
+                codePageNames(root);
+                File chinese=encodedZip(root,"gbk.zip","GBK",new String[]{"安装说明.txt","应用.apk","__MACOSX/._应用.apk"},
+                        new byte[][]{new byte[]{1},content,new byte[]{0,5,22,7}});
+                check(reader(dir(root,"out-gbk"),false).read(Collections.singletonList(chinese)).size()==1);
                 File archive=zip(root,"single.zip",new String[]{"download/base.apk","notes.txt"},new byte[][]{content,"ignored".getBytes("UTF-8")});
                 java.util.List<ArchiveReader.InstallSet> sets=reader(dir(root,"out1"),false).read(Collections.singletonList(archive));
                 check(sets.size()==1&&sets.get(0).parts.size()==1); check(sets.get(0).pkg.equals(manifest.packageName));

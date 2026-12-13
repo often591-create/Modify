@@ -129,7 +129,8 @@ final class Rar5Integrity {
     void begin(String name, long size, boolean directory) throws IOException {
         beforeNext();
         Item item = entries.remove(ArchivePolicy.safeName(name));
-        if (item == null || item.size != size || item.directory != directory) throw invalid("解码结果与文件头不一致");
+        // Folders carry no data (checked when the headers were read); the decoder may leave their size unset.
+        if (item == null || item.directory != directory || (directory ? size > 0 : item.size != size)) throw invalid("解码结果与文件头不一致");
         current = item; count = 0; checksum.reset();
     }
     void update(byte[] bytes, int offset, int length) throws IOException {

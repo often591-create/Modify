@@ -27,6 +27,15 @@ public final class AppCommandPolicyTest {
         check(!AppCommandPolicy.validPermission("android.permission.CAMERA;reboot"), "injection permission");
         check(!AppCommandPolicy.validPermission(""), "empty permission");
         check(AppCommandPolicy.permissionFailure("SecurityException: Permission is policy fixed").contains("固定"), "fixed diagnosis");
-        System.out.println("AppCommandPolicy: 18 regression checks passed");
+        // PackageManager states: 0 default, 1 enabled, 2 disabled, 3 disabled-user, 4 disabled-until-used.
+        check(AppCommandPolicy.canSwitchEnabledState(false, 1, 3), "shell disable-user");
+        check(AppCommandPolicy.canSwitchEnabledState(false, 3, 1), "shell re-enable");
+        check(AppCommandPolicy.canSwitchEnabledState(false, 0, 3), "shell default to disable-user");
+        check(!AppCommandPolicy.canSwitchEnabledState(false, 4, 1), "shell cannot enable disabled-until-used");
+        check(!AppCommandPolicy.canSwitchEnabledState(false, 2, 1), "shell cannot enable system-disabled");
+        check(!AppCommandPolicy.canSwitchEnabledState(false, 0, 4), "shell cannot restore disabled-until-used");
+        check(!AppCommandPolicy.canSwitchEnabledState(false, 0, 2), "shell cannot restore disabled");
+        check(AppCommandPolicy.canSwitchEnabledState(true, 4, 1), "root may change any state");
+        System.out.println("AppCommandPolicy: 26 regression checks passed");
     }
 }

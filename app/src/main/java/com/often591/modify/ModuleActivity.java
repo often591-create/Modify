@@ -46,7 +46,7 @@ public class ModuleActivity extends Activity {
         Ui.button(box,"刷新",v -> load());
         all = Ui.button(box,"全部还原",v -> {
             if (busy) return;
-            new AlertDialog.Builder(this).setMessage("按新到旧还原所有可恢复的改动。遇到不确定或保护限制立即停止；安装、清缓存、删除等不可逆记录会保留。")
+            new AlertDialog.Builder(this).setMessage("按新到旧还原所有可恢复的改动。遇到不确定或保护限制立即停止；安装、清缓存、删除等不可逆记录会保留，被它们挡住的旧改动会跳过。")
                     .setPositiveButton("确认还原",(d,w) -> execute(() -> ChangeLog.restoreAll(getApplicationContext())))
                     .setNegativeButton("取消",null).show();
         });
@@ -92,6 +92,7 @@ public class ModuleActivity extends Activity {
         String state=item.optString("state","legacy");
         if ("restored".equals(state)) return "已还原";
         if ("cancelled".equals(state)) return "已取消，未确认有改动";
+        if ("unchanged".equals(state)) return "未成功，没有改动任何内容";
         if (!"applied".equals(state)) return "legacy".equals(state)?"旧版记录，需核实":"结果待确认";
         return item.optBoolean("irreversible")?"已执行 · 不可自动还原":"已执行 · 可还原";
     }

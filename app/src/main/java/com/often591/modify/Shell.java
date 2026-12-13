@@ -22,8 +22,11 @@ final class Shell {
     static final class Result {
         final boolean ok;
         final String output;
-        Result(boolean ok, String output) {
-            this.ok = ok; this.output = output == null ? "" : output;
+        /** The service refused before modifying anything (reply code "-2"). */
+        final boolean unchanged;
+        Result(boolean ok, String output) { this(ok, output, false); }
+        private Result(boolean ok, String output, boolean unchanged) {
+            this.ok = ok; this.output = output == null ? "" : output; this.unchanged = unchanged;
         }
     }
     interface Callback { void done(Result r); }
@@ -38,6 +41,8 @@ final class Shell {
     private static final java.util.Set<Runnable> listeners = new java.util.concurrent.CopyOnWriteArraySet<>();
     private static volatile IShellService service;
     private static volatile int generation;
+    /** Identity of the published Shizuku server: 0 = root, 2000 = ADB shell, -1 = not connected. */
+    private static volatile int serviceUid = -1;
     private static volatile Snapshot snapshot = new Snapshot(null, false, false, "Shizuku 未启动：请先打开 Shizuku 启动服务");
     // UI-owned lifecycle; activeJob is retained until the RPC really returns.
     private static IBinder knownServer;
@@ -102,7 +107,7 @@ final class Shell {
         return !attempt.retired && attempt.token == generation && attempt.server == Shizuku.getBinder();
     }
     private static void clearService() {
-        service = null;
+        service = null; serviceUid = -1;
         Attempt old = handleOwner; handleOwner = null;
         if (old != null) old.closeLink();
     }
@@ -130,6 +135,9 @@ final class Shell {
         return state.running && state.server == Shizuku.getBinder() && alive(state.server);
     }
     static boolean granted() { return running() && snapshot.granted; }
+    /** True only when Shizuku is known to run as root; unknown counts as the restricted ADB shell. */
+    static boolean rootServer() { return serviceUid == 0; }
+
     static boolean ready() {
         IShellService current = service;
         return granted() && current != null && alive(current.asBinder());
@@ -270,6 +278,7 @@ final class Shell {
         if (link == null) return;
         if (!alive(link.binder)) { lost(attempt); return; }
         service = IShellService.Stub.asInterface(link.binder); handleOwner = attempt; bindingAttempt = null;
+        serviceUid = attempt.uid;
         snapshot = new Snapshot(attempt.server, true, true, "Shizuku / ADB 权限已就绪");
         changed();
     }
@@ -565,9 +574,10 @@ final class Shell {
         if (i <= 0) return new Result(false, "服务返回格式错误");
         String out = raw.substring(i + 1).trim();
         String lower = out.toLowerCase(java.util.Locale.ROOT);
-        return new Result(raw.substring(0, i).equals("0") &&
+        String code = raw.substring(0, i);
+        return new Result(code.equals("0") &&
                 !lower.startsWith("failure") && !lower.startsWith("error:") &&
-                !lower.startsWith("exception"), out);
+                !lower.startsWith("exception"), out, code.equals("-2"));
     }
 
     static void background(Runnable r) { IO.execute(r); }

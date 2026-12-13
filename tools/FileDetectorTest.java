@@ -98,6 +98,12 @@ public final class FileDetectorTest {
         check(has(opts(hires,wav),ConvertPolicy.Mode.AAC_128)&&has(opts(hires,wav),ConvertPolicy.Mode.AUDIO_WAV));
         FileDetector.Facts odd=new FileDetector.Facts();odd.audio=true;odd.audioRate=37800;
         check(!has(opts(odd,wav),ConvertPolicy.Mode.AAC_128)&&has(opts(odd,wav),ConvertPolicy.Mode.AUDIO_WAV));
+        // A UTF-16LE BOM (FF FE) is text, not an MPEG audio frame; real MPEG frames stay audio.
+        byte[] utf16={(byte)0xFF,(byte)0xFE,'a',0,',',0,'b',0,'\n',0};
+        check(FileDetector.detect(utf16,utf16.length,null,"a.txt").kind==FileDetector.Kind.TEXT);
+        check(FileDetector.detect(utf16,utf16.length,null,"a.csv").kind==FileDetector.Kind.CSV);
+        check(one(bytes(0xFF,0xFB,0x90,0x00),null,null).kind==FileDetector.Kind.AUDIO);
+        check(one(bytes(0xFF,0xF1,0x50,0x80),null,null).kind==FileDetector.Kind.AUDIO);
         System.out.println("FileDetectorTest: "+checks+" checks passed");
     }
 }

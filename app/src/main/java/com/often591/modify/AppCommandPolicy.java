@@ -8,6 +8,17 @@ import java.util.regex.Pattern;
 final class AppCommandPolicy {
     private AppCommandPolicy() {}
 
+    /**
+     * Android lets the ADB shell switch a whole package only among DEFAULT(0), ENABLED(1) and
+     * DISABLED_USER(3); DISABLED(2) and DISABLED_UNTIL_USED(4) throw "Shell cannot change component
+     * state". Root may change any state. Values are PackageManager.COMPONENT_ENABLED_STATE_*.
+     */
+    static boolean canSwitchEnabledState(boolean root, int from, int to) {
+        if (root) return true;
+        return shellSwitchable(from) && shellSwitchable(to);
+    }
+    private static boolean shellSwitchable(int state) { return state == 0 || state == 1 || state == 3; }
+
     static String backgroundMode(String output) {
         if (output == null) throw new IllegalArgumentException("系统没有返回后台模式");
         String text = output.trim();

@@ -11,6 +11,14 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Test version floor policy
+        run: python3 tools/check_version_floor_test.py
+      - name: Check remote version floor
+        run: |
+          set -euo pipefail
+          git fetch --prune --tags origin '+refs/heads/*:refs/remotes/origin/*'
+          python3 tools/check_version_floor.py --ref "$GITHUB_REF"
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
@@ -98,6 +106,12 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Check remote version floor
+        run: |
+          set -euo pipefail
+          git fetch --prune --tags origin '+refs/heads/*:refs/remotes/origin/*'
+          python3 tools/check_version_floor.py --ref "$GITHUB_REF"
       - uses: actions/download-artifact@v4
         with: { name: Modify-ci-input, path: ci-apks }
       - name: Publish fixed-signature APK after all gates pass

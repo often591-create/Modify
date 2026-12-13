@@ -295,6 +295,12 @@ final class RemoteFiles {
         }
     }
 
+    /** The native opener reports errno inside an IOException; Os calls throw ErrnoException. */
+    private static boolean missing(Exception e) {
+        if (e instanceof ErrnoException) return ((ErrnoException) e).errno == OsConstants.ENOENT;
+        return e instanceof IOException && FilePolicy.notFoundMessage(e.getMessage());
+    }
+
     /** First name in the destination directory that does not exist yet: name, name (2), name (3)… */
     private static String freeName(String desired) throws Exception {
         if (!FilePolicy.recyclable(desired)) throw new IOException("目标必须位于应用目录内");
@@ -311,8 +317,8 @@ final class RemoteFiles {
                     throw e;
                 }
             }
-        } catch (ErrnoException e) {
-            if (e.errno == OsConstants.ENOENT) throw new IOException("原目录已不存在");
+        } catch (Exception e) {
+            if (missing(e)) throw new IOException("原目录已不存在");
             throw e;
         }
         throw new IOException("同名文件过多，请手动指定名称");
@@ -359,8 +365,8 @@ final class RemoteFiles {
             StructStat original = checkedStat(slot, name);
             Directory target;
             try { target = open(FilePolicy.parent(destination)); }
-            catch (ErrnoException e) {
-                if (e.errno == OsConstants.ENOENT) throw new IOException("原目录已不存在");
+            catch (Exception e) {
+                if (missing(e)) throw new IOException("原目录已不存在");
                 throw e;
             }
             try {

@@ -12,6 +12,8 @@ final class AppOperations {
         final String title;
         Action(String title) { this.title = title; }
     }
+    static final String SHELL_STATE_LIMIT = "此应用目前是系统设定的停用状态（系统停用或“用到时才启用”）。"
+            + "通过 ADB 启动的 Shizuku 没有权限改变这种状态，Android 会直接拒绝；只有 Root 方式启动的 Shizuku 可以。";
     static boolean installed(ApplicationInfo app) { return (app.flags & ApplicationInfo.FLAG_INSTALLED) != 0; }
     static boolean system(ApplicationInfo app) {
         return (app.flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0;
@@ -38,7 +40,11 @@ final class AppOperations {
         if (!present) throw new IllegalStateException("此应用已移除，请先装回或刷新列表");
         if (action == Action.DISABLE || action == Action.ENABLE) {
             boolean enable = action == Action.ENABLE;
-            String previous = enabledCommand(pm.getApplicationEnabledSetting(pkg));
+            int current = pm.getApplicationEnabledSetting(pkg);
+            String previous = enabledCommand(current);
+            int wanted = enable ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER;
+            if (!AppCommandPolicy.canSwitchEnabledState(Shell.rootServer(), current, wanted))
+                throw new IllegalStateException(SHELL_STATE_LIMIT);
             return new ChangeLog.Plan(() -> {
                 Shell.Result result = Shell.runNow("pm", enable ? "enable" : "disable-user", "--user", "0", pkg);
                 if (!result.ok) return result;
@@ -52,7 +58,11 @@ final class AppOperations {
         if (action == Action.UNINSTALL) {
             String[] command = system ? new String[]{"pm", "uninstall", "-k", "--user", "0", pkg}
                     : new String[]{"pm", "uninstall", "--user", "0", pkg};
-            String previous = system ? enabledCommand(pm.getApplicationEnabledSetting(pkg)) : null;
+            int state = system ? pm.getApplicationEnabledSetting(pkg) : PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
+            String previous = system ? enabledCommand(state) : null;
+            // Undo reinstalls for user 0 (state DEFAULT) and then sets the old state; refuse if that cannot work.
+            if (system && !AppCommandPolicy.canSwitchEnabledState(Shell.rootServer(), PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, state))
+                throw new IllegalStateException(SHELL_STATE_LIMIT + "为保证可装回原状态，已阻止移除；它目前已是停用状态，通常不需要再移除。");
             ChangeLog.Operation uninstall = () -> {
                 Shell.Result result = confirmed(Shell.runNow(command));
                 if (!result.ok) return result;
@@ -72,7 +82,7 @@ final class AppOperations {
             }) : new ChangeLog.Plan(uninstall, null);
         }
         if (action == Action.FORCE_STOP)
-            return new ChangeLog.Plan(new String[]{"am", "force-stop", "--user", "0", pkg}, null);
+            return new ChangeLog.Plan(new String[]{"am", "force-stop", "--user", "0", pkg}, null).noLastingState();
         if (action == Action.RESTRICT || action == Action.UNRESTRICT) {
             Shell.Result read = Shell.runNow("cmd", "appops", "get", "--user", "0", pkg, "RUN_ANY_IN_BACKGROUND");
             if (!read.ok) throw new IllegalStateException("无法读取原始后台模式：" + read.output);
@@ -92,7 +102,7 @@ final class AppOperations {
             Shell.Result help = Shell.runNow("cmd", "package", "help");
             if (!help.ok || !AppCommandPolicy.supportsCacheOnly(help.output))
                 throw new IllegalStateException("当前系统不支持安全的单应用缓存清理；请使用系统应用详情中的清理缓存。Modify 不会改用清除全部数据");
-            return new ChangeLog.Plan(() -> confirmed(Shell.runNow("pm", "clear", "--user", "0", "--cache-only", pkg)), null);
+            return new ChangeLog.Plan(() -> confirmed(Shell.runNow("pm", "clear", "--user", "0", "--cache-only", pkg)), null).noLastingState();
         }
         throw new IllegalStateException("不支持的应用操作");
     }

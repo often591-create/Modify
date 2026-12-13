@@ -20,6 +20,7 @@ final class ChangeLog {
         final String[][] undo;
         private String displayToken;
         private String[] targets;
+        private boolean leavesNoState;
         Plan(String[] cmd, String[] undo) { this(() -> Shell.runNow(cmd), undo); }
         Plan(Operation operation, String[] undo) { this(operation, undo == null ? null : new String[][]{undo}, true); }
         private Plan(Operation operation, String[][] undo, boolean unused) {
@@ -27,6 +28,11 @@ final class ChangeLog {
             this.undo = undo;
         }
         static Plan withUndo(Operation operation, String[][] undo) { return new Plan(operation, undo, true); }
+        /** Irreversible, but leaves no setting behind (force stop, cache clean). */
+        Plan noLastingState() {
+            if (undo != null) throw new IllegalStateException("可还原的改动不能标记为无持久状态");
+            leavesNoState = true; return this;
+        }
         static Plan sequence(String[][] commands, String[][] undo) {
             return withUndo(() -> {
                 for (int i = 0; i < commands.length; i++) {
@@ -200,7 +206,10 @@ final class ChangeLog {
                     for (String[] cmd : plan.undo) commands.put(new JSONArray(Arrays.asList(cmd)));
                     item.put("undoSteps", commands);
                     if (validatedUndoSteps(app, item) == null) throw new IllegalStateException("还原指令不安全，已阻止修改");
-                } else item.put("irreversible", true);
+                } else {
+                    item.put("irreversible", true);
+                    if (plan.leavesNoState && !install) item.put("leavesNoState", true);
+                }
                 if (plan.displayToken != null) item.put("displayToken", plan.displayToken);
                 if (plan.targets != null) {
                     if (install || plan.targets.length > 8) throw new IllegalStateException("无效的关联对象");
@@ -347,7 +356,8 @@ final class ChangeLog {
             JSONObject newer = list.optJSONObject(i);
             if (newer == null) return false;
             if ("restored".equals(newer.optString("state")) || "cancelled".equals(newer.optString("state"))) continue;
-            String np = packageOf(newer);
+            if (UndoPolicy.leavesNoState(newer.optBoolean("irreversible"), newer.optBoolean("leavesNoState"),
+                    newer.optString("package"), newer.optString("title"))) continue;
             if (conflict(o, newer)) return false;
         }
         return true;

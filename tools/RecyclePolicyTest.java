@@ -42,6 +42,12 @@ public final class RecyclePolicyTest {
         check(UndoPolicy.normalize("@file:" + source, new String[]{"modify-file", "purge", FilePolicy.parent(item), source}) == null,
                 "purge is never replayed from the journal");
         check(UndoPolicy.normalize("@file:" + source, new String[]{"modify-file", "restore", item, source + "\n"}) == null, "control chars");
+        // The native opener reports a missing directory as "... (errno 2)"; the restore fallback relies on it.
+        check(FilePolicy.notFoundMessage("文件或目录已不存在，请刷新 (errno 2)"), "native ENOENT detected");
+        check(!FilePolicy.notFoundMessage("路径不是目录，已停止访问 (errno 20)"), "ENOTDIR is not missing");
+        check(!FilePolicy.notFoundMessage("系统拒绝访问 (errno 13)"), "EACCES is not missing");
+        check(!FilePolicy.notFoundMessage("(errno 21)"), "errno 21 is not errno 2");
+        check(!FilePolicy.notFoundMessage(null), "null message");
         System.out.println("RecyclePolicyTest: " + checks + " checks passed");
     }
 }

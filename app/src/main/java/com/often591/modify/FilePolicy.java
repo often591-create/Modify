@@ -6,6 +6,11 @@ final class FilePolicy {
     static final String OBB = "/storage/emulated/0/Android/obb";
     private FilePolicy() {}
 
+    /** Native file errors end with " (errno N)"; ENOENT is 2 on every Android ABI. */
+    static boolean notFoundMessage(String message) {
+        return message != null && message.endsWith(" (errno 2)");
+    }
+
     static boolean validName(String name) {
         if (name == null || name.isEmpty() || name.equals(".") || name.equals("..")
                 || name.length() > 255 || name.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 255)

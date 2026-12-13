@@ -80,6 +80,21 @@ public final class AppsActivity extends Activity {
             });
         }
     }
+    /** Retained across rotation, folding and theme changes: a configuration change must not cancel an export or drop its result. */
+    private static final class ExportJob {
+        static final int INSPECT = 0, PICK = 1, WRITE = 2, DONE = 3;
+        final AtomicBoolean cancelled = new AtomicBoolean();
+        int stage = INSPECT;
+        AppExporter.Snapshot snapshot;
+        String failure, part = "";
+        long copied, total;
+        Runnable observer;
+        void update() { if (observer != null) observer.run(); }
+    }
+    private static final class Retained {
+        final BatchJob job; final ExportJob export;
+        Retained(BatchJob job, ExportJob export) { this.job = job; this.export = export; }
+    }
     private final List<App> all = new ArrayList<>();
     private final Set<String> selected = new HashSet<>();
     private ArrayAdapter<App> adapter;
@@ -89,18 +104,18 @@ public final class AppsActivity extends Activity {
     private TextView status;
     private Button selectMode, batchAction, selectVisible, stopButton;
     private ProgressBar progress;
-    private boolean selecting, exporting;
+    private boolean selecting;
     private int loadGeneration;
     private BatchJob job;
     private AppExporter.Snapshot pendingExport;
-    private AtomicBoolean exportCancelled = new AtomicBoolean();
+    private ExportJob export;
     private final Runnable shellChanged = () -> { Shell.connect(); updateIdleStatus(); };
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         setTitle("应用管理");
         Object retained = getLastNonConfigurationInstance();
-        if (retained instanceof BatchJob) job = (BatchJob) retained;
+        if (retained instanceof Retained) { job = ((Retained) retained).job; export = ((Retained) retained).export; }
         if (saved != null) {
             selecting = saved.getBoolean("selecting");
             ArrayList<String> packages = saved.getStringArrayList("selected");
@@ -141,7 +156,7 @@ public final class AppsActivity extends Activity {
         toolbar.addView(batchAction, new LinearLayout.LayoutParams(0, -2, 1));
         stopButton = new Button(this); stopButton.setText("停止后续操作"); stopButton.setVisibility(View.GONE);
         stopButton.setOnClickListener(v -> {
-            if (exporting) { exportCancelled.set(true); status.setText("正在取消导出…"); }
+            if (export != null) { export.cancelled.set(true); status.setText("正在取消导出…"); }
             else if (job != null && job.running) { job.stop=true; status.setText("当前操作结束后停止；不会重复执行。"); }
         });
         appList = new ListView(this);
@@ -171,14 +186,16 @@ public final class AppsActivity extends Activity {
     @Override protected void onResume() {
         super.onResume(); Shell.listen(shellChanged); Shell.connect();
         if (job != null) { job.observer=this::updateJob; updateJob(); }
+        if (export != null) { export.observer=this::updateExport; updateExport(); }
         load();
     }
     @Override protected void onPause() {
         Shell.unlisten(shellChanged);
         if (job != null) job.observer=null;
+        if (export != null) export.observer=null;
         super.onPause();
     }
-    @Override public Object onRetainNonConfigurationInstance() { return job; }
+    @Override public Object onRetainNonConfigurationInstance() { return job == null && export == null ? null : new Retained(job, export); }
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putBoolean("selecting",selecting); out.putStringArrayList("selected",new ArrayList<>(selected));
@@ -188,8 +205,13 @@ public final class AppsActivity extends Activity {
             out.putLong("export_total",pendingExport.total);
         }
     }
-    @Override protected void onDestroy() { loadGeneration++; exportCancelled.set(true); super.onDestroy(); }
-    private boolean busy() { return exporting || job != null && job.running; }
+    @Override protected void onDestroy() {
+        loadGeneration++;
+        // Leaving the page stops the export; a rotation or other configuration change keeps it running.
+        if (export != null && !isChangingConfigurations()) { export.cancelled.set(true); export.observer=null; }
+        super.onDestroy();
+    }
+    private boolean busy() { return export != null || job != null && job.running; }
 
     private void load() {
         final int generation = ++loadGeneration;
@@ -324,23 +346,45 @@ public final class AppsActivity extends Activity {
     }
     private void chooseExport(App app) {
         if(busy())return;
-        exporting=true;status.setText("正在检查 APK 和分包…");updateControls();
+        final ExportJob task=new ExportJob();export=task;task.observer=this::updateExport;updateExport();
         final Context context=getApplicationContext();
         new Thread(()->{
             AppExporter.Snapshot snapshot=null;String failure=null;
             try{snapshot=AppExporter.inspect(context,app.pkg);}catch(Exception e){failure=e.getMessage();}
             final AppExporter.Snapshot ready=snapshot;final String error=failure;
-            Shell.ui(()->{
-                exporting=false;if(isDestroyed()||isFinishing())return;updateControls();
-                if(ready==null){message("不能导出 APK",error);return;}
-                pendingExport=ready;
-                Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                        .setType(ready.split()?"application/zip":"application/vnd.android.package-archive")
-                        .putExtra(Intent.EXTRA_TITLE,ready.filename());
-                try{startActivityForResult(intent,EXPORT_FILE);}
-                catch(RuntimeException e){pendingExport=null;message("没有可用的文件选择器",e.getMessage());}
-            });
+            Shell.ui(()->{task.snapshot=ready;task.failure=error;task.stage=ExportJob.PICK;task.update();});
         },"modify-export-inspect").start();
+    }
+    /** Runs on the current Activity only; results that arrive during a rotation are shown by the new page. */
+    private void updateExport() {
+        final ExportJob task=export;
+        if(task==null || isDestroyed() || isFinishing())return;
+        if(task.stage==ExportJob.INSPECT){status.setText("正在检查 APK 和分包…");updateControls();return;}
+        if(task.stage==ExportJob.PICK){
+            export=null;updateControls();
+            if(task.snapshot==null){message("不能导出 APK",task.failure);updateIdleStatus();return;}
+            AppExporter.Snapshot ready=task.snapshot;pendingExport=ready;
+            Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType(ready.split()?"application/zip":"application/vnd.android.package-archive")
+                    .putExtra(Intent.EXTRA_TITLE,ready.filename());
+            try{startActivityForResult(intent,EXPORT_FILE);}
+            catch(RuntimeException e){pendingExport=null;message("没有可用的文件选择器",e.getMessage());}
+            updateIdleStatus();return;
+        }
+        if(task.stage==ExportJob.WRITE){
+            progress.setVisibility(View.VISIBLE);progress.setIndeterminate(false);
+            progress.setProgress(task.total<=0?0:(int)Math.min(1000,1000d*task.copied/task.total));
+            stopButton.setText("取消导出");stopButton.setVisibility(View.VISIBLE);
+            status.setText(task.part.isEmpty()?"正在导出…":"正在导出 "+task.part+" · "+(task.copied/1048576)+" / "+(task.total/1048576)+" MB");
+            updateControls();return;
+        }
+        export=null;
+        progress.setVisibility(View.GONE);stopButton.setVisibility(View.GONE);updateControls();
+        AppExporter.Snapshot snapshot=task.snapshot;
+        message(task.failure==null?"APK 导出完成":"导出未完成",task.failure==null?
+                snapshot.filename()+"\n"+(snapshot.split()?"已包含 base APK 和全部已安装分包，可由 Modify 读取安装。":"已保存完整 APK。")
+                :task.failure+"\n保存位置可能保留未完成文件，请不要安装该文件。");
+        updateIdleStatus();
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
@@ -348,25 +392,18 @@ public final class AppsActivity extends Activity {
         AppExporter.Snapshot snapshot=pendingExport;pendingExport=null;
         if(result!=RESULT_OK||data==null||data.getData()==null)return;
         if(snapshot==null){message("导出未开始","导出信息已失效，请重新选择应用。");return;}
-        exporting=true;exportCancelled=new AtomicBoolean();AtomicBoolean cancelled=exportCancelled;
+        if(busy()){message("导出未开始","另一项操作仍在进行，请完成后重新导出。");return;}
+        final ExportJob task=new ExportJob();task.stage=ExportJob.WRITE;task.snapshot=snapshot;task.total=snapshot.total;
+        export=task;task.observer=this::updateExport;updateExport();
         Uri destination=data.getData();Context context=getApplicationContext();
-        progress.setVisibility(View.VISIBLE);progress.setIndeterminate(false);progress.setProgress(0);
-        stopButton.setText("取消导出");stopButton.setVisibility(View.VISIBLE);updateControls();
         new Thread(()->{
             String error=null;
-            try{AppExporter.write(context,snapshot,destination,cancelled,(copied,total,part)->Shell.ui(()->{
-                if(isDestroyed()||isFinishing())return;
-                progress.setProgress((int)Math.min(1000,1000d*copied/total));
-                status.setText("正在导出 "+part+" · "+(copied/1048576)+" / "+(total/1048576)+" MB");
+            try{AppExporter.write(context,snapshot,destination,task.cancelled,(copied,total,part)->Shell.ui(()->{
+                if(task.stage!=ExportJob.WRITE)return;
+                task.copied=copied;task.total=total;task.part=part;task.update();
             }));}catch(Exception e){error=e.getMessage();}
             final String failure=error;
-            Shell.ui(()->{
-                exporting=false;if(isDestroyed()||isFinishing())return;
-                progress.setVisibility(View.GONE);stopButton.setVisibility(View.GONE);updateControls();
-                message(failure==null?"APK 导出完成":"导出未完成",failure==null?
-                        snapshot.filename()+"\n"+(snapshot.split()?"已包含 base APK 和全部已安装分包，可由 Modify 读取安装。":"已保存完整 APK。")
-                        :failure+"\n保存位置可能保留未完成文件，请不要安装该文件。");updateIdleStatus();
-            });
+            Shell.ui(()->{task.failure=failure;task.stage=ExportJob.DONE;task.update();});
         },"modify-apk-export").start();
     }
     private void message(String title,String text) {

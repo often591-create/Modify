@@ -301,7 +301,11 @@ public class FilesActivity extends Activity {
                     if (isDestroyed() || isFinishing()) return;
                     busy = false;
                     if (result.ok && "delete".equals(operation) && FilePolicy.nested(source,copied)) copied = null;
-                    if (result.ok && "rename".equals(operation) && source.equals(copied)) copied = destination;
+                    // Renaming a directory also moves a file chosen for copying inside it.
+                    if (result.ok && "rename".equals(operation) && FilePolicy.nested(source,copied)) {
+                        String moved = destination + copied.substring(source.length());
+                        copied = FilePolicy.allowed(moved,false) ? moved : null;
+                    }
                     updateButtons();
                     message(result.ok ? "操作完成" : "操作未确认完成",result.output);
                     load(false);

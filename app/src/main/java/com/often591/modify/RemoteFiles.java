@@ -136,19 +136,21 @@ final class RemoteFiles {
     static String operation(String operation, String source, String destination) {
         if ("recycleScan".equals(operation)) return recycleScan();
         synchronized (MUTATION_LOCK) {
-            boolean started = false;
+            // False until something on disk may have been modified; a failure before that is
+            // reported as "-2" so the journal does not keep an undo for a change that never happened.
+            boolean[] changed = {false};
             try {
                 if (!FilePolicy.allowed(source, false)) throw new IOException("不能修改目录根或越界路径");
                 switch (operation) {
                     case "measure": return measure(source);
                     case "freeName": return freeName(source);
-                    case "purge": started = true; return purge(source);
+                    case "purge": changed[0] = true; return purge(source);
                     case "recycle":
                         if (!FilePolicy.validRecycle(source, destination)) throw new IOException("回收桶目标无效");
-                        return recycle(source, destination);
+                        return recycle(source, destination, changed);
                     case "restore":
                         if (!FilePolicy.validRestore(source, destination)) throw new IOException("还原目标必须在原应用目录内，且不能在回收桶中");
-                        return restore(source, destination);
+                        return restore(source, destination, changed);
                     default: break;
                 }
                 if (!"copy".equals(operation) && !"rename".equals(operation) && !"delete".equals(operation))
@@ -169,7 +171,7 @@ final class RemoteFiles {
                         // Preflight the complete subtree before the first irreversible deletion.
                         inspect(parent, name, 0, budget);
                         budget = new Budget();
-                        started = true;
+                        changed[0] = true;
                         remove(parent, name, original, 0, budget);
                         return "0\n删除完成；此操作不可自动还原";
                     }
@@ -180,23 +182,22 @@ final class RemoteFiles {
                             // Atomic no-replace rename. A separate exists check followed by
                             // Java Files.move can still overwrite a racing new destination.
                             if (!same(original, checkedStat(parent, name))) throw new IOException("源文件已变化，请刷新");
-                            started = true;
-                            NativeFiles.renameNoReplace(parent.entry(name),target.entry(targetName));
+                            move(parent, name, target, targetName, original, changed);
                             StructStat after = checkedStat(target, targetName);
                             if (!same(original, after)) throw new IOException("重命名后的文件身份不一致，请检查目录");
                             return "0\n重命名完成";
                         }
                         inspect(parent, name, 0, budget);
                         budget = new Budget();
-                        started = true;
+                        changed[0] = true;
                         copy(parent, name, target, targetName, 0, budget);
                         return "0\n复制完成（" + budget.bytes + " 字节）；原文件保留，副本不自动删除";
                     }
                 }
             } catch (Exception e) {
-                String partial = started ? "\n操作可能部分完成，请刷新检查。" +
+                String partial = changed[0] ? "\n操作可能部分完成，请刷新检查。" +
                         ("copy".equals(operation) ? "目标若有不完整副本，请确认后自行删除。" : "") : "";
-                return "-1\n" + reason(e) + partial;
+                return (changed[0] ? "-1\n" : "-2\n") + reason(e) + partial;
             }
         }
     }
@@ -313,7 +314,8 @@ final class RemoteFiles {
                 if (!FilePolicy.validName(candidate)) break;
                 try { Os.lstat(target.entry(candidate)); }
                 catch (ErrnoException e) {
-                    if (e.errno == OsConstants.ENOENT) return "0\n" + directory + "/" + candidate;
+                    if (e.errno == OsConstants.ENOENT)
+                        return "0\n" + new JSONObject().put("path", directory + "/" + candidate);
                     throw e;
                 }
             }
@@ -331,7 +333,19 @@ final class RemoteFiles {
         return false;
     }
 
-    private static String recycle(String source, String item) throws Exception {
+    /** Atomic no-replace rename that keeps "changed" false when the source is provably still in place. */
+    private static void move(Directory from, String name, Directory to, String targetName,
+                             StructStat original, boolean[] changed) throws Exception {
+        changed[0] = true;
+        try { NativeFiles.renameNoReplace(from.entry(name), to.entry(targetName)); }
+        catch (Exception e) {
+            try { changed[0] = !same(original, checkedStat(from, name)); }
+            catch (Exception unreadable) { /* stays uncertain */ }
+            throw e;
+        }
+    }
+
+    private static String recycle(String source, String item, boolean[] changed) throws Exception {
         try (Directory parent = open(FilePolicy.parent(source))) {
             String name = FilePolicy.name(source);
             StructStat original = checkedStat(parent, name);
@@ -346,7 +360,7 @@ final class RemoteFiles {
                     try (Directory slot = bin.child(id)) {
                         absent(slot, slotName);
                         if (!same(original, checkedStat(parent, name))) throw new IOException("源文件已变化，请刷新");
-                        NativeFiles.renameNoReplace(parent.entry(name), slot.entry(slotName));
+                        move(parent, name, slot, slotName, original, changed);
                         moved = true;
                         if (!same(original, checkedStat(slot, slotName))) throw new IOException("移入回收桶后的文件身份不一致，请检查回收桶");
                     } finally {
@@ -358,7 +372,7 @@ final class RemoteFiles {
         }
     }
 
-    private static String restore(String item, String destination) throws Exception {
+    private static String restore(String item, String destination, boolean[] changed) throws Exception {
         String slotPath = FilePolicy.parent(item), id = FilePolicy.recycleIdOf(item);
         try (Directory slot = open(slotPath)) {
             String name = FilePolicy.name(item);
@@ -372,7 +386,7 @@ final class RemoteFiles {
             try {
                 String targetName = FilePolicy.name(destination);
                 absent(target, targetName);
-                NativeFiles.renameNoReplace(slot.entry(name), target.entry(targetName));
+                move(slot, name, target, targetName, original, changed);
                 if (!same(original, checkedStat(target, targetName))) throw new IOException("还原后的文件身份不一致，请检查目录");
             } finally { target.close(); }
         }

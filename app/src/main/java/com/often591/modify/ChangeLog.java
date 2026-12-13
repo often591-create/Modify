@@ -229,7 +229,8 @@ final class ChangeLog {
                 }
                 if (blocked != null) result = fail("执行前保护检查阻止操作：" + blocked);
                 else result = plan.operation.run();
-                item.put("state", result.ok ? "applied" : "uncertain");
+                // "unchanged": refused with nothing modified, so there is nothing to undo or protect.
+                item.put("state", result.ok ? "applied" : result.unchanged ? "unchanged" : "uncertain");
                 item.put("result", result.output.length() > 500 ? result.output.substring(0, 500) : result.output);
                 save(app, list);
             } catch (Exception e) { result = fail("操作未确认完成：" + e.getMessage()); }
@@ -240,6 +241,7 @@ final class ChangeLog {
 
     static boolean outstanding(JSONObject o) {
         return o != null && !o.optBoolean("irreversible") && !"restored".equals(o.optString("state"))
+                && !"unchanged".equals(o.optString("state"))
                 && (o.optJSONArray("undo") != null || o.optJSONArray("undoSteps") != null);
     }
     private static String packageOf(JSONObject o) {
@@ -361,7 +363,8 @@ final class ChangeLog {
         for (int i = index + 1; i < list.length(); i++) {
             JSONObject newer = list.optJSONObject(i);
             if (newer == null) return false;
-            if ("restored".equals(newer.optString("state")) || "cancelled".equals(newer.optString("state"))) continue;
+            String newerState = newer.optString("state");
+            if ("restored".equals(newerState) || "cancelled".equals(newerState) || "unchanged".equals(newerState)) continue;
             if (UndoPolicy.leavesNoState(newer.optBoolean("irreversible"), newer.optBoolean("leavesNoState"),
                     newer.optString("package"), newer.optString("title"))) continue;
             if (conflict(o, newer)) return false;
@@ -375,6 +378,7 @@ final class ChangeLog {
         String[][] commands = validatedUndoSteps(c, item);
         if (commands == null) return fail("还原指令不安全、关键组件受保护或用户不受支持");
         if (!Shell.ready()) return fail("Shizuku 未连接或授权已失效");
+        String before = item.optString("state");
         item.put("state", "restoring"); save(c, list);
         Shell.Result r = new Shell.Result(true, "还原完成");
         String display = item.optString("displayToken");
@@ -412,7 +416,8 @@ final class ChangeLog {
             if (!r.ok) break;
             item.put("restoreStep", i + 1); save(c, list);
         }
-        item.put("state", r.ok ? "restored" : "uncertain");
+        // A file undo that was refused without touching anything leaves the record as it was.
+        item.put("state", r.ok ? "restored" : r.unchanged && !before.isEmpty() ? before : "uncertain");
         save(c, list);
         return r;
     }
@@ -430,21 +435,30 @@ final class ChangeLog {
         try {
             reconcileDisplay(c);
             JSONArray list = all(c);
-            int restored = 0, skipped = 0, blocked = 0;
+            int restored = 0, skipped = 0, blocked = 0, refused = 0;
+            StringBuilder reasons = new StringBuilder();
             for (int i = list.length() - 1; i >= 0; i--) {
                 JSONObject item = list.optJSONObject(i);
                 if (item == null) return fail("记录损坏，停止还原");
+                if ("unchanged".equals(item.optString("state"))) continue;
                 if (item.optBoolean("irreversible")) { skipped++; continue; }
                 if ("restored".equals(item.optString("state"))) continue;
-                // Blocked by a newer change that can never be undone (permanent delete, uninstall):
-                // leave it and carry on. Older records of the same object stay blocked by it too.
+                // Blocked by a newer change that cannot be undone (permanent delete, uninstall, a
+                // refused file undo): leave it and carry on. Older records of the same object stay blocked by it too.
                 if (!canRestore(list, i)) { blocked++; continue; }
                 Shell.Result r = restore(c, list, i);
+                if (!r.ok && r.unchanged) {
+                    // Nothing was touched (name taken, item gone): the rest can still be restored.
+                    if (++refused <= 5) reasons.append("\n· ").append(item.optString("title")).append("：").append(r.output);
+                    continue;
+                }
                 if (!r.ok) return fail("已还原 " + restored + " 项；停止于 " + item.optString("title") + "：" + r.output);
                 restored++;
             }
             return new Shell.Result(true, "已还原 " + restored + " 项；不可还原记录 " + skipped + " 项"
-                    + (blocked == 0 ? "" : "\n另有 " + blocked + " 项因为同一对象之后做过不可还原的改动（例如永久删除、卸载），已跳过，没有还原。"));
+                    + (blocked == 0 ? "" : "\n另有 " + blocked + " 项因为同一对象之后还有无法还原的改动（例如永久删除、卸载），已跳过，没有还原。")
+                    + (refused == 0 ? "" : "\n" + refused + " 项文件还原被拒绝，没有改动任何文件，已跳过：" + reasons
+                    + (refused > 5 ? "\n…" : "")));
         } catch (Exception e) { return fail("还原未确认完成：" + e.getMessage()); }
     }
 

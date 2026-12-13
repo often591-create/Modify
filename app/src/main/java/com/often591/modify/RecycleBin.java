@@ -123,7 +123,7 @@ final class RecycleBin {
     static String freeNameNow(String desired) throws Exception {
         Shell.Result result = Shell.fileOperationNow("freeName", desired, "");
         if (!result.ok) throw new IllegalStateException(result.output);
-        String path = result.output.trim();
+        String path = new JSONObject(result.output).getString("path");
         if (!FilePolicy.recyclable(path) || !FilePolicy.parent(path).equals(FilePolicy.parent(desired)))
             throw new IllegalStateException("返回的名称无效");
         return path;

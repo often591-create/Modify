@@ -92,6 +92,7 @@ public class ModuleActivity extends Activity {
         String state=item.optString("state","legacy");
         if ("restored".equals(state)) return "已还原";
         if ("cancelled".equals(state)) return "已取消，未确认有改动";
+        if ("unchanged".equals(state)) return "未成功，没有改动任何内容";
         if (!"applied".equals(state)) return "legacy".equals(state)?"旧版记录，需核实":"结果待确认";
         return item.optBoolean("irreversible")?"已执行 · 不可自动还原":"已执行 · 可还原";
     }

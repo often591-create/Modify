@@ -5,6 +5,7 @@ public class UndoVerifierHarness {
  static int checks; static Context c;
  static void reset(){c=new Context();Shell.queued.clear();Shell.calls=0;Guard.blocked=false;android.os.Looper.main=false;}
  static void response(String s){Shell.queued.add(new Shell.Result(true,s));}
+ static void refuse(String s){Shell.queued.add(new Shell.Result(false,s));}
  static void test(boolean want,String...cmd){checks++;Shell.Result result=UndoVerifier.run(c,cmd);if(result.ok!=want)throw new AssertionError(java.util.Arrays.toString(cmd)+": "+result.output);if(!Shell.queued.isEmpty())throw new AssertionError("Unexpected unused response");}
  public static void main(String[]args){
   String p="com.example.demo";
@@ -12,6 +13,10 @@ public class UndoVerifierHarness {
   reset();c.pm.enabled=1;response("");test(false,"pm","default-state","--user","0",p);
   reset();c.pm.enabled=4;response("");test(true,"pm","disable-until-used","--user","0",p);
   reset();response("");test(false,"pm","grant","--user","0",p,"android.permission.CAMERA");
+  reset();refuse("SecurityException");test(true,"pm","default-state","--user","0",p);
+  reset();c.pm.enabled=3;refuse("SecurityException");test(false,"pm","default-state","--user","0",p);
+  reset();refuse("SecurityException");test(true,"pm","revoke","--user","0",p,"android.permission.CAMERA");
+  reset();refuse("SecurityException");test(false,"pm","grant","--user","0",p,"android.permission.CAMERA");
   reset();c.pm.permission=0;response("");test(true,"pm","grant","--user","0",p,"android.permission.CAMERA");
   reset();response("");test(true,"pm","revoke","--user","0",p,"android.permission.CAMERA");
   reset();c.pm.perm.protectionLevel=2;test(false,"pm","grant","--user","0",p,"android.permission.CAMERA");if(Shell.calls!=0)throw new AssertionError("Signature permission mutated");

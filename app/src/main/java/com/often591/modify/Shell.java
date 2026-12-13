@@ -22,8 +22,11 @@ final class Shell {
     static final class Result {
         final boolean ok;
         final String output;
-        Result(boolean ok, String output) {
-            this.ok = ok; this.output = output == null ? "" : output;
+        /** The service refused before modifying anything (reply code "-2"). */
+        final boolean unchanged;
+        Result(boolean ok, String output) { this(ok, output, false); }
+        private Result(boolean ok, String output, boolean unchanged) {
+            this.ok = ok; this.output = output == null ? "" : output; this.unchanged = unchanged;
         }
     }
     interface Callback { void done(Result r); }
@@ -571,9 +574,10 @@ final class Shell {
         if (i <= 0) return new Result(false, "服务返回格式错误");
         String out = raw.substring(i + 1).trim();
         String lower = out.toLowerCase(java.util.Locale.ROOT);
-        return new Result(raw.substring(0, i).equals("0") &&
+        String code = raw.substring(0, i);
+        return new Result(code.equals("0") &&
                 !lower.startsWith("failure") && !lower.startsWith("error:") &&
-                !lower.startsWith("exception"), out);
+                !lower.startsWith("exception"), out, code.equals("-2"));
     }
 
     static void background(Runnable r) { IO.execute(r); }

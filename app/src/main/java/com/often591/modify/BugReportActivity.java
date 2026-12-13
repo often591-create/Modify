@@ -9,7 +9,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.io.InputStream;
 
-/** User-selected text only; no shell access, storage permission, raw output or saved results. */
+/** User-selected TXT or ZIP; no shell access, storage permission, raw output or saved results. */
 public final class BugReportActivity extends Activity {
     private static final int PICK_REPORT = 73;
     private Button pick, cancel;
@@ -28,7 +28,8 @@ public final class BugReportActivity extends Activity {
             if (worker != null) return;
             try {
                 startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                        .addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain"), PICK_REPORT);
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                        .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"text/plain", "application/zip", "application/x-zip-compressed", "application/octet-stream"}), PICK_REPORT);
             } catch (RuntimeException unavailable) { status.setText(R.string.bug_failed); }
         });
         cancel = Ui.button(box, getString(R.string.bug_cancel), v -> {
@@ -55,8 +56,12 @@ public final class BugReportActivity extends Activity {
         status.setText(R.string.bug_working);
         worker = new Thread(() -> {
             BugReportPolicy.Summary summary = null;
-            try (InputStream input = getContentResolver().openInputStream(uri)) {
-                if (input != null) summary = BugReportPolicy.analyze(input);
+            try (InputStream source = getContentResolver().openInputStream(uri)) {
+                if (source != null) {
+                    try (InputStream input = BugReportZipInput.open(source)) {
+                        summary = BugReportPolicy.analyze(input);
+                    }
+                }
             } catch (Exception unavailable) {
                 // Provider errors may contain file paths or report contents: do not display or log them.
             }

@@ -75,11 +75,12 @@ final class ArchiveExtract {
                 byte[] buffer=new byte[65536];
                 for(ArchiveDecoder.Entry e;(e=reader.next())!=null;){
                     ExtendedConvert.check(cancel);
-                    if(e.directory&&".".equals(e.name))continue;
+                    if(e.directory&&".".equals(e.name)){finishDirectory(reader,e);continue;}
                     String name=ArchivePolicy.safeName(e.name);
                     if(!used.add(name.toLowerCase(Locale.ROOT))||++count>ArchivePolicy.MAX_ENTRIES||e.size>ExtendedConvert.LIMIT-expanded)
                         throw new IOException("压缩包有重复、过多或过大条目");
-                    if(e.directory){target.directory(name);continue;}
+                    // RAR5 verifies every entry, folders included; a folder must be read to its end before the next entry.
+                    if(e.directory){finishDirectory(reader,e);target.directory(name);continue;}
                     long length=0;
                     try(OutputStream out=target.file(name)){
                         for(int n;(n=reader.read(buffer,0,buffer.length))!=-1;){
@@ -97,6 +98,9 @@ final class ArchiveExtract {
         if(count==0)throw new IOException("压缩包是空的");
         progress.update(1,1,"解压完成，共 "+count+" 项");
         return count;
+    }
+    private static void finishDirectory(ArchiveDecoder.Reader reader,ArchiveDecoder.Entry e)throws IOException{
+        if(e.size>0||reader.read(new byte[1],0,1)!=-1)throw new IOException("压缩包目录包含异常数据");
     }
     /** Plain directory target (tests). */
     static final class FileTarget implements Target {

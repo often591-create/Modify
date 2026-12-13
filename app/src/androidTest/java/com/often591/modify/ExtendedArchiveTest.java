@@ -138,6 +138,27 @@ public final class ExtendedArchiveTest {
         ByteArrayOutputStream f=new ByteArrayOutputStream();vint(f,2);vint(f,2);vint(f,apk.length);vint(f,4);vint(f,apk.length);vint(f,0100644);le(f,crc(apk),4);vint(f,0);vint(f,1);vint(f,name.length);append(f,name);
         append(out,rar5Header(f.toByteArray()));append(out,apk);append(out,rar5Header(new byte[]{5,0,0}));return out.toByteArray();
     }
+    /** WinRAR stores folder entries by default: a folder header followed by a stored file inside it. */
+    private static byte[] rar5WithFolder(byte[] apk){
+        byte[] dir="docs".getBytes(StandardCharsets.UTF_8),name="docs/base.apk".getBytes(StandardCharsets.UTF_8);
+        ByteArrayOutputStream out=new ByteArrayOutputStream();append(out,new byte[]{'R','a','r','!',26,7,1,0});
+        append(out,rar5Header(new byte[]{1,0,0}));
+        ByteArrayOutputStream d=new ByteArrayOutputStream();vint(d,2);vint(d,0);vint(d,1);vint(d,0);vint(d,040755);vint(d,0);vint(d,1);vint(d,dir.length);append(d,dir);
+        append(out,rar5Header(d.toByteArray()));
+        ByteArrayOutputStream f=new ByteArrayOutputStream();vint(f,2);vint(f,2);vint(f,apk.length);vint(f,4);vint(f,apk.length);vint(f,0100644);le(f,crc(apk),4);vint(f,0);vint(f,1);vint(f,name.length);append(f,name);
+        append(out,rar5Header(f.toByteArray()));append(out,apk);append(out,rar5Header(new byte[]{5,0,0}));return out.toByteArray();
+    }
+    @Test public void rar5FolderEntriesExtractAndInstall()throws Exception{
+        File root=root();byte[] apk=fixture();
+        try{
+            File rar=new File(root,"folders.rar");Files.write(rar.toPath(),rar5WithFolder(apk));
+            File out=output(root,"rar5-extract");
+            assertEquals(2,ArchiveExtract.extract(app(),rar,new ArchiveExtract.FileTarget(out),new AtomicBoolean(),(d,t,s)->{}));
+            assertTrue(new File(out,"docs").isDirectory());
+            assertArrayEquals(apk,Files.readAllBytes(new File(out,"docs/base.apk").toPath()));
+            verify(root,rar,apk,"rar5-folder");
+        }finally{delete(root);}
+    }
     @Test public void rar4AndRar5StoredPackagesDecode()throws Exception{
         File root=root();byte[] apk=fixture();
         try{

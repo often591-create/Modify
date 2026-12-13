@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
                 Shell.run(r -> { if (!isDestroyed() && !isFinishing()) output.setText(r.output); }, "id"));
         output = Ui.text(box, "", 13);
         Module[][] groups = {
-            {Module.INSTALL, Module.CONVERT},
+            {Module.INSTALL, Module.CONVERT, Module.PHOTO_GRADE},
             {Module.APPS, Module.FILES, Module.RECYCLE, Module.PRELOADED},
             {Module.NETWORK, Module.BUG_REPORT, Module.MONITOR, Module.CAPABILITIES, Module.TOOLS, Module.HISTORY}
         };

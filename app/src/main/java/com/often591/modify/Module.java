@@ -10,6 +10,7 @@ enum Module {
     RECYCLE("回收桶", "经 Modify 删除的文件：还原或永久删除"),
     CAPABILITIES("权限与能力", "普通应用权限与 Shizuku / ADB 权限"),
     TOOLS("屏幕与操作", "截图、录屏、点击与滑动"),
+    PHOTO_GRADE("照片调色", "本地调色预设与 PNG 导出"),
     NETWORK("网络诊断", "查看连接与系统验证状态"),
     BUG_REPORT("错误报告", "离线汇总日志标记"),
     HISTORY("改动记录", "查看和一键还原");
@@ -17,11 +18,13 @@ enum Module {
     final String title, desc;
     Module(String title, String desc) { this.title = title; this.desc = desc; }
     String title(android.content.Context context) {
+        if (this == PHOTO_GRADE) return context.getString(R.string.photo_title);
         if (this == NETWORK) return context.getString(R.string.net_title);
         if (this == BUG_REPORT) return context.getString(R.string.bug_title);
         return title;
     }
     String description(android.content.Context context) {
+        if (this == PHOTO_GRADE) return context.getString(R.string.photo_description);
         if (this == NETWORK) return context.getString(R.string.net_description);
         if (this == BUG_REPORT) return context.getString(R.string.bug_description);
         return desc;
@@ -32,6 +35,7 @@ enum Module {
             case INSTALL: return InstallActivity.class;
             case APPS: return AppsActivity.class;
             case PRELOADED: return PreinstalledActivity.class;
+            case PHOTO_GRADE: return PhotoGradeActivity.class;
             case NETWORK: return NetworkActivity.class;
             case BUG_REPORT: return BugReportActivity.class;
             case MONITOR: return MonitorActivity.class;

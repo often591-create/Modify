@@ -62,6 +62,7 @@
         <activity android:name=".RecycleActivity" android:label="回收桶" android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden|keyboard|navigation|uiMode"/>
         <activity android:name=".PreinstalledActivity" android:label="预装软件清单" android:exported="false"/>
+        <activity android:name=".PhotoGradeActivity" android:label="@string/photo_title" android:exported="false"/>
         <activity android:name=".NetworkActivity" android:label="@string/net_title" android:exported="false"/>
         <activity android:name=".BugReportActivity" android:label="@string/bug_title" android:exported="false"/>
         <activity android:name=".MonitorActivity" android:label="系统监测" android:exported="false"/>

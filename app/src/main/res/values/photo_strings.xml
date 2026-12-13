@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photo_title">Photo grading</string>
+    <string name="photo_description">Local color presets and PNG preview/export</string>
+    <string name="photo_info">Choose a preset, then a JPEG or PNG (up to 8 MiB). Large images are downsampled to at most 2 megapixels and 2048 pixels per edge. JPEG orientation is applied; PNG metadata is not interpreted. Output is a new PNG without source metadata. The selected document provider may retrieve a cloud file; Modify does not upload photos.</string>
+    <string name="photo_original">Original colors</string>
+    <string name="photo_warm">Warm</string>
+    <string name="photo_cool">Cool</string>
+    <string name="photo_vivid">Vivid</string>
+    <string name="photo_mono">Monochrome</string>
+    <string name="photo_pick">Choose photo and apply preset</string>
+    <string name="photo_preview">Edited photo preview</string>
+    <string name="photo_initial">Select a preset and photo to start.</string>
+    <string name="photo_save">Save as new PNG</string>
+    <string name="photo_working">Processing…</string>
+    <string name="photo_ready">Preview: %1$s · %2$d × %3$d</string>
+    <string name="photo_failed">Unable to process this image. Check the format, file size and available memory.</string>
+    <string name="photo_save_failed">Save failed or was interrupted. If an incomplete new file was created, remove it in your file manager.</string>
+    <string name="photo_saved">New PNG saved.</string>
+</resources>

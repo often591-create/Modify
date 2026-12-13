@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photo_title">照片調色</string>
+    <string name="photo_description">本機調色預設、預覽與 PNG 匯出</string>
+    <string name="photo_info">選擇預設，再選 JPEG 或 PNG（最大 8 MiB）。大圖會縮至最多 200 萬像素且每邊不超過 2048 像素。套用 JPEG 方向資訊，不解析 PNG 中繼資料方向。輸出為不含原圖中繼資料的新 PNG。所選文件提供者可能讀取雲端檔案；Modify 不上傳照片。</string>
+    <string name="photo_original">原始色彩</string>
+    <string name="photo_warm">暖色</string>
+    <string name="photo_cool">冷色</string>
+    <string name="photo_vivid">鮮豔</string>
+    <string name="photo_mono">黑白</string>
+    <string name="photo_pick">選擇照片並套用預設</string>
+    <string name="photo_preview">調色結果預覽</string>
+    <string name="photo_initial">請選擇預設與照片。</string>
+    <string name="photo_save">另存為新 PNG</string>
+    <string name="photo_working">處理中…</string>
+    <string name="photo_ready">預覽：%1$s · %2$d × %3$d</string>
+    <string name="photo_failed">無法處理圖片，請檢查格式、大小及可用記憶體。</string>
+    <string name="photo_save_failed">儲存失敗或中斷。如產生不完整的新檔案，請在檔案管理員中刪除。</string>
+    <string name="photo_saved">已儲存新 PNG。</string>
+</resources>

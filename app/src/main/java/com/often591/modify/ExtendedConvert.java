@@ -41,6 +41,35 @@ final class ExtendedConvert {
         };
     }
     private static OutputStream shield(OutputStream out){return new FilterOutputStream(out){@Override public void close()throws IOException{flush();}@Override public void write(byte[] b,int o,int l)throws IOException{out.write(b,o,l);}};}
+    /** Detection and conversion share this, so JSON → CSV is only listed when it will succeed. */
+    static boolean convertsToCsv(String text){
+        Writer discard=new Writer(){
+            @Override public void write(char[] c,int off,int len){}
+            @Override public void flush(){}
+            @Override public void close(){}
+        };
+        try{jsonToCsv(text,discard,new AtomicBoolean());return true;}
+        catch(IOException|RuntimeException e){return false;}
+    }
+    private static void jsonToCsv(String text,Writer csv,AtomicBoolean cancel)throws IOException{
+        JsonReader json=new JsonReader(new StringReader(text));
+        json.setLenient(false);
+        int cells=0,rows=0;
+        try{
+            json.beginArray();while(json.hasNext()){
+                check(cancel);if(++rows>TextConvert.MAX_CELLS)throw new IOException("JSON 行数过多");
+                json.beginArray();boolean first=true;
+                while(json.hasNext()){
+                    if(++cells>TextConvert.MAX_CELLS||json.peek()!=JsonToken.STRING)throw new IOException("仅支持字符串二维数组，拒绝自动改变数字、对象或 null");
+                    if(!first)csv.write(',');first=false;TextConvert.csvCell(csv,json.nextString());
+                }
+                if(first)throw new IOException("不能无损表示空数组行");
+                json.endArray();csv.write("\r\n");
+            }
+            json.endArray();if(json.peek()!=JsonToken.END_DOCUMENT)throw new IOException("JSON 末尾有额外数据");
+        }catch(IllegalStateException e){throw new IOException("需要 JSON 二维字符串数组",e);}
+        csv.flush();
+    }
     static void convert(Context app,List<File> inputs,List<String> names,OutputStream out,ConvertPolicy.Mode mode,AtomicBoolean cancel,ConvertEngine.Progress progress)throws IOException{
         check(cancel);
         switch(mode){
@@ -49,25 +78,8 @@ final class ExtendedConvert {
                 JsonWriter json=new JsonWriter(new OutputStreamWriter(shield(out),StandardCharsets.UTF_8));
                 json.beginArray();for(List<String> row:rows){check(cancel);json.beginArray();for(String s:row)json.value(s);json.endArray();}json.endArray();json.flush();break;
             }
-            case JSON_CSV:{
-                JsonReader json=new JsonReader(new StringReader(TextConvert.read(inputs.get(0))));
-                json.setLenient(false);
-                Writer csv=new OutputStreamWriter(shield(out),StandardCharsets.UTF_8);int cells=0,rows=0;
-                try{
-                    json.beginArray();while(json.hasNext()){
-                        check(cancel);if(++rows>TextConvert.MAX_CELLS)throw new IOException("JSON 行数过多");
-                        json.beginArray();boolean first=true;
-                        while(json.hasNext()){
-                            if(++cells>TextConvert.MAX_CELLS||json.peek()!=JsonToken.STRING)throw new IOException("仅支持字符串二维数组，拒绝自动改变数字、对象或 null");
-                            if(!first)csv.write(',');first=false;TextConvert.csvCell(csv,json.nextString());
-                        }
-                        if(first)throw new IOException("不能无损表示空数组行");
-                        json.endArray();csv.write("\r\n");
-                    }
-                    json.endArray();if(json.peek()!=JsonToken.END_DOCUMENT)throw new IOException("JSON 末尾有额外数据");
-                }catch(IllegalStateException e){throw new IOException("需要 JSON 二维字符串数组",e);}
-                csv.flush();break;
-            }
+            case JSON_CSV:
+                jsonToCsv(TextConvert.read(inputs.get(0)),new OutputStreamWriter(shield(out),StandardCharsets.UTF_8),cancel);break;
             case TEXT_HTML:out.write(TextConvert.html(TextConvert.read(inputs.get(0))).getBytes(StandardCharsets.UTF_8));break;
             case TEXT_UTF8:out.write(TextConvert.read(inputs.get(0)).getBytes(StandardCharsets.UTF_8));break;
             case TEXT_UTF16:out.write(new byte[]{(byte)255,(byte)254});out.write(TextConvert.read(inputs.get(0)).getBytes(StandardCharsets.UTF_16LE));break;

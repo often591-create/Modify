@@ -26,6 +26,8 @@ final class FileDetector {
         int audioRate;
         /** A text file whose start is neither valid UTF-8 nor BOM-marked UTF-16 (e.g. Big5 or GBK). */
         boolean textNotUtf8;
+        /** A text file over the converter's size limit, or a CSV its strict parser rejects. */
+        boolean textTooLarge,csvInvalid;
     }
     static final int HEAD=512;
 
@@ -66,6 +68,20 @@ final class FileDetector {
             return new Result(Kind.TEXT,"纯文本",false);
         }
         return new Result(Kind.OTHER,"未识别的文件",false);
+    }
+    /**
+     * Checks a whole single text file against what the converter enforces, so nothing is listed that
+     * is bound to fail. {@code n} above the text limit means the file is too large. Sets the facts and
+     * returns a note for the screen, or null when there is nothing to report.
+     */
+    static String checkWholeText(Kind kind,byte[] all,int n,Facts facts){
+        if(n>TextConvert.MAX_BYTES){facts.textTooLarge=true;return "超过 4 MiB，文字转换不支持，只能打包";}
+        String text;
+        try{text=TextConvert.decode(java.util.Arrays.copyOf(all,n));}
+        catch(java.io.IOException e){facts.textNotUtf8=true;return "不是 UTF-8 编码，可能是 Big5／GBK；文字转换暂不支持，只能打包";}
+        if(kind==Kind.CSV)try{TextConvert.csv(text);}
+        catch(java.io.IOException e){facts.csvInvalid=true;return e.getMessage()+"，不能转 JSON";}
+        return null;
     }
     /** True for [["a","b"],...] which is the only JSON shape the converter can turn into CSV. */
     static boolean jsonTable(byte[] b,int n){
@@ -108,14 +124,14 @@ final class FileDetector {
                         if(f.video&&f.videoRemux&&(!f.audio||f.audioAac))add(out,count,ConvertPolicy.Mode.VIDEO_MP4);
                     }break;
                 case CSV:case JSON:case TEXT:
-                    if(f.textNotUtf8)break; // the strict UTF-8/UTF-16 reader would reject it
+                    if(f.textNotUtf8||f.textTooLarge)break; // the strict, size-limited reader would reject it
                     if(kind==Kind.JSON){
                         if(f.jsonTable)add(out,count,ConvertPolicy.Mode.JSON_CSV);
                         add(out,count,ConvertPolicy.Mode.TEXT_HTML,ConvertPolicy.Mode.TEXT_UTF8,ConvertPolicy.Mode.TEXT_UTF16);break;
                     }
                     if(kind==Kind.TEXT){add(out,count,ConvertPolicy.Mode.TEXT_HTML,ConvertPolicy.Mode.TEXT_UTF8,ConvertPolicy.Mode.TEXT_UTF16);break;}
-                    add(out,count,ConvertPolicy.Mode.CSV_JSON,ConvertPolicy.Mode.TEXT_HTML,
-                        ConvertPolicy.Mode.TEXT_UTF8,ConvertPolicy.Mode.TEXT_UTF16);break;
+                    if(!f.csvInvalid)add(out,count,ConvertPolicy.Mode.CSV_JSON);
+                    add(out,count,ConvertPolicy.Mode.TEXT_HTML,ConvertPolicy.Mode.TEXT_UTF8,ConvertPolicy.Mode.TEXT_UTF16);break;
                 case ARCHIVE:
                     if(count==1&&files[0].extract)add(out,count,ConvertPolicy.Mode.ARCHIVE_EXTRACT);
                     if(count==1&&files[0].repack)add(out,count,ConvertPolicy.Mode.ARCHIVE_ZIP);break;

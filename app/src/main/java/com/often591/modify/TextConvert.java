@@ -12,6 +12,9 @@ final class TextConvert {
         if(file.length()>MAX_BYTES)throw new IOException("文本转换上限 4 MiB");
         byte[] bytes=new byte[(int)file.length()];
         try(DataInputStream in=new DataInputStream(new FileInputStream(file))){in.readFully(bytes);if(in.read()!=-1)throw new IOException("输入发生变化");}
+        return decode(bytes);
+    }
+    static String decode(byte[] bytes)throws IOException{
         Charset charset=StandardCharsets.UTF_8;int offset=0;
         if(bytes.length>=3&&(bytes[0]&255)==239&&(bytes[1]&255)==187&&(bytes[2]&255)==191)offset=3;
         else if(bytes.length>=2&&(bytes[0]&255)==255&&(bytes[1]&255)==254){charset=StandardCharsets.UTF_16LE;offset=2;}

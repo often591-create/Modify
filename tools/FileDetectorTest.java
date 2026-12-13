@@ -104,6 +104,21 @@ public final class FileDetectorTest {
         check(FileDetector.detect(utf16,utf16.length,null,"a.csv").kind==FileDetector.Kind.CSV);
         check(one(bytes(0xFF,0xFB,0x90,0x00),null,null).kind==FileDetector.Kind.AUDIO);
         check(one(bytes(0xFF,0xF1,0x50,0x80),null,null).kind==FileDetector.Kind.AUDIO);
+        // v1.0.3: the whole file is checked, so a doomed text conversion is never listed.
+        check(!has(checked(FileDetector.Kind.TEXT,new byte[TextConvert.MAX_BYTES+1]),ConvertPolicy.Mode.TEXT_UTF8));
+        byte[] atLimit=new byte[TextConvert.MAX_BYTES];java.util.Arrays.fill(atLimit,(byte)'a');
+        check(has(checked(FileDetector.Kind.TEXT,atLimit),ConvertPolicy.Mode.TEXT_UTF8));
+        byte[] lateBig5=java.util.Arrays.copyOf(atLimit,9000);lateBig5[8000]=(byte)0xA4;lateBig5[8001]=(byte)0xA4;
+        check(!has(checked(FileDetector.Kind.CSV,lateBig5),ConvertPolicy.Mode.CSV_JSON));
+        byte[] quotes="size,note\n5\",ok\n".getBytes(StandardCharsets.UTF_8);
+        List<ConvertPolicy.Mode> q=checked(FileDetector.Kind.CSV,quotes);
+        check(!has(q,ConvertPolicy.Mode.CSV_JSON)&&has(q,ConvertPolicy.Mode.TEXT_UTF8)&&has(q,ConvertPolicy.Mode.FILE_ZIP));
+        check(has(checked(FileDetector.Kind.CSV,"a,b\n1,2\n".getBytes(StandardCharsets.UTF_8)),ConvertPolicy.Mode.CSV_JSON));
         System.out.println("FileDetectorTest: "+checks+" checks passed");
+    }
+    private static List<ConvertPolicy.Mode> checked(FileDetector.Kind kind,byte[] all){
+        FileDetector.Facts facts=new FileDetector.Facts();
+        FileDetector.checkWholeText(kind,all,all.length,facts);
+        return opts(facts,new FileDetector.Result(kind,"x",false));
     }
 }

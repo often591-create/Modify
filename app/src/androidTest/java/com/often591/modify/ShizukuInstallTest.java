@@ -375,6 +375,51 @@ public final class ShizukuInstallTest {
         }
     }
 
+    @Test public void test11_backgroundRestrictionAppliesToNeverChangedAppAndRestores() throws Exception {
+        if (Build.VERSION.SDK_INT < 28) return; // RUN_ANY_IN_BACKGROUND has no user-facing restriction before Android 9.
+        Shell.Result installed = install(new Transfer()); assertTrue(installed.output, installed.ok);
+        for (AppOperations.Action action : new AppOperations.Action[]{AppOperations.Action.RESTRICT, AppOperations.Action.UNRESTRICT}) {
+            Shell.Result changed = await(cb -> ChangeLog.apply(app, "后台限制测试（" + FIXTURE + "）", FIXTURE,
+                    () -> AppOperations.plan(app, FIXTURE, action), cb));
+            assertTrue(action + ": " + changed.output, changed.ok);
+            JSONArray records = ChangeLog.all(app); int index = records.length() - 1;
+            String expected = records.getJSONObject(index).toString();
+            Shell.Result restored = io(() -> ChangeLog.restoreOne(app, index, expected));
+            assertTrue(action + " undo: " + restored.output, restored.ok);
+            assertEquals("allow", AppCommandPolicy.backgroundMode(
+                    shellCommand("cmd appops get --user 0 " + FIXTURE + " RUN_ANY_IN_BACKGROUND")));
+        }
+    }
+
+    @Test public void test12_uninstalledAppDoesNotStopRestoreAll() throws Exception {
+        Context isolated = new ContextWrapper(app) {
+            @Override public Context getApplicationContext() { return this; }
+            @Override public android.content.SharedPreferences getSharedPreferences(String name, int mode) {
+                return super.getSharedPreferences("test12-" + name, mode);
+            }
+        };
+        android.content.SharedPreferences journal = isolated.getSharedPreferences("changes", Context.MODE_PRIVATE);
+        try {
+            Shell.Result installed = install(new Transfer()); assertTrue(installed.output, installed.ok);
+            shellCommand("pm disable-user --user 0 " + FIXTURE);
+            String gone = "com.often591.modify.absent";
+            JSONArray records = new JSONArray();
+            for (String pkg : new String[]{FIXTURE, gone})
+                records.put(new JSONObject().put("id", pkg).put("title", "停用 " + pkg).put("package", pkg)
+                        .put("state", "applied").put("undoSteps", new JSONArray().put(new JSONArray()
+                                .put("pm").put("default-state").put("--user").put("0").put(pkg))));
+            assertTrue(journal.edit().putString("list", records.toString()).commit());
+            Shell.Result all = io(() -> ChangeLog.restoreAll(isolated));
+            assertTrue(all.output, all.ok);
+            assertTrue(all.output, all.output.contains("已还原 1 项"));
+            assertTrue(all.output, all.output.contains("1 项无法执行还原"));
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                    app.getPackageManager().getApplicationEnabledSetting(FIXTURE));
+        } finally {
+            journal.edit().clear().commit();
+        }
+    }
+
     @Test public void test03_failedPackageCommandNeverReportsSuccess() throws Exception {
         assertFalse(isInstalled());
         Shell.Result result = io(() -> Shell.runNow("/system/bin/pm", "path", FIXTURE));

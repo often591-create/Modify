@@ -435,8 +435,8 @@ final class ChangeLog {
         try {
             reconcileDisplay(c);
             JSONArray list = all(c);
-            int restored = 0, skipped = 0, blocked = 0, refused = 0;
-            StringBuilder reasons = new StringBuilder();
+            int restored = 0, skipped = 0, blocked = 0, refused = 0, unusable = 0;
+            StringBuilder reasons = new StringBuilder(), dropped = new StringBuilder();
             for (int i = list.length() - 1; i >= 0; i--) {
                 JSONObject item = list.optJSONObject(i);
                 if (item == null) return fail("记录损坏，停止还原");
@@ -446,6 +446,12 @@ final class ChangeLog {
                 // Blocked by a newer change that cannot be undone (permanent delete, uninstall, a
                 // refused file undo): leave it and carry on. Older records of the same object stay blocked by it too.
                 if (!canRestore(list, i)) { blocked++; continue; }
+                // App uninstalled outside Modify, now a protected component, or an unusable record:
+                // nothing is run for it, so it must not keep every older change from being restored.
+                if (validatedUndoSteps(c, item) == null) {
+                    if (++unusable <= 5) dropped.append("\n· ").append(item.optString("title"));
+                    continue;
+                }
                 Shell.Result r = restore(c, list, i);
                 if (!r.ok && r.unchanged) {
                     // Nothing was touched (name taken, item gone): the rest can still be restored.
@@ -458,7 +464,9 @@ final class ChangeLog {
             return new Shell.Result(true, "已还原 " + restored + " 项；不可还原记录 " + skipped + " 项"
                     + (blocked == 0 ? "" : "\n另有 " + blocked + " 项因为同一对象之后还有无法还原的改动（例如永久删除、卸载），已跳过，没有还原。")
                     + (refused == 0 ? "" : "\n" + refused + " 项文件还原被拒绝，没有改动任何文件，已跳过：" + reasons
-                    + (refused > 5 ? "\n…" : "")));
+                    + (refused > 5 ? "\n…" : ""))
+                    + (unusable == 0 ? "" : "\n" + unusable + " 项无法执行还原（应用已卸载、现在属于受保护的关键组件，或记录无效），没有改动任何内容，已跳过：" + dropped
+                    + (unusable > 5 ? "\n…" : "")));
         } catch (Exception e) { return fail("还原未确认完成：" + e.getMessage()); }
     }
 

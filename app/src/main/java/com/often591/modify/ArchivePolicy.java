@@ -17,6 +17,10 @@ final class ArchivePolicy {
             if (part.isEmpty() || part.equals(".") || part.equals("..")) throw new IOException("压缩包路径越界或重复分隔符");
         return normalized;
     }
+    /** macOS adds "__MACOSX/._name" copies of file attributes; they are not real packages. */
+    static boolean macMetadata(String path) {
+        return path.startsWith("__MACOSX/") || path.substring(path.lastIndexOf('/') + 1).startsWith("._");
+    }
     static boolean container(String name) {
         String n = name.toLowerCase(Locale.ROOT);
         return n.endsWith(".zip") || n.endsWith(".apks") || n.endsWith(".xapk") || n.endsWith(".apkm")

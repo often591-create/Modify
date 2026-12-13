@@ -70,6 +70,11 @@ public final class UndoPolicyTest {
         noState(false,UndoPolicy.leavesNoState(true,true,"@file:"+FilePolicy.DATA+"/"+PKG+"/x","强制停止 x"),"file records never skipped");
         noState(false,UndoPolicy.leavesNoState(true,true,"","强制停止 x"),"legacy record without package");
         noState(false,UndoPolicy.leavesNoState(true,false,PKG,null),"no title");
+        // Copy records only protect the destination; rename, delete and purge still cover their source.
+        noState(true,UndoPolicy.copiedSource(true,"@file:"+old,"复制 old.txt"),"copy source is read only");
+        noState(false,UndoPolicy.copiedSource(true,"@file:"+old,"永久删除 old.txt"),"delete still blocks");
+        noState(false,UndoPolicy.copiedSource(false,"@file:"+old,"复制 old.txt"),"reversible record");
+        noState(false,UndoPolicy.copiedSource(true,PKG,"复制 x"),"app record");
         System.out.println("UndoPolicyTest: "+checks+" command-scope and exact-restore checks passed");
     }
 }

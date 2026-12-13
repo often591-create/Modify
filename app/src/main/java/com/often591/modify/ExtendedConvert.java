@@ -109,7 +109,7 @@ final class ExtendedConvert {
         try(ZipOutputStream target=new ZipOutputStream(shield(out))){
             if(format==ArchiveFormat.ZIP){
                 ZipSafety.check(file);
-                try(ZipFile zip=new ZipFile(file)){
+                try(ZipFile zip=ZipNames.open(file)){
                     if(zip.getEntry("AndroidManifest.xml")!=null||zip.getEntry("BundleConfig.pb")!=null)throw new IOException("Android 安装包不能作为普通压缩包重写");
                     Enumeration<? extends ZipEntry> entries=zip.entries();
                     while(entries.hasMoreElements()){

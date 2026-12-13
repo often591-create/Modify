@@ -20,6 +20,14 @@ final class UndoPolicy {
         return marked || (title != null && (title.startsWith("强制停止 ") || title.startsWith("清理缓存 ")));
     }
 
+    /**
+     * A copy only reads its source, so it must not block undoing an earlier rename or recycle of it.
+     * The record stays irreversible and still covers the destination it created.
+     */
+    static boolean copiedSource(boolean irreversible, String pkg, String title) {
+        return irreversible && pkg != null && pkg.startsWith("@file:") && title != null && title.startsWith("复制 ");
+    }
+
     static boolean filePath(String s) {
         return FilePolicy.allowed(s, false);
     }

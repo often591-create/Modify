@@ -26,6 +26,10 @@ public final class ConvertPolicyTest {
         check(ConvertPolicy.sample(16000,1000)>=2);
         check(ConvertPolicy.MAX_INPUT_BYTES==1073741824L);
         check(ConvertPolicy.MAX_PAGES==100);
+        // Cancelling must keep a file the user picked to overwrite until it is actually written.
+        check(ConvertPolicy.discardable(0,false)&&ConvertPolicy.discardable(5000,true));
+        check(!ConvertPolicy.discardable(5000,false)&&!ConvertPolicy.discardable(-1,false));
+        check(ConvertPolicy.MAX_PCM_BYTES>ConvertPolicy.MAX_INPUT_BYTES&&ConvertPolicy.MAX_PCM_BYTES<0xFFFFFFFFL-44);
         System.out.println("ConvertPolicyTest: "+checks+" checks passed");
     }
 }

@@ -46,7 +46,7 @@ public class ModuleActivity extends Activity {
         Ui.button(box,"刷新",v -> load());
         all = Ui.button(box,"全部还原",v -> {
             if (busy) return;
-            new AlertDialog.Builder(this).setMessage("按新到旧还原所有可恢复的改动。遇到不确定或保护限制立即停止；安装、清缓存、删除等不可逆记录会保留。")
+            new AlertDialog.Builder(this).setMessage("按新到旧还原所有可恢复的改动。遇到不确定或保护限制立即停止；安装、清缓存、删除等不可逆记录会保留，被它们挡住的旧改动会跳过。")
                     .setPositiveButton("确认还原",(d,w) -> execute(() -> ChangeLog.restoreAll(getApplicationContext())))
                     .setNegativeButton("取消",null).show();
         });

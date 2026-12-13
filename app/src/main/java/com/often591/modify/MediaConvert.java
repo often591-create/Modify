@@ -13,13 +13,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Platform media conversion. WAV is decoded PCM; MP4/M4A preserve compatible encoded tracks. */
 final class MediaConvert {
-    private static final long LIMIT=ConvertPolicy.MAX_INPUT_BYTES;
+    private static final long LIMIT=ConvertPolicy.MAX_INPUT_BYTES,PCM_LIMIT=ConvertPolicy.MAX_PCM_BYTES;
     private static final int MAX_SAMPLE=16*1024*1024;
     static void convert(File source,File target,ConvertPolicy.Mode mode,AtomicBoolean cancel,
                         ConvertEngine.Progress progress)throws IOException{
         if(source.equals(target))throw new IOException("输入和输出不能相同");
         try{
-            if(mode==ConvertPolicy.Mode.AUDIO_WAV)wav(source,target,cancel,progress);
+            if(mode==ConvertPolicy.Mode.AUDIO_WAV)wav(source,target,LIMIT,cancel,progress);
             else if(mode.aac())aac(source,target,mode.kbps()*1000,cancel,progress);
             else remux(source,target,mode,cancel,progress);
         }catch(RuntimeException e){throw new IOException("设备媒体编解码器拒绝该格式："+e.getMessage(),e);}
@@ -33,9 +33,10 @@ final class MediaConvert {
     private static void progress(ConvertEngine.Progress p,long current,long duration,String step){
         p.update(duration>0?(int)Math.max(0,Math.min(1000,current*1000d/duration)):0,duration>0?1000:-1,step);
     }
-    private static void space(File output,long size)throws IOException{
-        if(size<0||size>LIMIT||output.getParentFile().getUsableSpace()<32L*1024*1024)
-            throw new IOException("媒体输出超过 1 GiB 或剩余空间不足");
+    private static void space(File output,long size)throws IOException{space(output,size,LIMIT);}
+    private static void space(File output,long size,long limit)throws IOException{
+        if(size<0||size>limit||output.getParentFile().getUsableSpace()<32L*1024*1024)
+            throw new IOException("媒体输出超过 "+(limit>>30)+" GiB 或剩余空间不足");
     }
     private static void remux(File source,File target,ConvertPolicy.Mode mode,AtomicBoolean cancel,
                               ConvertEngine.Progress progress)throws IOException{
@@ -103,7 +104,7 @@ final class MediaConvert {
         File pcm=File.createTempFile("modify-pcm-",".wav",target.getParentFile());
         MediaCodec encoder=null;MediaMuxer muxer=null;boolean started=false,muxing=false,completed=false;
         try{
-            wav(source,pcm,cancel,(d,t,s)->progress.update(d/2,1000,"解码音频…"));
+            wav(source,pcm,PCM_LIMIT,cancel,(d,t,s)->progress.update(d/2,1000,"解码音频…"));
             int rate,channels;long dataBytes;
             try(RandomAccessFile in=new RandomAccessFile(pcm,"r")){
                 byte[] h=new byte[44];in.readFully(h);
@@ -181,7 +182,7 @@ final class MediaConvert {
             if(!completed)target.delete();
         }
     }
-    private static void wav(File source,File target,AtomicBoolean cancel,
+    private static void wav(File source,File target,long limit,AtomicBoolean cancel,
                             ConvertEngine.Progress progress)throws IOException{
         MediaExtractor extractor=new MediaExtractor();MediaCodec decoder=null;
         boolean started=false,completed=false;
@@ -206,10 +207,10 @@ final class MediaConvert {
                 while(true){
                     ExtendedConvert.check(cancel);buffer.clear();int size=extractor.readSampleData(buffer,0);
                     if(size<0)break;
-                    if(size>MAX_SAMPLE||size>LIMIT-44-bytes)throw new IOException("PCM 数据过大");
+                    if(size>MAX_SAMPLE||size>limit-44-bytes)throw new IOException("PCM 数据过大");
                     if((extractor.getSampleFlags()&MediaExtractor.SAMPLE_FLAG_ENCRYPTED)!=0)throw new IOException("受保护媒体不能转换");
                     buffer.position(0);buffer.limit(size);
-                    bytes+=pcm(buffer,channels,block,mixed,output);space(target,bytes+44);
+                    bytes+=pcm(buffer,channels,block,mixed,output);space(target,bytes+44,limit);
                     long now=SystemClock.elapsedRealtime();
                     if(now-lastNotice>=120){progress(progress,extractor.getSampleTime(),duration,"读取 PCM 音频");lastNotice=now;}
                     if(!extractor.advance())break;
@@ -250,12 +251,12 @@ final class MediaConvert {
                         try{
                             if(info.size>0&&(info.flags&MediaCodec.BUFFER_FLAG_CODEC_CONFIG)==0){
                                 if(!formatSeen)throw new IOException("解码器未确认 PCM 格式");
-                                if(info.size>LIMIT-44-bytes)throw new IOException("WAV 超过 1 GiB");
+                                if(info.size>limit-44-bytes)throw new IOException("解码后的音频超过 "+(limit>>30)+" GiB");
                                 ByteBuffer buffer=decoder.getOutputBuffer(index);
                                 if(buffer==null||info.offset<0||info.size<0||info.offset>buffer.capacity()-info.size)
                                     throw new IOException("解码器输出长度无效");
                                 buffer.clear();buffer.position(info.offset);buffer.limit(info.offset+info.size);
-                                bytes+=pcm(buffer,channels,block,mixed,output);space(target,bytes+44);
+                                bytes+=pcm(buffer,channels,block,mixed,output);space(target,bytes+44,limit);
                             }
                             outputDone=(info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0;
                         }finally{decoder.releaseOutputBuffer(index,false);}

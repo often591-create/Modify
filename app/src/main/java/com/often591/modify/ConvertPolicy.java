@@ -44,6 +44,13 @@ final class ConvertPolicy {
     }
     static final int MAX_IMAGES=32,MAX_PAGES=100,MAX_PIXELS=16000000,MAX_SIDE=8192;
     static final long MAX_INPUT_BYTES=1024L*1024*1024;
+    /** Decoded audio is only an intermediate step for AAC, so long recordings get a larger private limit. */
+    static final long MAX_PCM_BYTES=3L*1024*1024*1024;
+    /**
+     * Whether a cancelled job may delete the save target: only if we already wrote into it, or it was
+     * empty (just created by the picker). A file the user picked to overwrite is otherwise left alone.
+     */
+    static boolean discardable(long sizeBefore,boolean written){return written||sizeBefore==0;}
     static void validate(Mode mode,int files) {
         if(mode==null||files<1||files>MAX_IMAGES || (!mode.multiple && files!=1))
             throw new IllegalArgumentException("请选择正确数量的文件；多图合并最多 32 张");

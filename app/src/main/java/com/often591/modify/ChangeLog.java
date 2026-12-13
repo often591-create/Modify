@@ -325,8 +325,14 @@ final class ChangeLog {
 
     private static List<String> affected(JSONObject item) {
         List<String> keys = new ArrayList<>();
-        String key = packageOf(item); keys.add(key);
+        String key = packageOf(item);
         JSONArray targets = item.optJSONArray("targets");
+        if (targets != null && targets.length() == 2 && key.equals(targets.optString(0))
+                && UndoPolicy.copiedSource(item.optBoolean("irreversible"), key, item.optString("title"))) {
+            keys.add(targets.optString(1));
+            return keys;
+        }
+        keys.add(key);
         if (targets != null) for (int i = 0; i < targets.length(); i++) keys.add(targets.optString(i));
         JSONArray undo = item.optJSONArray("undoSteps");
         if (key.startsWith("@file:") && undo != null) for (int i = 0; i < undo.length(); i++) {
@@ -424,17 +430,21 @@ final class ChangeLog {
         try {
             reconcileDisplay(c);
             JSONArray list = all(c);
-            int restored = 0, skipped = 0;
+            int restored = 0, skipped = 0, blocked = 0;
             for (int i = list.length() - 1; i >= 0; i--) {
                 JSONObject item = list.optJSONObject(i);
                 if (item == null) return fail("记录损坏，停止还原");
                 if (item.optBoolean("irreversible")) { skipped++; continue; }
                 if ("restored".equals(item.optString("state"))) continue;
+                // Blocked by a newer change that can never be undone (permanent delete, uninstall):
+                // leave it and carry on. Older records of the same object stay blocked by it too.
+                if (!canRestore(list, i)) { blocked++; continue; }
                 Shell.Result r = restore(c, list, i);
                 if (!r.ok) return fail("已还原 " + restored + " 项；停止于 " + item.optString("title") + "：" + r.output);
                 restored++;
             }
-            return new Shell.Result(true, "已还原 " + restored + " 项；不可还原记录 " + skipped + " 项");
+            return new Shell.Result(true, "已还原 " + restored + " 项；不可还原记录 " + skipped + " 项"
+                    + (blocked == 0 ? "" : "\n另有 " + blocked + " 项因为同一对象之后做过不可还原的改动（例如永久删除、卸载），已跳过，没有还原。"));
         } catch (Exception e) { return fail("还原未确认完成：" + e.getMessage()); }
     }
 

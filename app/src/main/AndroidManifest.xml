@@ -21,7 +21,7 @@
         </activity>
         <activity android:name=".ModuleActivity"/>
         <activity android:name=".ConvertActivity" android:label="文件转换" android:exported="true" android:launchMode="singleTop"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden|keyboard|navigation">
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden|keyboard|navigation|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -55,8 +55,10 @@
         </activity>
         <activity android:name=".AppsActivity" android:label="应用管理" android:exported="false"/>
         <activity android:name=".PermissionsActivity" android:label="应用权限" android:exported="false"/>
-        <activity android:name=".FilesActivity" android:label="文件" android:exported="false"/>
-        <activity android:name=".RecycleActivity" android:label="回收桶" android:exported="false"/>
+        <activity android:name=".FilesActivity" android:label="文件" android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden|keyboard|navigation|uiMode"/>
+        <activity android:name=".RecycleActivity" android:label="回收桶" android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden|keyboard|navigation|uiMode"/>
         <activity android:name=".PreinstalledActivity" android:label="预装软件清单" android:exported="false"/>
         <activity android:name=".MonitorActivity" android:label="系统监测" android:exported="false"/>
         <activity android:name=".CapabilityActivity" android:label="权限与能力" android:exported="false"/>

@@ -103,7 +103,7 @@ final class ArchiveReader {
             return;
         }
         ZipSafety.check(file);
-        try (ZipFile zip = new ZipFile(file)) {
+        try (ZipFile zip = ZipNames.open(file)) {
             if(zip.getEntry("apex_payload.img")!=null || zip.getEntry("apex_manifest.pb")!=null)
                 throw new IOException("这是 APEX 系统模块，不是普通 Android APK");
             if (zip.getEntry("AndroidManifest.xml") != null) {
@@ -129,7 +129,7 @@ final class ArchiveReader {
                 if (++entries > ArchivePolicy.MAX_ENTRIES) throw new IOException("压缩包条目过多");
                 String safe = ArchivePolicy.safeName(e.getName());
                 if (!names.add(safe)) throw new IOException("压缩包含重复路径：" + safe);
-                if (e.isDirectory()) continue;
+                if (e.isDirectory() || ArchivePolicy.macMetadata(safe)) continue;
                 String lower = safe.toLowerCase(Locale.ROOT);
                 boolean apk = lower.endsWith(".apk"), obb = lower.endsWith(".obb"), nested = ArchivePolicy.container(lower);
                 if (selected != null && apk && !selected.contains(safe)) continue;
@@ -209,8 +209,8 @@ final class ArchiveReader {
                 }
                 String lower=name.toLowerCase(Locale.ROOT);
                 boolean obb=!entry.raw && lower.endsWith(".obb");
-                boolean candidate=obb || lower.endsWith(".apk") || ArchivePolicy.container(lower)
-                        || ArchiveFormat.detect(block,prefix)!=ArchiveFormat.UNKNOWN;
+                boolean candidate=!ArchivePolicy.macMetadata(name) && (obb || lower.endsWith(".apk") || ArchivePolicy.container(lower)
+                        || ArchiveFormat.detect(block,prefix)!=ArchiveFormat.UNKNOWN);
                 File target=candidate?new File(directory,"entry-"+(++sequence)+(obb?".obb":".apk")):null;
                 long copied=0;
                 try(FileOutputStream out=target==null?null:new FileOutputStream(target)) {

@@ -347,6 +347,38 @@ public final class OfflineSmokeTest {
             fail("Unknown levels must reject the list");
         }catch(IllegalArgumentException expected){}
     }
+    private static org.json.JSONObject fileRecord(String title,String source,String destination,boolean reversible)throws Exception {
+        org.json.JSONObject item=new org.json.JSONObject().put("title",title).put("package","@file:"+source).put("state","applied");
+        org.json.JSONArray targets=new org.json.JSONArray().put("@file:"+source);
+        if(destination!=null)targets.put("@file:"+destination);
+        item.put("targets",targets);
+        if(reversible)item.put("undoSteps",new org.json.JSONArray().put(new org.json.JSONArray().put("modify-file").put("rename").put(destination).put(source)));
+        else item.put("irreversible",true);
+        return item;
+    }
+    @Test public void copyKeepsUndoAndPermanentDeleteDoesNotStopRestoreAll()throws Exception {
+        String dir="/storage/emulated/0/Android/data/com.example.app/files/";
+        org.json.JSONObject rename=fileRecord("重命名 a",dir+"a",dir+"b",true);
+        org.json.JSONArray copied=new org.json.JSONArray().put(rename).put(fileRecord("复制 b",dir+"b",dir+"c",false));
+        assertTrue("A copy only reads its source",ChangeLog.canRestore(copied,0));
+        org.json.JSONArray removed=new org.json.JSONArray().put(rename).put(fileRecord("永久删除 b",dir+"b",null,false));
+        assertFalse(ChangeLog.canRestore(removed,0));
+        // A private journal: restoreAll must report the blocked record and finish instead of failing.
+        Context isolated=new android.content.ContextWrapper(context){
+            @Override public Context getApplicationContext(){return this;}
+            @Override public android.content.SharedPreferences getSharedPreferences(String name,int mode){
+                return super.getSharedPreferences("test-"+name,mode);
+            }
+        };
+        android.content.SharedPreferences journal=isolated.getSharedPreferences("changes",Context.MODE_PRIVATE);
+        try{
+            assertTrue(journal.edit().putString("list",removed.toString()).commit());
+            Shell.Result result=ChangeLog.restoreAll(isolated);
+            assertTrue(result.output,result.ok);
+            assertTrue(result.output,result.output.contains("另有 1 项"));
+            assertEquals(removed.toString(),journal.getString("list",""));
+        }finally{journal.edit().clear().commit();}
+    }
     @Test public void externalNetworkUriAndWrongParcelableFailSafely()throws Exception {
         String before=ChangeLog.all(context).toString();
         Intent remote=intent(InstallActivity.class).setAction(Intent.ACTION_VIEW)

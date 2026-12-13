@@ -4,10 +4,12 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.Intent;
+import android.database.Cursor;
 import android.media.MediaExtractor;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.os.Bundle;
+import android.provider.OpenableColumns;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -59,6 +61,8 @@ public final class ConvertActivity extends Activity {
         if(saved!=null){
             ArrayList<String> uris=saved.getStringArrayList("uris");
             if(uris!=null)for(String uri:uris)sources.add(Uri.parse(uri));
+            String chosen=saved.getString("pending");
+            if(chosen!=null)for(ConvertPolicy.Mode mode:ConvertPolicy.Mode.values())if(mode.name().equals(chosen))pending=mode;
         }
         if(saved==null)receiveSafely(getIntent());
         else if(!sources.isEmpty())analyze();
@@ -100,6 +104,7 @@ public final class ConvertActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle state){
         ArrayList<String> values=new ArrayList<>();for(Uri uri:sources)values.add(uri.toString());
         state.putStringArrayList("uris",values);
+        if(pending!=null)state.putString("pending",pending.name());
         super.onSaveInstanceState(state);
     }
     private void pick(){
@@ -146,6 +151,9 @@ public final class ConvertActivity extends Activity {
         state.setText("准备转换…");
         new Thread(()->{
             String error=null;
+            // Measured before anything is written: tells a new empty file from one chosen to be overwritten.
+            final long sizeBefore=mode.folder()?0:sizeOf(target);
+            final AtomicBoolean written=new AtomicBoolean();
             try{
                 ConvertEngine.Progress report=(done,total,step)->runOnUiThread(()->{
                     if(isDestroyed()||isFinishing()||job!=token)return;
@@ -158,23 +166,35 @@ public final class ConvertActivity extends Activity {
                     try{ArchiveExtract.run(getApplicationContext(),input.get(0),target,token,report,made);}
                     finally{createdOutput=made[0];}
                 }
-                else ConvertEngine.run(getApplicationContext(),input,target,mode,token,report);
+                else ConvertEngine.run(getApplicationContext(),input,target,mode,token,report,written);
             }catch(Exception e){error=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
             final String failure=error;
             final boolean discard=deleteOnCancel&&token.get();
             final Uri partial=createdOutput;
-            if(discard&&partial!=null)try{DocumentsContract.deleteDocument(getApplicationContext().getContentResolver(),partial);}catch(Exception ignored){}
+            final boolean removable=mode.folder()||ConvertPolicy.discardable(sizeBefore,written.get());
+            boolean deleted=false;
+            if(discard&&partial!=null&&removable)try{deleted=DocumentsContract.deleteDocument(getApplicationContext().getContentResolver(),partial);}catch(Exception ignored){}
+            final String cancelledText=deleted?"已取消，并已删除未完成的结果。"
+                    :partial==null?"已取消，尚未写入任何结果。"
+                    :removable?"已取消，但未完成的结果没有删除成功，请到保存位置手动删除。"
+                    :"已取消，尚未写入任何内容；保存位置原有的文件没有被改动（如果多出空白文件，可自行删除）。";
             runOnUiThread(()->{
                 if(job!=token)return;
                 job=null;busy=false;
                 if(failure==null&&!discard){resultUri=mode.folder()?partial:target;resultIsFolder=mode.folder();}
                 if(isDestroyed()||isFinishing())return;
                 bar.setIndeterminate(false);
-                if(discard){state.setText("已取消，并已删除未完成的结果。");refresh();return;}
+                if(discard){state.setText(cancelledText);refresh();return;}
                 state.setText(failure==null?(mode.folder()?"解压完成，文件在所选文件夹里新建的子文件夹中。":"转换完成，已保存到指定位置。"):"转换未完成："+failure+"\n目标位置可能保留不完整文件。");
                 refresh();
             });
         },"modify-converter").start();
+    }
+    private long sizeOf(Uri uri){
+        try(Cursor cursor=getContentResolver().query(uri,new String[]{OpenableColumns.SIZE},null,null,null)){
+            if(cursor!=null&&cursor.moveToFirst()&&!cursor.isNull(0))return cursor.getLong(0);
+        }catch(RuntimeException ignored){}
+        return -1;
     }
     private void askCancel(){
         if(busy){
@@ -259,7 +279,7 @@ public final class ConvertActivity extends Activity {
     private void showChoices(String shown,List<ConvertPolicy.Mode> modes,boolean mixed){
         offered.clear();offered.addAll(modes);selected=null;choices.removeAllViews();
         detected.setText("识别结果：\n"+shown+(mixed?"\n（类型不同的文件只能一起打包成 ZIP）":""));
-        state.setText(modes.isEmpty()?"这些文件无法转换（数量超过 32 个或文件无法读取）":"请选择要转换成的格式（只列出这些文件真正能转的）");
+        if(!busy)state.setText(modes.isEmpty()?"这些文件无法转换（数量超过 32 个或文件无法读取）":"请选择要转换成的格式（只列出这些文件真正能转的）");
         for(String category:FileDetector.CATEGORIES){
             boolean header=false;
             for(ConvertPolicy.Mode mode:modes){

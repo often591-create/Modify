@@ -54,7 +54,7 @@ final class FileDetector {
         if(is(b,n,0,'O','g','g','S'))return new Result(Kind.AUDIO,"Ogg 音频",false);
         if(is(b,n,0,'f','L','a','C'))return new Result(Kind.AUDIO,"FLAC 音频",false);
         if(is(b,n,0,'#','!','A','M','R'))return new Result(Kind.AUDIO,"AMR 音频",false);
-        if(is(b,n,0,'I','D','3')||n>=2&&(b[0]&255)==0xFF&&(b[1]&0xE0)==0xE0)return new Result(Kind.AUDIO,"MP3／AAC 音频",false);
+        if(is(b,n,0,'I','D','3')||n>=2&&(b[0]&255)==0xFF&&(b[1]&0xE0)==0xE0&&(b[1]&255)!=0xFE)return new Result(Kind.AUDIO,"MP3／AAC 音频",false);
         ArchiveFormat archive=ArchiveFormat.detect(b,n);
         if(archive==ArchiveFormat.ZIP&&containerExtension(ext))
             return new Result(Kind.OTHER,ext.toUpperCase(Locale.ROOT)+" 文件（ZIP 容器）",false,true);

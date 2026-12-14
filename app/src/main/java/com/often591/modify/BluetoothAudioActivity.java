@@ -107,7 +107,7 @@ public final class BluetoothAudioActivity extends Activity {
             if (d == null) continue;
             String profile = BluetoothAudioPolicy.profile(d.getType());
             if (profile == null) continue;
-            if (d.getType() == 23) profile = getString(R.string.bt_hearing);
+            if ("ASHA".equals(profile)) profile = getString(R.string.bt_hearing);
             CharSequence name = d.getProductName();
             if (out.length() > 0) out.append("\n\n");
             out.append(profile);

@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
         Module[][] groups = {
             {Module.INSTALL, Module.CONVERT, Module.PHOTO_GRADE},
             {Module.APPS, Module.FILES, Module.RECYCLE, Module.PRELOADED},
-            {Module.NETWORK, Module.BUG_REPORT, Module.MONITOR, Module.CAPABILITIES, Module.TOOLS, Module.HISTORY}
+            {Module.NETWORK, Module.BLUETOOTH, Module.BUG_REPORT, Module.MONITOR, Module.CAPABILITIES, Module.TOOLS, Module.HISTORY}
         };
         String[] names = {"最常用", "管理", "监测与高级"};
         for (int g = 0; g < groups.length; g++) {

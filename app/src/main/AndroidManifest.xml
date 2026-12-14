@@ -11,6 +11,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
     <application android:name=".ModifyApplication" android:label="Modify" android:allowBackup="false" android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules" android:extractNativeLibs="true"
         android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
@@ -64,6 +65,7 @@
         <activity android:name=".PreinstalledActivity" android:label="预装软件清单" android:exported="false"/>
         <activity android:name=".PhotoGradeActivity" android:label="@string/photo_title" android:exported="false"/>
         <activity android:name=".BluetoothAudioActivity" android:label="@string/bt_title" android:exported="false"/>
+        <activity android:name=".AdbHostActivity" android:label="@string/ad_title" android:exported="false"/>
         <activity android:name=".NetworkActivity" android:label="@string/net_title" android:exported="false"/>
         <activity android:name=".BugReportActivity" android:label="@string/bug_title" android:exported="false"/>
         <activity android:name=".MonitorActivity" android:label="系统监测" android:exported="false"/>

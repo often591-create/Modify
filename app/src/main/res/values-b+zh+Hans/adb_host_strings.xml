@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ad_title">ADB 主机</string>
+    <string name="ad_desc">用 USB 线连接另一台手机，授权后在它上面执行命令</string>
+    <string name="ad_note">这台手机作为 ADB 主机。另一台手机需开启「USB 调试」，连接后会弹出授权提示，请在那台手机上确认。命令在对方手机上以 shell 身份运行，只在你点击时执行，不会自动重试。</string>
+    <string name="ad_key">本机密钥指纹：%1$s（仅保存在本机，不会上传）</string>
+    <string name="ad_reset_key">重置本机密钥</string>
+    <string name="ad_reset_msg">重置后，所有已授权“总是允许”的手机都会重新询问授权。确定重置？</string>
+    <string name="ad_reset_yes">重置</string>
+    <string name="ad_cancel">取消</string>
+    <string name="ad_reset_done">密钥已重置</string>
+    <string name="ad_usb_section">USB 设备</string>
+    <string name="ad_scan">重新扫描</string>
+    <string name="ad_no_usb">没有发现可用的 ADB 设备。请用 USB 线连接另一台手机（需 OTG 支持），并开启它的 USB 调试。</string>
+    <string name="ad_no_host">这台手机不支持 USB 主机模式。</string>
+    <string name="ad_dev_item">%1$s（%2$s）</string>
+    <string name="ad_permission">请在弹出的系统窗口中允许访问这个 USB 设备。</string>
+    <string name="ad_permission_denied">没有取得 USB 访问权限。</string>
+    <string name="ad_connecting">正在连接并认证…请在另一台手机上确认授权提示。</string>
+    <string name="ad_connected">已连接：%1$s</string>
+    <string name="ad_not_authorized">对方没有授权这台手机（或等待超时）。请重新连接，并在那台手机上点“允许”。</string>
+    <string name="ad_connect_fail">连接失败：%1$s</string>
+    <string name="ad_cmd_hint">要在对方手机上执行的命令，例如 getprop ro.product.model</string>
+    <string name="ad_run">执行</string>
+    <string name="ad_disconnect">断开连接</string>
+    <string name="ad_running">正在执行…</string>
+    <string name="ad_output_empty">（命令没有输出）</string>
+    <string name="ad_cmd_fail">命令未完成：%1$s。连接可能已中断；命令是否已在对方手机上执行无法确定，请先核对再重新连接。</string>
+    <string name="ad_not_connected">还没有连接任何设备。</string>
+    <string name="ad_detached">USB 设备已拔出，连接已断开。</string>
+    <string name="ad_disconnected">已断开连接。</string>
+    <string name="ad_preset_model">机型</string>
+    <string name="ad_preset_android">Android 版本</string>
+    <string name="ad_preset_battery">电池</string>
+</resources>

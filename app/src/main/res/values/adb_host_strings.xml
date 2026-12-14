@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ad_title">ADB host</string>
+    <string name="ad_desc">Connect another phone by USB cable and run commands on it after it authorizes this phone</string>
+    <string name="ad_note">This phone acts as the ADB host. The other phone needs USB debugging on; after connecting it shows an authorization prompt that you must accept there. Commands run on the other phone with shell privileges, only when you tap, and are never retried automatically.</string>
+    <string name="ad_key">This phone\'s key fingerprint: %1$s (stored only on this phone, never uploaded)</string>
+    <string name="ad_reset_key">Reset this phone\'s key</string>
+    <string name="ad_reset_msg">After resetting, every phone that had "always allow" will ask for authorization again. Reset the key?</string>
+    <string name="ad_reset_yes">Reset</string>
+    <string name="ad_cancel">Cancel</string>
+    <string name="ad_reset_done">Key reset</string>
+    <string name="ad_usb_section">USB devices</string>
+    <string name="ad_scan">Scan again</string>
+    <string name="ad_no_usb">No ADB device found. Connect another phone with a USB cable (OTG support needed) and turn on its USB debugging.</string>
+    <string name="ad_no_host">This phone does not support USB host mode.</string>
+    <string name="ad_dev_item">%1$s (%2$s)</string>
+    <string name="ad_permission">Allow access to this USB device in the system dialog.</string>
+    <string name="ad_permission_denied">USB access was not granted.</string>
+    <string name="ad_connecting">Connecting and authenticating… accept the authorization prompt on the other phone.</string>
+    <string name="ad_connected">Connected: %1$s</string>
+    <string name="ad_not_authorized">The other phone did not authorize this phone (or it timed out). Connect again and tap Allow there.</string>
+    <string name="ad_connect_fail">Connection failed: %1$s</string>
+    <string name="ad_cmd_hint">Command to run on the other phone, e.g. getprop ro.product.model</string>
+    <string name="ad_run">Run</string>
+    <string name="ad_disconnect">Disconnect</string>
+    <string name="ad_running">Running…</string>
+    <string name="ad_output_empty">(no output)</string>
+    <string name="ad_cmd_fail">Command did not finish: %1$s. The connection may have dropped; whether it already ran on the other phone is unknown, so check first and then reconnect.</string>
+    <string name="ad_not_connected">No device is connected.</string>
+    <string name="ad_detached">The USB device was unplugged; disconnected.</string>
+    <string name="ad_disconnected">Disconnected.</string>
+    <string name="ad_preset_model">Model</string>
+    <string name="ad_preset_android">Android version</string>
+    <string name="ad_preset_battery">Battery</string>
+</resources>

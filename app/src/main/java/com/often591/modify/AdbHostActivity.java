@@ -1,0 +1,210 @@
+package com.often591.modify;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.inputmethod.EditorInfo;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Uses this phone as an ADB host over USB. Every action is user-initiated; commands are never retried. */
+public final class AdbHostActivity extends Activity {
+    private static final String ACTION_PERMISSION = "com.often591.modify.USB_PERMISSION";
+    private static final String KEY_FILE = "adb_key.pk8";
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private UsbManager usb;
+    private LinearLayout deviceList;
+    private TextView status, output, keyText;
+    private EditText command;
+    private Button run, disconnect;
+    private volatile AdbClient client;
+    private volatile boolean busy;
+    private int generation;
+
+    private final BroadcastReceiver receiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            String action = intent.getAction();
+            UsbDevice device = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);
+            if (ACTION_PERMISSION.equals(action)) {
+                if (device == null) return;
+                if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) connect(device);
+                else status.setText(R.string.ad_permission_denied);
+            } else if (UsbManager.ACTION_USB_DEVICE_DETACHED.equals(action)) {
+                if (client != null) { closeClient(); status.setText(R.string.ad_detached); refresh(); }
+                scan();
+            } else if (UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(action)) scan();
+        }
+    };
+
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        usb = (UsbManager) getSystemService(Context.USB_SERVICE);
+        LinearLayout page = Ui.page(this);
+        Ui.section(page, getString(R.string.ad_title));
+        Ui.text(page, getString(R.string.ad_note), 14).setTextColor(Ui.muted(this));
+        keyText = Ui.text(page, "", 13);
+        Ui.button(page, getString(R.string.ad_reset_key), v -> askResetKey());
+        Ui.section(page, getString(R.string.ad_usb_section));
+        deviceList = new LinearLayout(this); deviceList.setOrientation(LinearLayout.VERTICAL); page.addView(deviceList);
+        Ui.button(page, getString(R.string.ad_scan), v -> scan());
+        status = Ui.text(page, "", 14); status.setTextIsSelectable(true);
+        command = new EditText(this); command.setHint(R.string.ad_cmd_hint); command.setSingleLine();
+        command.setImeOptions(EditorInfo.IME_ACTION_DONE); page.addView(command);
+        run = Ui.button(page, getString(R.string.ad_run), v -> execute(command.getText().toString().trim()));
+        Ui.button(page, getString(R.string.ad_preset_model), v -> execute("getprop ro.product.model"));
+        Ui.button(page, getString(R.string.ad_preset_android), v -> execute("getprop ro.build.version.release"));
+        Ui.button(page, getString(R.string.ad_preset_battery), v -> execute("dumpsys battery"));
+        disconnect = Ui.button(page, getString(R.string.ad_disconnect), v -> { closeClient(); status.setText(R.string.ad_disconnected); refresh(); });
+        output = Ui.text(page, "", 13); output.setTextIsSelectable(true);
+        showKey();
+        refresh();
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        IntentFilter f = new IntentFilter(ACTION_PERMISSION);
+        f.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED); f.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, f, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(receiver, f);
+        scan();
+    }
+
+    @Override protected void onStop() {
+        try { unregisterReceiver(receiver); } catch (RuntimeException ignored) { }
+        super.onStop();
+    }
+
+    @Override protected void onDestroy() { closeClient(); io.shutdownNow(); super.onDestroy(); }
+
+    private void closeClient() {
+        AdbClient c = client; client = null; generation++;
+        if (c != null) io.execute(c::close);
+    }
+
+    private void refresh() {
+        boolean on = client != null;
+        run.setEnabled(on && !busy); disconnect.setEnabled(on);
+    }
+
+    private void scan() {
+        deviceList.removeAllViews();
+        if (usb == null || !getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_USB_HOST)) {
+            Ui.text(deviceList, getString(R.string.ad_no_host), 14); return;
+        }
+        int count = 0;
+        for (UsbDevice d : usb.getDeviceList().values()) {
+            if (AdbUsbTransport.findAdb(d) == null) continue;
+            count++;
+            String name = d.getProductName() != null ? d.getProductName() : d.getDeviceName();
+            String ids = String.format("%04x:%04x", d.getVendorId(), d.getProductId());
+            Ui.button(deviceList, getString(R.string.ad_dev_item, name, ids), v -> choose(d));
+        }
+        if (count == 0) Ui.text(deviceList, getString(R.string.ad_no_usb), 14);
+    }
+
+    private void choose(UsbDevice device) {
+        if (usb.hasPermission(device)) { connect(device); return; }
+        status.setText(R.string.ad_permission);
+        Intent intent = new Intent(ACTION_PERMISSION).setPackage(getPackageName());
+        int flags = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0; // the system adds extras
+        usb.requestPermission(device, PendingIntent.getBroadcast(this, 0, intent, flags));
+    }
+
+    private AdbKey key() throws Exception {
+        File file = new File(getFilesDir(), KEY_FILE);
+        if (file.isFile() && file.length() > 0 && file.length() < 8192) {
+            byte[] bytes = new byte[(int) file.length()];
+            try (FileInputStream in = new FileInputStream(file)) {
+                int got = 0; while (got < bytes.length) { int n = in.read(bytes, got, bytes.length - got); if (n < 0) break; got += n; }
+                if (got == bytes.length) { try { return AdbKey.fromPkcs8(bytes); } catch (java.security.GeneralSecurityException bad) { /* regenerate below */ } }
+            }
+        }
+        AdbKey fresh = AdbKey.generate();
+        File temp = new File(getFilesDir(), KEY_FILE + ".tmp");
+        try (FileOutputStream out = new FileOutputStream(temp)) { out.write(fresh.pkcs8()); out.getFD().sync(); }
+        if (!temp.renameTo(file)) throw new IOException("cannot save key");
+        return fresh;
+    }
+
+    private void showKey() {
+        io.execute(() -> {
+            String fp;
+            try { fp = key().fingerprint(); } catch (Exception e) { fp = "?"; }
+            String text = getString(R.string.ad_key, fp);
+            runOnUiThread(() -> keyText.setText(text));
+        });
+    }
+
+    private void askResetKey() {
+        new AlertDialog.Builder(this).setMessage(R.string.ad_reset_msg)
+                .setPositiveButton(R.string.ad_reset_yes, (d, w) -> {
+                    closeClient();
+                    io.execute(() -> {
+                        new File(getFilesDir(), KEY_FILE).delete();
+                        runOnUiThread(() -> { status.setText(R.string.ad_reset_done); refresh(); showKey(); });
+                    });
+                }).setNegativeButton(R.string.ad_cancel, null).show();
+    }
+
+    private void connect(UsbDevice device) {
+        closeClient();
+        final int id = generation;
+        busy = true; refresh(); status.setText(R.string.ad_connecting); output.setText("");
+        io.execute(() -> {
+            AdbClient made = null; String message; boolean ok = false;
+            try {
+                AdbClient c = new AdbClient(new AdbUsbTransport(usb, device), key(), "modify@" + Build.MODEL);
+                made = c;
+                c.connect(45_000);
+                message = getString(R.string.ad_connected, c.banner());
+                ok = true;
+            } catch (AdbClient.Unauthorized e) { message = getString(R.string.ad_not_authorized); }
+            catch (Exception e) { message = getString(R.string.ad_connect_fail, String.valueOf(e.getMessage())); }
+            final AdbClient result = ok ? made : null;
+            if (!ok && made != null) made.close();
+            final String text = message;
+            runOnUiThread(() -> {
+                busy = false;
+                if (isDestroyed() || id != generation) { if (result != null) io.execute(result::close); return; }
+                client = result; status.setText(text); refresh();
+            });
+        });
+    }
+
+    private void execute(String cmd) {
+        AdbClient c = client;
+        if (c == null) { status.setText(R.string.ad_not_connected); return; }
+        if (cmd.isEmpty() || busy) return;
+        busy = true; refresh(); status.setText(R.string.ad_running);
+        final int id = generation;
+        io.execute(() -> {
+            String text; boolean failed = false;
+            try { text = c.shell(cmd, 256 * 1024, 30_000); if (text.isEmpty()) text = getString(R.string.ad_output_empty); }
+            catch (IOException e) { text = getString(R.string.ad_cmd_fail, String.valueOf(e.getMessage())); failed = true; }
+            final String shown = text; final boolean lost = failed;
+            runOnUiThread(() -> {
+                busy = false;
+                if (isDestroyed() || id != generation) return;
+                if (lost) { closeClient(); status.setText(shown); output.setText(""); }
+                else { status.setText(""); output.setText(shown); }
+                refresh();
+            });
+        });
+    }
+}

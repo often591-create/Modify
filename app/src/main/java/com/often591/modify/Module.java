@@ -12,6 +12,7 @@ enum Module {
     TOOLS("屏幕与操作", "截图、录屏、点击与滑动"),
     PHOTO_GRADE("照片调色", "本地调色预设与 PNG 导出"),
     BLUETOOTH("蓝牙音频", "查看可用输出设备与音频能力"),
+    ADB_HOST("ADB 主机", "用 USB 连接另一台手机并执行命令"),
     NETWORK("网络诊断", "查看连接与系统验证状态"),
     BUG_REPORT("错误报告", "离线汇总日志标记"),
     HISTORY("改动记录", "查看和一键还原");
@@ -23,6 +24,7 @@ enum Module {
         if (this == NETWORK) return context.getString(R.string.net_title);
         if (this == BUG_REPORT) return context.getString(R.string.bug_title);
         if (this == BLUETOOTH) return context.getString(R.string.bt_title);
+        if (this == ADB_HOST) return context.getString(R.string.ad_title);
         return title;
     }
     String description(android.content.Context context) {
@@ -30,6 +32,7 @@ enum Module {
         if (this == NETWORK) return context.getString(R.string.net_description);
         if (this == BUG_REPORT) return context.getString(R.string.bug_description);
         if (this == BLUETOOTH) return context.getString(R.string.bt_desc);
+        if (this == ADB_HOST) return context.getString(R.string.ad_desc);
         return desc;
     }
     Class<?> screen() {
@@ -40,6 +43,7 @@ enum Module {
             case PRELOADED: return PreinstalledActivity.class;
             case PHOTO_GRADE: return PhotoGradeActivity.class;
             case BLUETOOTH: return BluetoothAudioActivity.class;
+            case ADB_HOST: return AdbHostActivity.class;
             case NETWORK: return NetworkActivity.class;
             case BUG_REPORT: return BugReportActivity.class;
             case MONITOR: return MonitorActivity.class;

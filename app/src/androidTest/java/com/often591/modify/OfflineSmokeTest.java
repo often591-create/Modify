@@ -145,10 +145,10 @@ public final class OfflineSmokeTest {
             screen.onActivity(activity -> {
                 assertPage(activity);
                 String text=contents(activity.getWindow().getDecorView());
-                assertTrue(text.contains("完全离线"));
+                assertTrue(text.contains(activity.getString(R.string.cv_head)));
                 assertFalse("formats stay hidden until a file is detected",text.contains("JPEG"));
                 assertTrue(text.contains("PDF"));
-                Button action=button(activity.getWindow().getDecorView(),"2. 选择保存位置");
+                Button action=button(activity.getWindow().getDecorView(),activity.getString(R.string.cv_convert));
                 assertNotNull(action);
                 assertFalse(action.isEnabled());
             });
@@ -163,8 +163,8 @@ public final class OfflineSmokeTest {
         try(ActivityScenario<ConvertActivity> page=ActivityScenario.launch(bad)){
             page.onActivity(activity->{
                 String content=contents(activity.getWindow().getDecorView());
-                assertTrue(content,content.contains("只接受 Android 分享或文档选择器授权的文件"));
-                Button save=button(activity.getWindow().getDecorView(),"2. 选择保存位置");
+                assertTrue(content,content.contains(activity.getString(R.string.cv_only_granted)));
+                Button save=button(activity.getWindow().getDecorView(),activity.getString(R.string.cv_convert));
                 assertNotNull(save);assertFalse(save.isEnabled());
             });
         }
@@ -173,8 +173,8 @@ public final class OfflineSmokeTest {
         try(ActivityScenario<ConvertActivity> page=ActivityScenario.launch(accepted)){
             page.onActivity(activity->{
                 String content=contents(activity.getWindow().getDecorView());
-                assertTrue(content,content.contains("已选择 1 个文件"));
-                Button save=button(activity.getWindow().getDecorView(),"2. 选择保存位置");
+                assertTrue(content,content.contains(activity.getString(R.string.cv_selected_n,1)));
+                Button save=button(activity.getWindow().getDecorView(),activity.getString(R.string.cv_convert));
                 assertNotNull(save);assertFalse("a target format must be chosen first",save.isEnabled());
             });
         }

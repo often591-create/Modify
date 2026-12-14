@@ -41,22 +41,22 @@ public final class ConvertActivity extends Activity {
     private ConvertPolicy.Mode pending;
     private boolean busy;
     @Override protected void onCreate(Bundle saved){
-        super.onCreate(saved);setTitle("文件转换");
+        super.onCreate(saved);setTitle(getString(R.string.cv_title));
         LinearLayout page=Ui.page(this);
-        Ui.text(page,"文件转换 · 完全离线",23);
-        Ui.text(page,"选择文件 → 自动识别类型，只显示这个文件真正能转的格式 → 指定保存位置。支持图片、PDF、音频 WAV、兼容轨道 MP4／M4A、CSV／JSON、文本编码与压缩包。完全离线，不需要 Shizuku。",14);
-        Ui.text(page,"单次最多 32 个文件、总输入 1 GiB。PDF 最多 100 页；图片自动限制解码像素。MP4／M4A 只重新封装兼容轨道，不是任意视频编码转换。",13);
-        choose=Ui.button(page,"1. 选择文件（支持多选）",v -> pick());
-        summary=Ui.text(page,"尚未选择文件",14);
+        Ui.text(page,getString(R.string.cv_head),23);
+        Ui.text(page,getString(R.string.cv_intro),14);
+        Ui.text(page,getString(R.string.cv_limits),13);
+        choose=Ui.button(page,getString(R.string.cv_choose),v -> pick());
+        summary=Ui.text(page,getString(R.string.cv_none),14);
         detected=Ui.text(page,"",14);detected.setTextIsSelectable(true);
         choices=new LinearLayout(this);choices.setOrientation(LinearLayout.VERTICAL);page.addView(choices);
-        convert=Ui.button(page,"2. 选择保存位置并转换",v -> save());
-        cancel=Ui.button(page,"取消",v->askCancel());
-        openPlace=Ui.button(page,"打开保存位置（文件管理器）",v->openSavedPlace());
+        convert=Ui.button(page,getString(R.string.cv_convert),v -> save());
+        cancel=Ui.button(page,getString(R.string.cv_cancel),v->askCancel());
+        openPlace=Ui.button(page,getString(R.string.cv_open_place),v->openSavedPlace());
         bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         bar.setMax(1000);page.addView(bar);
-        state=Ui.text(page,"等待选择文件",14);state.setTextIsSelectable(true);
-        Ui.text(page,"转换在本机完成。请保持此页面开启（旋转或展开、折叠屏幕不会中断）；离开页面会请求停止转换。取消或失败时，为避免误删，普通输出文件会保留，可能为空白或不完整，请自行核对并清理。",13);
+        state=Ui.text(page,getString(R.string.cv_waiting),14);state.setTextIsSelectable(true);
+        Ui.text(page,getString(R.string.cv_note),13);
         if(saved!=null){
             ArrayList<String> uris=saved.getStringArrayList("uris");
             if(uris!=null)for(String uri:uris)sources.add(Uri.parse(uri));
@@ -71,7 +71,7 @@ public final class ConvertActivity extends Activity {
         super.onNewIntent(intent);setIntent(intent);receiveSafely(intent);
     }
     private void receiveSafely(Intent intent){
-        try{receive(intent);}catch(RuntimeException e){state.setText("无法读取分享内容：格式无效");}
+        try{receive(intent);}catch(RuntimeException e){state.setText(getString(R.string.cv_share_bad));}
     }
     private void receive(Intent intent){
         if(intent==null||busy)return;
@@ -92,11 +92,11 @@ public final class ConvertActivity extends Activity {
         }
         if(found.isEmpty())return;
         for(Uri uri:found)if(!"content".equals(uri.getScheme())){
-            state.setText("只接受 Android 分享或文档选择器授权的文件");return;
+            state.setText(getString(R.string.cv_only_granted));return;
         }
-        if(found.size()>ConvertPolicy.MAX_IMAGES){state.setText("一次最多选择 32 个文件");return;}
+        if(found.size()>ConvertPolicy.MAX_IMAGES){state.setText(getString(R.string.cv_max32));return;}
         sources.clear();sources.addAll(found);
-        state.setText("已接收外部文件，正在识别…");
+        state.setText(getString(R.string.cv_received));
         analyze();
         refresh();
     }
@@ -109,22 +109,22 @@ public final class ConvertActivity extends Activity {
     private void pick(){
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
-        try{startActivityForResult(intent,PICK);}catch(RuntimeException e){state.setText("无法打开文件选择器："+e.getMessage());}
+        try{startActivityForResult(intent,PICK);}catch(RuntimeException e){state.setText(getString(R.string.cv_picker_fail,e.getMessage()));}
     }
     private void save(){
         try{
-            if(selected==null||!offered.contains(selected))throw new IllegalArgumentException("请先在上面选择要转换成的格式");
+            if(selected==null||!offered.contains(selected))throw new IllegalArgumentException(getString(R.string.cv_pick_format));
             pending=selected;ConvertPolicy.validate(pending,sources.size());
         }catch(IllegalArgumentException e){state.setText(e.getMessage());return;}
         if(pending.folder()){
             Intent tree=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-            state.setText("请选择一个文件夹，解压结果会放进其中新建的子文件夹。Android 不允许直接选 Download 等根目录，请选其下的子文件夹。");
-            try{startActivityForResult(tree,TREE);}catch(RuntimeException e){state.setText("无法打开文件夹选择器："+e.getMessage());}
+            state.setText(getString(R.string.cv_pick_folder));
+            try{startActivityForResult(tree,TREE);}catch(RuntimeException e){state.setText(getString(R.string.cv_folder_fail,e.getMessage()));}
             return;
         }
         Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType(pending.mime).putExtra(Intent.EXTRA_TITLE,ConvertPolicy.filename(pending,sources.size()));
-        try{startActivityForResult(intent,SAVE);}catch(RuntimeException e){state.setText("无法打开保存位置："+e.getMessage());}
+        try{startActivityForResult(intent,SAVE);}catch(RuntimeException e){state.setText(getString(R.string.cv_save_fail,e.getMessage()));}
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
@@ -137,8 +137,8 @@ public final class ConvertActivity extends Activity {
                 Uri uri=clip.getItemAt(i).getUri();
                 if(uri!=null&&!sources.contains(uri))sources.add(uri);
             }
-            if(sources.size()>ConvertPolicy.MAX_IMAGES){sources.clear();state.setText("一次最多选择 32 个文件");}
-            else{state.setText("文件已选好，正在识别…");analyze();}
+            if(sources.size()>ConvertPolicy.MAX_IMAGES){sources.clear();state.setText(getString(R.string.cv_max32));}
+            else{state.setText(getString(R.string.cv_selected_detecting));analyze();}
             refresh();
         }else if((request==SAVE||request==TREE)&&pending!=null&&data.getData()!=null&&!busy)start(data.getData(),pending);
     }
@@ -147,7 +147,7 @@ public final class ConvertActivity extends Activity {
         try{ConvertPolicy.validate(mode,input.size());}catch(IllegalArgumentException e){state.setText(e.getMessage());return;}
         AtomicBoolean token=new AtomicBoolean();job=token;busy=true;
         resultUri=null;createdOutput=mode.folder()?null:target;deleteOnCancel=false;refresh();bar.setIndeterminate(true);
-        state.setText("准备转换…");
+        state.setText(getString(R.string.cv_preparing));
         new Thread(()->{
             String error=null;
             final AtomicBoolean written=new AtomicBoolean();
@@ -171,11 +171,11 @@ public final class ConvertActivity extends Activity {
             final boolean removable=ConvertPolicy.discardable(mode.folder(),discard,partial!=null);
             boolean deleted=false;
             if(discard&&partial!=null&&removable)try{deleted=DocumentsContract.deleteDocument(getApplicationContext().getContentResolver(),partial);}catch(Exception ignored){}
-            final String cancelledText=deleted?"已取消，并已删除未完成的结果。"
-                    :partial==null?"已取消，尚未写入任何结果。"
-                    :removable?"已取消，但未完成的结果没有删除成功，请到保存位置手动删除。"
-                    :written.get()?"已取消，保存位置可能保留完整或不完整的文件，请核对后自行清理。"
-                    :"已取消，转换尚未尝试写入；文件选择器可能已创建空白文件，请核对后自行清理。";
+            final String cancelledText=deleted?getString(R.string.cv_c_deleted)
+                    :partial==null?getString(R.string.cv_c_nothing)
+                    :removable?getString(R.string.cv_c_delfail)
+                    :written.get()?getString(R.string.cv_c_written)
+                    :getString(R.string.cv_c_blank);
             runOnUiThread(()->{
                 if(job!=token)return;
                 job=null;busy=false;
@@ -183,26 +183,26 @@ public final class ConvertActivity extends Activity {
                 if(isDestroyed()||isFinishing())return;
                 bar.setIndeterminate(false);
                 if(discard){state.setText(cancelledText);refresh();return;}
-                state.setText(failure==null?(mode.folder()?"解压完成，文件在所选文件夹里新建的子文件夹中。":"转换完成，已保存到指定位置。"):"转换未完成："+failure+"\n目标位置可能保留不完整文件。");
+                state.setText(failure==null?(mode.folder()?getString(R.string.cv_done_extract):getString(R.string.cv_done)):getString(R.string.cv_failed,failure));
                 refresh();
             });
         },"modify-converter").start();
     }
     private void askCancel(){
         if(busy){
-            new AlertDialog.Builder(this).setTitle("确认取消？")
-                .setMessage("将请求停止当前转换。普通输出文件不会自动删除；如果保留了空白或不完整文件，请自行核对。仅尝试清理本次新建的未完成解压文件夹。")
-                .setPositiveButton("确认取消",(d,w)->{
+            new AlertDialog.Builder(this).setTitle(getString(R.string.cv_cancel_title))
+                .setMessage(getString(R.string.cv_cancel_msg))
+                .setPositiveButton(getString(R.string.cv_cancel_yes),(d,w)->{
                     AtomicBoolean current=job;
-                    if(current!=null){deleteOnCancel=true;current.set(true);state.setText("正在取消并清理…");}
-                }).setNegativeButton("继续转换",null).show();
+                    if(current!=null){deleteOnCancel=true;current.set(true);state.setText(getString(R.string.cv_cancelling));}
+                }).setNegativeButton(getString(R.string.cv_cancel_no),null).show();
         }else if(!sources.isEmpty()){
-            new AlertDialog.Builder(this).setTitle("确认取消？")
-                .setMessage("将清除已选的文件和识别结果。不会删除手机里的任何文件。")
-                .setPositiveButton("确认清除",(d,w)->{
+            new AlertDialog.Builder(this).setTitle(getString(R.string.cv_cancel_title))
+                .setMessage(getString(R.string.cv_clear_msg))
+                .setPositiveButton(getString(R.string.cv_clear_yes),(d,w)->{
                     generation++;sources.clear();offered.clear();selected=null;choices.removeAllViews();
-                    detected.setText("");resultUri=null;state.setText("已清除选择，等待选择文件");refresh();
-                }).setNegativeButton("保留",null).show();
+                    detected.setText("");resultUri=null;state.setText(getString(R.string.cv_cleared));refresh();
+                }).setNegativeButton(getString(R.string.cv_clear_no),null).show();
         }
     }
     private void openSavedPlace(){
@@ -215,13 +215,13 @@ public final class ConvertActivity extends Activity {
         try{
             startActivity(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
                     .putExtra(DocumentsContract.EXTRA_INITIAL_URI,place));
-            state.setText("已打开文件选择器并定位到保存位置；看完直接返回即可，不要选择文件。");
-        }catch(RuntimeException e){state.setText("这台手机无法自动跳到保存位置："+e.getMessage());}
+            state.setText(getString(R.string.cv_opened_place));
+        }catch(RuntimeException e){state.setText(getString(R.string.cv_place_fail,e.getMessage()));}
     }
     /** Sniff every chosen file off the UI thread, then show only the conversions that can really run. */
     private void analyze(){
         final int mine=++generation;final List<Uri> input=new ArrayList<>(sources);
-        offered.clear();selected=null;choices.removeAllViews();detected.setText("正在识别文件类型…");refresh();
+        offered.clear();selected=null;choices.removeAllViews();detected.setText(getString(R.string.cv_detecting));refresh();
         new Thread(()->{
             FileDetector.Result[] results=new FileDetector.Result[input.size()];
             StringBuilder text=new StringBuilder();FileDetector.Facts facts=new FileDetector.Facts();
@@ -229,7 +229,7 @@ public final class ConvertActivity extends Activity {
                 Uri uri=input.get(i);String name=ExtendedConvert.displayName(getApplicationContext(),uri,i);
                 byte[] head=new byte[FileDetector.HEAD*8];int n=0;
                 try(InputStream in=getContentResolver().openInputStream(uri)){
-                    if(in==null)throw new IOException("无法打开");
+                    if(in==null)throw new IOException(getString(R.string.cv_open_fail));
                     while(n<head.length){int c=in.read(head,n,head.length-n);if(c<=0)break;n+=c;}
                 }catch(IOException|RuntimeException e){n=0;}
                 String mime;try{mime=getContentResolver().getType(uri);}catch(RuntimeException e){mime=null;}
@@ -237,11 +237,11 @@ public final class ConvertActivity extends Activity {
                 if((r.kind==FileDetector.Kind.TEXT||r.kind==FileDetector.Kind.CSV||r.kind==FileDetector.Kind.JSON)
                         &&!FileDetector.readableText(head,n,n==head.length)){
                     if(input.size()==1)facts.textNotUtf8=true;
-                    r=new FileDetector.Result(r.kind,r.label+"（不是 UTF-8 编码，可能是 Big5／GBK；文字转换暂不支持，只能打包）",r.repack,r.extract);
+                    r=new FileDetector.Result(r.kind,r.label+getString(R.string.cv_not_utf8),r.repack,r.extract);
                 }
                 // HEIF needs Android 9 and AVIF Android 12: ask this phone before offering picture formats.
                 if(r.kind==FileDetector.Kind.IMAGE&&r.label.startsWith("HEIF")&&!decodableImage(uri))
-                    r=new FileDetector.Result(FileDetector.Kind.OTHER,r.label+"（这台手机无法解码，只能打包）",false);
+                    r=new FileDetector.Result(FileDetector.Kind.OTHER,r.label+getString(R.string.cv_cant_decode),false);
                 results[i]=r;
                 if(input.size()==1){
                     if(r.kind==FileDetector.Kind.JSON)facts.jsonTable=FileDetector.jsonTable(head,n);
@@ -253,7 +253,7 @@ public final class ConvertActivity extends Activity {
                 }
                 if(i<8)text.append(name).append("  →  ").append(r.label).append('\n');
             }
-            if(input.size()>8)text.append("…另有 ").append(input.size()-8).append(" 个文件\n");
+            if(input.size()>8)text.append(getString(R.string.cv_more,input.size()-8));
             final List<ConvertPolicy.Mode> modes=mine==generation?FileDetector.options(results,facts):null;
             final String shown=text.toString().trim();
             final boolean mixed=results.length>1&&results[0]!=null&&mixedKinds(results);
@@ -295,8 +295,8 @@ public final class ConvertActivity extends Activity {
     }
     private void showChoices(String shown,List<ConvertPolicy.Mode> modes,boolean mixed){
         offered.clear();offered.addAll(modes);selected=null;choices.removeAllViews();
-        detected.setText("识别结果：\n"+shown+(mixed?"\n（类型不同的文件只能一起打包成 ZIP）":""));
-        if(!busy)state.setText(modes.isEmpty()?"这些文件无法转换（数量超过 32 个或文件无法读取）":"请选择要转换成的格式（只列出这些文件真正能转的）");
+        detected.setText(getString(R.string.cv_detected,shown+(mixed?getString(R.string.cv_mixed):"")));
+        if(!busy)state.setText(modes.isEmpty()?getString(R.string.cv_none_ok):getString(R.string.cv_pick_fmt));
         for(String category:FileDetector.CATEGORIES){
             boolean header=false;
             for(ConvertPolicy.Mode mode:modes){
@@ -319,7 +319,7 @@ public final class ConvertActivity extends Activity {
     }
     private void refresh(){
         if(summary==null)return;
-        summary.setText(sources.isEmpty()?"尚未选择文件":"已选择 "+sources.size()+" 个文件");
+        summary.setText(sources.isEmpty()?getString(R.string.cv_none):getString(R.string.cv_selected_n,sources.size()));
         choose.setEnabled(!busy);convert.setEnabled(!busy&&selected!=null&&offered.contains(selected));
         for(int i=0;i<choices.getChildCount();i++)choices.getChildAt(i).setEnabled(!busy);
         cancel.setEnabled(busy||!sources.isEmpty());

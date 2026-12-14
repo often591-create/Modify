@@ -76,6 +76,8 @@ public final class AdbHostActivity extends Activity {
         refresh();
     }
 
+    // Pre-33 registerReceiver has no export flag; the broadcast is addressed to this package only (setPackage).
+    @android.annotation.SuppressLint("UnspecifiedRegisterReceiverFlag")
     @Override protected void onStart() {
         super.onStart();
         IntentFilter f = new IntentFilter(ACTION_PERMISSION);

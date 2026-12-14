@@ -38,6 +38,12 @@ public final class BluetoothAudioActivity extends Activity {
         Ui.text(page, getString(R.string.bt_note), 14).setTextColor(Ui.muted(this));
         output = Ui.text(page, "", 16);
         Ui.button(page, getString(R.string.bt_refresh), v -> schedule());
+        Ui.button(page, getString(R.string.bt_dev_options), v -> {
+            try { startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)); }
+            catch (RuntimeException e) {
+                Toast.makeText(this, R.string.bt_unavailable, Toast.LENGTH_SHORT).show();
+            }
+        });
         Ui.button(page, getString(R.string.bt_settings), v -> {
             try { startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)); }
             catch (RuntimeException e) {
@@ -133,6 +139,28 @@ public final class BluetoothAudioActivity extends Activity {
             out.append('\n').append(getString(R.string.bt_channels,
                     BluetoothAudioPolicy.values(d.getChannelCounts(), unknown, "")));
         }
-        return out.length() == 0 ? getString(R.string.bt_empty) : out.toString();
+        if (out.length() == 0) return getString(R.string.bt_empty);
+        out.append("\n\n").append(getString(R.string.bt_codec_head)).append('\n').append(codecText());
+        out.append("\n\n").append(getString(R.string.bt_codec_switch_note));
+        return out.toString();
+    }
+
+    /** Runs on the read worker thread; read-only dumpsys through Shizuku. */
+    private String codecText() {
+        if (!Shell.ready()) return getString(R.string.bt_codec_need);
+        Shell.Result dump = Shell.runNow("dumpsys", "bluetooth_manager");
+        if (!dump.ok) return getString(R.string.bt_codec_fail, dump.output.length() > 120 ? dump.output.substring(0, 120) : dump.output);
+        java.util.List<BluetoothCodecInfo> found = BluetoothCodecInfo.parse(dump.output);
+        if (found.isEmpty()) return getString(R.string.bt_codec_none);
+        String unknown = getString(R.string.bt_codec_unknown);
+        StringBuilder sb = new StringBuilder();
+        for (BluetoothCodecInfo c : found) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(getString(R.string.bt_codec_item, c.codec,
+                    c.sampleRate > 0 ? getString(R.string.bt_rate_fmt, c.sampleRate) : unknown,
+                    c.bits > 0 ? getString(R.string.bt_bits_fmt, c.bits) : unknown,
+                    c.channels == 1 ? getString(R.string.bt_ch_mono) : c.channels == 2 ? getString(R.string.bt_ch_stereo) : unknown));
+        }
+        return sb.toString();
     }
 }

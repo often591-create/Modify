@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bt_codec_head">当前编码器（通过 Shizuku 读取系统回报）</string>
+    <string name="bt_codec_item">%1$s · %2$s · %3$s · %4$s</string>
+    <string name="bt_codec_none">系统回报里没有找到编码器信息（耳机可能未在播放，或这个 Android 版本不提供）。</string>
+    <string name="bt_codec_need">启动并授权 Shizuku 后，可读取当前编码器。</string>
+    <string name="bt_codec_fail">读取编码器失败：%1$s</string>
+    <string name="bt_codec_unknown">未知</string>
+    <string name="bt_rate_fmt">%1$d Hz</string>
+    <string name="bt_bits_fmt">%1$d 位</string>
+    <string name="bt_ch_mono">单声道</string>
+    <string name="bt_ch_stereo">立体声</string>
+    <string name="bt_codec_switch_note">切换编码器：Android 只允许系统设置修改，Modify 无法代为切换。请点下方按钮打开开发者选项（需先开启开发者模式）。</string>
+    <string name="bt_dev_options">打开开发者选项</string>
+</resources>

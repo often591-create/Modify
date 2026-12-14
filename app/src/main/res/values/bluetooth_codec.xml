@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bt_codec_head">Active codec (read from the system report via Shizuku)</string>
+    <string name="bt_codec_item">%1$s · %2$s · %3$s · %4$s</string>
+    <string name="bt_codec_none">No codec information was found in the system report (the headset may not be playing, or this Android version does not report it).</string>
+    <string name="bt_codec_need">Start and authorize Shizuku to read the active codec.</string>
+    <string name="bt_codec_fail">Could not read the codec: %1$s</string>
+    <string name="bt_codec_unknown">unknown</string>
+    <string name="bt_rate_fmt">%1$d Hz</string>
+    <string name="bt_bits_fmt">%1$d-bit</string>
+    <string name="bt_ch_mono">Mono</string>
+    <string name="bt_ch_stereo">Stereo</string>
+    <string name="bt_codec_switch_note">Switching codecs: Android only lets system settings change this, so Modify cannot switch it for you. Use the button below to open Developer options (Developer mode must be on).</string>
+    <string name="bt_dev_options">Open Developer options</string>
+</resources>

@@ -26,9 +26,28 @@ public final class ConvertPolicyTest {
         check(ConvertPolicy.sample(16000,1000)>=2);
         check(ConvertPolicy.MAX_INPUT_BYTES==1073741824L);
         check(ConvertPolicy.MAX_PAGES==100);
-        // Cancelling must keep a file the user picked to overwrite until it is actually written.
-        check(ConvertPolicy.discardable(0,false)&&ConvertPolicy.discardable(5000,true));
-        check(!ConvertPolicy.discardable(5000,false)&&!ConvertPolicy.discardable(-1,false));
+        // Exhaust all flag combinations, including cancellation after a successful save.
+        for(int mask=0;mask<32;mask++){
+            boolean requested=(mask&1)!=0, token=(mask&2)!=0, failed=(mask&4)!=0;
+            boolean folder=(mask&8)!=0, target=(mask&16)!=0;
+            boolean cancelled=ConvertPolicy.cancelledFailure(requested,token,failed);
+            check(cancelled==(requested&&token&&failed));
+            check(ConvertPolicy.discardable(folder,cancelled,target)==(folder&&target&&requested&&token&&failed));
+        }
+        long max=ConvertPolicy.MAX_INPUT_BYTES;
+        check(ConvertPolicy.fitsInputChunk(0,65536,max));
+        check(ConvertPolicy.fitsInputChunk(max-1,1,max));
+        check(!ConvertPolicy.fitsInputChunk(max-1,2,max));
+        check(!ConvertPolicy.fitsInputChunk(max,1,max));
+        check(ConvertPolicy.fitsInputChunk(0,1,1));
+        check(!ConvertPolicy.fitsInputChunk(0,2,1));
+        check(!ConvertPolicy.fitsInputChunk(0,1,0));
+        check(!ConvertPolicy.fitsInputChunk(0,0,max));
+        check(!ConvertPolicy.fitsInputChunk(0,-1,max));
+        check(!ConvertPolicy.fitsInputChunk(-1,1,max));
+        check(!ConvertPolicy.fitsInputChunk(0,1,-1));
+        check(!ConvertPolicy.fitsInputChunk(0,1,Long.MAX_VALUE));
+        check(!ConvertPolicy.fitsInputChunk(Long.MAX_VALUE,1,max));
         check(ConvertPolicy.MAX_PCM_BYTES>ConvertPolicy.MAX_INPUT_BYTES&&ConvertPolicy.MAX_PCM_BYTES<0xFFFFFFFFL-44);
         System.out.println("ConvertPolicyTest: "+checks+" checks passed");
     }

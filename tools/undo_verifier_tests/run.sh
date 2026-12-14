@@ -21,6 +21,7 @@ sources=(
   "$project_root/app/src/main/java/com/often591/modify/TuningValues.java"
   "$project_root/app/src/main/java/com/often591/modify/FilePolicy.java"
   "$project_root/app/src/main/java/com/often591/modify/UndoPolicy.java"
+  "$project_root/app/src/main/java/com/often591/modify/BoundedCommandOutput.java"
   "$project_root/app/src/main/java/com/often591/modify/AppCommandPolicy.java"
   "$project_root/app/src/main/java/com/often591/modify/UndoVerifier.java"
 )

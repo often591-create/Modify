@@ -21,6 +21,24 @@ public final class AppPermissionPolicyTest {
         rejects(PREFIX + "        android.permission.CAMERA: granted=true, flags=[ ]\n[输出已截断]");
         rejects(PREFIX + "      install permissions:\n        android.permission.CAMERA: granted=true, flags=[ ]\n");
         rejects(PREFIX + "        android.permission.CAMERA: granted=true, flags=0xffff\n");
-        System.out.println("AppPermissionPolicy: 10 regression checks passed");
+        String row = "        android.permission.CAMERA: granted=true, flags=[ USER_SET ]\n";
+        rejects(PREFIX + row + "        android.permission.CAMERA: granted=unknown, flags=[ ]\n");
+        rejects(PREFIX + "        android.permission.CAMERA: granted=unknown, flags=[ ]\n" + row);
+        rejects(PREFIX + row + "        android.permission.CAMERA flags=0xffff\n");
+        rejects(PREFIX + row + "        android.permission.CAMERA\n");
+        rejects(PREFIX + row + "        android.permission.CAMERA: granted=false, flags=0xffff\n");
+        rejects(PREFIX + row + "Error: package dump incomplete\n");
+        rejects(PREFIX + row + "java.lang.SecurityException: denied\n");
+        rejects(PREFIX + row + "Permission Denial: incomplete dump\n");
+        rejects(PREFIX + row + "[日志已截断，仅保留最新部分]\n");
+        rejects(PREFIX + row + PREFIX + "        android.permission.CAMERA: granted=unknown, flags=[ ]\n");
+        rejects(PREFIX + row + "    User 0: installed=true\n      runtime permissions:\n        android.permission.CAMERA: granted=unknown, flags=[ ]\n");
+        rejects(PREFIX + row + "      runtime permissions:\n        android.permission.CAMERA: granted=unknown, flags=[ ]\n");
+        check(AppPermissionPolicy.parse(PREFIX + row + "        android.permission.CAMERA_EXTRA: granted=unknown, flags=[ ]\n", PKG, PERMISSION).granted, "exact target only");
+        check(AppPermissionPolicy.parse(PREFIX + row + "    User 10: installed=true\n      runtime permissions:\n        android.permission.CAMERA: granted=false, flags=[ ]\n", PKG, PERMISSION).granted, "other user ignored");
+        check(AppPermissionPolicy.parse((PREFIX + row).replace("\n", "\r\n"), PKG, PERMISSION).granted, "CRLF output");
+        check(AppPermissionPolicy.parse((PREFIX + row).replace("\n", "\r"), PKG, PERMISSION).granted, "CR output");
+        check(AppPermissionPolicy.parse(PREFIX + row + "  Package [com.other] (abc):\n    User 0: installed=true\n      runtime permissions:\n        android.permission.CAMERA: granted=false, flags=[ ]\n", PKG, PERMISSION).granted, "other package ignored");
+        System.out.println("AppPermissionPolicy: 27 regression checks passed");
     }
 }

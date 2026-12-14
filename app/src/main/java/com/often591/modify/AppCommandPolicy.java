@@ -21,31 +21,48 @@ final class AppCommandPolicy {
 
     static String backgroundMode(String output) {
         if (output == null) throw new IllegalArgumentException("系统没有返回后台模式");
+        if (!BoundedCommandOutput.isComplete(output))
+            throw new IllegalArgumentException("后台模式输出不完整，已阻止改动");
         String text = output.trim();
         // Android 9+ adds a second line naming the op's default when the app was never changed.
         // That named mode is what the app runs with, so it is also what an undo must set back.
         Matcher unset = Pattern.compile("No operations\\.?(?:\\s*\\n\\s*Default mode:\\s*(allow|ignore|deny|default|foreground))?")
                 .matcher(text);
         if (unset.matches()) return unset.group(1) == null ? "default" : unset.group(1);
-        Matcher matcher = Pattern.compile("(?m)^\\s*RUN_ANY_IN_BACKGROUND:\\s*(allow|ignore|deny|default|foreground)(?:\\s*;[^\\r\\n]*|\\s*)$")
+        Matcher matcher = Pattern.compile("(?m)^[ \\t]*RUN_ANY_IN_BACKGROUND:[ \\t]*(allow|ignore|deny|default|foreground)(?:[ \\t]*;[^\\r\\n]*|[ \\t]*)$")
                 .matcher(text);
+        // Count every declaration, including unknown values and UID-level overrides.
+        // Never accept a valid-looking line when the remaining response contradicts it.
+        int declarations = 0;
+        for (String line : text.split("\\r\\n|\\r|\\n")) {
+            String lower = line.trim().toLowerCase(Locale.ROOT);
+            if (lower.startsWith("no operations") || lower.startsWith("default mode:")
+                    || lower.startsWith("failure") || lower.startsWith("failed")
+                    || lower.startsWith("error:") || lower.startsWith("exception")
+                    || lower.contains("securityexception") || lower.startsWith("permission denial"))
+                throw new IllegalArgumentException("后台模式输出包含冲突或错误，已阻止改动");
+            String op = "run_any_in_background";
+            for (int at = lower.indexOf(op); at >= 0; at = lower.indexOf(op, at + op.length()))
+                declarations++;
+        }
         String mode = null;
         while (matcher.find()) {
             if (mode != null) throw new IllegalArgumentException("系统返回了多个后台模式，已阻止改动");
             mode = matcher.group(1);
         }
-        if (mode == null) throw new IllegalArgumentException("无法识别原始后台模式，已阻止改动");
+        if (mode == null || declarations != 1)
+            throw new IllegalArgumentException("无法唯一识别原始后台模式，已阻止改动");
         return mode;
     }
 
     static boolean supportsCacheOnly(String help) {
-        if (help == null || help.contains("[输出已截断]")) return false;
-        return Pattern.compile("(?m)^\\s*clear\\s+[^\\r\\n]*\\[--cache-only\\][^\\r\\n]*PACKAGE\\s*$")
+        if (!BoundedCommandOutput.isComplete(help)) return false;
+        return Pattern.compile("(?m)^[ \\t]*clear[ \\t]+[^\\r\\n]*\\[--cache-only\\][^\\r\\n]*PACKAGE[ \\t]*$")
                 .matcher(help).find();
     }
 
     static boolean success(String output) {
-        if (output == null) return false;
+        if (!BoundedCommandOutput.isComplete(output)) return false;
         String text = output.trim();
         String lower = text.toLowerCase(Locale.ROOT);
         if (lower.contains("failure") || lower.contains("failed") || lower.contains("error:")

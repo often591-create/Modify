@@ -16,6 +16,7 @@ public final class BugReportActivity extends Activity {
     private TextView status;
     private Thread worker;
     private boolean cancelled;
+    private FeedbackPolicy.Category feedbackCategory = FeedbackPolicy.Category.GENERAL;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -30,7 +31,10 @@ public final class BugReportActivity extends Activity {
                 startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
                         .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"text/plain", "application/zip", "application/x-zip-compressed", "application/octet-stream"}), PICK_REPORT);
-            } catch (RuntimeException unavailable) { status.setText(R.string.bug_failed); }
+            } catch (RuntimeException unavailable) {
+                feedbackCategory = FeedbackPolicy.Category.LOG_OPEN_FAILED;
+                status.setText(R.string.bug_failed);
+            }
         });
         cancel = Ui.button(box, getString(R.string.bug_cancel), v -> {
             if (worker == null) return;
@@ -43,13 +47,18 @@ public final class BugReportActivity extends Activity {
         Ui.section(box, getString(R.string.bug_summary));
         status = Ui.text(box, getString(R.string.bug_empty), 15);
         Ui.text(box, getString(R.string.bug_explanation), 14);
+        Ui.button(box, getString(R.string.feedback_title), v -> FeedbackDialog.show(this, feedbackCategory));
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request != PICK_REPORT || result != RESULT_OK || data == null || worker != null) return;
         Uri uri = data.getData();
-        if (uri == null || !"content".equals(uri.getScheme())) { status.setText(R.string.bug_failed); return; }
+        if (uri == null || !"content".equals(uri.getScheme())) {
+            feedbackCategory = FeedbackPolicy.Category.LOG_OPEN_FAILED;
+            status.setText(R.string.bug_failed); return;
+        }
+        feedbackCategory = FeedbackPolicy.Category.GENERAL;
         cancelled = false;
         pick.setEnabled(false);
         cancel.setEnabled(true);
@@ -71,9 +80,16 @@ public final class BugReportActivity extends Activity {
                 worker = null;
                 pick.setEnabled(true);
                 cancel.setEnabled(false);
-                if (cancelled) status.setText(R.string.bug_cancelled);
-                else if (done == null) status.setText(R.string.bug_failed);
-                else render(done);
+                if (cancelled) {
+                    feedbackCategory = FeedbackPolicy.Category.LOG_CANCELLED;
+                    status.setText(R.string.bug_cancelled);
+                } else if (done == null) {
+                    feedbackCategory = FeedbackPolicy.Category.LOG_READ_FAILED;
+                    status.setText(R.string.bug_failed);
+                } else {
+                    feedbackCategory = FeedbackPolicy.Category.LOG_SUMMARY_READY;
+                    render(done);
+                }
             });
         }, "modify-report-reader");
         worker.start();

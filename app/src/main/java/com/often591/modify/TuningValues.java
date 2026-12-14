@@ -1,9 +1,5 @@
 package com.often591.modify;
 
-import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Strict parsing retained for legacy optimization records and display rollback.
  * New optimization settings are no longer exposed or created.
@@ -32,36 +28,41 @@ final class TuningValues {
     static String originalOverride(String kind, String text) {
         if (!"size".equals(kind) && !"density".equals(kind))
             throw new IllegalArgumentException("未知屏幕参数");
-        String physical = line(text, "Physical " + kind + ": ", true);
-        if (!displayValue(kind, physical) || "reset".equals(physical))
-            throw new IllegalArgumentException("系统没有提供有效的物理" + label(kind) + "，已禁止修改");
-        String override = line(text, "Override " + kind + ": ", false);
-        if (override == null) return "reset";
-        if (!displayValue(kind, override) || "reset".equals(override))
-            throw new IllegalArgumentException("无法确认原有" + label(kind) + "覆盖值，已禁止修改");
-        return override;
+        String[] values = displaySnapshot(kind, text);
+        return values[1] == null ? "reset" : values[1];
     }
 
     static String physical(String kind, String text) {
-        originalOverride(kind, text); // Also reject contradictory or malformed output.
-        return line(text, "Physical " + kind + ": ", true);
+        if (!"size".equals(kind) && !"density".equals(kind))
+            throw new IllegalArgumentException("未知屏幕参数");
+        return displaySnapshot(kind, text)[0];
     }
 
-    private static String line(String text, String prefix, boolean required) {
-        if (text == null || text.length() > 8192 || text.toLowerCase(Locale.ROOT)
-                .matches("(?s).*(error|exception|denied|failure).*"))
+    /** Only the standard single-display wm snapshot can establish that an override is absent. */
+    private static String[] displaySnapshot(String kind, String text) {
+        if (text == null || text.length() > 8192)
             throw new IllegalArgumentException("读取屏幕参数失败");
-        Pattern p = Pattern.compile("(?m)^" + Pattern.quote(prefix) + "([^\\r\\n]+)\\r?$");
-        Matcher m = p.matcher(text);
-        String found = null;
-        while (m.find()) {
-            if (found != null) throw new IllegalArgumentException("屏幕参数重复，无法安全还原");
-            found = m.group(1).trim();
+        String[] values = new String[2];
+        String physicalPrefix = "Physical " + kind + ": ";
+        String overridePrefix = "Override " + kind + ": ";
+        for (String row : text.split("\\r\\n|\\r|\\n", -1)) {
+            if (row.matches("[ \t]*")) continue;
+            int index;
+            String value;
+            if (row.startsWith(physicalPrefix)) {
+                index = 0; value = row.substring(physicalPrefix.length());
+            } else if (row.startsWith(overridePrefix)) {
+                index = 1; value = row.substring(overridePrefix.length());
+            } else throw new IllegalArgumentException("屏幕参数格式不受支持");
+            // Trim only ordinary horizontal whitespace, never control characters.
+            value = value.replaceAll("^[ \t]+|[ \t]+$", "");
+            if (values[index] != null || !displayValue(kind, value) || "reset".equals(value))
+                throw new IllegalArgumentException("屏幕参数重复或无效，无法安全还原");
+            values[index] = value;
         }
-        if (required && found == null) throw new IllegalArgumentException("机型未返回标准屏幕参数");
-        if (text.contains(prefix.trim()) && found == null)
-            throw new IllegalArgumentException("屏幕参数格式不受支持");
-        return found;
+        if (values[0] == null)
+            throw new IllegalArgumentException("系统没有提供有效的物理" + label(kind) + "，已禁止修改");
+        return values;
     }
 
     static String numericSetting(String value) {

@@ -45,8 +45,9 @@ final class ConvertEngine {
     private void notifyProgress(int done,int total,String step){
         progress.update(done,total,step);
     }
-    private File copyInput(Uri uri,int index) throws IOException {
+    private File copyInput(Uri uri,int index,long budget) throws IOException {
         check();
+        if(budget<=0)throw new IOException("单次输入总量超过 1 GiB");
         if(uri==null||!"content".equals(uri.getScheme()))throw new IOException("只接受文档选择器授权的本地文件");
         File file=File.createTempFile("modify-convert-"+index+"-", ".input",app.getCacheDir());
         temporary.add(file);
@@ -58,8 +59,8 @@ final class ConvertEngine {
             byte[] buffer=new byte[65536];
             for(int n;(n=input.read(buffer))!=-1;){
                 check();
-                if(n==0)continue;
-                if(n>ConvertPolicy.MAX_INPUT_BYTES-copied)throw new IOException("单个输入文件超过 1 GiB 安全上限");
+                if(n==0)throw new IOException("读取无进展");
+                if(!ConvertPolicy.fitsInputChunk(copied,n,budget))throw new IOException("单次输入总量超过 1 GiB");
                 copied+=n;
                 if(app.getCacheDir().getUsableSpace()<n+32L*1024*1024)throw new IOException("暂存空间不足");
                 output.write(buffer,0,n);
@@ -85,7 +86,7 @@ final class ConvertEngine {
         long sourceBytes=0;
         for(int i=0;i<inputs.size();i++){
             notifyProgress(i,inputs.size(),"读取文件 "+(i+1)+"/"+inputs.size());
-            File file=copyInput(inputs.get(i),i);
+            File file=copyInput(inputs.get(i),i,ConvertPolicy.MAX_INPUT_BYTES-sourceBytes);
             sourceBytes+=file.length();
             if(sourceBytes>ConvertPolicy.MAX_INPUT_BYTES)throw new IOException("单次输入总量超过 1 GiB");
             files.add(file);

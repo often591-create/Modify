@@ -5,12 +5,13 @@ import java.util.Locale;
 /** Interprets package manager output without assuming exit code alone is success. */
 final class InstallResult {
     static boolean confirmed(String output) {
-        if (output == null) return false;
+        if (!BoundedCommandOutput.isComplete(output)) return false;
         boolean success = false;
-        for (String line : output.split("\\r?\\n")) {
+        for (String line : output.split("\\r\\n|\\r|\\n")) {
             String normalized = line.trim().toLowerCase(Locale.ROOT);
             if (normalized.startsWith("failure") || normalized.startsWith("error:") ||
-                    normalized.startsWith("exception") || normalized.contains("install_failed_") ||
+                    normalized.startsWith("exception") || normalized.startsWith("failed") ||
+                    normalized.startsWith("permission denial") || normalized.contains("install_failed_") ||
                     normalized.contains("securityexception")) return false;
             if (normalized.equals("success")) success = true;
         }
@@ -21,6 +22,8 @@ final class InstallResult {
     static String reason(String output) {
         String raw = output == null || output.trim().isEmpty() ? "系统没有返回输出" : output.trim();
         if (raw.length() > 1500) raw = raw.substring(0, 1500) + "…";
+        if (output != null && !BoundedCommandOutput.isComplete(output))
+            return "安装输出不完整，结果待核对（系统输出：" + raw + "）";
         String text = raw.toUpperCase(Locale.ROOT), cause = null;
         if (text.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE") || text.contains("SIGNATURES DO NOT MATCH")) cause = "签名与已安装版本不一致";
         else if (text.contains("INSTALL_FAILED_VERSION_DOWNGRADE")) cause = "版本低于已安装版本";
@@ -67,6 +70,8 @@ final class InstallResult {
     }
 
     static String hint(String output) {
+        if (output != null && !BoundedCommandOutput.isComplete(output))
+            return "安装结果未确认；请先检查目标应用是否已安装，不要自动重试。";
         String text = output == null ? "" : output.toUpperCase(Locale.ROOT);
         if (text.contains("INSTALL_FAILED_DEPRECATED_SDK_VERSION"))
             return "此应用版本过旧，当前 Android 不允许安装。请向开发者获取较新版本的安装包。";

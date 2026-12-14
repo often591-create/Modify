@@ -12,6 +12,7 @@ import rikka.shizuku.Shizuku;
 public class MainActivity extends Activity {
     private TextView status, output, guide;
     private Button action, test;
+    private FeedbackPolicy.Category feedbackCategory = FeedbackPolicy.Category.GENERAL;
     private final Runnable shellChanged = this::refresh;
 
     private final Shizuku.OnBinderReceivedListener received = this::refresh;
@@ -29,16 +30,25 @@ public class MainActivity extends Activity {
         status = Ui.text(box, "", 16);
         status.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 12));
         action = Ui.button(box, "授权 Shizuku", v -> {
+            feedbackCategory = FeedbackPolicy.Category.GENERAL;
             try {
                 if (Shell.running() && !Shell.granted()) Shell.requestPermission(1);
                 else Shell.connect();
-            } catch (RuntimeException e) { output.setText("授权失败：" + e); }
+            } catch (RuntimeException e) {
+                feedbackCategory = FeedbackPolicy.Category.SHIZUKU_AUTH_FAILED;
+                output.setText("授权失败：" + e);
+            }
         });
         guide = Ui.text(box, "", 13);
         guide.setTextColor(Ui.muted(this));
         test = Ui.button(box, "检测 Shizuku / ADB 身份", v ->
-                Shell.run(r -> { if (!isDestroyed() && !isFinishing()) output.setText(r.output); }, "id"));
+                Shell.run(r -> {
+                    if (isDestroyed() || isFinishing()) return;
+                    feedbackCategory = r.ok ? FeedbackPolicy.Category.GENERAL : FeedbackPolicy.Category.SHIZUKU_TEST_FAILED;
+                    output.setText(r.output);
+                }, "id"));
         output = Ui.text(box, "", 13);
+        Ui.button(box, getString(R.string.feedback_title), v -> FeedbackDialog.show(this, feedbackCategory));
         Module[][] groups = {
             {Module.INSTALL, Module.CONVERT, Module.PHOTO_GRADE},
             {Module.APPS, Module.FILES, Module.RECYCLE, Module.PRELOADED},
@@ -53,6 +63,8 @@ public class MainActivity extends Activity {
                         new Intent(this, target).putExtra("module", m.name())));
             }
         }
+        Ui.section(box, getString(R.string.feedback_settings));
+        Ui.button(box, getString(R.string.feedback_title), v -> FeedbackDialog.show(this, feedbackCategory));
         Shizuku.addBinderReceivedListenerSticky(received);
         Shizuku.addBinderDeadListener(dead);
         Shizuku.addRequestPermissionResultListener(permission);

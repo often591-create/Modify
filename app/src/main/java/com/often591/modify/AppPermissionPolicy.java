@@ -2,6 +2,7 @@ package com.often591.modify;
 
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -35,21 +36,30 @@ final class AppPermissionPolicy {
         return count;
     }
     static State parse(String dump, String pkg, String permission) {
-        if (dump == null || dump.contains("[输出已截断]") || !AppCommandPolicy.validPermission(permission))
+        if (!BoundedCommandOutput.isComplete(dump) || !AppCommandPolicy.validPermission(permission))
             throw new IllegalArgumentException("系统权限信息不完整，已阻止修改");
         boolean inPackage = false, inUser = false, inRuntime = false, foundPackage = false;
+        boolean foundUser = false, foundRuntime = false;
         int packageIndent = -1, userIndent = -1, runtimeIndent = -1;
         State found = null;
         Pattern user = Pattern.compile("^User (\\d+):.*$");
         Pattern state = Pattern.compile("^" + Pattern.quote(permission)
                 + "[:,]\\s*granted=(true|false),\\s*flags=\\[([^]]*)]\\s*$");
-        for (String line : dump.split("\\r?\\n")) {
+        for (String line : dump.split("\\r\\n|\\r|\\n")) {
             String trim = line.trim();
+            String lower = trim.toLowerCase(Locale.ROOT);
+            if (lower.startsWith("error:") || lower.startsWith("failure") || lower.startsWith("failed:")
+                    || lower.startsWith("exception") || lower.startsWith("permission denial")
+                    || lower.startsWith("java.lang.securityexception") || lower.startsWith("securityexception"))
+                throw new IllegalArgumentException("系统权限信息包含错误，已阻止修改");
             int depth = indent(line);
             if (trim.startsWith("Package [")) {
                 inPackage = trim.startsWith("Package [" + pkg + "] (");
                 inUser = false; inRuntime = false;
-                if (inPackage) { foundPackage = true; packageIndent = depth; }
+                if (inPackage) {
+                    if (foundPackage) throw new IllegalArgumentException("系统返回多个应用权限区段，已阻止修改");
+                    foundPackage = true; packageIndent = depth;
+                }
                 continue;
             }
             if (!inPackage || trim.isEmpty()) continue;
@@ -57,18 +67,31 @@ final class AppPermissionPolicy {
             Matcher u = user.matcher(trim);
             if (u.matches()) {
                 inUser = "0".equals(u.group(1)); inRuntime = false; userIndent = depth;
+                if (inUser) {
+                    if (foundUser) throw new IllegalArgumentException("系统返回多个主用户权限区段，已阻止修改");
+                    foundUser = true;
+                }
                 continue;
             }
             if (!inUser) continue;
             if (depth <= userIndent) { inUser = false; inRuntime = false; continue; }
-            if (trim.equals("runtime permissions:")) { inRuntime = true; runtimeIndent = depth; continue; }
+            if (trim.equals("runtime permissions:")) {
+                if (foundRuntime) throw new IllegalArgumentException("系统返回多个运行时权限区段，已阻止修改");
+                foundRuntime = true; inRuntime = true; runtimeIndent = depth; continue;
+            }
             if (!inRuntime) continue;
             if (depth <= runtimeIndent) { inRuntime = false; continue; }
-            Matcher m = state.matcher(trim);
-            if (m.matches()) {
-                if (found != null) throw new IllegalArgumentException("权限记录存在多个结果，已阻止修改");
-                found = new State(Boolean.parseBoolean(m.group(1)), m.group(2).trim());
+            // Count even malformed declarations of the exact permission; a valid first row
+            // must never mask a conflicting or unknown second row.
+            if (!trim.startsWith(permission)) continue;
+            if (trim.length() > permission.length()) {
+                char next = trim.charAt(permission.length());
+                if (Character.isLetterOrDigit(next) || next == '_' || next == '.') continue;
             }
+            Matcher m = state.matcher(trim);
+            if (!m.matches()) throw new IllegalArgumentException("系统返回无法识别的权限记录，已阻止修改");
+            if (found != null) throw new IllegalArgumentException("权限记录存在多个结果，已阻止修改");
+            found = new State(Boolean.parseBoolean(m.group(1)), m.group(2).trim());
         }
         if (!foundPackage || found == null)
             throw new IllegalArgumentException("系统未提供可核实的主用户权限状态，请在系统权限页面调整");

@@ -20,6 +20,21 @@ public final class TuningValuesTest {
         check(TuningValues.physical("size", "Physical size: 1080x2400\nOverride size: 900x2000\n").equals("1080x2400"));
         rejects(() -> TuningValues.originalOverride("size", "Physical size: 1080x2400\nOverride size: 420;reboot"));
         rejects(() -> TuningValues.originalOverride("density", "Physical density: 440\nOverride density: 71"));
+        // A successful shell exit is not proof that the snapshot is complete or unambiguous.
+        rejects(() -> TuningValues.originalOverride("size", "Physical size: 1080x2400\nOverride size: 900x2000\nOverride size:"));
+        rejects(() -> TuningValues.originalOverride("size", "Physical size: 1080x2400\nPhysical size:"));
+        rejects(() -> TuningValues.originalOverride("size", "Physical size: 1080x2400\nOverride size"));
+        rejects(() -> TuningValues.originalOverride("size", "Physical size: 1080x2400\n[output truncated]"));
+        rejects(() -> TuningValues.originalOverride("size", "Physical size: 1080x2400\nOverride density: 420"));
+        rejects(() -> TuningValues.originalOverride("size", "Physical size: 1080x2400\nDisplay 2:"));
+        rejects(() -> TuningValues.originalOverride("size", "Physical size: 1080x2400\n Override size: 900x2000"));
+        rejects(() -> TuningValues.originalOverride("size", "Physical size: 1080x2400\nOverride size: 900x2000\u0000"));
+        rejects(() -> TuningValues.physical("size", "Physical size: 1080x2400\nOverride size: 900x2000\nOverride size:"));
+        rejects(() -> TuningValues.originalOverride("density", null));
+        rejects(() -> TuningValues.originalOverride("density", "Physical density: 440\n" + new String(new char[8192])));
+        check(TuningValues.originalOverride("size", "Physical size: 1080x2400\rOverride size: 900x2000\r").equals("900x2000"));
+        check(TuningValues.originalOverride("density", "\nPhysical density: 440 \t\n\t\n").equals("reset"));
+        check(TuningValues.originalOverride("density", "Physical density: 440\nOverride density: 420").equals("420"));
         check(TuningValues.displayValue("size", "reset"));
         check(TuningValues.displayValue("density", "reset"));
         check(TuningValues.displayValue("density", "72"));

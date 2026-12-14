@@ -12,16 +12,16 @@ import android.provider.Settings;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.RejectedExecutionException;
 
 public final class BluetoothAudioActivity extends Activity {
-    private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
+    private static final BluetoothReadWorker WORK = new BluetoothReadWorker();
     private final Handler main = new Handler(Looper.getMainLooper());
     private AudioManager audio;
     private TextView output;
-    private Future<?> pending;
+    private FutureTask<Void> pending;
+    private Runnable timeout;
     private boolean visible;
     private int generation;
     private final Runnable refresh = this::read;
@@ -64,7 +64,7 @@ public final class BluetoothAudioActivity extends Activity {
             catch (RuntimeException ignored) { }
         }
         main.removeCallbacksAndMessages(null);
-        if (pending != null) pending.cancel(true);
+        cancelRead();
         super.onStop();
     }
 
@@ -74,29 +74,45 @@ public final class BluetoothAudioActivity extends Activity {
         main.postDelayed(refresh, 150);
     }
 
+    private void cancelRead() {
+        if (timeout != null) main.removeCallbacks(timeout);
+        timeout = null;
+        WORK.cancel(pending);
+        pending = null;
+    }
+
     private void read() {
         if (!visible) return;
         final int id = ++generation;
-        if (pending != null) pending.cancel(true);
+        cancelRead();
         output.setText(R.string.bt_loading);
-        Runnable timeout = () -> {
-            if (visible && generation == id) {
-                generation++;
-                pending.cancel(true);
-                output.setText(R.string.bt_timeout);
-            }
+        try {
+            pending = WORK.submit(() -> {
+                String result;
+                try { result = describe(); }
+                catch (RuntimeException e) { result = getString(R.string.bt_unavailable); }
+                String message = result;
+                main.post(() -> {
+                    // Never clear a newer request's timeout or publish a stale result.
+                    if (!visible || generation != id) return;
+                    if (timeout != null) main.removeCallbacks(timeout);
+                    timeout = null;
+                    pending = null;
+                    output.setText(message);
+                });
+            });
+        } catch (RejectedExecutionException busy) {
+            // Another Activity may own the only queued slot. Manual refresh is available.
+            output.setText(R.string.bt_timeout);
+            return;
+        }
+        timeout = () -> {
+            if (!visible || generation != id) return;
+            generation++;
+            cancelRead();
+            output.setText(R.string.bt_timeout);
         };
         main.postDelayed(timeout, 5000);
-        pending = WORK.submit(() -> {
-            String result;
-            try { result = describe(); }
-            catch (RuntimeException e) { result = getString(R.string.bt_unavailable); }
-            String message = result;
-            main.post(() -> {
-                main.removeCallbacks(timeout);
-                if (visible && generation == id) output.setText(message);
-            });
-        });
     }
 
     private String describe() {

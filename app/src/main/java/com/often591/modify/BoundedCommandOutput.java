@@ -25,6 +25,11 @@ final class BoundedCommandOutput {
         head = tail ? null : new ByteArrayOutputStream(Math.min(limit, 32));
     }
 
+    /** Reject known truncation markers before interpreting state or mutation results. */
+    static boolean isComplete(String output) {
+        return output != null && !output.contains(HEAD_MARKER) && !output.contains(TAIL_MARKER);
+    }
+
     void append(byte[] input, int offset, int count) {
         if (input == null) throw new NullPointerException("input");
         if (offset < 0 || count < 0 || offset > input.length - count)

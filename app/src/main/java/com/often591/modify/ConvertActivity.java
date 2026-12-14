@@ -5,12 +5,10 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.Intent;
-import android.database.Cursor;
 import android.media.MediaExtractor;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.os.Bundle;
-import android.provider.OpenableColumns;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -58,7 +56,7 @@ public final class ConvertActivity extends Activity {
         bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         bar.setMax(1000);page.addView(bar);
         state=Ui.text(page,"等待选择文件",14);state.setTextIsSelectable(true);
-        Ui.text(page,"转换在本机完成。请保持此页面开启（旋转或展开、折叠屏幕不会中断）；离开页面会停止转换并删除未完成的结果。转换失败时，目标位置可能保留不完整文件，需要自行删除。",13);
+        Ui.text(page,"转换在本机完成。请保持此页面开启（旋转或展开、折叠屏幕不会中断）；离开页面会请求停止转换。取消或失败时，为避免误删，普通输出文件会保留，可能为空白或不完整，请自行核对并清理。",13);
         if(saved!=null){
             ArrayList<String> uris=saved.getStringArrayList("uris");
             if(uris!=null)for(String uri:uris)sources.add(Uri.parse(uri));
@@ -152,8 +150,6 @@ public final class ConvertActivity extends Activity {
         state.setText("准备转换…");
         new Thread(()->{
             String error=null;
-            // Measured before anything is written: tells a new empty file from one chosen to be overwritten.
-            final long sizeBefore=mode.folder()?0:sizeOf(target);
             final AtomicBoolean written=new AtomicBoolean();
             try{
                 ConvertEngine.Progress report=(done,total,step)->runOnUiThread(()->{
@@ -170,19 +166,20 @@ public final class ConvertActivity extends Activity {
                 else ConvertEngine.run(getApplicationContext(),input,target,mode,token,report,written);
             }catch(Exception e){error=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
             final String failure=error;
-            final boolean discard=deleteOnCancel&&token.get();
+            final boolean discard=ConvertPolicy.cancelledFailure(deleteOnCancel,token.get(),failure!=null);
             final Uri partial=createdOutput;
-            final boolean removable=mode.folder()||ConvertPolicy.discardable(sizeBefore,written.get());
+            final boolean removable=ConvertPolicy.discardable(mode.folder(),discard,partial!=null);
             boolean deleted=false;
             if(discard&&partial!=null&&removable)try{deleted=DocumentsContract.deleteDocument(getApplicationContext().getContentResolver(),partial);}catch(Exception ignored){}
             final String cancelledText=deleted?"已取消，并已删除未完成的结果。"
                     :partial==null?"已取消，尚未写入任何结果。"
                     :removable?"已取消，但未完成的结果没有删除成功，请到保存位置手动删除。"
-                    :"已取消，尚未写入任何内容；保存位置原有的文件没有被改动（如果多出空白文件，可自行删除）。";
+                    :written.get()?"已取消，保存位置可能保留完整或不完整的文件，请核对后自行清理。"
+                    :"已取消，转换尚未尝试写入；文件选择器可能已创建空白文件，请核对后自行清理。";
             runOnUiThread(()->{
                 if(job!=token)return;
                 job=null;busy=false;
-                if(failure==null&&!discard){resultUri=mode.folder()?partial:target;resultIsFolder=mode.folder();}
+                if(failure==null){resultUri=mode.folder()?partial:target;resultIsFolder=mode.folder();}
                 if(isDestroyed()||isFinishing())return;
                 bar.setIndeterminate(false);
                 if(discard){state.setText(cancelledText);refresh();return;}
@@ -191,17 +188,11 @@ public final class ConvertActivity extends Activity {
             });
         },"modify-converter").start();
     }
-    private long sizeOf(Uri uri){
-        try(Cursor cursor=getContentResolver().query(uri,new String[]{OpenableColumns.SIZE},null,null,null)){
-            if(cursor!=null&&cursor.moveToFirst()&&!cursor.isNull(0))return cursor.getLong(0);
-        }catch(RuntimeException ignored){}
-        return -1;
-    }
     private void askCancel(){
         if(busy){
             new AlertDialog.Builder(this).setTitle("确认取消？")
-                .setMessage("将停止当前转换，并删除已经产生的不完整结果。你手机里的原文件不会被动。")
-                .setPositiveButton("确认取消并删除",(d,w)->{
+                .setMessage("将请求停止当前转换。普通输出文件不会自动删除；如果保留了空白或不完整文件，请自行核对。仅尝试清理本次新建的未完成解压文件夹。")
+                .setPositiveButton("确认取消",(d,w)->{
                     AtomicBoolean current=job;
                     if(current!=null){deleteOnCancel=true;current.set(true);state.setText("正在取消并清理…");}
                 }).setNegativeButton("继续转换",null).show();
@@ -335,7 +326,7 @@ public final class ConvertActivity extends Activity {
         openPlace.setVisibility(!busy&&resultUri!=null?View.VISIBLE:View.GONE);
     }
     @Override protected void onDestroy(){
-        // Leaving the page stops the job; the half-written result is removed like a confirmed cancel.
+        // Request cancellation on exit; never delete ordinary SAF output files.
         AtomicBoolean token=job;if(token!=null){deleteOnCancel=true;token.set(true);}
         super.onDestroy();
     }

@@ -12,12 +12,13 @@ final class CapturePolicy {
     static boolean coordinate(int value,int limit) { return limit > 0 && limit <= 32768 && value >= 0 && value < limit; }
     static boolean swipeDuration(int value) { return value >= 50 && value <= 10000; }
 
-    /** A terminated encoder can leave ftyp/mdat but no moov; never call that a saved video. */
+    /** Bounded top-level MP4 structure check, not a media decoder or sample-table validation. */
     static boolean finalizedMp4(File file) throws IOException {
-        long length = file.length();
-        if (length < 24 || length > MAX_RECORDING_BYTES) return false;
+        if (file == null || !file.isFile()) return false;
         boolean ftyp = false, moov = false, mdat = false;
         try (RandomAccessFile input = new RandomAccessFile(file,"r")) {
+            long length = input.length();
+            if (length < 24 || length > MAX_RECORDING_BYTES) return false;
             long offset = 0; int boxes = 0;
             while (offset < length) {
                 if (++boxes > 100000 || length - offset < 8) return false;
@@ -27,11 +28,21 @@ final class CapturePolicy {
                 if (size == 1) { if (length-offset < 16) return false; size = input.readLong(); header = 16; }
                 else if (size == 0) size = length-offset;
                 if (size < header || size > length-offset) return false;
-                if (type == 0x66747970) ftyp = true;
-                if (type == 0x6d6f6f76 && size > header) moov = true;
+                long payload = size - header;
+                if (type == 0x66747970) {
+                    // major brand, minor version, then zero or more four-byte brands.
+                    if (ftyp || payload < 8 || (payload - 8) % 4 != 0) return false;
+                    ftyp = true;
+                }
+                if (type == 0x6d6f6f76) {
+                    // A movie box must at least have space for a child box header.
+                    if (moov || payload < 8) return false;
+                    moov = true;
+                }
                 if (type == 0x6d646174 && size > header) mdat = true;
                 offset += size;
             }
+            if (input.length() != length) return false;
         }
         return ftyp && moov && mdat;
     }

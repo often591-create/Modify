@@ -1,15 +1,15 @@
 <resources>
-    <string name="bt_title">蓝牙音频</string>
-    <string name="bt_desc">查看可用输出设备与音频能力</string>
-    <string name="bt_note">这里显示系统报告的输出能力，无法确认当前播放设备或编码。切换编码请查看系统设置。</string>
-    <string name="bt_refresh">刷新</string>
-    <string name="bt_settings">打开蓝牙设置</string>
-    <string name="bt_unavailable">系统功能不可用</string>
-    <string name="bt_loading">正在读取…</string>
-    <string name="bt_timeout">读取超时，请重试</string>
-    <string name="bt_unknown">未指定</string>
-    <string name="bt_hearing">助听器</string>
-    <string name="bt_rates">采样率　%1$s</string>
-    <string name="bt_channels">声道数　%1$s</string>
-    <string name="bt_empty">未发现蓝牙音频输出。请连接耳机或音箱后刷新。</string>
+    <string name="bt_title">Bluetooth audio</string>
+    <string name="bt_desc">View available audio outputs and capabilities</string>
+    <string name="bt_note">Android reports supported formats here. The current route and codec are unknown. Check system settings for codec options.</string>
+    <string name="bt_refresh">Refresh</string>
+    <string name="bt_settings">Open Bluetooth settings</string>
+    <string name="bt_unavailable">System feature unavailable</string>
+    <string name="bt_loading">Reading devices…</string>
+    <string name="bt_timeout">Request timed out. Try again.</string>
+    <string name="bt_unknown">Unspecified</string>
+    <string name="bt_hearing">Hearing aid</string>
+    <string name="bt_rates">Sample rates  %1$s</string>
+    <string name="bt_channels">Channel counts  %1$s</string>
+    <string name="bt_empty">No Bluetooth audio outputs found. Connect headphones or a speaker and refresh.</string>
 </resources>

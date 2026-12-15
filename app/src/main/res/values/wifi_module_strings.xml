@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_wifi_t">Wi-Fi analysis</string>
+    <string name="mod_wifi_d">Wi-Fi and mobile network diagnosis, channel graph, site survey with floor plan, speed test, ping, traceroute and other network tools</string>
+</resources>

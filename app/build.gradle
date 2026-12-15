@@ -8,8 +8,8 @@ android {
         applicationId 'com.often591.modify'
         minSdk 26
         targetSdk 35
-        versionCode 65
-        versionName '1.1.35'
+        versionCode 66
+        versionName '1.1.36'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64' }
         externalNativeBuild { cmake { arguments '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON' } }
@@ -36,6 +36,7 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
     lint { abortOnError true; checkReleaseBuilds true }
+    testOptions { unitTests.returnDefaultValues = true }
     externalNativeBuild {
         cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.22.1' }
     }
@@ -47,6 +48,7 @@ dependencies {
     implementation 'me.zhanghai.android.libarchive:library:1.1.7'
     implementation 'dev.rikka.shizuku:api:13.1.5'
     implementation 'dev.rikka.shizuku:provider:13.1.5'
+    testImplementation 'junit:junit:4.13.2'
     androidTestImplementation 'androidx.test:core:1.6.1'
     androidTestImplementation 'androidx.test:runner:1.6.2'
     androidTestImplementation 'androidx.test:rules:1.6.1'

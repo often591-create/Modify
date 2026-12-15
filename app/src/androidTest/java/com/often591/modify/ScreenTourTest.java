@@ -24,7 +24,7 @@ public class ScreenTourTest {
     private static final Class<?>[] SCREENS = {MainActivity.class, ModuleActivity.class, AppsActivity.class,
             PermissionsActivity.class, PreinstalledActivity.class, FilesActivity.class, RecycleActivity.class,
             InstallActivity.class, ConvertActivity.class, MonitorActivity.class,
-            NetworkActivity.class, BluetoothAudioActivity.class, AdbHostActivity.class, CapabilityActivity.class,
+            com.often591.modify.wifi.ui.MainActivity.class, BluetoothAudioActivity.class, AdbHostActivity.class, CapabilityActivity.class,
             PhotoGradeActivity.class, BugReportActivity.class};
 
     @Test public void tour() throws Exception {

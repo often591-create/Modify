@@ -17,8 +17,17 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.READ_PHONE_STATE"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-feature android:name="android.hardware.wifi" android:required="false"/>
+    <uses-feature android:name="android.hardware.telephony" android:required="false"/>
+    <uses-feature android:name="android.hardware.location" android:required="false"/>
     <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
-    <application android:name=".ModifyApplication" android:label="Modify" android:allowBackup="false" android:fullBackupContent="false"
+    <application android:name=".ModifyApplication" android:label="Modify" android:allowBackup="false" android:usesCleartextTraffic="true" android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules" android:extractNativeLibs="true"
         android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme">
@@ -73,11 +82,35 @@
         <activity android:name=".PhotoGradeActivity" android:label="@string/photo_title" android:exported="false"/>
         <activity android:name=".BluetoothAudioActivity" android:label="@string/bt_title" android:exported="false"/>
         <activity android:name=".AdbHostActivity" android:label="@string/ad_title" android:exported="false"/>
-        <activity android:name=".NetworkActivity" android:label="@string/net_title" android:exported="false"/>
         <activity android:name=".BugReportActivity" android:label="@string/bug_title" android:exported="false"/>
         <activity android:name=".LogReportActivity" android:label="@string/lr_title" android:exported="false" android:process=":logreport"/>
         <activity android:name=".MonitorActivity" android:label="@string/act_monitor" android:exported="false"/>
         <activity android:name=".CapabilityActivity" android:label="@string/act_capability" android:exported="false"/>
+        <activity android:name="com.often591.modify.wifi.ui.MainActivity" android:exported="false" android:launchMode="singleTop" android:theme="@style/wd_AppTheme"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"/>
+        <activity android:name="com.often591.modify.wifi.ui.HistoryActivity" android:exported="false" android:theme="@style/wd_AppTheme"/>
+        <activity android:name="com.often591.modify.wifi.ui.SessionActivity" android:exported="false" android:theme="@style/wd_AppTheme"/>
+        <activity android:name="com.often591.modify.wifi.ui.FloorPlanActivity" android:exported="false" android:theme="@style/wd_AppTheme"/>
+        <activity android:name="com.often591.modify.wifi.ui.SettingsActivity" android:exported="false" android:theme="@style/wd_AppTheme"/>
+        <activity android:name="com.often591.modify.wifi.ui.AboutActivity" android:exported="false" android:theme="@style/wd_AppTheme"/>
+        <activity android:name="com.often591.modify.wifi.ui.DownloadActivity" android:exported="false" android:launchMode="singleTop" android:theme="@style/wd_AppTheme"/>
+        <service android:name="com.often591.modify.wifi.service.MonitorService" android:exported="false" android:foregroundServiceType="specialUse|location">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Continuous Wi-Fi quality monitoring that alerts the user when the connection degrades"/>
+        </service>
+        <service android:name="com.often591.modify.wifi.service.RecordService" android:exported="false" android:foregroundServiceType="specialUse|location">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started Wi-Fi and cellular signal recording for site surveys"/>
+        </service>
+        <service android:name="com.often591.modify.wifi.service.ObserveService" android:exported="false" android:foregroundServiceType="specialUse|location">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started 10-minute network quality analysis while the user uses other apps"/>
+        </service>
+        <service android:name="com.often591.modify.wifi.service.DownloadService" android:exported="false" android:foregroundServiceType="dataSync"/>
+        <receiver android:name="com.often591.modify.wifi.service.BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
         <service android:name=".InstallService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <service android:name=".ArchiveService" android:process=":archive" android:exported="false"/>
         <activity android:name=".InstallActivity" android:label="@string/act_install" android:exported="true" android:launchMode="singleTop">

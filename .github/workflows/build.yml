@@ -77,7 +77,7 @@ jobs:
           fi
           test -s "$ANDROID_HOME/platforms/android-37.2/android.jar"
       - name: Compile APK, instrumentation and run Android lint
-        run: gradle :app:assembleRelease :app:assembleDebugAndroidTest :app:lintRelease --no-daemon --stacktrace
+        run: gradle :app:testDebugUnitTest :app:assembleRelease :app:assembleDebugAndroidTest :app:lintRelease --no-daemon --stacktrace
       - name: Policy, archive, live-monitor and legacy-recovery regressions
         run: bash tools/run_host_tests.sh app/build/outputs/apk/release/app-release.apk
       - name: Verify permanent certificate and package contents

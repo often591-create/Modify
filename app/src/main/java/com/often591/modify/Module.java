@@ -12,7 +12,7 @@ enum Module {
     PHOTO_GRADE(R.string.photo_title, R.string.photo_description),
     BLUETOOTH(R.string.bt_title, R.string.bt_desc),
     ADB_HOST(R.string.ad_title, R.string.ad_desc),
-    NETWORK(R.string.net_title, R.string.net_description),
+    NETWORK(R.string.mod_wifi_t, R.string.mod_wifi_d),
     BUG_REPORT(R.string.bug_title, R.string.bug_description),
     INTEGRITY(R.string.integrity_title, R.string.integrity_desc),
     HISTORY(R.string.mod_history_t, R.string.mod_history_d);
@@ -30,7 +30,7 @@ enum Module {
             case PHOTO_GRADE: return PhotoGradeActivity.class;
             case BLUETOOTH: return BluetoothAudioActivity.class;
             case ADB_HOST: return AdbHostActivity.class;
-            case NETWORK: return NetworkActivity.class;
+            case NETWORK: return com.often591.modify.wifi.ui.MainActivity.class;
             case BUG_REPORT: return BugReportActivity.class;
             case MONITOR: return MonitorActivity.class;
             case FILES: return FilesActivity.class;

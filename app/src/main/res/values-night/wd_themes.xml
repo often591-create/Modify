@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="wd_AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">@color/wd_accent</item>
+        <item name="android:colorAccent">@color/wd_accent</item>
+        <item name="android:windowBackground">@color/wd_bg</item>
+        <item name="android:statusBarColor">@color/wd_bg</item>
+        <item name="android:navigationBarColor">@color/wd_surface</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:textColorPrimary">@color/wd_text</item>
+        <item name="android:textColorSecondary">@color/wd_text2</item>
+    </style>
+</resources>

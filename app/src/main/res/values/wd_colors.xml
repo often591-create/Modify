@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wd_bg">#FFF4F6F8</color>
+    <color name="wd_surface">#FFFFFFFF</color>
+    <color name="wd_surface2">#FFE9EDF1</color>
+    <color name="wd_text">#FF1B2128</color>
+    <color name="wd_text2">#FF5B6672</color>
+    <color name="wd_line">#FFD5DBE1</color>
+    <color name="wd_accent">#FF0B72B9</color>
+    <color name="wd_on_accent">#FFFFFFFF</color>
+    <color name="wd_good">#FF1E8E4E</color>
+    <color name="wd_warn">#FFB7791F</color>
+    <color name="wd_bad">#FFC53030</color>
+    <color name="wd_own">#FF1E8E4E</color>
+    <color name="wd_grid">#22000000</color>
+</resources>

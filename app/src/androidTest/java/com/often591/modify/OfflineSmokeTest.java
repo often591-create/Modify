@@ -81,21 +81,6 @@ public final class OfflineSmokeTest {
         }
         assertEquals("Opening pages must not mutate system state",before,ChangeLog.all(context).toString());
     }
-    @Test public void networkSnapshotIsReadOnlyAndRefreshable() {
-        String before = ChangeLog.all(context).toString();
-        try (ActivityScenario<Activity> screen = ActivityScenario.launch(intent(NetworkActivity.class))) {
-            screen.onActivity(activity -> {
-                assertPage(activity);
-                assertTrue(contents(activity.getWindow().getDecorView()).contains(activity.getString(R.string.net_privacy)));
-                Button refresh = button(activity.getWindow().getDecorView(), activity.getString(R.string.net_refresh));
-                assertNotNull(refresh);
-                assertTrue(refresh.performClick());
-                assertPage(activity);
-            });
-            screen.recreate(); screen.onActivity(OfflineSmokeTest::assertPage);
-        }
-        assertEquals(before, ChangeLog.all(context).toString());
-    }
     @Test public void bugReportPageIsPrivateAndReadOnly() {
         String before = ChangeLog.all(context).toString();
         try (ActivityScenario<Activity> screen = ActivityScenario.launch(intent(BugReportActivity.class))) {
@@ -432,7 +417,7 @@ public final class OfflineSmokeTest {
         java.util.Set<String> requested=new java.util.TreeSet<>();
         if(info.requestedPermissions!=null)for(String name:info.requestedPermissions)if(name.startsWith("android.permission."))requested.add(name);
         assertEquals(new java.util.TreeSet<>(Arrays.asList("android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_NETWORK_STATE","android.permission.ACCESS_WIFI_STATE","android.permission.CHANGE_WIFI_STATE","android.permission.FOREGROUND_SERVICE",
-                "android.permission.FOREGROUND_SERVICE_DATA_SYNC","android.permission.INTERNET",
+                "android.permission.FOREGROUND_SERVICE_DATA_SYNC","android.permission.FOREGROUND_SERVICE_LOCATION","android.permission.FOREGROUND_SERVICE_SPECIAL_USE","android.permission.READ_PHONE_STATE","android.permission.RECEIVE_BOOT_COMPLETED","android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS","android.permission.WAKE_LOCK","android.permission.INTERNET",
                 "android.permission.POST_NOTIFICATIONS","android.permission.QUERY_ALL_PACKAGES","android.permission.REQUEST_INSTALL_PACKAGES")),requested);
         assertNotNull(info.activities);
         for(ActivityInfo activity:info.activities){

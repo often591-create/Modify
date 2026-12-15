@@ -1,22 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="dim_title">Extra dim</string>
-    <string name="dim_desc">Dimmer than the lowest brightness, with a quick-settings switch</string>
+    <string name="dim_desc">Darker than the lowest brightness, adjustable, one tap from quick settings</string>
     <string name="dim_tile">Extra dim</string>
-    <string name="dim_intro">Makes the screen dimmer than the lowest brightness, for night use or when auto-brightness is too bright. Add the switch to the quick settings panel to turn it on or off with one tap.</string>
+    <string name="dim_intro">Puts a black layer over the screen so it gets darker than the lowest brightness. Use the slider for the depth. Taps still go through it.</string>
     <string name="dim_toggle">Turn extra dim on / off</string>
     <string name="dim_on">Extra dim: on</string>
     <string name="dim_off">Extra dim: off</string>
-    <string name="dim_failed">Could not switch; grant the permission again</string>
-    <string name="dim_unsupported">This phone runs Android older than 12, which has no extra dim.</string>
-    <string name="dim_need_grant">Not authorised yet: tap the one-time authorisation below.</string>
-    <string name="dim_need_shizuku">Not authorised yet: start Shizuku, then tap the one-time authorisation.</string>
-    <string name="dim_strength">Strength: %1$d</string>
-    <string name="dim_setup">Setup</string>
-    <string name="dim_grant">One-time authorisation (needs Shizuku)</string>
-    <string name="dim_granted">Authorised</string>
-    <string name="dim_grant_failed">Authorisation failed; make sure Shizuku is running and allowed for Modify</string>
-    <string name="dim_grant_note">After this, it keeps working even if Shizuku is stopped or the phone restarts.</string>
+    <string name="dim_need_overlay">After tapping the button above, switch on “Display over other apps” in the settings page. Only needed once.</string>
+    <string name="dim_strength">Depth: %1$d</string>
+    <string name="dim_limit_note">The deepest level is about 80% black, the Android limit (any darker and the system blocks taps). Combine with the lowest system brightness for the darkest result.</string>
     <string name="dim_add_tile">Add to quick settings</string>
-    <string name="dim_tile_note">Or add it by hand: pull down the panel → edit → drag “Extra dim” in. Some phone brands may hide it or ignore it.</string>
+    <string name="dim_tile_note">Or add it by hand: pull down the panel → edit → drag “Extra dim” in.</string>
+    <string name="dim_notif_title">Extra dim is on</string>
+    <string name="dim_notif_text">Tap to adjust the depth</string>
+    <string name="dim_notif_off">Turn off</string>
 </resources>

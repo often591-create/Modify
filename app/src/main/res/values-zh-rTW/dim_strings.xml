@@ -1,22 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="dim_title">極暗模式</string>
-    <string name="dim_desc">比最低亮度更暗，可用快捷開關切換</string>
+    <string name="dim_desc">比最低亮度更暗，可調深淺，快捷面板一點就開關</string>
     <string name="dim_tile">極暗模式</string>
-    <string name="dim_intro">把螢幕調得比系統最低亮度更暗，夜裡或自動亮度太亮時用。開關可以放進下拉的快捷面板（控制中心），一點就開或關。</string>
+    <string name="dim_intro">在螢幕上蓋一層黑色，比系統最低亮度還暗，滑動條可以調深淺。開著時不影響點選和操作。</string>
     <string name="dim_toggle">開啟／關閉極暗模式</string>
     <string name="dim_on">極暗模式：已開啟</string>
     <string name="dim_off">極暗模式：已關閉</string>
-    <string name="dim_failed">切換失敗，請重新授權</string>
-    <string name="dim_unsupported">這臺手機的 Android 低於 12，沒有極暗模式功能。</string>
-    <string name="dim_need_grant">還沒授權：點下面的“一次性授權”。</string>
-    <string name="dim_need_shizuku">還沒授權：請先啟動 Shizuku，再點“一次性授權”。</string>
-    <string name="dim_strength">強度：%1$d</string>
-    <string name="dim_setup">設定</string>
-    <string name="dim_grant">一次性授權（需要 Shizuku）</string>
-    <string name="dim_granted">已授權</string>
-    <string name="dim_grant_failed">授權失敗，請確認 Shizuku 已啟動並已授權給 Modify</string>
-    <string name="dim_grant_note">授權後，Shizuku 關掉或重啟手機也能繼續用，不用再授權。</string>
+    <string name="dim_need_overlay">點上面的按鈕後，需要在設定頁開啟“顯示在其他應用上層”。只要開一次。</string>
+    <string name="dim_strength">深淺：%1$d</string>
+    <string name="dim_limit_note">最深約八成黑，這是 Android 的上限（再深的話點選會被系統擋住）。要更暗可以再配合系統的最低亮度。</string>
     <string name="dim_add_tile">新增到快捷面板</string>
-    <string name="dim_tile_note">也可以手動：下拉麵板 → 編輯 → 把“極暗模式”拖進去。部分手機品牌可能不顯示或不生效。</string>
+    <string name="dim_tile_note">也可以手動：下拉麵板 → 編輯 → 把“極暗模式”拖進去。</string>
+    <string name="dim_notif_title">極暗模式已開啟</string>
+    <string name="dim_notif_text">點這裡調整深淺</string>
+    <string name="dim_notif_off">關閉</string>
 </resources>

@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- Read system network status only; no location or Wi-Fi scans. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
-    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions"/>
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
@@ -18,6 +18,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
     <application android:name=".ModifyApplication" android:label="Modify" android:allowBackup="false" android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules" android:extractNativeLibs="true"
@@ -83,6 +84,9 @@
         <activity android:name=".LogReportActivity" android:label="@string/lr_title" android:exported="false" android:process=":logreport"/>
         <activity android:name=".MonitorActivity" android:label="@string/act_monitor" android:exported="false"/>
         <activity android:name=".CapabilityActivity" android:label="@string/act_capability" android:exported="false"/>
+        <service android:name=".DimService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="screen dimming overlay"/>
+        </service>
         <service android:name=".InstallService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <service android:name=".ArchiveService" android:process=":archive" android:exported="false"/>
         <activity android:name=".InstallActivity" android:label="@string/act_install" android:exported="true" android:launchMode="singleTop">

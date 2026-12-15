@@ -5,22 +5,21 @@ import android.content.Intent;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 
-/** Quick Settings tile that turns extra dim on or off. */
+/** Quick Settings tile that turns the dimming layer on or off. */
 public final class ExtraDimTileService extends TileService {
     @Override public void onStartListening() { refresh(); }
 
     @Override public void onClick() {
-        if (!ExtraDim.supported() || !ExtraDim.permitted(this)) { openScreen(); return; }
-        if (!ExtraDim.setActive(this, !ExtraDim.active(this))) openScreen();
+        if (DimService.running) DimService.stop(this);
+        else if (!DimService.start(this)) { openScreen(); return; }
         refresh();
     }
 
     private void refresh() {
         Tile t = getQsTile();
         if (t == null) return;
-        boolean ok = ExtraDim.supported() && ExtraDim.permitted(this);
         t.setLabel(getString(R.string.dim_tile));
-        t.setState(!ok ? Tile.STATE_INACTIVE : ExtraDim.active(this) ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
+        t.setState(DimService.running ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
         t.updateTile();
     }
 

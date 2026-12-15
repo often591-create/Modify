@@ -432,7 +432,7 @@ public final class OfflineSmokeTest {
         java.util.Set<String> requested=new java.util.TreeSet<>();
         if(info.requestedPermissions!=null)for(String name:info.requestedPermissions)if(name.startsWith("android.permission."))requested.add(name);
         assertEquals(new java.util.TreeSet<>(Arrays.asList("android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_NETWORK_STATE","android.permission.ACCESS_WIFI_STATE","android.permission.CHANGE_WIFI_STATE","android.permission.FOREGROUND_SERVICE",
-                "android.permission.FOREGROUND_SERVICE_DATA_SYNC","android.permission.WRITE_SECURE_SETTINGS","android.permission.INTERNET",
+                "android.permission.FOREGROUND_SERVICE_DATA_SYNC","android.permission.FOREGROUND_SERVICE_SPECIAL_USE","android.permission.SYSTEM_ALERT_WINDOW","android.permission.INTERNET",
                 "android.permission.POST_NOTIFICATIONS","android.permission.QUERY_ALL_PACKAGES","android.permission.REQUEST_INSTALL_PACKAGES")),requested);
         assertNotNull(info.activities);
         for(ActivityInfo activity:info.activities){

@@ -9,7 +9,7 @@
     <string name="dim_off">Extra dim: off</string>
     <string name="dim_need_overlay">After tapping the button above, switch on “Display over other apps” in the settings page. Only needed once.</string>
     <string name="dim_strength">Depth: %1$d</string>
-    <string name="dim_limit_note">The deepest level is about 80% black, the Android limit (any darker and the system blocks taps). Combine with the lowest system brightness for the darkest result.</string>
+    <string name="dim_limit_note">The deepest level is about 80％ black, the Android limit (any darker and the system blocks taps). Combine with the lowest system brightness for the darkest result.</string>
     <string name="dim_add_tile">Add to quick settings</string>
     <string name="dim_tile_note">Or add it by hand: pull down the panel → edit → drag “Extra dim” in.</string>
     <string name="dim_notif_title">Extra dim is on</string>

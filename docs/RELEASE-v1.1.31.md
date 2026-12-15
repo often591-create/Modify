@@ -1,9 +1,9 @@
-# Modify v1.1.30（开发中，未发布）
+# Modify v1.1.31（开发中，未发布）
 
 基于 integration/modify-suite 95c03f3（v1.0.9/29）加交接包累积补丁（2200–0400，31 个文件）。
 本文件随开发持续更新，只写已经实际验证的内容；未发布前不构成发布说明。
 
-## v1.1.30 changes
+## v1.1.31 changes
 - Removed screenshot/recording and simulated tap/swipe.
 - Network diagnostics replaced by Wi-Fi analysis (nearby networks, channel crowding, suggested channel, security check); adds Wi-Fi state, scan and location permissions.
 - Bug report: analysis engine from the phone-log project (large ZIPs, general/professional modes, raw data viewer); report text is Traditional Chinese; 64-bit only.

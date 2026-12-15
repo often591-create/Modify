@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- A controlled permission-result host for instrumentation; absent from release builds. -->
+        <activity android:name="com.often591.modify.wifi.ui.PermissionProbeActivity" android:exported="false"
+            android:theme="@style/wd_AppTheme"/>
+    </application>
+</manifest>

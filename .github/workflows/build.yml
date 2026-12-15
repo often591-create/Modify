@@ -2,11 +2,36 @@ name: build
 on: [push, workflow_dispatch]
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: modify-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  prior:
+    # On main, reuse the APK that already passed every gate on the integration branch for this exact commit.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      found: ${{ steps.find.outputs.found }}
+      run_id: ${{ steps.find.outputs.run_id }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          found=false; run_id=""
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            run_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success&per_page=50" \
+              --jq '[.workflow_runs[] | select(.head_branch != "main")] | first | .id // empty')"
+            if [ -n "$run_id" ]; then found=true; fi
+          fi
+          echo "found=$found" >> "$GITHUB_OUTPUT"
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "reusable integration run: found=$found id=$run_id"
   apk:
+    needs: prior
+    if: needs.prior.outputs.found != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -79,6 +104,7 @@ jobs:
         run: rm -rf "$RUNNER_TEMP/modify-signing"
   android-smoke:
     needs: apk
+    if: needs.prior.outputs.found != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -99,11 +125,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: 'Modify-android-${{ matrix.api }}', path: smoke-results/, if-no-files-found: ignore }
   release:
-    if: github.ref == 'refs/heads/main'
-    needs: [apk, android-smoke]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.prior.result == 'success' && (needs.prior.outputs.found == 'true' || (needs.apk.result == 'success' && needs.android-smoke.result == 'success')) }}
+    needs: [prior, apk, android-smoke]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -113,7 +140,13 @@ jobs:
           git fetch --prune --tags origin '+refs/heads/*:refs/remotes/origin/*'
           python3 tools/check_version_floor.py --ref "$GITHUB_REF"
       - uses: actions/download-artifact@v4
+        if: needs.prior.outputs.found != 'true'
         with: { name: Modify-ci-input, path: ci-apks }
+      - name: Reuse APK tested on the integration branch
+        if: needs.prior.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "${{ needs.prior.outputs.run_id }}" --repo "$GITHUB_REPOSITORY" -n Modify-ci-input -D ci-apks
       - name: Publish fixed-signature APK after all gates pass
         env:
           GH_TOKEN: ${{ github.token }}

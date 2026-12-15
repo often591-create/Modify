@@ -51,30 +51,30 @@ public class MonitorActivity extends Activity {
     private String pendingExport;
 
     @Override protected void onCreate(Bundle saved) {
-        super.onCreate(saved); setTitle("系统监测");
+        super.onCreate(saved); setTitle(S.get(R.string.mon_0));
         LinearLayout box=Ui.page(this);
-        Ui.text(box,"系统监测 · 实时更新",22);
-        Ui.text(box,"页面在前台时，所有项目自动采样。电池、内存、CPU、频率与日志目标间隔 1 秒；温度、进程与进程 CPU 为 2 秒；累计耗电统计为 5 秒。实际速度取决于系统响应，各项显示自己的采样时间。离开页面即停止新采样。",14);
-        status=Ui.text(box,"正在检查 Shizuku…",13);
-        Ui.button(box,"立即重新采样",v -> { if (loop != null) loop.refresh(); });
-        Ui.button(box,"导出当前全部快照",v -> export("系统监测",snapshotAll()));
-        addCard(box,MonitorLoop.Topic.DEVICE,"电池与耗电",1,"电流和电池端功率随硬件报告更新；不支持的读数会明确说明。");
-        Ui.text(box,"内存",18); memory=Ui.text(box,"读取中…",15);
+        Ui.text(box,S.get(R.string.mon_1),22);
+        Ui.text(box,S.get(R.string.mon_2),14);
+        status=Ui.text(box,S.get(R.string.mon_3),13);
+        Ui.button(box,S.get(R.string.mon_4),v -> { if (loop != null) loop.refresh(); });
+        Ui.button(box,S.get(R.string.mon_5),v -> export(S.get(R.string.mon_0),snapshotAll()));
+        addCard(box,MonitorLoop.Topic.DEVICE,S.get(R.string.mon_6),1,S.get(R.string.mon_7));
+        Ui.text(box,S.get(R.string.mon_8),18); memory=Ui.text(box,S.get(R.string.mon_9),15);
         memory.setTag("monitor.DEVICE.secondary");
-        addCard(box,MonitorLoop.Topic.CPU,"CPU 占用",1,"内核允许时，计算两次采样之间的全机平均占用；否则尝试系统 CPU 服务的采样窗口。");
-        addCard(box,MonitorLoop.Topic.FREQUENCY,"CPU 频率",1,"单位 kHz，按内核调频策略组显示。离线核心或未公开节点不会伪造数值。");
-        addCard(box,MonitorLoop.Topic.THERMAL,"温度与热限制",2,"自动读取系统热管理服务；Android 旧版本或厂商未公开时会显示原因。");
-        addCard(box,MonitorLoop.Topic.PROCESSES,"进程列表",2,"自动更新 Shell 可见的进程；仅查看，不会结束进程。");
-        addCard(box,MonitorLoop.Topic.TOP,"进程 CPU",2,"自动读取系统 top；CPU 计算口径和采样窗口由系统决定。");
-        addCard(box,MonitorLoop.Topic.LOGS,"系统日志 · 最近 300 行",1,"持续更新最近日志，不清空系统日志；复制或导出的是点击时的快照。日志可能含应用信息。");
-        addCard(box,MonitorLoop.Topic.POWER,"累计耗电统计",5,"自动更新自充电周期以来的系统估算；它是累计统计，不是瞬时功耗。");
+        addCard(box,MonitorLoop.Topic.CPU,S.get(R.string.mon_10),1,S.get(R.string.mon_11));
+        addCard(box,MonitorLoop.Topic.FREQUENCY,S.get(R.string.mon_12),1,S.get(R.string.mon_13));
+        addCard(box,MonitorLoop.Topic.THERMAL,S.get(R.string.mon_14),2,S.get(R.string.mon_15));
+        addCard(box,MonitorLoop.Topic.PROCESSES,S.get(R.string.mon_16),2,S.get(R.string.mon_17));
+        addCard(box,MonitorLoop.Topic.TOP,S.get(R.string.mon_18),2,S.get(R.string.mon_19));
+        addCard(box,MonitorLoop.Topic.LOGS,S.get(R.string.mon_20),1,S.get(R.string.mon_21));
+        addCard(box,MonitorLoop.Topic.POWER,S.get(R.string.mon_22),5,S.get(R.string.mon_23));
         loop=new MonitorLoop(DISPATCH,CLOCK,WORKERS,new MonitorReader(getApplicationContext()),this::sampled);
     }
 
     private void addCard(LinearLayout box,MonitorLoop.Topic topic,String title,int seconds,String explanation) {
-        Ui.text(box,title+" · 自动 "+seconds+" 秒",18); Ui.text(box,explanation,13);
-        TextView stamp=Ui.text(box,"等待自动采样…",12); stamp.setTag("monitor."+topic+".status");
-        TextView text=Ui.text(box,"读取中…",topic==MonitorLoop.Topic.DEVICE ? 15 : 13);
+        Ui.text(box,S.get(R.string.mon_24, title, seconds),18); Ui.text(box,explanation,13);
+        TextView stamp=Ui.text(box,S.get(R.string.mon_25),12); stamp.setTag("monitor."+topic+".status");
+        TextView text=Ui.text(box,S.get(R.string.mon_9),topic==MonitorLoop.Topic.DEVICE ? 15 : 13);
         text.setTag("monitor."+topic+".body");
         if (topic!=MonitorLoop.Topic.DEVICE) {
             text.setTypeface(Typeface.MONOSPACE);
@@ -82,7 +82,7 @@ public class MonitorActivity extends Activity {
             text.setMinLines(7); text.setMaxLines(7);
         }
         bodies.put(topic,text); statuses.put(topic,stamp);
-        if (topic!=MonitorLoop.Topic.DEVICE) Ui.button(box,"展开实时内容 · 复制 / 导出",v -> openDetail(topic));
+        if (topic!=MonitorLoop.Topic.DEVICE) Ui.button(box,S.get(R.string.mon_26),v -> openDetail(topic));
     }
 
     @Override protected void onResume() {
@@ -111,41 +111,40 @@ public class MonitorActivity extends Activity {
     }
 
     private void updateConnection() {
-        status.setText("正在自动更新 · "+Shell.connectionMessage()
-                +(Shell.ready() ? "" : "\n电池和内存继续更新；连接恢复后其余项目自动继续。"));
+        status.setText(S.get(R.string.mon_27, Shell.connectionMessage(), (Shell.ready() ? "" : S.get(R.string.mon_28))));
     }
 
     private void clearSamples() {
         previous=null; latest.clear();
         for (MonitorLoop.Topic topic : MonitorLoop.Topic.values()) {
-            statuses.get(topic).setText("等待自动采样…"); bodies.get(topic).setText("读取中…");
+            statuses.get(topic).setText(S.get(R.string.mon_25)); bodies.get(topic).setText(S.get(R.string.mon_9));
         }
-        memory.setText("读取中…"); updateDetail();
+        memory.setText(S.get(R.string.mon_9)); updateDetail();
     }
 
     private void sampled(MonitorLoop.Topic topic,MonitorLoop.Sample sample,long sampledAt) {
         if (!active || isDestroyed() || isFinishing()) return;
         if (lastIdentity!=Shell.connectionIdentity()) { connectionChanged(); return; }
         if (topic!=MonitorLoop.Topic.DEVICE && !Shell.ready())
-            sample=MonitorLoop.Sample.failure(Shell.connectionMessage()+"\n电池和内存继续更新；恢复连接后本项会自动继续。");
+            sample=MonitorLoop.Sample.failure(S.get(R.string.mon_29, Shell.connectionMessage()));
         String text=sample.text;
         if (topic==MonitorLoop.Topic.CPU) {
             if (sample.ok && sample.cpu != null) {
                 Double usage=MonitorData.usage(previous,sample.cpu);
-                text=usage==null ? "已取得样本，下一次自动采样显示区间占用率。"
-                        : String.format(Locale.ROOT,"全机平均占用 %.1f%%\n两次已完成采样之间；等待 I/O 计入空闲。",usage);
+                text=usage==null ? S.get(R.string.mon_30)
+                        : String.format(Locale.ROOT,S.get(R.string.mon_31),usage);
             }
             previous=sample.ok ? sample.cpu : null;
         }
-        String stamp=sampledAt<=0 ? "等待系统返回 · 当前没有有效新数据"
-                : (sample.ok ? "最近采样 " : "最近尝试 ")+time.format(new Date(sampledAt))
-                +(sample.ok ? " · 自动更新中" : " · 无法完整读取，将自动重试");
+        String stamp=sampledAt<=0 ? S.get(R.string.mon_32)
+                : (sample.ok ? S.get(R.string.mon_33) : S.get(R.string.mon_34))+time.format(new Date(sampledAt))
+                +(sample.ok ? S.get(R.string.mon_35) : S.get(R.string.mon_36));
         statuses.get(topic).setText(stamp);
         String full=stamp+"\n\n"+text;
         if (topic==MonitorLoop.Topic.DEVICE) {
             setTextIfChanged(bodies.get(topic),text);
-            setTextIfChanged(memory,sample.secondary==null ? "本次内存数据不可用。" : sample.secondary);
-            full+="\n\n内存\n"+memory.getText();
+            setTextIfChanged(memory,sample.secondary==null ? S.get(R.string.mon_37) : sample.secondary);
+            full+=S.get(R.string.mon_38, memory.getText());
         } else setTextIfChanged(bodies.get(topic),MonitorData.preview(text,6,topic==MonitorLoop.Topic.LOGS));
         latest.put(topic,full);
         if (topic==detailTopic) updateDetail();
@@ -165,9 +164,9 @@ public class MonitorActivity extends Activity {
         int detailHeight=(int)Math.min(320*getResources().getDisplayMetrics().density,
                 getResources().getDisplayMetrics().heightPixels*0.5f);
         content.addView(detailScroll,new LinearLayout.LayoutParams(-1,detailHeight));
-        final AlertDialog dialog=new AlertDialog.Builder(this).setTitle(title(topic)+" · 实时")
-                .setView(content).setPositiveButton("关闭",null)
-                .setNeutralButton("复制快照",null).setNegativeButton("导出快照",null).create();
+        final AlertDialog dialog=new AlertDialog.Builder(this).setTitle(S.get(R.string.mon_39, title(topic)))
+                .setView(content).setPositiveButton(S.get(R.string.mon_40),null)
+                .setNeutralButton(S.get(R.string.mon_41),null).setNegativeButton(S.get(R.string.mon_42),null).create();
         detailDialog=dialog;
         dialog.setOnDismissListener(d -> {
             if (detailDialog!=dialog) return;
@@ -179,7 +178,7 @@ public class MonitorActivity extends Activity {
                 String text=latest.get(topic);
                 if (clipboard != null && text != null) {
                     clipboard.setPrimaryClip(ClipData.newPlainText(title(topic),text));
-                    android.widget.Toast.makeText(this,"已复制当前快照",android.widget.Toast.LENGTH_SHORT).show();
+                    android.widget.Toast.makeText(this,S.get(R.string.mon_43),android.widget.Toast.LENGTH_SHORT).show();
                 }
             });
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v -> {
@@ -194,7 +193,7 @@ public class MonitorActivity extends Activity {
         detailStatus.setText(statuses.get(detailTopic).getText());
         String text=latest.get(detailTopic);
         int separator=text==null ? -1 : text.indexOf("\n\n");
-        String value=separator<0 ? "等待自动采样…" : text.substring(separator+2);
+        String value=separator<0 ? S.get(R.string.mon_25) : text.substring(separator+2);
         if (!detailBody.getText().toString().equals(value)) {
             int y=detailScroll.getScrollY(); ScrollView scroll=detailScroll;
             detailBody.setText(value); scroll.post(() -> scroll.scrollTo(0,y));
@@ -203,23 +202,23 @@ public class MonitorActivity extends Activity {
 
     private static String title(MonitorLoop.Topic topic) {
         switch (topic) {
-            case DEVICE: return "电池与内存";
-            case CPU: return "CPU 占用";
-            case FREQUENCY: return "CPU 频率";
-            case THERMAL: return "温度与热限制";
-            case PROCESSES: return "进程列表";
-            case TOP: return "进程 CPU";
-            case LOGS: return "系统日志";
-            default: return "累计耗电统计";
+            case DEVICE: return S.get(R.string.mon_44);
+            case CPU: return S.get(R.string.mon_10);
+            case FREQUENCY: return S.get(R.string.mon_12);
+            case THERMAL: return S.get(R.string.mon_14);
+            case PROCESSES: return S.get(R.string.mon_16);
+            case TOP: return S.get(R.string.mon_18);
+            case LOGS: return S.get(R.string.mon_45);
+            default: return S.get(R.string.mon_22);
         }
     }
 
     private String snapshotAll() {
-        StringBuilder out=new StringBuilder("Modify 系统监测快照\n导出时刻：")
-                .append(time.format(new Date())).append("\n各项为最近完成的独立采样，不代表同一时刻。\n");
+        StringBuilder out=new StringBuilder(S.get(R.string.mon_46))
+                .append(time.format(new Date())).append(S.get(R.string.mon_47));
         for (MonitorLoop.Topic topic : MonitorLoop.Topic.values())
             out.append("\n=== ").append(title(topic)).append(" ===\n")
-                    .append(latest.containsKey(topic) ? latest.get(topic) : "尚未取得有效采样。").append('\n');
+                    .append(latest.containsKey(topic) ? latest.get(topic) : S.get(R.string.mon_48)).append('\n');
         return out.toString();
     }
 
@@ -228,7 +227,7 @@ public class MonitorActivity extends Activity {
         Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/plain")
                 .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"Modify-"+title+".txt");
         try { startActivityForResult(intent,EXPORT); }
-        catch (RuntimeException e) { pendingExport=null; showMessage("无法导出","未找到可用的文档保存器："+e.getMessage()); }
+        catch (RuntimeException e) { pendingExport=null; showMessage(S.get(R.string.mon_49),S.get(R.string.mon_50, e.getMessage())); }
     }
 
     @Override protected void onActivityResult(int request,int result,Intent data) {
@@ -236,21 +235,21 @@ public class MonitorActivity extends Activity {
         if (request!=EXPORT) return;
         final String content=pendingExport; pendingExport=null;
         if (result!=RESULT_OK || data==null || data.getData()==null) return;
-        if (content==null) { showMessage("请重新导出","页面重建后本次快照已失效，请重新导出。"); return; }
+        if (content==null) { showMessage(S.get(R.string.mon_51),S.get(R.string.mon_52)); return; }
         final android.net.Uri destination=data.getData(); final Context context=getApplicationContext();
         Shell.background(() -> {
             String failure=null;
             try (OutputStream out=context.getContentResolver().openOutputStream(destination,"wt")) {
-                if (out==null) throw new java.io.IOException("文档提供方未返回写入流");
+                if (out==null) throw new java.io.IOException(S.get(R.string.mon_53));
                 out.write(content.getBytes(StandardCharsets.UTF_8));
             } catch (Exception e) { failure=e.getMessage(); }
             final String error=failure;
-            Shell.ui(() -> showMessage(error==null ? "导出完成" : "导出失败",error==null ? "快照已写入所选位置。" : error));
+            Shell.ui(() -> showMessage(error==null ? S.get(R.string.mon_54) : S.get(R.string.mon_55),error==null ? S.get(R.string.mon_56) : error));
         });
     }
 
     private void showMessage(String title,String message) {
         if (isFinishing() || isDestroyed()) return;
-        new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("知道了",null).show();
+        new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton(S.get(R.string.mon_57),null).show();
     }
 }

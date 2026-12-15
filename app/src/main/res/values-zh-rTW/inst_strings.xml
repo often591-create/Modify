@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inst_0">安裝與解壓</string>
+    <string name="inst_1">Android 通用安裝器</string>
+    <string name="inst_2">開啟或分享下載檔案給 Modify，也可在這裡多選。自動識別、解壓、匹配分包，安裝前檢查版本、簽名、系統要求和空間，核對一次後安裝。遇到失敗立即停止後續專案。</string>
+    <string name="inst_3">連線 / 授權 Shizuku</string>
+    <string name="inst_4">授權失敗：%s</string>
+    <string name="inst_5">請選擇安裝檔案</string>
+    <string name="inst_6">選擇檔案（可多選）</string>
+    <string name="inst_7">無法開啟系統檔案選擇器：%s</string>
+    <string name="inst_8">確認安裝</string>
+    <string name="inst_9">使用系統安裝（普通許可權，單 APK）</string>
+    <string name="inst_10">停止當前任務</string>
+    <string name="inst_11">開啟最近安裝的應用</string>
+    <string name="inst_12">此應用沒有可開啟的介面。</string>
+    <string name="inst_13">無法開啟應用：%s</string>
+    <string name="inst_14">複製結果</string>
+    <string name="inst_15">Modify 安裝資訊</string>
+    <string name="inst_16">從其他 App 開啟 / 預設安裝器</string>
+    <string name="inst_17">從檔案管理器或下載頁面使用</string>
+    <string name="inst_18">下載完成後選擇“開啟”或“分享”，再選擇 Modify。系統若提供“始終使用”，可將 Modify 作為這種檔案的預設處理程式。\n\n是否允許替換預設安裝器由手機系統決定；部分 vivo、OPPO、紅米機型會要求額外的 USB 安裝授權。Modify 不會繞過系統限制。\n\n支援常見壓縮格式及多層巢狀。加密或分卷壓縮包、AAB 釋出源包、原始碼工程、APEX 系統模組及需要線上下發的資源包會說明限制。</string>
+    <string name="inst_19">知道了</string>
+    <string name="inst_20">請允許 Modify 請求安裝應用。返回後再點選系統安裝，Android 會顯示自己的安裝確認。</string>
+    <string name="inst_21">開啟設定</string>
+    <string name="inst_22">系統未提供安裝授權頁面：%s</string>
+    <string name="inst_23">取消</string>
+    <string name="inst_24">普通許可權安裝只支援完整單 APK；分包、批次和 OBB 請使用 Shizuku。</string>
+    <string name="inst_25">無法啟動系統安裝器：%s</string>
+    <string name="inst_26">一次最多選擇 64 個檔案。</string>
+    <string name="inst_27">已有任務正在處理，請先等待完成或停止，再開啟這些檔案。</string>
+    <string name="inst_28">無法讀取外部應用傳入的檔案：%s</string>
+    <string name="inst_29">\n普通許可權可解壓、檢視並請求系統安裝單 APK；靜默、分包與批次安裝需連線 Shizuku。</string>
+    <string name="inst_30">確認安裝這 %s 個應用</string>
+</resources>

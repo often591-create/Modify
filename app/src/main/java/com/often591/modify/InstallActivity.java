@@ -29,45 +29,45 @@ public class InstallActivity extends Activity {
         if (code == 41) Shell.ui(this::refresh);
     };
     @Override protected void onCreate(Bundle saved) {
-        super.onCreate(saved); setTitle("安装与解压");
+        super.onCreate(saved); setTitle(S.get(R.string.inst_0));
         LinearLayout box = Ui.page(this);
-        Ui.text(box, "Android 通用安装器", 20);
+        Ui.text(box, S.get(R.string.inst_1), 20);
         Ui.text(box, "APK · XAPK · APKS · APKM · ZIP · RAR · 7Z · TAR · GZ · BZ2 · XZ · ZST · LZ4", 14);
-        Ui.text(box, "打开或分享下载文件给 Modify，也可在这里多选。自动识别、解压、匹配分包，安装前检查版本、签名、系统要求和空间，核对一次后安装。遇到失败立即停止后续项目。", 14);
+        Ui.text(box, S.get(R.string.inst_2), 14);
         connection = Ui.text(box, "", 14);
-        authorize = Ui.button(box, "连接 / 授权 Shizuku", v -> {
+        authorize = Ui.button(box, S.get(R.string.inst_3), v -> {
             try { if (Shell.running() && !Shell.granted()) Shell.requestPermission(41); else Shell.connect(); }
-            catch (RuntimeException e) { message("授权失败：" + e.getMessage()); }
+            catch (RuntimeException e) { message(S.get(R.string.inst_4, e.getMessage())); }
             refresh();
         });
-        stage = Ui.text(box, "请选择安装文件", 16);
+        stage = Ui.text(box, S.get(R.string.inst_5), 16);
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(1000); box.addView(progress);
-        choose = Ui.button(box, "选择文件（可多选）", v -> {
+        choose = Ui.button(box, S.get(R.string.inst_6), v -> {
             try {
                 startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                         .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 1);
-            } catch (RuntimeException e) { message("无法打开系统文件选择器：" + e.getMessage()); }
+            } catch (RuntimeException e) { message(S.get(R.string.inst_7, e.getMessage())); }
         });
         details = Ui.text(box, "", 14); details.setTextIsSelectable(true);
-        install = Ui.button(box, "确认安装", v -> { if (work != null) work.install(); refresh(); });
-        systemInstall = Ui.button(box, "使用系统安装（普通权限，单 APK）", v -> startSystemInstall());
-        cancel = Ui.button(box, "停止当前任务", v -> { if (work != null) work.cancel(); refresh(); });
-        open = Ui.button(box, "打开最近安装的应用", v -> {
+        install = Ui.button(box, S.get(R.string.inst_8), v -> { if (work != null) work.install(); refresh(); });
+        systemInstall = Ui.button(box, S.get(R.string.inst_9), v -> startSystemInstall());
+        cancel = Ui.button(box, S.get(R.string.inst_10), v -> { if (work != null) work.cancel(); refresh(); });
+        open = Ui.button(box, S.get(R.string.inst_11), v -> {
             if (work == null || work.lastInstalled == null) return;
             try {
                 Intent intent = getPackageManager().getLaunchIntentForPackage(work.lastInstalled);
-                if (intent == null) message("此应用没有可打开的界面。"); else startActivity(intent);
-            } catch (RuntimeException e) { message("无法打开应用：" + e.getMessage()); }
+                if (intent == null) message(S.get(R.string.inst_12)); else startActivity(intent);
+            } catch (RuntimeException e) { message(S.get(R.string.inst_13, e.getMessage())); }
         });
         results = Ui.text(box, "", 13); results.setTextIsSelectable(true);
-        Ui.button(box, "复制结果", v -> {
+        Ui.button(box, S.get(R.string.inst_14), v -> {
             ClipboardManager clipboard = getSystemService(ClipboardManager.class);
-            if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("Modify 安装信息", connection.getText() + "\n" + stage.getText() + "\n" + details.getText() + "\n" + results.getText()));
+            if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText(S.get(R.string.inst_15), connection.getText() + "\n" + stage.getText() + "\n" + details.getText() + "\n" + results.getText()));
         });
-        Ui.button(box, "从其他 App 打开 / 默认安装器", v -> showDialog(new AlertDialog.Builder(this).setTitle("从文件管理器或下载页面使用")
-                .setMessage("下载完成后选择“打开”或“分享”，再选择 Modify。系统若提供“始终使用”，可将 Modify 作为这种文件的默认处理程序。\n\n是否允许替换默认安装器由手机系统决定；部分 vivo、OPPO、红米机型会要求额外的 USB 安装授权。Modify 不会绕过系统限制。\n\n支持常见压缩格式及多层嵌套。加密或分卷压缩包、AAB 发布源包、源码工程、APEX 系统模块及需要在线下发的资源包会说明限制。")
-                .setPositiveButton("知道了", null)));
+        Ui.button(box, S.get(R.string.inst_16), v -> showDialog(new AlertDialog.Builder(this).setTitle(S.get(R.string.inst_17))
+                .setMessage(S.get(R.string.inst_18))
+                .setPositiveButton(S.get(R.string.inst_19), null)));
         Shizuku.addRequestPermissionResultListener(permission);
         attach(InstallWork.current());
         if (saved != null) {
@@ -106,14 +106,14 @@ public class InstallActivity extends Activity {
     private void startSystemInstall() {
         if (work == null || work.state != InstallWork.State.READY) return;
         if (!SystemInstallBridge.canRequestInstalls(this)) {
-            showDialog(new AlertDialog.Builder(this).setMessage("请允许 Modify 请求安装应用。返回后再点击系统安装，Android 会显示自己的安装确认。")
-                    .setPositiveButton("打开设置", (d,w) -> {
+            showDialog(new AlertDialog.Builder(this).setMessage(S.get(R.string.inst_20))
+                    .setPositiveButton(S.get(R.string.inst_21), (d,w) -> {
                         try { startActivity(SystemInstallBridge.settingsIntent(this)); }
-                        catch (RuntimeException e) { message("系统未提供安装授权页面：" + e.getMessage()); }
-                    }).setNegativeButton("取消", null)); return;
+                        catch (RuntimeException e) { message(S.get(R.string.inst_22, e.getMessage())); }
+                    }).setNegativeButton(S.get(R.string.inst_23), null)); return;
         }
         if (work.blocked != null) { message(work.blocked); return; }
-        if (!work.reserveSystemInstall()) { message("普通权限安装只支持完整单 APK；分包、批次和 OBB 请使用 Shizuku。"); return; }
+        if (!work.reserveSystemInstall()) { message(S.get(R.string.inst_24)); return; }
         InstallWork selected = work;
         ChangeLog.apply(getApplicationContext(), selected.packages.get(0), (result, intent, id) -> {
             if (!result.ok || selected.cancelled() || isDestroyed() || isFinishing()) {
@@ -126,7 +126,7 @@ public class InstallActivity extends Activity {
             catch (RuntimeException e) {
                 externalId = null;
                 ChangeLog.externalResult(getApplicationContext(), id, RESULT_CANCELED, selected::externalFinished);
-                message("无法启动系统安装器：" + e.getMessage());
+                message(S.get(R.string.inst_25, e.getMessage()));
             }
         });
         refresh();
@@ -142,7 +142,7 @@ public class InstallActivity extends Activity {
             if (Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) {
                 ArrayList<Uri> shared = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
                 if (shared != null) {
-                    if (shared.size() > ArchivePolicy.MAX_INPUTS) { message("一次最多选择 64 个文件。"); return; }
+                    if (shared.size() > ArchivePolicy.MAX_INPUTS) { message(S.get(R.string.inst_26)); return; }
                     for (Uri uri : shared) if (uri != null && !uris.contains(uri)) uris.add(uri);
                 }
             }
@@ -151,16 +151,16 @@ public class InstallActivity extends Activity {
                 Uri uri = clip.getItemAt(i).getUri(); if (uri != null && !uris.contains(uri)) uris.add(uri);
             }
             if (uris.isEmpty()) return;
-            if (work != null && work.busy()) { message("已有任务正在处理，请先等待完成或停止，再打开这些文件。"); return; }
-            if (uris.size() > ArchivePolicy.MAX_INPUTS) { message("一次最多选择 64 个文件。"); return; }
+            if (work != null && work.busy()) { message(S.get(R.string.inst_27)); return; }
+            if (uris.size() > ArchivePolicy.MAX_INPUTS) { message(S.get(R.string.inst_26)); return; }
             attach(InstallWork.prepare(this, uris)); refresh();
-        } catch (RuntimeException e) { message("无法读取外部应用传入的文件：" + e.getMessage()); }
+        } catch (RuntimeException e) { message(S.get(R.string.inst_28, e.getMessage())); }
     }
     private void refresh() {
         if (isDestroyed() || isFinishing() || connection == null) return;
         Shell.connect(); boolean ready = Shell.ready();
         connection.setText(Shell.connectionMessage() + (!ready
-                ? "\n普通权限可解压、查看并请求系统安装单 APK；静默、分包与批量安装需连接 Shizuku。" : ""));
+                ? S.get(R.string.inst_29) : ""));
         authorize.setEnabled(Shell.running() && !ready);
         boolean busy = work != null && work.busy();
         choose.setEnabled(!busy); cancel.setEnabled(busy); cancel.setVisibility(busy ? View.VISIBLE : View.GONE);
@@ -169,7 +169,7 @@ public class InstallActivity extends Activity {
         systemInstall.setEnabled(allowed && work.packages.size() == 1
                 && work.packages.get(0).parts.size() == 1 && work.packages.get(0).obbs.isEmpty());
         cancel.setEnabled(busy && work.externalId == null && externalId == null);
-        install.setText(work != null && !work.packages.isEmpty() ? "确认安装这 " + work.packages.size() + " 个应用" : "确认安装");
+        install.setText(work != null && !work.packages.isEmpty() ? S.get(R.string.inst_30, work.packages.size()) : S.get(R.string.inst_8));
         open.setEnabled(work != null && work.lastInstalled != null && !busy);
         progress.setVisibility(work == null ? View.GONE : View.VISIBLE);
         if (work == null) return;
@@ -189,5 +189,5 @@ public class InstallActivity extends Activity {
         dialog.setOnDismissListener(d -> { if (activeDialog == d) activeDialog = null; });
         dialog.show();
     }
-    private void message(String value) { showDialog(new AlertDialog.Builder(this).setMessage(value).setPositiveButton("知道了", null)); }
+    private void message(String value) { showDialog(new AlertDialog.Builder(this).setMessage(value).setPositiveButton(S.get(R.string.inst_19), null)); }
 }

@@ -15,7 +15,7 @@ import static org.junit.Assert.*;
 
 /** Observes the rendered production page; never replaces its backend or privilege service. */
 final class MonitorUiTestSupport {
-    private static final Pattern COMPLETED=Pattern.compile("最近(?:采样|尝试)[ ：]*([0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3})");
+    private static final Pattern COMPLETED=Pattern.compile("(?:最近|Latest )[^0-9]*([0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3})");
     private MonitorUiTestSupport() {}
 
     static String text(Activity activity,MonitorLoop.Topic topic,String part) {
@@ -60,7 +60,7 @@ final class MonitorUiTestSupport {
                             &&!body.contains("前一次系统读取")&&!body.contains("已停止采样");
                     if(realPrivilege&&topic!=MonitorLoop.Topic.DEVICE)
                         finished=finished&&!body.contains("Shizuku 未")&&!body.contains("授权已")
-                                &&!body.contains("恢复连接后")&&!body.contains("正在检查并连接")
+                                &&!body.contains("恢复连接后")&&!body.contains("connection is back")&&!body.contains("正在检查并连接")
                                 &&!body.contains("连接发生变化")&&!body.contains("已丢弃旧连接");
                     if(match.find()&&finished)times.get(topic).add(match.group(1));
                     all&=times.get(topic).size()>=minimum;

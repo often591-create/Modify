@@ -186,7 +186,7 @@ public final class OfflineSmokeTest {
         }
         try(ActivityScenario<Activity> install=ActivityScenario.launch(intent(InstallActivity.class))){
             install.onActivity(activity->{View decor=activity.getWindow().getDecorView();assertTrue(contents(decor).contains("Shizuku 未启动"));
-                Button confirm=button(decor,"确认安装");assertNotNull(confirm);assertFalse(confirm.isEnabled());});
+                Button confirm=button(decor,activity.getString(R.string.inst_8));assertNotNull(confirm);assertFalse(confirm.isEnabled());});
         }
     }
     @Test public void removedOptimizationRouteFallsBackToHistoryWithoutMutating()throws Exception {
@@ -336,7 +336,7 @@ public final class OfflineSmokeTest {
             assertTrue(work.preview,work.preview.contains("Android 版本：✓ 符合"));
             assertTrue(work.preview,work.preview.contains("存储空间："));
             assertNull(work.lastInstalled);
-            screen.onActivity(activity->{Button confirm=button(activity.getWindow().getDecorView(),"确认安装这 1 个应用");
+            screen.onActivity(activity->{Button confirm=button(activity.getWindow().getDecorView(),activity.getString(R.string.inst_30,1));
                 assertNotNull("A visible explicit confirmation is required",confirm);assertFalse(confirm.isEnabled());});
             screen.recreate();awaitWorker();
             assertSame("Rotation must retain preparation instead of replaying the input",work,InstallWork.current());

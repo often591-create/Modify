@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="act_convert">File converter</string>
+    <string name="act_apps">App management</string>
+    <string name="act_perms">App permissions</string>
+    <string name="act_files">Files</string>
+    <string name="act_recycle">Recycle bin</string>
+    <string name="act_preinstalled">Preinstalled apps</string>
+    <string name="act_monitor">System monitor</string>
+    <string name="act_capability">Permissions and capabilities</string>
+    <string name="act_tools">Screen and actions</string>
+    <string name="act_install">Modify installer</string>
+</resources>

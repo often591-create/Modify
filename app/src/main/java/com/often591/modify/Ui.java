@@ -38,7 +38,7 @@ final class Ui {
         TextView t = new TextView(box.getContext());
         t.setText(s);
         t.setTextSize(size);
-        t.setPadding(0, 12, 0, 12);
+        t.setPadding(0, dp(box.getContext(), 6), 0, dp(box.getContext(), 6));
         box.addView(t);
         return t;
     }

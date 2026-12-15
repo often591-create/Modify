@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="act_convert">檔案轉換</string>
+    <string name="act_apps">應用管理</string>
+    <string name="act_perms">應用許可權</string>
+    <string name="act_files">檔案</string>
+    <string name="act_recycle">回收桶</string>
+    <string name="act_preinstalled">預裝軟體清單</string>
+    <string name="act_monitor">系統監測</string>
+    <string name="act_capability">許可權與能力</string>
+    <string name="act_tools">螢幕與操作</string>
+    <string name="act_install">Modify 安裝器</string>
+</resources>

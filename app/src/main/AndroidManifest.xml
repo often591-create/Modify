@@ -26,7 +26,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".ModuleActivity"/>
-        <activity android:name=".ConvertActivity" android:label="文件转换" android:exported="true" android:launchMode="singleTop"
+        <activity android:name=".ConvertActivity" android:label="@string/act_convert" android:exported="true" android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden|keyboard|navigation|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
@@ -59,27 +59,27 @@
                 <data android:mimeType="application/x-tar"/>
             </intent-filter>
         </activity>
-        <activity android:name=".AppsActivity" android:label="应用管理" android:exported="false"/>
-        <activity android:name=".PermissionsActivity" android:label="应用权限" android:exported="false"/>
-        <activity android:name=".FilesActivity" android:label="文件" android:exported="false"
+        <activity android:name=".AppsActivity" android:label="@string/act_apps" android:exported="false"/>
+        <activity android:name=".PermissionsActivity" android:label="@string/act_perms" android:exported="false"/>
+        <activity android:name=".FilesActivity" android:label="@string/act_files" android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden|keyboard|navigation|uiMode"/>
-        <activity android:name=".RecycleActivity" android:label="回收桶" android:exported="false"
+        <activity android:name=".RecycleActivity" android:label="@string/act_recycle" android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden|keyboard|navigation|uiMode"/>
-        <activity android:name=".PreinstalledActivity" android:label="预装软件清单" android:exported="false"/>
+        <activity android:name=".PreinstalledActivity" android:label="@string/act_preinstalled" android:exported="false"/>
         <activity android:name=".PhotoGradeActivity" android:label="@string/photo_title" android:exported="false"/>
         <activity android:name=".BluetoothAudioActivity" android:label="@string/bt_title" android:exported="false"/>
         <activity android:name=".AdbHostActivity" android:label="@string/ad_title" android:exported="false"/>
         <activity android:name=".NetworkActivity" android:label="@string/net_title" android:exported="false"/>
         <activity android:name=".BugReportActivity" android:label="@string/bug_title" android:exported="false"/>
-        <activity android:name=".MonitorActivity" android:label="系统监测" android:exported="false"/>
-        <activity android:name=".CapabilityActivity" android:label="权限与能力" android:exported="false"/>
-        <activity android:name=".ToolsActivity" android:label="屏幕与操作" android:exported="false"/>
+        <activity android:name=".MonitorActivity" android:label="@string/act_monitor" android:exported="false"/>
+        <activity android:name=".CapabilityActivity" android:label="@string/act_capability" android:exported="false"/>
+        <activity android:name=".ToolsActivity" android:label="@string/act_tools" android:exported="false"/>
         <service android:name=".InstallService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <service android:name=".ArchiveService" android:process=":archive" android:exported="false"/>
         <service android:name=".CaptureService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-initiated screen recording through authorized Shizuku, with persistent stop notification"/>
         </service>
-        <activity android:name=".InstallActivity" android:label="Modify 安装器" android:exported="true" android:launchMode="singleTop">
+        <activity android:name=".InstallActivity" android:label="@string/act_install" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>

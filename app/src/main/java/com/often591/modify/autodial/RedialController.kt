@@ -156,7 +156,7 @@ object RedialController {
 
     fun onCallAdded(call: Call) {
         if (!running || !awaitingCall) return
-        if (call.details.callDirection != Call.Details.DIRECTION_OUTGOING) return
+        if (android.os.Build.VERSION.SDK_INT >= 29 && call.details.callDirection != Call.Details.DIRECTION_OUTGOING) return
         awaitingCall = false
         handler.removeCallbacks(watchdog)
         lastCall = call

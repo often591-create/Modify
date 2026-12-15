@@ -20,11 +20,13 @@ import android.widget.TextView
 
 object DialerRole {
     fun isDefault(ctx: Context): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 29) return false
         val rm = ctx.getSystemService(RoleManager::class.java) ?: return false
         return rm.isRoleAvailable(RoleManager.ROLE_DIALER) && rm.isRoleHeld(RoleManager.ROLE_DIALER)
     }
 
     fun requestIntent(ctx: Context): Intent? {
+        if (android.os.Build.VERSION.SDK_INT < 29) return null
         val rm = ctx.getSystemService(RoleManager::class.java) ?: return null
         if (!rm.isRoleAvailable(RoleManager.ROLE_DIALER)) return null
         return rm.createRequestRoleIntent(RoleManager.ROLE_DIALER)

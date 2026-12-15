@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wf_advice_channel">信道 %1$d</string>
+    <string name="wf_advice_head">这个频段扫到 %1$d 个网络（绿色是你连的）</string>
+    <string name="wf_advice_move">你目前的信道明显比建议信道拥挤，可在路由器后台改信道。</string>
+    <string name="wf_advice_note">依附近热点的实际带宽与信号强度估算，不含蓝牙、微波炉等非 Wi-Fi 干扰。信道以台湾开放范围为准。</string>
+    <string name="wf_advice_stay">你目前的信道干扰不算多，不一定要改。</string>
+    <string name="wf_advice_width">建议带宽：%1$d MHz（附近越拥挤越该用窄带宽）</string>
+    <string name="wf_channels_card">信道与建议</string>
+    <string name="wf_conn_bssid">路由器 MAC（BSSID）：%1$s</string>
+    <string name="wf_conn_channel">%1$d MHz　信道 %2$d　带宽 %3$s MHz</string>
+    <string name="wf_conn_dns">DNS：%1$s</string>
+    <string name="wf_conn_gateway">路由器：%1$s</string>
+    <string name="wf_conn_ip">手机 IP：%1$s/%2$s</string>
+    <string name="wf_conn_link">连接速率 %1$d Mbps（上传 %2$s／下载 %3$s）</string>
+    <string name="wf_connected_card">目前连接</string>
+    <string name="wf_dev_options_hidden">请先到「关于手机」连点版本号 7 次，打开开发人员选项。</string>
+    <string name="wf_dfs_note">这是 DFS 信道：检测到雷达时路由器必须暂时换信道，连接会中断约 1 分钟。</string>
+    <string name="wf_dfs_tag">（DFS）</string>
+    <string name="wf_hidden_name">（名称隐藏）</string>
+    <string name="wf_include_dfs">包含 DFS 信道（52–144，可能因雷达暂停）</string>
+    <string name="wf_issue_legacy">只用 WPA 或 TKIP：不安全，而且会把速度限制在 54 Mbps。</string>
+    <string name="wf_issue_no_wpa3">只有 WPA2：可以使用；路由器支持的话，打开 WPA2/WPA3 混合模式更能防密码猜测。</string>
+    <string name="wf_issue_open">没有密码：附近的人都能看到你的流量。</string>
+    <string name="wf_issue_owe_transition">兼容模式也允许未加密连接。所有设备都支持时，可改用仅 OWE 模式。</string>
+    <string name="wf_issue_twin">同名热点加密方式不同，可能是假冒热点。</string>
+    <string name="wf_issue_wep">WEP 几分钟就能破解，请改用 WPA2 或 WPA3。</string>
+    <string name="wf_issue_wps">打开 WPS：许多路由器的 WPS PIN 容易被暴力破解，建议在路由器后台关闭。</string>
+    <string name="wf_net_row">信道 %1$d　%2$d MHz%3$s　%4$s\n%5$s</string>
+    <string name="wf_networks_card">附近的 Wi-Fi</string>
+    <string name="wf_no_scan_data">没有扫描数据（先到 Wi-Fi 页扫描）</string>
+    <string name="wf_not_connected">未连接 Wi-Fi</string>
+    <string name="wf_need_location_for_name">没有位置权限或定位关闭时，Android 会隐藏 Wi-Fi 名称与 MAC。</string>
+    <string name="wf_open_dev_options">打开开发人员选项</string>
+    <string name="wf_rescan">重新扫描</string>
+    <string name="wf_sec_enterprise">企业认证</string>
+    <string name="wf_sec_label">加密：%1$s</string>
+    <string name="wf_sec_nearby">附近 %1$d 个热点：开放（无密码）%2$d 个、旧式加密 %3$d 个、打开 WPS %4$d 个</string>
+    <string name="wf_sec_open">开放（无密码）</string>
+    <string name="wf_sec_own">你的网络：%1$s</string>
+    <string name="wf_sec_own_ok">加密方式良好。</string>
+    <string name="wf_sec_owe">加密开放网络</string>
+    <string name="wf_sec_owe_transition">开放／OWE 过渡模式</string>
+    <string name="wf_sec_twin">「%1$s」同名热点有的加密、有的没加密，可能是假冒热点，连接前请确认。</string>
+    <string name="wf_security_card">安全检查</string>
+    <string name="wf_scan_age">，%1$d 秒前更新</string>
+    <string name="wf_scan_found">找到 %1$d 个网络</string>
+    <string name="wf_scan_limited">目前约每 30 秒扫描一次（系统限制）。要即时扫描：开发人员选项 → 关闭「Wi-Fi 扫描调节」。</string>
+    <string name="wf_scan_live">即时扫描中（上一次扫描一回来就再扫，最快每秒一次；实际速度看手机芯片，多半 2–4 秒）</string>
+    <string name="wf_scan_location_off">请打开手机的「定位」，否则系统不会回传扫描结果。</string>
+    <string name="wf_scan_need_permission">需要「精确位置」权限才能扫描（Android 规定）。请到系统设置 → 应用程序 → WiFi分析 → 权限 打开。</string>
+    <string name="wf_scan_wifi_off">Wi-Fi 没有打开。</string>
+    <string name="wf_why_location">Android 规定：读取 Wi-Fi 扫描结果、热点名称与 MAC 必须有「精确位置」权限。本 App 不记录也不上传你的位置。</string>
+    <string name="wf_levels_note">信号强度单位是 dBm，数字越接近 0 越强：-50 以上极佳，-70 左右还行，-80 以下很弱。</string>
+    <string name="wf_grant">允许读取附近 Wi-Fi</string>
+    <string name="wf_copy">复制列表</string>
+    <string name="wf_copied">已复制 %1$d 个热点</string>
+    <string-array name="wf_levels">
+        <item>极佳</item>
+        <item>良好</item>
+        <item>普通</item>
+        <item>偏弱</item>
+        <item>很差</item>
+    </string-array>
+</resources>
+

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="net_title">网络诊断</string>
-    <string name="net_description">查看连接及 Android 验证状态</string>
-    <string name="net_privacy">只读获取默认连接状态；不主动探测网络、不读取定位或标识符、不上传。</string>
+    <string name="net_title">Wi-Fi 分析</string>
+    <string name="net_description">附近热点、信道拥挤度、推荐信道、安全检查</string>
+    <string name="net_privacy">读取附近 Wi-Fi 需要「位置」权限（Android 规定，本程序不读取你的位置）。结果只显示在这里，不上传、不保存。</string>
     <string name="net_status">连接状态</string>
-    <string name="net_refresh">刷新快照</string>
+    <string name="net_refresh">立即扫描</string>
     <string name="net_no_default">没有默认网络</string>
     <string name="net_portal">检测到需要登录的门户</string>
     <string name="net_local">没有互联网能力（局域或受限网络）</string>

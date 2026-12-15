@@ -147,7 +147,17 @@ public class MonitorActivity extends Activity {
             setTextIfChanged(bodies.get(topic),text);
             setTextIfChanged(memory,sample.secondary==null ? S.get(R.string.mon_37) : sample.secondary);
             full+=S.get(R.string.mon_38, memory.getText());
-        } else setTextIfChanged(bodies.get(topic),MonitorData.preview(text,6,topic==MonitorLoop.Topic.LOGS));
+        } else {
+            String friendly=sample.ok ? MonitorSummary.of(topic,text) : null;
+            TextView body=bodies.get(topic);
+            if (friendly != null) {
+                body.setTypeface(Typeface.DEFAULT); body.setMinLines(1); body.setMaxLines(12);
+                setTextIfChanged(body,friendly);
+            } else {
+                body.setTypeface(Typeface.MONOSPACE); body.setMinLines(7); body.setMaxLines(7);
+                setTextIfChanged(body,MonitorData.preview(text,6,topic==MonitorLoop.Topic.LOGS));
+            }
+        }
         latest.put(topic,full);
         if (topic==detailTopic) updateDetail();
     }

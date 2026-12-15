@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mons_cpu_group">核心组 %1$s：%2$s</string>
+    <string name="mons_therm_status">系统热状态：%1$s</string>
+    <string name="mons_ts0">正常</string>
+    <string name="mons_ts1">轻微发热</string>
+    <string name="mons_ts2">中度发热</string>
+    <string name="mons_ts3">严重发热（可能降频）</string>
+    <string name="mons_ts4">危险</string>
+    <string name="mons_ts5">紧急</string>
+    <string name="mons_ts6">即将关机</string>
+    <string name="mons_ty0">处理器</string>
+    <string name="mons_ty1">显示芯片 (GPU)</string>
+    <string name="mons_ty2">电池</string>
+    <string name="mons_ty3">机身表面</string>
+    <string name="mons_ty4">USB 接口</string>
+    <string name="mons_ty5">功率放大器</string>
+    <string name="mons_ty9">AI 处理器 (NPU)</string>
+    <string name="mons_ty11">屏幕</string>
+    <string name="mons_ty12">基带／调制解调器</string>
+    <string name="mons_ty13">整颗芯片 (SoC)</string>
+    <string name="mons_tyx">其他传感器</string>
+    <string name="mons_procs_total">共 %1$d 个进程。占用内存最多的：</string>
+    <string name="mons_top_head">任务 %1$s 个（%2$s 个运行中） · 处理器忙碌约 %3$d%% · 内存已用 %4$s／共 %5$s</string>
+    <string name="mons_top_hdr">此刻最忙的程序：</string>
+    <string name="mons_logs_head">最近 300 行日志：%1$d 条错误、%2$d 条警告</string>
+    <string name="mons_logs_recent">最近的问题：</string>
+    <string name="mons_logs_none">没有发现错误或警告，一切安静。</string>
+    <string name="mons_power_head">自上次充满电以来：</string>
+</resources>

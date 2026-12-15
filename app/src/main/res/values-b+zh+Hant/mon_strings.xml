@@ -26,7 +26,7 @@
     <string name="mon_23">自動更新自充電週期以來的系統估算；它是累計統計，不是瞬時功耗。</string>
     <string name="mon_24">%1$s · 自動 %2$s 秒</string>
     <string name="mon_25">等待自動取樣…</string>
-    <string name="mon_26">展開實時內容 · 複製 / 匯出</string>
+    <string name="mon_26">檢視完整原始資料 · 複製／匯出</string>
     <string name="mon_27">正在自動更新 · %1$s%2$s</string>
     <string name="mon_28">\n電池和記憶體繼續更新；連線恢復後其餘專案自動繼續。</string>
     <string name="mon_29">%s\n電池和記憶體繼續更新；恢復連線後本項會自動繼續。</string>

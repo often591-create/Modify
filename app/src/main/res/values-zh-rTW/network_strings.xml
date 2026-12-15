@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="net_title">網路診斷</string>
-    <string name="net_description">查看連線及 Android 驗證狀態</string>
-    <string name="net_privacy">唯讀擷取預設連線狀態；不主動探測網路、不讀取定位或識別碼、不上傳。</string>
+    <string name="net_title">Wi-Fi 分析</string>
+    <string name="net_description">附近熱點、通道擁擠度、推薦通道、安全檢查</string>
+    <string name="net_privacy">讀取附近 Wi-Fi 需要「位置」許可權（Android 規定，本程式不讀取你的位置）。結果只顯示在這裡，不上傳、不儲存。</string>
     <string name="net_status">連線狀態</string>
-    <string name="net_refresh">重新整理</string>
+    <string name="net_refresh">立即掃描</string>
     <string name="net_no_default">沒有預設網路</string>
     <string name="net_portal">偵測到需要登入的入口網站</string>
     <string name="net_local">沒有網際網路能力（區域或受限網路）</string>

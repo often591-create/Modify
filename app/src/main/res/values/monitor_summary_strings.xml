@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mons_cpu_group">CPU core group %1$s: %2$s</string>
+    <string name="mons_therm_status">System thermal state: %1$s</string>
+    <string name="mons_ts0">normal</string>
+    <string name="mons_ts1">slightly warm</string>
+    <string name="mons_ts2">moderately hot</string>
+    <string name="mons_ts3">severely hot (may throttle)</string>
+    <string name="mons_ts4">critical</string>
+    <string name="mons_ts5">emergency</string>
+    <string name="mons_ts6">about to shut down</string>
+    <string name="mons_ty0">CPU</string>
+    <string name="mons_ty1">GPU</string>
+    <string name="mons_ty2">Battery</string>
+    <string name="mons_ty3">Body surface</string>
+    <string name="mons_ty4">USB port</string>
+    <string name="mons_ty5">Power amplifier</string>
+    <string name="mons_ty9">NPU</string>
+    <string name="mons_ty11">Display</string>
+    <string name="mons_ty12">Modem</string>
+    <string name="mons_ty13">Whole chip (SoC)</string>
+    <string name="mons_tyx">Other sensor</string>
+    <string name="mons_procs_total">%1$d processes. Using the most memory:</string>
+    <string name="mons_top_head">%1$s tasks (%2$s running) · CPU about %3$d%% busy · memory %4$s used of %5$s</string>
+    <string name="mons_top_hdr">Busiest right now:</string>
+    <string name="mons_logs_head">Last 300 log lines: %1$d errors, %2$d warnings</string>
+    <string name="mons_logs_recent">Most recent problems:</string>
+    <string name="mons_logs_none">No errors or warnings found.</string>
+    <string name="mons_power_head">Since the last full charge:</string>
+</resources>

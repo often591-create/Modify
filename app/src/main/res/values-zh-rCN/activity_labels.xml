@@ -8,6 +8,5 @@
     <string name="act_preinstalled">预装软件清单</string>
     <string name="act_monitor">系统监测</string>
     <string name="act_capability">权限与能力</string>
-    <string name="act_tools">屏幕与操作</string>
     <string name="act_install">Modify 安装器</string>
 </resources>

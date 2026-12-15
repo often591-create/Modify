@@ -26,7 +26,7 @@
     <string name="mon_23">自动更新自充电周期以来的系统估算；它是累计统计，不是瞬时功耗。</string>
     <string name="mon_24">%1$s · 自动 %2$s 秒</string>
     <string name="mon_25">等待自动采样…</string>
-    <string name="mon_26">展开实时内容 · 复制 / 导出</string>
+    <string name="mon_26">查看完整原始数据 · 复制／导出</string>
     <string name="mon_27">正在自动更新 · %1$s%2$s</string>
     <string name="mon_28">\n电池和内存继续更新；连接恢复后其余项目自动继续。</string>
     <string name="mon_29">%s\n电池和内存继续更新；恢复连接后本项会自动继续。</string>

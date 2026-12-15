@@ -8,6 +8,5 @@
     <string name="act_preinstalled">Preinstalled apps</string>
     <string name="act_monitor">System monitor</string>
     <string name="act_capability">Permissions and capabilities</string>
-    <string name="act_tools">Screen and actions</string>
     <string name="act_install">Modify installer</string>
 </resources>

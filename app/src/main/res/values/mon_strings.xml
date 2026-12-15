@@ -26,7 +26,7 @@
     <string name="mon_23">Automatically updates the system estimate since the last charge cycle; it is a cumulative statistic, not instantaneous power.</string>
     <string name="mon_24">%1$s · auto %2$s s</string>
     <string name="mon_25">Waiting for automatic sampling…</string>
-    <string name="mon_26">Show live content · copy / export</string>
+    <string name="mon_26">Full raw data · copy / export</string>
     <string name="mon_27">Updating automatically · %1$s%2$s</string>
     <string name="mon_28">\nBattery and memory keep updating; the other items resume automatically once the connection is back.</string>
     <string name="mon_29">%s\nBattery and memory keep updating; this item resumes automatically once the connection is back.</string>

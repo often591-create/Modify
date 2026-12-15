@@ -1,19 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bug_title">错误报告</string>
-    <string name="bug_description">离线汇总 Android 日志标记</string>
-    <string name="bug_privacy">由你选择报告。Modify 不显示、保存或上传原始日志，不需要 Shizuku。</string>
-    <string name="bug_limit">支持 UTF-8 TXT 或 ZIP 根目录中的首个 bugreport-*.txt。最多读取 32 MiB 报告文本，跳过超过 8 KiB 的行。ZIP 扫描限 128 个条目、8 MiB 跳过数据及 48 MiB 压缩输入。</string>
-    <string name="bug_pick">选择报告 TXT 或 ZIP</string>
+    <string name="bug_description">分析错误报告：电池、温度、App 闪退、硬件规格</string>
+    <string name="bug_privacy">请自己选择报告文件，分析只在本机进行，不会上传。不需要 Shizuku。</string>
+    <string name="bug_limit">可直接选手机产生的 bugreport-….zip（几百 MB 也可以，不用先解压），或解压后最大的 bugreport-….txt。分析结果的文字是繁体中文。</string>
+    <string name="bug_pick">选择错误报告 (ZIP 或 TXT)</string>
     <string name="bug_cancel">取消</string>
     <string name="bug_cancelling">正在取消…</string>
-    <string name="bug_summary">摘要</string>
-    <string name="bug_empty">尚无报告数据。</string>
+    <string name="bug_summary">进度</string>
+    <string name="bug_empty">还没有选择报告。</string>
     <string name="bug_working">正在读取报告…</string>
     <string name="bug_cancelled">已取消。</string>
-    <string name="bug_failed">无法读取此报告，请选择受支持的 TXT 或 Android 错误报告 ZIP。</string>
+    <string name="bug_failed">读不了这个文件。请选手机产生的错误报告 ZIP，或其中最大的 bugreport-….txt。</string>
     <string name="bug_counts">ANR 无响应标记：%1$d\n崩溃标记：%2$d\n致命异常标记：%3$d\n低内存标记：%4$d\n进程终止标记：%5$d</string>
     <string name="bug_read">已读 %1$d 字节；%2$d 行；跳过 %3$d 行。</string>
     <string name="bug_truncated">已达大小限制，结果不完整。</string>
-    <string name="bug_explanation">以上是匹配的日志行数，不是独立事件数或健康评分。进程终止也可能是正常行为。零匹配不代表设备健康；其他格式和原因可能无法识别。</string>
+    <string name="bug_explanation">报告里有很多个人资料。分析在本机进行，整理好的分类不显示账号、IMEI、Wi-Fi 名称、定位。别把报告文件随便传给别人。结果是依据报告里的记录推测，没记录的项目会显示“未记录”。</string>
+    <string name="bug_progress">正在解压缩 %1$.0f / %2$.0f MB</string>
+    <string name="bug_progress_unknown">正在解压缩 %1$.0f MB</string>
+    <string name="bug_opening">正在分析…</string>
+    <string name="bug_last">看上次的结果</string>
+    <string name="bug_howto_title">怎么取得错误报告</string>
+    <string name="bug_howto">开发者选项 → 错误报告 (Bug report) → 完整报告，等 2～5 分钟通知栏出现后，选分享或存到下载，再回到这里选择。小米在“更多设置”，vivo 在“系统管理”，OPPO/一加/realme 在“其他设置”。</string>
 </resources>

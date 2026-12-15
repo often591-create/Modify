@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="net_title">Network diagnostics</string>
-    <string name="net_description">Connection and Android validation status</string>
-    <string name="net_privacy">Read-only snapshot of the default connection. No network probes, location, identifiers or uploads.</string>
+    <string name="net_title">Wi-Fi analysis</string>
+    <string name="net_description">Nearby networks, channel crowding, suggested channel, security check</string>
+    <string name="net_privacy">Android requires the Location permission to list nearby Wi-Fi (this app does not read your location). Results stay on screen: nothing is uploaded or saved.</string>
     <string name="net_status">Connection status</string>
-    <string name="net_refresh">Refresh snapshot</string>
+    <string name="net_refresh">Scan now</string>
     <string name="net_no_default">No default network</string>
     <string name="net_portal">Sign-in portal detected</string>
     <string name="net_local">Internet capability absent (local or restricted network)</string>

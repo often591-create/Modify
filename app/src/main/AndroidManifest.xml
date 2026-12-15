@@ -7,13 +7,15 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- Read system network status only; no location or Wi-Fi scans. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <!-- INTERNET is used only by the ADB host screen, to open a TCP socket to a private-network IPv4 address
          that the user types (see AdbHostPolicy). No telemetry, uploads, ads or downloads. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
     <application android:name=".ModifyApplication" android:label="Modify" android:allowBackup="false" android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules" android:extractNativeLibs="true"
@@ -71,14 +73,11 @@
         <activity android:name=".AdbHostActivity" android:label="@string/ad_title" android:exported="false"/>
         <activity android:name=".NetworkActivity" android:label="@string/net_title" android:exported="false"/>
         <activity android:name=".BugReportActivity" android:label="@string/bug_title" android:exported="false"/>
+        <activity android:name=".LogReportActivity" android:label="@string/lr_title" android:exported="false" android:process=":logreport"/>
         <activity android:name=".MonitorActivity" android:label="@string/act_monitor" android:exported="false"/>
         <activity android:name=".CapabilityActivity" android:label="@string/act_capability" android:exported="false"/>
-        <activity android:name=".ToolsActivity" android:label="@string/act_tools" android:exported="false"/>
         <service android:name=".InstallService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <service android:name=".ArchiveService" android:process=":archive" android:exported="false"/>
-        <service android:name=".CaptureService" android:exported="false" android:foregroundServiceType="specialUse">
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-initiated screen recording through authorized Shizuku, with persistent stop notification"/>
-        </service>
         <activity android:name=".InstallActivity" android:label="@string/act_install" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>

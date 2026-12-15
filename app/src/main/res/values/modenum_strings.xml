@@ -16,8 +16,6 @@
     <string name="mod_recycle_d">Files deleted through Modify: restore or delete permanently</string>
     <string name="mod_capabilities_t">Permissions and capabilities</string>
     <string name="mod_capabilities_d">Normal app permissions and Shizuku / ADB permissions</string>
-    <string name="mod_tools_t">Screen and input</string>
-    <string name="mod_tools_d">Screenshot, screen recording, tap and swipe</string>
     <string name="mod_history_t">Change log</string>
     <string name="mod_history_d">View and restore changes in one tap</string>
     <string name="mod_st_restored">Restored</string>

@@ -16,8 +16,6 @@
     <string name="mod_recycle_d">經 Modify 刪除的檔案：還原或永久刪除</string>
     <string name="mod_capabilities_t">權限與能力</string>
     <string name="mod_capabilities_d">普通應用程式權限與 Shizuku / ADB 權限</string>
-    <string name="mod_tools_t">螢幕與操作</string>
-    <string name="mod_tools_d">截圖、錄屏、點選與滑動</string>
     <string name="mod_history_t">改動記錄</string>
     <string name="mod_history_d">檢視和一鍵還原</string>
     <string name="mod_st_restored">已還原</string>

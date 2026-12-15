@@ -9,7 +9,6 @@ enum Module {
     FILES(R.string.mod_files_t, R.string.mod_files_d),
     RECYCLE(R.string.mod_recycle_t, R.string.mod_recycle_d),
     CAPABILITIES(R.string.mod_capabilities_t, R.string.mod_capabilities_d),
-    TOOLS(R.string.mod_tools_t, R.string.mod_tools_d),
     PHOTO_GRADE(R.string.photo_title, R.string.photo_description),
     BLUETOOTH(R.string.bt_title, R.string.bt_desc),
     ADB_HOST(R.string.ad_title, R.string.ad_desc),
@@ -36,7 +35,6 @@ enum Module {
             case FILES: return FilesActivity.class;
             case RECYCLE: return RecycleActivity.class;
             case CAPABILITIES: return CapabilityActivity.class;
-            case TOOLS: return ToolsActivity.class;
             default: return ModuleActivity.class;
         }
     }

@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
         proOnly = new android.view.View[]{status, action, guide, openShizuku, getShizuku, test, output};
         Module[][] groups = pro ? new Module[][]{
             {Module.APPS, Module.FILES, Module.RECYCLE, Module.PRELOADED},
-            {Module.MONITOR, Module.ADB_HOST, Module.CAPABILITIES, Module.TOOLS, Module.HISTORY}
+            {Module.MONITOR, Module.ADB_HOST, Module.CAPABILITIES, Module.HISTORY}
         } : new Module[][]{
             {Module.CONVERT, Module.INSTALL, Module.PHOTO_GRADE},
             {Module.NETWORK, Module.BLUETOOTH, Module.BUG_REPORT}

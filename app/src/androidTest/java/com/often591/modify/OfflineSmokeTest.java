@@ -431,7 +431,7 @@ public final class OfflineSmokeTest {
         // INTERNET exists only for the ADB host screen (private IPv4 literals, see AdbHostPolicy); nothing else may be added silently.
         java.util.Set<String> requested=new java.util.TreeSet<>();
         if(info.requestedPermissions!=null)for(String name:info.requestedPermissions)if(name.startsWith("android.permission."))requested.add(name);
-        assertEquals(new java.util.TreeSet<>(Arrays.asList("android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_NETWORK_STATE","android.permission.ACCESS_WIFI_STATE","android.permission.CHANGE_WIFI_STATE","android.permission.FOREGROUND_SERVICE",
+        assertEquals(new java.util.TreeSet<>(Arrays.asList("android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_NETWORK_STATE","android.permission.ACCESS_WIFI_STATE","android.permission.CHANGE_WIFI_STATE","android.permission.FOREGROUND_SERVICE",
                 "android.permission.FOREGROUND_SERVICE_DATA_SYNC","android.permission.INTERNET",
                 "android.permission.POST_NOTIFICATIONS","android.permission.QUERY_ALL_PACKAGES","android.permission.REQUEST_INSTALL_PACKAGES")),requested);
         assertNotNull(info.activities);

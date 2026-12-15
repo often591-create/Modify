@@ -125,7 +125,7 @@ public final class NetworkActivity extends Activity {
         securityText = body(c3, false);
 
         LinearLayout c4 = card(getString(R.string.wf_networks_card));
-        grant = Ui.button(c4, getString(R.string.wf_grant), v -> requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, REQUEST_LOCATION));
+        grant = Ui.button(c4, getString(R.string.wf_grant), v -> requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, REQUEST_LOCATION));
         Ui.button(c4, getString(R.string.net_refresh), v -> scan(true));
         Ui.button(c4, getString(R.string.wf_copy), v -> copyList());
         scanStatus = body(c4, true);

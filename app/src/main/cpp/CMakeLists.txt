@@ -8,6 +8,6 @@ target_compile_options(modify_fs PRIVATE -Wall -Wextra -Werror -fvisibility=hidd
 # 64-bit only: it keeps file offsets in long and is not worth supporting on 32-bit phones.
 if(ANDROID_ABI STREQUAL "arm64-v8a" OR ANDROID_ABI STREQUAL "x86_64")
     add_library(ovlog SHARED phonecheck.c)
-    target_compile_options(ovlog PRIVATE -O2 -w)
+    target_compile_options(ovlog PRIVATE -O2 -Wall -Wextra)
     target_link_libraries(ovlog log)
 endif()

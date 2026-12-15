@@ -15,6 +15,9 @@ enum Module {
     NETWORK(R.string.mod_wifi_t, R.string.mod_wifi_d),
     BUG_REPORT(R.string.bug_title, R.string.bug_description),
     INTEGRITY(R.string.integrity_title, R.string.integrity_desc),
+    TV_REMOTE(R.string.mod_tv_t, R.string.mod_tv_d),
+    AUTO_DIAL(R.string.mod_dial_t, R.string.mod_dial_d),
+    CLOCK(R.string.mod_clock_t, R.string.mod_clock_d),
     HISTORY(R.string.mod_history_t, R.string.mod_history_d);
 
     final int titleRes, descRes;
@@ -36,6 +39,9 @@ enum Module {
             case FILES: return FilesActivity.class;
             case RECYCLE: return RecycleActivity.class;
             case INTEGRITY: return IntegrityActivity.class;
+            case TV_REMOTE: return com.often591.modify.tv.MainActivity.class;
+            case AUTO_DIAL: return com.often591.modify.autodial.MainActivity.class;
+            case CLOCK: return ClockActivity.class;
             case CAPABILITIES: return CapabilityActivity.class;
             default: return ModuleActivity.class;
         }

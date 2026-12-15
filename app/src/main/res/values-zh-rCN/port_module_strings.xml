@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_tv_t">电视遥控器</string>
+    <string name="mod_tv_d">用手机遥控 Apple TV、小米／Google TV（同一 Wi-Fi 内配对），并可用红外线控制传统电视与空调</string>
+    <string name="mod_dial_t">自动重拨</string>
+    <string name="mod_dial_d">设为默认电话后自动判断对方是否接听，没人接就挂断再重拨，接通即停止</string>
+    <string name="mod_clock_t">横向数字时钟</string>
+    <string name="mod_clock_d">全屏横向数字时钟，保持亮屏；点一下切换 12／24 小时制，长按显示秒数</string>
+</resources>

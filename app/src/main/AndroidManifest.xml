@@ -17,6 +17,14 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.CALL_PHONE"/>
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
+    <uses-permission android:name="android.permission.TRANSMIT_IR"/>
+    <uses-feature android:name="android.hardware.telephony" android:required="false"/>
+    <uses-feature android:name="android.hardware.consumerir" android:required="false"/>
     <uses-permission android:name="android.permission.READ_PHONE_STATE"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
@@ -111,6 +119,40 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
             </intent-filter>
         </receiver>
+        <activity android:name=".ClockActivity" android:label="@string/mod_clock_t" android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"/>
+        <activity android:name="com.often591.modify.tv.MainActivity" android:label="@string/mod_tv_t" android:exported="false"/>
+        <activity android:name="com.often591.modify.tv.RemoteActivity" android:exported="false" android:screenOrientation="portrait"/>
+        <activity android:name="com.often591.modify.tv.IrRemoteActivity" android:exported="false" android:screenOrientation="portrait"/>
+        <activity android:name="com.often591.modify.tv.AcActivity" android:exported="false" android:screenOrientation="portrait"/>
+        <activity android:name="com.often591.modify.autodial.MainActivity" android:label="@string/mod_dial_t" android:exported="true"
+            android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
+            <!-- Required to be eligible as the default phone app -->
+            <intent-filter>
+                <action android:name="android.intent.action.DIAL"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.DIAL"/>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="tel"/>
+            </intent-filter>
+        </activity>
+        <activity android:name="com.often591.modify.autodial.InCallActivity" android:excludeFromRecents="true" android:exported="false"
+            android:launchMode="singleTask" android:showWhenLocked="true" android:taskAffinity="com.often591.modify.incall" android:turnScreenOn="true"/>
+        <activity android:name="com.often591.modify.autodial.ReminderActivity" android:excludeFromRecents="true" android:exported="false"
+            android:launchMode="singleTask" android:showWhenLocked="true" android:taskAffinity="com.often591.modify.reminder" android:turnScreenOn="true"/>
+        <service android:name="com.often591.modify.autodial.CallService" android:exported="true" android:permission="android.permission.BIND_INCALL_SERVICE">
+            <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true"/>
+            <intent-filter>
+                <action android:name="android.telecom.InCallService"/>
+            </intent-filter>
+        </service>
+        <service android:name="com.often591.modify.autodial.ReminderService" android:exported="false" android:foregroundServiceType="specialUse" android:stopWithTask="false">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Reminds the user to restore the original default phone app"/>
+        </service>
         <service android:name=".InstallService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <service android:name=".ArchiveService" android:process=":archive" android:exported="false"/>
         <activity android:name=".InstallActivity" android:label="@string/act_install" android:exported="true" android:launchMode="singleTop">

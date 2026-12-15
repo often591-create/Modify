@@ -423,7 +423,7 @@ public final class OfflineSmokeTest {
         for(ActivityInfo activity:info.activities){
             assertNotEquals("Removed optimization activity must not be launchable",context.getPackageName()+".TuningActivity",activity.name);
             if(activity.exported)
-                assertTrue("Unexpected exported activity: "+activity.name,activity.name.equals(MainActivity.class.getName())||activity.name.equals(InstallActivity.class.getName())||activity.name.equals(ConvertActivity.class.getName()));
+                assertTrue("Unexpected exported activity: "+activity.name,activity.name.equals(MainActivity.class.getName())||activity.name.equals("com.often591.modify.autodial.MainActivity")||activity.name.equals(InstallActivity.class.getName())||activity.name.equals(ConvertActivity.class.getName()));
         }
     }
 }

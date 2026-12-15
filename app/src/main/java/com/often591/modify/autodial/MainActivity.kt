@@ -35,8 +35,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         buildUi()
         handleDialIntent(intent)
-        requestRuntimePermissions()
-        if (savedInstanceState == null && !DialerRole.isDefault(this)) requestDefaultDialer()
+        // Nothing is asked on open: the phone permission and the default-phone role are requested when the user starts a call.
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -227,6 +226,10 @@ class MainActivity : Activity() {
 
     private fun startRedial() {
         val n = readNumber() ?: return
+        if (checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+            requestRuntimePermissions()
+            return
+        }
         if (!DialerRole.isDefault(this)) {
             Toast.makeText(this, "要先设成默认电话，才能判断对方有没有接", Toast.LENGTH_LONG).show()
             requestDefaultDialer()
@@ -241,6 +244,10 @@ class MainActivity : Activity() {
 
     private fun callOnce() {
         val n = readNumber() ?: return
+        if (checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+            requestRuntimePermissions()
+            return
+        }
         try {
             getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", n, null), Bundle())
         } catch (_: SecurityException) {

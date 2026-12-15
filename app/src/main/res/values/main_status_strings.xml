@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="main_ok_shell">Check passed: ADB-level (shell) permission is available, so features that need it will work.</string>
+    <string name="main_ok_root">Check passed: root permission is available.</string>
+    <string name="main_ok_other">Check passed. Current identity: %1$s</string>
+</resources>

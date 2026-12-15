@@ -45,10 +45,9 @@ public class MainActivity extends Activity {
                 Shell.run(r -> {
                     if (isDestroyed() || isFinishing()) return;
                     feedbackCategory = r.ok ? FeedbackPolicy.Category.GENERAL : FeedbackPolicy.Category.SHIZUKU_TEST_FAILED;
-                    output.setText(r.output);
+                    output.setText(r.ok ? identity(r.output) : r.output);
                 }, "id"));
         output = Ui.text(box, "", 13);
-        Ui.button(box, getString(R.string.feedback_title), v -> FeedbackDialog.show(this, feedbackCategory));
         Module[][] groups = {
             {Module.INSTALL, Module.CONVERT, Module.PHOTO_GRADE},
             {Module.APPS, Module.FILES, Module.RECYCLE, Module.PRELOADED},
@@ -87,6 +86,14 @@ public class MainActivity extends Activity {
         Shizuku.removeBinderDeadListener(dead);
         Shizuku.removeRequestPermissionResultListener(permission);
         super.onDestroy();
+    }
+
+    /** Turns the raw output of `id` into a sentence an ordinary user can read. */
+    private String identity(String raw) {
+        String text = raw == null ? "" : raw.trim();
+        if (text.contains("uid=2000")) return S.get(R.string.main_ok_shell);
+        if (text.contains("uid=0(") || text.startsWith("uid=0")) return S.get(R.string.main_ok_root);
+        return S.get(R.string.main_ok_other, text);
     }
 
     private void refresh() {

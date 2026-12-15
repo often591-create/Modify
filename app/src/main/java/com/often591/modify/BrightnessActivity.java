@@ -15,6 +15,7 @@ public final class BrightnessActivity extends Activity {
 
     private TextView status, live, scaleText;
     private SeekBar seek;
+    private boolean resumed;
     private final Runnable tick = new Runnable() {
         @Override public void run() { show(); status.postDelayed(this, 1000); }
     };
@@ -47,8 +48,8 @@ public final class BrightnessActivity extends Activity {
         Ui.text(box, getString(R.string.bri_learn_note), 13);
     }
 
-    @Override protected void onResume() { super.onResume(); status.post(tick); }
-    @Override protected void onPause() { status.removeCallbacks(tick); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); resumed = true; status.post(tick); }
+    @Override protected void onPause() { resumed = false; status.removeCallbacks(tick); super.onPause(); }
 
     private void toggle() {
         if (BrightnessService.running) { BrightnessService.stop(this); status.postDelayed(this::show, 300); return; }
@@ -56,6 +57,7 @@ public final class BrightnessActivity extends Activity {
         if (BrightnessService.canWrite(this)) { BrightnessService.start(this); status.postDelayed(this::show, 300); return; }
         // Shizuku can allow "change system settings" by itself; otherwise open the system page for it.
         if (Shell.ready()) Shell.run(r -> {
+            if (!resumed || isDestroyed() || isFinishing()) return;
             if (BrightnessService.canWrite(this)) { BrightnessService.start(this); status.postDelayed(this::show, 300); }
             else openWriteSettings();
         }, "appops", "set", getPackageName(), "WRITE_SETTINGS", "allow");
@@ -68,7 +70,7 @@ public final class BrightnessActivity extends Activity {
     }
 
     private void show() {
-        if (isFinishing()) return;
+        if (isFinishing() || isDestroyed()) return;
         if (!BrightnessService.hasSensor(this)) status.setText(R.string.bri_no_sensor);
         else if (!BrightnessService.running && !BrightnessService.canWrite(this)) status.setText(R.string.bri_need_write);
         else status.setText(BrightnessService.running ? R.string.bri_on : R.string.bri_off);

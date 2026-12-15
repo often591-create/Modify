@@ -1,5 +1,0 @@
-# Modify v1.1.35
-
-Removes the personal brightness feature and the extra dim feature completely (code, strings in all locales, manifest entries, permissions SYSTEM_ALERT_WINDOW, WRITE_SETTINGS, FOREGROUND_SERVICE_SPECIAL_USE, host tests). Keeps the v1.1.33 file integrity center. Not a public release by itself.
-
-v1.1.39 ports the whole Wi-Fi-Detection-new app (package app.wifianalyzer, 69 source files) into Modify as com.often591.modify.wifi: home diagnosis, Wi-Fi, site survey with floor plan and PDF report, cell networks, tools (ping, traceroute, DNS, ports, MTU, IPv6, speed test, LAN devices, download mode), monitor/record/observe/download services, SQLite storage and backup. Resources are prefixed wd_. It replaces the earlier partial Wi-Fi analysis screen. New permissions: READ_PHONE_STATE, WAKE_LOCK, RECEIVE_BOOT_COMPLETED, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, FOREGROUND_SERVICE_LOCATION, FOREGROUND_SERVICE_SPECIAL_USE. Cleartext HTTP is allowed because the source app probes and downloads over plain HTTP. Ported unit tests run through gradle testDebugUnitTest.

@@ -73,12 +73,15 @@ public class MainActivity extends Activity {
         proOnly = new android.view.View[]{status, action, guide, openShizuku, getShizuku, test, output};
         Module[][] groups = pro ? new Module[][]{
             {Module.APPS, Module.FILES, Module.RECYCLE, Module.PRELOADED},
-            {Module.MONITOR, Module.ADB_HOST, Module.CAPABILITIES, Module.HISTORY}
+            {Module.MONITOR, Module.ADB_HOST, Module.CAPABILITIES, Module.HISTORY},
+            // everything the standard mode offers stays available here, so nobody has to switch modes
+            {Module.CONVERT, Module.INSTALL, Module.PHOTO_GRADE, Module.INTEGRITY},
+            {Module.NETWORK, Module.BLUETOOTH, Module.BUG_REPORT}
         } : new Module[][]{
             {Module.CONVERT, Module.INSTALL, Module.PHOTO_GRADE, Module.INTEGRITY},
             {Module.NETWORK, Module.BLUETOOTH, Module.BUG_REPORT}
         };
-        String[] names = pro ? new String[]{S.get(R.string.main_5), S.get(R.string.main_6)} : new String[]{S.get(R.string.main_4), S.get(R.string.main_diag)};
+        String[] names = pro ? new String[]{S.get(R.string.main_5), S.get(R.string.main_6), S.get(R.string.main_4), S.get(R.string.main_diag)} : new String[]{S.get(R.string.main_4), S.get(R.string.main_diag)};
         for (int g = 0; g < groups.length; g++) {
             Ui.section(box, names[g]);
             for (Module m : groups[g]) {

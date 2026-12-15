@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wd_speed_stats">↓ 下載 峰值 %1$s　平均 %2$s\n↑ 上傳 峰值 %3$s　平均 %4$s（本次開啟期間，讀取手機本身流量，非測速）</string>
+    <string name="wd_speed_unit">Mbit/s</string>
+</resources>

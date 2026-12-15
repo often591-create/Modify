@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wd_speed_stats">↓ Down peak %1$s  avg %2$s\n↑ Up peak %3$s  avg %4$s (since opening; read from the phone\'s own traffic, not a speed test)</string>
+    <string name="wd_speed_unit">Mbit/s</string>
+</resources>

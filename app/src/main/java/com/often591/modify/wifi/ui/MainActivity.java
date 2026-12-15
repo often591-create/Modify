@@ -38,6 +38,13 @@ public class MainActivity extends BaseActivity {
     /** Traffic of the whole phone right now, top right on every tab. */
     private TextView speed;
     private long speedAt, speedRx, speedTx;
+    /** Live traffic history (Mbit/s), last two minutes, with session peak and average. */
+    private static final int HISTORY = 120;
+    private final java.util.ArrayList<Float> downHistory = new java.util.ArrayList<>(), upHistory = new java.util.ArrayList<>();
+    private double downPeak, upPeak, downSum, upSum;
+    private long samples;
+    private com.often591.modify.wifi.ui.view.LineChart downChart, upChart;
+    private TextView speedStats;
     private int current = -1;
     private boolean visible;
     private android.net.wifi.WifiManager.WifiLock latencyLock;
@@ -68,6 +75,17 @@ public class MainActivity extends BaseActivity {
         head.addView(title, Ui.weight());
         head.addView(speed);
         root.addView(head);
+        downChart = new com.often591.modify.wifi.ui.view.LineChart(this).window(HISTORY).emptyText("↓ " + getString(R.string.wd_speed_unit));
+        upChart = new com.often591.modify.wifi.ui.view.LineChart(this).window(HISTORY).emptyText("↑ " + getString(R.string.wd_speed_unit));
+        LinearLayout charts = new LinearLayout(this);
+        charts.setOrientation(LinearLayout.VERTICAL);
+        charts.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
+        charts.addView(downChart, new LinearLayout.LayoutParams(-1, Ui.dp(this, 56)));
+        charts.addView(upChart, new LinearLayout.LayoutParams(-1, Ui.dp(this, 56)));
+        speedStats = Ui.text(this, "", 11, R.color.wd_text2);
+        speedStats.setFontFeatureSettings("tnum");
+        charts.addView(speedStats);
+        root.addView(charts);
         host = new SwipeHost(this, new SwipeHost.Pager() {
             @Override public View neighbour(int step) {
                 int n = next(step);
@@ -256,9 +274,32 @@ public class MainActivity extends BaseActivity {
         String down = speedAt == 0 ? "-" : Fmt.rate(Math.max(0, rx - speedRx) / seconds);
         String up = speedAt == 0 ? "-" : Fmt.rate(Math.max(0, tx - speedTx) / seconds);
         speed.setText("↓ " + down + "\n↑ " + up);
+        if (speedAt != 0) record(Math.max(0, rx - speedRx) / seconds, Math.max(0, tx - speedTx) / seconds);
         speedAt = now;
         speedRx = rx;
         speedTx = tx;
+    }
+
+    private void record(double downBytes, double upBytes) {
+        double d = downBytes * 8 / 1e6, u = upBytes * 8 / 1e6;
+        samples++;
+        downSum += d; upSum += u;
+        downPeak = Math.max(downPeak, d); upPeak = Math.max(upPeak, u);
+        downHistory.add((float) d); upHistory.add((float) u);
+        while (downHistory.size() > HISTORY) { downHistory.remove(0); upHistory.remove(0); }
+        fit(downChart, downHistory);
+        fit(upChart, upHistory);
+        speedStats.setText(getString(R.string.wd_speed_stats, Fmt.rate(downPeak * 1e6 / 8), Fmt.rate(downSum / samples * 1e6 / 8),
+                Fmt.rate(upPeak * 1e6 / 8), Fmt.rate(upSum / samples * 1e6 / 8)));
+    }
+
+    /** Scale the vertical axis to the visible maximum in whole Mbit/s so labels stay readable. */
+    private static void fit(com.often591.modify.wifi.ui.view.LineChart chart, java.util.List<Float> values) {
+        float max = 0;
+        for (float v : values) max = Math.max(max, v);
+        int top = Math.max(4, (int) Math.ceil(max / 4) * 4);
+        chart.scale(0, top, top / 4f);
+        chart.set(values, -1f);
     }
 
     int current() { return current; }

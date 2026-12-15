@@ -13,7 +13,7 @@
     <string name="lr_no_last">There is no previous result yet.</string>
     <string name="lr_unsupported">This phone\'s 32-bit processor is not supported by the report analysis.</string>
     <string name="lr_preparing">Preparing…</string>
-    <string name="lr_organizing">Analysing 100%\nOrganising results…</string>
+    <string name="lr_organizing">Analysing 100％\nOrganising results…</string>
     <string name="lr_analysing">Analysing %1$d%%</string>
     <string name="lr_left">about %1$d s left</string>
     <string name="lr_failed">Analysis failed</string>
@@ -37,7 +37,7 @@
     <string name="lr_limit_ask">How full do you usually charge the battery?</string>
     <string name="lr_limit_detected">(the charge history suggests about %1$d%%)</string>
     <string name="lr_adjusted">Adjusted health</string>
-    <string name="lr_limit_note">ⓘ The battery gauge chip slowly learns real capacity while charging; if it rarely reaches full, the number tends to read low. Here we add about 3% for every 10% not charged, which is only an estimate.</string>
+    <string name="lr_limit_note">ⓘ The battery gauge chip slowly learns real capacity while charging; if it rarely reaches full, the number tends to read low. Here we add about 3％ for every 10％ not charged, which is only an estimate.</string>
     <string name="lr_t_health">Battery health</string>
     <string name="lr_t_real_health">Real battery health</string>
     <string name="lr_t_cycles">Charge cycles</string>

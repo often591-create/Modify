@@ -13,7 +13,7 @@
     <string name="lr_no_last">还没有上一次的结果。</string>
     <string name="lr_unsupported">这台手机的处理器架构（32 位）不支持错误报告分析。</string>
     <string name="lr_preparing">正在准备…</string>
-    <string name="lr_organizing">正在分析 100%\n正在整理结果…</string>
+    <string name="lr_organizing">正在分析 100％\n正在整理结果…</string>
     <string name="lr_analysing">正在分析 %1$d%%</string>
     <string name="lr_left">约剩 %1$d 秒</string>
     <string name="lr_failed">分析失败</string>
@@ -37,7 +37,7 @@
     <string name="lr_limit_ask">你平常把电池充到多满？</string>
     <string name="lr_limit_detected">（从充电记录看起来大约是 %1$d%%）</string>
     <string name="lr_adjusted">调整后健康度</string>
-    <string name="lr_limit_note">ⓘ 电量计芯片在每次充电过程中慢慢“学”出电池真正能装多少电；很少充满的话，学到的数字容易偏低。这里大约每少充 10% 往上调 3%，只是估计。</string>
+    <string name="lr_limit_note">ⓘ 电量计芯片在每次充电过程中慢慢“学”出电池真正能装多少电；很少充满的话，学到的数字容易偏低。这里大约每少充 10％ 往上调 3％，只是估计。</string>
     <string name="lr_t_health">电池健康度</string>
     <string name="lr_t_real_health">电池实际健康</string>
     <string name="lr_t_cycles">充放电次数</string>

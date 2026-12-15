@@ -13,7 +13,7 @@
     <string name="lr_no_last">還沒有上一次的結果。</string>
     <string name="lr_unsupported">這臺手機的處理器架構（32 位）不支援錯誤報告分析。</string>
     <string name="lr_preparing">正在準備…</string>
-    <string name="lr_organizing">正在分析 100%\n正在整理結果…</string>
+    <string name="lr_organizing">正在分析 100％\n正在整理結果…</string>
     <string name="lr_analysing">正在分析 %1$d%%</string>
     <string name="lr_left">約剩 %1$d 秒</string>
     <string name="lr_failed">分析失敗</string>
@@ -37,7 +37,7 @@
     <string name="lr_limit_ask">你平常把電池充到多滿？</string>
     <string name="lr_limit_detected">（從充電記錄看起來大約是 %1$d%%）</string>
     <string name="lr_adjusted">調整後健康度</string>
-    <string name="lr_limit_note">ⓘ 電量計晶片在每次充電過程中慢慢“學”出電池真正能裝多少電；很少充滿的話，學到的數字容易偏低。這裡大約每少充 10% 往上調 3%，只是估計。</string>
+    <string name="lr_limit_note">ⓘ 電量計晶片在每次充電過程中慢慢“學”出電池真正能裝多少電；很少充滿的話，學到的數字容易偏低。這裡大約每少充 10％ 往上調 3％，只是估計。</string>
     <string name="lr_t_health">電池健康度</string>
     <string name="lr_t_real_health">電池實際健康</string>
     <string name="lr_t_cycles">充放電次數</string>

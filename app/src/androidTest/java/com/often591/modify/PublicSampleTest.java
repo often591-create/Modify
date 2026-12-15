@@ -104,8 +104,8 @@ public final class PublicSampleTest {
             expected.put("sample.jpg",FileDetector.Kind.IMAGE);expected.put("sample.png",FileDetector.Kind.IMAGE);
             expected.put("sample1_small.pdf",FileDetector.Kind.PDF);expected.put("sample.csv",FileDetector.Kind.CSV);
             expected.put("sample.json",FileDetector.Kind.JSON);expected.put("sample.txt",FileDetector.Kind.TEXT);
-            expected.put("sample.zip",FileDetector.Kind.ARCHIVE);expected.put("sample.docx",FileDetector.Kind.OTHER);
-            expected.put("sample.xlsx",FileDetector.Kind.OTHER);expected.put("sample.pptx",FileDetector.Kind.OTHER);
+            expected.put("sample.zip",FileDetector.Kind.ARCHIVE);expected.put("sample.docx",FileDetector.Kind.DOCX);
+            expected.put("sample.xlsx",FileDetector.Kind.XLSX);expected.put("sample.pptx",FileDetector.Kind.PPTX);
             expected.put("viper.mp3",FileDetector.Kind.AUDIO);expected.put("viper.ogg",FileDetector.Kind.AUDIO);
             expected.put("rabbit320.mp4",FileDetector.Kind.VIDEO);expected.put("rabbit320.webm",FileDetector.Kind.VIDEO);
             for(String name:names){
@@ -150,6 +150,12 @@ public final class PublicSampleTest {
                             assertTrue(ArchiveExtract.extract(app(),source,new ArchiveExtract.FileTarget(folder),new AtomicBoolean(),(d,t,st)->{})>0);
                             continue;
                         }else out=convert(dir,source,mode);
+                        if(mode==ConvertPolicy.Mode.DOCX_TEXT||mode==ConvertPolicy.Mode.PPTX_TEXT||mode==ConvertPolicy.Mode.XLSX_CSV){
+                            String text=new String(Files.readAllBytes(out.toPath()),"UTF-8");
+                            assertTrue(name+" "+mode+" produced no text",text.trim().length()>3);
+                            assertFalse(name+" leaked XML markup",text.contains("<w:")||text.contains("<a:")||text.contains("<c r="));
+                            android.util.Log.i("PublicSampleTest",name+" -> "+mode.name()+" chars="+text.length());
+                        }
                         if(mode==ConvertPolicy.Mode.AUDIO_WAV){
                             byte[] h=new byte[12];
                             try(InputStream in=new FileInputStream(out)){assertEquals(12,in.read(h));}

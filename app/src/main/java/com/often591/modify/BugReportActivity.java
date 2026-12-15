@@ -197,8 +197,10 @@ public final class BugReportActivity extends Activity {
                         boolean want = (!n.contains("/") && n.endsWith(".txt"))
                                 || ((n.startsWith("FS/mnt/rescue/") || n.startsWith("FS/cache/recovery/")
                                 || n.startsWith("FS/data/anr/") || n.startsWith("FS/data/tombstones/")) && !n.endsWith(".pb"));
-                        File f = new File(dir, n);
-                        if (!want || e.isDirectory() || !f.getCanonicalPath().startsWith(root)) continue;
+                        // Some phones put the report in a sub-folder (bugreports/bugreport-….txt): flatten it so the engine finds it.
+                        boolean nested = !want && n.contains("/") && n.endsWith(".txt") && !n.startsWith("FS/");
+                        File f = nested ? new File(dir, n.substring(n.lastIndexOf('/') + 1)) : new File(dir, n);
+                        if (!(want || nested) || e.isDirectory() || !f.getCanonicalPath().startsWith(root)) continue;
                         File parent = f.getParentFile();
                         if (parent != null) parent.mkdirs();
                         try (OutputStream out = new java.io.FileOutputStream(f)) {

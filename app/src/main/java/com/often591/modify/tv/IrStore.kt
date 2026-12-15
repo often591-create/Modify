@@ -13,7 +13,7 @@ import org.json.JSONObject
 import java.util.UUID
 import java.util.concurrent.Executors
 
-enum class IrKind(val label: String) { SONY_TV("Sony 电视"), ONKYO_AMP("安桥扩大机"), HITACHI_AC("日立冷气") }
+enum class IrKind(val label: String) { SONY_TV("Sony 電視"), ONKYO_AMP("安橋擴大機"), HITACHI_AC("日立冷氣") }
 
 data class IrDevice(
     val id: String,
@@ -80,7 +80,7 @@ class IrBlaster(ctx: Context) {
             try {
                 ir!!.transmit(signal.frequency, signal.pattern)
             } catch (e: Exception) {
-                main.post { Toast.makeText(app, "红外发送失败：${e.message ?: e.javaClass.simpleName}", Toast.LENGTH_SHORT).show() }
+                main.post { Toast.makeText(app, "紅外傳送失敗：${e.message ?: e.javaClass.simpleName}", Toast.LENGTH_SHORT).show() }
             }
         }
     }
@@ -108,9 +108,9 @@ object IrLayouts {
             power = sony12(21),
             up = sony12(116), down = sony12(117), left = sony12(52), right = sony12(51), ok = sony12(101),
             rows = listOf(
-                listOf(IrKey("返回", sony15(151, 35)), IrKey("主页", sony12(96)), IrKey("输入", sony12(37))),
-                listOf(IrKey("音量−", sony12(19), true), IrKey("静音", sony12(20)), IrKey("音量+", sony12(18), true)),
-                listOf(IrKey("频道−", sony12(17), true), IrKey("⏯", sony15(151, 26)), IrKey("频道+", sony12(16), true)),
+                listOf(IrKey("返回", sony15(151, 35)), IrKey("主頁", sony12(96)), IrKey("輸入", sony12(37))),
+                listOf(IrKey("音量−", sony12(19), true), IrKey("靜音", sony12(20)), IrKey("音量+", sony12(18), true)),
+                listOf(IrKey("頻道−", sony12(17), true), IrKey("⏯", sony15(151, 26)), IrKey("頻道+", sony12(16), true)),
                 listOf(IrKey("HDMI 1", sony15(26, 90)), IrKey("HDMI 2", sony15(26, 91)), IrKey("HDMI 3", sony15(26, 92)), IrKey("HDMI 4", sony15(26, 93))),
             ),
         )
@@ -118,9 +118,9 @@ object IrLayouts {
             power = onkyo(4),
             up = onkyo(130), down = onkyo(131), left = onkyo(132), right = onkyo(133), ok = onkyo(151),
             rows = listOf(
-                listOf(IrKey("返回", onkyo108(84)), IrKey("设置", onkyo108(83)), IrKey("待机", onkyo108(71))),
-                listOf(IrKey("音量−", onkyo(3), true), IrKey("静音", onkyo(5)), IrKey("音量+", onkyo(2), true)),
-                listOf(IrKey("◀ 输入", onkyo108(31)), IrKey("输入 ▶", onkyo108(30))),
+                listOf(IrKey("返回", onkyo108(84)), IrKey("設定", onkyo108(83)), IrKey("待機", onkyo108(71))),
+                listOf(IrKey("音量−", onkyo(3), true), IrKey("靜音", onkyo(5)), IrKey("音量+", onkyo(2), true)),
+                listOf(IrKey("◀ 輸入", onkyo108(31)), IrKey("輸入 ▶", onkyo108(30))),
             ),
         )
         IrKind.HITACHI_AC -> throw IllegalArgumentException("A/C uses its own screen")

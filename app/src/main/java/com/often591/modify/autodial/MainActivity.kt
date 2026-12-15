@@ -77,7 +77,7 @@ class MainActivity : Activity() {
         if (requestCode == REQ_ROLE) {
             refresh()
             if (!DialerRole.isDefault(this)) {
-                Toast.makeText(this, "还没设成默认电话，点上方红字可以再设一次", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "還沒設成預設電話，點上方紅字可以再設一次", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -117,7 +117,7 @@ class MainActivity : Activity() {
 
     private fun buildUi() {
         val root = Ui.vertical(this)
-        root.addView(Ui.text(this, "自动重拨  v1.2", 28f, bold = true))
+        root.addView(Ui.text(this, "自動重撥  v1.2", 28f, bold = true))
 
         defaultText = Ui.text(this, "", 16f).apply {
             setOnClickListener {
@@ -127,22 +127,22 @@ class MainActivity : Activity() {
         }
         root.addView(defaultText)
 
-        root.addView(Ui.text(this, "电话号码", bold = true))
-        numberInput = numberField("输入要拨打的号码", prefs.getString("number", "") ?: "", InputType.TYPE_CLASS_PHONE)
+        root.addView(Ui.text(this, "電話號碼", bold = true))
+        numberInput = numberField("輸入要撥打的號碼", prefs.getString("number", "") ?: "", InputType.TYPE_CLASS_PHONE)
         root.addView(numberInput)
 
         val num = InputType.TYPE_CLASS_NUMBER
-        root.addView(Ui.text(this, "几秒没人接就挂断重拨（建议 15～25）"))
+        root.addView(Ui.text(this, "幾秒沒人接就結束通話重撥（建議 15～25）"))
         timeoutInput = numberField("20", prefs.getInt("timeout", 20).toString(), num)
         root.addView(timeoutInput)
-        root.addView(Ui.text(this, "每次重拨前等几秒"))
-        intervalInput = numberField("自定义秒数", prefs.getInt("interval", 2).toString(), num)
+        root.addView(Ui.text(this, "每次重撥前等幾秒"))
+        intervalInput = numberField("自定義秒數", prefs.getInt("interval", 2).toString(), num)
         val presets = listOf(0, 2, 4, 6, 8, 10)
         val presetBtns = presets.map { v ->
             Ui.button(this, "$v") { intervalInput.setText(v.toString()) }.apply { minWidth = 0; minimumWidth = 0 }
         }
         root.addView(Ui.row(this, *presetBtns.toTypedArray()))
-        root.addView(Ui.row(this, Ui.text(this, "自定义："), intervalInput))
+        root.addView(Ui.row(this, Ui.text(this, "自定義："), intervalInput))
         fun highlight() {
             val cur = intervalInput.text.toString().trim().toIntOrNull()
             presets.forEachIndexed { idx, v ->
@@ -158,44 +158,44 @@ class MainActivity : Activity() {
         highlight()
 
         root.addView(android.widget.CheckBox(this).apply {
-            text = "通话默认开免提（通话中可切换听筒）"
+            text = "通話預設開擴音（通話中可切換聽筒）"
             textSize = 16f
             isChecked = prefs.getBoolean("speaker", true)
             setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("speaker", on).apply() }
         })
-        root.addView(Ui.text(this, "最多拨几次"))
+        root.addView(Ui.text(this, "最多撥幾次"))
         maxInput = numberField("50", prefs.getInt("max", 50).toString(), num)
         root.addView(maxInput)
 
-        root.addView(Ui.button(this, "▶ 开始自动重拨") { startRedial() })
-        stopBtn = Ui.button(this, "■ 停止重拨") { RedialController.stop("已手动停止重拨") }
+        root.addView(Ui.button(this, "▶ 開始自動重撥") { startRedial() })
+        stopBtn = Ui.button(this, "■ 停止重撥") { RedialController.stop("已手動停止重撥") }
         root.addView(stopBtn)
         statusText = Ui.text(this, "", 18f, bold = true, color = Color.rgb(0, 90, 200))
         root.addView(statusText)
-        root.addView(Ui.button(this, "普通拨打一次（不重拨）") { callOnce() })
+        root.addView(Ui.button(this, "普通撥打一次（不重撥）") { callOnce() })
         root.addView(Ui.button(this, "退出") { exitApp() })
 
-        root.addView(Ui.text(this, "\n通话记录（出问题时截图给我）", 16f, bold = true))
+        root.addView(Ui.text(this, "\n通話記錄（出問題時截圖給我）", 16f, bold = true))
         logText = Ui.text(this, "", 13f, color = Color.DKGRAY)
         root.addView(logText)
 
         root.addView(Ui.text(this, "\n第一次使用（vivo 必做）", 18f, bold = true))
         root.addView(Ui.text(
             this,
-            "1. 打开「悬浮窗 / 显示在其他应用上层」权限，退出提醒才能全屏弹出。\n" +
-                "2. 设置 → 电池 → 后台耗电管理 → 自动重拨 → 允许后台高耗电。\n" +
-                "3. 设置 → 应用与权限 → 权限管理 → 自启动 → 打开自动重拨。\n" +
-                "4. 在最近任务里把本 App 往下拉，锁定。",
+            "1. 開啟「懸浮窗 / 顯示在其他應用上層」許可權，退出提醒才能全屏彈出。\n" +
+                "2. 設定 → 電池 → 後臺耗電管理 → 自動重撥 → 允許後臺高耗電。\n" +
+                "3. 設定 → 應用與許可權 → 許可權管理 → 自啟動 → 開啟自動重撥。\n" +
+                "4. 在最近任務裡把本 App 往下拉，鎖定。",
             15f
         ))
-        root.addView(Ui.button(this, "开启悬浮窗权限") {
+        root.addView(Ui.button(this, "開啟懸浮窗許可權") {
             try {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             } catch (_: Exception) {
                 openAppSettings()
             }
         })
-        root.addView(Ui.button(this, "打开本 App 的设置页") { openAppSettings() })
+        root.addView(Ui.button(this, "開啟本 App 的設定頁") { openAppSettings() })
 
         setContentView(ScrollView(this).apply { addView(root) })
     }
@@ -210,11 +210,11 @@ class MainActivity : Activity() {
     private fun readNumber(): String? {
         val n = numberInput.text.toString().trim()
         if (n.isEmpty()) {
-            Toast.makeText(this, "请先输入电话号码", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "請先輸入電話號碼", Toast.LENGTH_SHORT).show()
             return null
         }
         if (checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
-            Toast.makeText(this, "需要「拨打电话」权限", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "需要「撥打電話」許可權", Toast.LENGTH_SHORT).show()
             requestRuntimePermissions()
             return null
         }
@@ -231,7 +231,7 @@ class MainActivity : Activity() {
             return
         }
         if (!DialerRole.isDefault(this)) {
-            Toast.makeText(this, "要先设成默认电话，才能判断对方有没有接", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "要先設成預設電話，才能判斷對方有沒有接", Toast.LENGTH_LONG).show()
             requestDefaultDialer()
             return
         }
@@ -251,7 +251,7 @@ class MainActivity : Activity() {
         try {
             getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", n, null), Bundle())
         } catch (_: SecurityException) {
-            Toast.makeText(this, "没有拨打电话的权限", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "沒有撥打電話的許可權", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -265,10 +265,10 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         if (DialerRole.isDefault(this)) {
-            defaultText.text = "✅ 已是默认电话，可以自动判断接通"
+            defaultText.text = "✅ 已是預設電話，可以自動判斷接通"
             defaultText.setTextColor(Color.rgb(0, 130, 60))
         } else {
-            defaultText.text = "❌ 还不是默认电话（点这里设置）"
+            defaultText.text = "❌ 還不是預設電話（點這裡設定）"
             defaultText.setTextColor(Color.rgb(200, 0, 0))
         }
         statusText.text = RedialController.status

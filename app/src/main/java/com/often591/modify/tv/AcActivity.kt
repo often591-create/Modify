@@ -25,11 +25,11 @@ class AcActivity : Activity() {
     private val fanViews = HashMap<Fan, TextView>()
 
     private fun modeLabel(m: Mode) = when (m) {
-        Mode.COOL -> "冷气"; Mode.DRY -> "除湿"; Mode.FAN -> "送风"; Mode.HEAT -> "暖气"; Mode.AUTO -> "自动"
+        Mode.COOL -> "冷氣"; Mode.DRY -> "除溼"; Mode.FAN -> "送風"; Mode.HEAT -> "暖氣"; Mode.AUTO -> "自動"
     }
 
     private fun fanLabel(f: Fan) = when (f) {
-        Fan.AUTO -> "自动"; Fan.QUIET -> "静音"; Fan.LOW -> "弱"; Fan.MEDIUM -> "中"; Fan.HIGH -> "强"; Fan.MAX -> "最强"
+        Fan.AUTO -> "自動"; Fan.QUIET -> "靜音"; Fan.LOW -> "弱"; Fan.MEDIUM -> "中"; Fan.HIGH -> "強"; Fan.MAX -> "最強"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,8 +66,8 @@ class AcActivity : Activity() {
 
         // Power on / off
         val powerRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        powerRow.addView(pill("开机", Ui.ACCENT) { device.power = true; apply() }, weightParams())
-        powerRow.addView(pill("关机", Ui.RED) { device.power = false; apply() }, weightParams())
+        powerRow.addView(pill("開機", Ui.ACCENT) { device.power = true; apply() }, weightParams())
+        powerRow.addView(pill("關機", Ui.RED) { device.power = false; apply() }, weightParams())
         body.addView(powerRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(28) })
 
         body.addView(text("模式", 14f, Ui.SUB).apply { setPadding(dp(4), dp(24), 0, dp(6)) },
@@ -80,7 +80,7 @@ class AcActivity : Activity() {
         }
         body.addView(modeRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        body.addView(text("风速", 14f, Ui.SUB).apply { setPadding(dp(4), dp(18), 0, dp(6)) },
+        body.addView(text("風速", 14f, Ui.SUB).apply { setPadding(dp(4), dp(18), 0, dp(6)) },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         val fanRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         for (f in HitachiAc.fans(variant)) {
@@ -90,12 +90,12 @@ class AcActivity : Activity() {
         }
         body.addView(fanRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        body.addView(text("手机顶部对准冷气。每次操作都会把全部设置一起发送。", 12f, Ui.SUB).apply {
+        body.addView(text("手機頂部對準冷氣。每次操作都會把全部設定一起傳送。", 12f, Ui.SUB).apply {
             gravity = Gravity.CENTER; setPadding(0, dp(28), 0, 0)
         })
 
         setContentView(root)
-        if (!blaster.available) status.text = "这台手机没有红外发射器"
+        if (!blaster.available) status.text = "這臺手機沒有紅外發射器"
         refresh(sent = false)
     }
 
@@ -116,12 +116,12 @@ class AcActivity : Activity() {
     }
 
     private fun refresh(sent: Boolean) {
-        tempView.text = if (device.mode == Mode.AUTO && variant == HitachiAc.Variant.AC296) "自动" else "${device.temp}°"
+        tempView.text = if (device.mode == Mode.AUTO && variant == HitachiAc.Variant.AC296) "自動" else "${device.temp}°"
         modeViews.forEach { (m, v) -> (v.background as android.graphics.drawable.GradientDrawable).setColor(if (m == device.mode) Ui.ACCENT else Ui.KEY) }
         fanViews.forEach { (f, v) -> (v.background as android.graphics.drawable.GradientDrawable).setColor(if (f == device.fan) Ui.ACCENT else Ui.KEY) }
         if (blaster.available) {
-            val state = if (device.power) "运行中" else "已关机"
-            status.text = if (sent) "$state · 已发送" else "$state（这是手机上次发送的状态）"
+            val state = if (device.power) "執行中" else "已關機"
+            status.text = if (sent) "$state · 已傳送" else "$state（這是手機上次傳送的狀態）"
         }
     }
 

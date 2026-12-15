@@ -42,7 +42,7 @@ class RemoteActivity : Activity() {
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         titles.addView(text(device.name, 20f, bold = true))
-        status = text("连接中…", 13f, Ui.SUB)
+        status = text("連線中…", 13f, Ui.SUB)
         titles.addView(status)
         header.addView(titles, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(key("", Btn.POWER, 56, Ui.RED, 22f, power = true))
@@ -67,16 +67,16 @@ class RemoteActivity : Activity() {
         val apple = device.type == TvType.APPLE
         body.addView(row(
             key(if (apple) "‹ 返回" else "← 返回", Btn.BACK, 76, Ui.KEY, 15f),
-            key("⌂ 主页", Btn.HOME, 76, Ui.KEY, 15f),
+            key("⌂ 主頁", Btn.HOME, 76, Ui.KEY, 15f),
             key("⏯", Btn.PLAY_PAUSE, 76, Ui.KEY, 24f),
         ))
         val volume = mutableListOf(key("音量−", Btn.VOL_DOWN, 76, Ui.KEY, 15f))
-        if (Btn.MUTE in controller.supported) volume.add(key("静音", Btn.MUTE, 76, Ui.KEY, 15f))
+        if (Btn.MUTE in controller.supported) volume.add(key("靜音", Btn.MUTE, 76, Ui.KEY, 15f))
         volume.add(key("音量+", Btn.VOL_UP, 76, Ui.KEY, 15f))
         body.addView(row(*volume.toTypedArray()), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(18) })
 
-        val hint = if (apple) "按住「主页」可打开控制中心；手机音量键也能调电视音量"
-        else "长按按键等同遥控器长按；手机音量键也能调电视音量"
+        val hint = if (apple) "按住「主頁」可開啟控制中心；手機音量鍵也能調電視音量"
+        else "長按按鍵等同遙控器長按；手機音量鍵也能調電視音量"
         body.addView(text(hint, 12f, Ui.SUB).apply { gravity = Gravity.CENTER; setPadding(0, dp(24), 0, 0) })
 
         setContentView(root)

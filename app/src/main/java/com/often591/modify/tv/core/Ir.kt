@@ -105,10 +105,10 @@ object IrCodes {
  */
 object HitachiAc {
     enum class Variant(val label: String, val length: Int) {
-        AC344("格式 A（RF07T / RF11T 遥控器，台湾机型常见）", 43),
-        AC264("格式 B（RAR-2P2 遥控器）", 33),
-        AC424("格式 C（RAR-8P2 遥控器）", 53),
-        AC296("格式 D（RAR-3U3 遥控器）", 37),
+        AC344("格式 A（RF07T / RF11T 遙控器，臺灣機型常見）", 43),
+        AC264("格式 B（RAR-2P2 遙控器）", 33),
+        AC424("格式 C（RAR-8P2 遙控器）", 53),
+        AC296("格式 D（RAR-3U3 遙控器）", 37),
     }
 
     enum class Mode { COOL, DRY, FAN, HEAT, AUTO }

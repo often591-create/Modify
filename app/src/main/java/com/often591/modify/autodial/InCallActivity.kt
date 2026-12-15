@@ -49,17 +49,17 @@ class InCallActivity : Activity() {
         redialText = Ui.text(this, "", 18f, color = Color.rgb(0, 90, 200)).apply { gravity = Gravity.CENTER }
         simBox = Ui.vertical(this, 0)
 
-        answerBtn = Ui.button(this, "接听") { CallRegistry.primary?.answer(VideoProfile.STATE_AUDIO_ONLY) }
-        hangupBtn = Ui.button(this, "挂断") {
+        answerBtn = Ui.button(this, "接聽") { CallRegistry.primary?.answer(VideoProfile.STATE_AUDIO_ONLY) }
+        hangupBtn = Ui.button(this, "結束通話") {
             val c = CallRegistry.primary ?: return@button
             if (c.state == Call.STATE_RINGING) c.reject(false, null) else c.disconnect()
         }
-        speakerBtn = Ui.button(this, "免提") { toggleSpeaker() }
-        muteBtn = Ui.button(this, "静音") {
+        speakerBtn = Ui.button(this, "擴音") { toggleSpeaker() }
+        muteBtn = Ui.button(this, "靜音") {
             val s = CallRegistry.service ?: return@button
             s.setMuted(!(s.callAudioState?.isMuted ?: false))
         }
-        stopRedialBtn = Ui.button(this, "停止自动重拨") { RedialController.stop("已手动停止重拨") }
+        stopRedialBtn = Ui.button(this, "停止自動重撥") { RedialController.stop("已手動停止重撥") }
 
         root.addView(numberText)
         root.addView(stateText)
@@ -94,14 +94,14 @@ class InCallActivity : Activity() {
     }
 
     private fun stateLabel(state: Int): String = when (state) {
-        Call.STATE_NEW, Call.STATE_CONNECTING -> "连接中…"
-        Call.STATE_DIALING -> "拨号中（对方响铃）…"
-        Call.STATE_RINGING -> "来电"
-        Call.STATE_ACTIVE -> "通话中"
+        Call.STATE_NEW, Call.STATE_CONNECTING -> "連線中…"
+        Call.STATE_DIALING -> "撥號中（對方響鈴）…"
+        Call.STATE_RINGING -> "來電"
+        Call.STATE_ACTIVE -> "通話中"
         Call.STATE_HOLDING -> "保持中"
-        Call.STATE_DISCONNECTING -> "挂断中…"
-        Call.STATE_DISCONNECTED -> "已结束"
-        Call.STATE_SELECT_PHONE_ACCOUNT -> "请选择用哪张 SIM 卡"
+        Call.STATE_DISCONNECTING -> "結束通話中…"
+        Call.STATE_DISCONNECTED -> "已結束"
+        Call.STATE_SELECT_PHONE_ACCOUNT -> "請選擇用哪張 SIM 卡"
         else -> ""
     }
 
@@ -113,20 +113,20 @@ class InCallActivity : Activity() {
             return
         }
         numberText.text = call?.details?.handle?.schemeSpecificPart ?: RedialController.number ?: ""
-        stateText.text = if (live) stateLabel(call!!.state) else "等待重拨…"
+        stateText.text = if (live) stateLabel(call!!.state) else "等待重撥…"
 
         val showRedial = RedialController.running || (call != null && call === RedialController.lastCall)
         val left = RedialController.secondsLeft()
         redialText.text = if (!showRedial) "" else
-            RedialController.status + (if (left != null) "\n还剩 $left 秒没接就挂断" else "")
+            RedialController.status + (if (left != null) "\n還剩 $left 秒沒接就結束通話" else "")
 
         answerBtn.visibility = if (live && call!!.state == Call.STATE_RINGING) View.VISIBLE else View.GONE
         hangupBtn.isEnabled = live
         stopRedialBtn.visibility = if (RedialController.running) View.VISIBLE else View.GONE
 
         val audio = CallRegistry.service?.callAudioState
-        speakerBtn.text = if (audio?.route == CallAudioState.ROUTE_SPEAKER) "🔊 免提中 → 切换听筒" else "📞 听筒中 → 切换免提"
-        muteBtn.text = if (audio?.isMuted == true) "取消静音" else "静音"
+        speakerBtn.text = if (audio?.route == CallAudioState.ROUTE_SPEAKER) "🔊 擴音中 → 切換聽筒" else "📞 聽筒中 → 切換擴音"
+        muteBtn.text = if (audio?.isMuted == true) "取消靜音" else "靜音"
 
         buildSimButtons(if (live && call!!.state == Call.STATE_SELECT_PHONE_ACCOUNT) call else null)
     }
@@ -143,7 +143,7 @@ class InCallActivity : Activity() {
         val tm = getSystemService(TelecomManager::class.java)
         accounts.forEachIndexed { i, h ->
             val label = try { tm.getPhoneAccount(h)?.label?.toString() } catch (_: Exception) { null }
-            simBox.addView(Ui.button(this, "用 ${label ?: "SIM ${i + 1}"} 拨打") {
+            simBox.addView(Ui.button(this, "用 ${label ?: "SIM ${i + 1}"} 撥打") {
                 RedialController.onAccountSelected(call, h)
                 call.phoneAccountSelected(h, false)
             })

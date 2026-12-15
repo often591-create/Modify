@@ -117,10 +117,6 @@ final class ToolsPage extends Page {
         more.addView(Ui.pair(a, Ui.button(a, a.getString(R.string.wd_open_history), v -> a.startActivity(new Intent(a, HistoryActivity.class))),
                 Ui.button(a, a.getString(R.string.wd_settings), v -> a.startActivity(new Intent(a, SettingsActivity.class)))));
         more.addView(Ui.button(a, a.getString(R.string.wd_about), v -> a.startActivity(new Intent(a, AboutActivity.class))));
-        LinearLayout mode = Ui.card(page, a.getString(R.string.wd_mode_title));
-        mode.addView(Ui.body(a, a.getString(Prefs.pro(a) ? R.string.wd_mode_now_pro : R.string.wd_mode_now_simple)));
-        mode.addView(Ui.button(a, a.getString(Prefs.pro(a) ? R.string.wd_mode_to_simple : R.string.wd_mode_to_pro),
-                v -> a.setMode(!Prefs.pro(a))));
         return Ui.scroll(page);
     }
 

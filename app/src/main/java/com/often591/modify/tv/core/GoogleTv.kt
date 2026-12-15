@@ -144,7 +144,7 @@ class GoogleTvPairing(private val host: String, private val id: ClientIdentity, 
     private fun receive(): Map<Int, List<Any>> {
         val m = Pb.parse(Pb.readDelimited(socket!!.inputStream))
         val status = m.long(2) ?: 0
-        if (status != 200L) throw AuthException(if (status == 402L) "配对码不正确" else "电视拒绝了配对 (状态 $status)")
+        if (status != 200L) throw AuthException(if (status == 402L) "配對碼不正確" else "電視拒絕了配對 (狀態 $status)")
         return m
     }
 
@@ -169,12 +169,12 @@ class GoogleTvPairing(private val host: String, private val id: ClientIdentity, 
     /** Sends the code shown on the TV. */
     fun finish(code: String) {
         val c = code.trim().uppercase()
-        if (c.length != 6 || !c.all { it in "0123456789ABCDEF" }) throw AuthException("配对码应为 6 位（0-9、A-F）")
+        if (c.length != 6 || !c.all { it in "0123456789ABCDEF" }) throw AuthException("配對碼應為 6 位（0-9、A-F）")
         val client = id.cert.publicKey as RSAPublicKey
         val server = serverKey!!
         fun b(v: BigInteger) = SrpClient.toBytes(v)
         val hash = Hash.sha256(b(client.modulus), b(client.publicExponent), b(server.modulus), b(server.publicExponent), c.substring(2).unhex())
-        if ((hash[0].toInt() and 0xFF) != c.substring(0, 2).toInt(16)) throw AuthException("配对码不正确")
+        if ((hash[0].toInt() and 0xFF) != c.substring(0, 2).toInt(16)) throw AuthException("配對碼不正確")
         send(outer { it.msg(40, Pb().bytes(1, hash)) })
         val m = receive()
         if (!m.containsKey(41)) throw IOException("Pairing not acknowledged")
@@ -223,7 +223,7 @@ class GoogleTvRemote(private val host: String, private val id: ClientIdentity, p
         }
         if (!ready.await(8, TimeUnit.SECONDS)) {
             close()
-            throw IOException("电视没有响应，可能需要重新配对")
+            throw IOException("電視沒有響應，可能需要重新配對")
         }
     }
 

@@ -80,8 +80,8 @@ public class MainActivity extends BaseActivity {
         LinearLayout charts = new LinearLayout(this);
         charts.setOrientation(LinearLayout.VERTICAL);
         charts.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
-        charts.addView(downChart, new LinearLayout.LayoutParams(-1, Ui.dp(this, 56)));
-        charts.addView(upChart, new LinearLayout.LayoutParams(-1, Ui.dp(this, 56)));
+        charts.addView(downChart, new LinearLayout.LayoutParams(-1, Ui.dp(this, 80)));
+        charts.addView(upChart, new LinearLayout.LayoutParams(-1, Ui.dp(this, 80)));
         speedStats = Ui.text(this, "", 11, R.color.wd_text2);
         speedStats.setFontFeatureSettings("tnum");
         charts.addView(speedStats);
@@ -205,7 +205,8 @@ public class MainActivity extends BaseActivity {
 
     /** First start: ask who will use the app. Skipped under instrumentation so tests see the screens. */
     private void chooseMode() {
-        if (Prefs.modeChosen(this)) return;
+        // Modify already has its own standard/professional switch; here everything is always on.
+        if (true) return;
         try {
             Class.forName("androidx.test.platform.app.InstrumentationRegistry");
             return;
@@ -298,7 +299,7 @@ public class MainActivity extends BaseActivity {
         float max = 0;
         for (float v : values) max = Math.max(max, v);
         int top = Math.max(4, (int) Math.ceil(max / 4) * 4);
-        chart.scale(0, top, top / 4f);
+        chart.scale(0, top, top / 2f);
         chart.set(values, -1f);
     }
 

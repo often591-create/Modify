@@ -52,15 +52,15 @@ object RedialController {
 
     fun stateName(state: Int): String = when (state) {
         Call.STATE_NEW -> "NEW"
-        Call.STATE_CONNECTING -> "CONNECTING(连接中)"
-        Call.STATE_DIALING -> "DIALING(拨号/响铃中)"
-        Call.STATE_RINGING -> "RINGING(来电)"
+        Call.STATE_CONNECTING -> "CONNECTING(連線中)"
+        Call.STATE_DIALING -> "DIALING(撥號/響鈴中)"
+        Call.STATE_RINGING -> "RINGING(來電)"
         Call.STATE_ACTIVE -> "ACTIVE(已接通)"
         Call.STATE_HOLDING -> "HOLDING"
         Call.STATE_DISCONNECTING -> "DISCONNECTING"
-        Call.STATE_DISCONNECTED -> "DISCONNECTED(已结束)"
+        Call.STATE_DISCONNECTED -> "DISCONNECTED(已結束)"
         Call.STATE_SELECT_PHONE_ACCOUNT -> "SELECT_SIM"
-        else -> "状态$state"
+        else -> "狀態$state"
     }
 
     /** Seconds left before this attempt is hung up, or null if no countdown is running. */
@@ -110,9 +110,9 @@ object RedialController {
 
     private val timeoutRunnable = Runnable {
         val c = lastCall
-        if (c != null) addLog("计时到（${timeoutSec}秒），当时状态=${stateName(c.state)}")
+        if (c != null) addLog("計時到（${timeoutSec}秒），當時狀態=${stateName(c.state)}")
         if (running && c != null && c.state != Call.STATE_ACTIVE && c.state != Call.STATE_DISCONNECTED) {
-            status = "${timeoutSec} 秒没人接，挂断后重拨"
+            status = "${timeoutSec} 秒沒人接，結束通話後重撥"
             changed()
             c.disconnect()
         }
@@ -122,7 +122,7 @@ object RedialController {
     private val watchdog = Runnable {
         if (running && awaitingCall) {
             awaitingCall = false
-            status = "第 $attempt 次没拨出去，$intervalSec 秒后重试"
+            status = "第 $attempt 次沒撥出去，$intervalSec 秒後重試"
             changed()
             handler.postDelayed(nextRunnable, maxOf(intervalSec * 1000L, 500L))
         }
@@ -131,7 +131,7 @@ object RedialController {
     private fun dialNext() {
         if (!running) return
         if (attempt >= maxAttempts) {
-            stop("已经拨了 $attempt 次都没人接，自动停止")
+            stop("已經撥了 $attempt 次都沒人接，自動停止")
             return
         }
         val ctx = appContext ?: return
@@ -139,8 +139,8 @@ object RedialController {
         awaitingCall = true
         timerStarted = false
         lastCall = null
-        status = "第 $attempt 次拨号中…"
-        addLog("第 $attempt 次拨号")
+        status = "第 $attempt 次撥號中…"
+        addLog("第 $attempt 次撥號")
         changed()
         val extras = Bundle()
         phoneAccount?.let { extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it) }
@@ -148,7 +148,7 @@ object RedialController {
             ctx.getSystemService(TelecomManager::class.java)
                 .placeCall(Uri.fromParts("tel", number, null), extras)
         } catch (e: SecurityException) {
-            stop("没有拨打电话的权限")
+            stop("沒有撥打電話的許可權")
             return
         }
         handler.postDelayed(watchdog, 15000)
@@ -160,7 +160,7 @@ object RedialController {
         awaitingCall = false
         handler.removeCallbacks(watchdog)
         lastCall = call
-        addLog("系统回报通话建立，状态=${stateName(call.state)}")
+        addLog("系統回報通話建立，狀態=${stateName(call.state)}")
         if (call.state == Call.STATE_DIALING || call.state == Call.STATE_CONNECTING) startTimer()
     }
 
@@ -173,13 +173,13 @@ object RedialController {
         if (timerStarted) return
         timerStarted = true
         deadline = SystemClock.elapsedRealtime() + timeoutSec * 1000L
-        addLog("开始计时 ${timeoutSec} 秒")
+        addLog("開始計時 ${timeoutSec} 秒")
         handler.postDelayed(timeoutRunnable, timeoutSec * 1000L)
     }
 
     fun onCallStateChanged(call: Call, state: Int) {
         if (call !== lastCall) return
-        addLog("状态→${stateName(state)}")
+        addLog("狀態→${stateName(state)}")
         when (state) {
             Call.STATE_DIALING, Call.STATE_CONNECTING -> if (running) startTimer()
             Call.STATE_ACTIVE -> if (running) {
@@ -191,7 +191,7 @@ object RedialController {
             Call.STATE_DISCONNECTED -> {
                 handler.removeCallbacks(timeoutRunnable)
                 if (running) {
-                    status = "第 $attempt 次没接通，$intervalSec 秒后重拨"
+                    status = "第 $attempt 次沒接通，$intervalSec 秒後重撥"
                     changed()
                     handler.postDelayed(nextRunnable, maxOf(intervalSec * 1000L, 500L))
                 }

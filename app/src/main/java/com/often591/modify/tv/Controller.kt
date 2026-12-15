@@ -26,14 +26,14 @@ abstract class Controller {
 
     protected fun ensure(): Boolean {
         if (isOpen()) return true
-        onStatus?.invoke("连接中…")
+        onStatus?.invoke("連線中…")
         return try {
             open()
-            onStatus?.invoke("已连接")
+            onStatus?.invoke("已連線")
             true
         } catch (e: Exception) {
             shutdown()
-            onStatus?.invoke("连接失败：${e.message ?: e.javaClass.simpleName}")
+            onStatus?.invoke("連線失敗：${e.message ?: e.javaClass.simpleName}")
             false
         }
     }
@@ -75,8 +75,8 @@ class AppleController(private val d: Device) : Controller() {
         val c = CompanionClient(d.host, d.port, BcCrypto)
         client = c
         c.verify(creds)
-        c.startSession(creds, "Android 遥控器")
-        c.onDisconnected = { onStatus?.invoke("连接已断开，按任意键重连") }
+        c.startSession(creds, "Android 遙控器")
+        c.onDisconnected = { onStatus?.invoke("連線已斷開，按任意鍵重連") }
     }
 
     override fun isOpen() = client?.connected == true
@@ -117,7 +117,7 @@ class GoogleController(private val ctx: Context, private val d: Device) : Contro
     override fun open() {
         val r = GoogleTvRemote(d.host, IdentityStore.get(ctx))
         remote = r
-        r.onDisconnected = { onStatus?.invoke("连接已断开，按任意键重连") }
+        r.onDisconnected = { onStatus?.invoke("連線已斷開，按任意鍵重連") }
         r.connect()
     }
 

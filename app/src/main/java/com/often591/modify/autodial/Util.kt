@@ -74,14 +74,14 @@ object Notif {
 
     fun ensureChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        val incoming = NotificationChannel(CH_INCOMING, "来电", NotificationManager.IMPORTANCE_HIGH)
+        val incoming = NotificationChannel(CH_INCOMING, "來電", NotificationManager.IMPORTANCE_HIGH)
         incoming.setSound(null, null) // the system plays the ringtone itself
         nm.createNotificationChannel(incoming)
         nm.createNotificationChannel(
-            NotificationChannel(CH_REMINDER, "恢复原厂电话提醒", NotificationManager.IMPORTANCE_HIGH)
+            NotificationChannel(CH_REMINDER, "恢復原廠電話提醒", NotificationManager.IMPORTANCE_HIGH)
         )
         nm.createNotificationChannel(
-            NotificationChannel(CH_ONGOING, "常驻状态", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CH_ONGOING, "常駐狀態", NotificationManager.IMPORTANCE_LOW)
         )
     }
 
@@ -95,8 +95,8 @@ object Notif {
     fun restoreReminder(ctx: Context): Notification =
         Notification.Builder(ctx, CH_ONGOING)
             .setSmallIcon(android.R.drawable.stat_sys_warning)
-            .setContentTitle("默认电话目前是「自动重拨」")
-            .setContentText("用完了？点这里切换回原厂电话")
+            .setContentTitle("預設電話目前是「自動重撥」")
+            .setContentText("用完了？點這裡切換回原廠電話")
             .setContentIntent(pi(ctx, ReminderActivity::class.java, 10))
             .setOngoing(true)
             .build()
@@ -106,8 +106,8 @@ object Notif {
         val p = pi(ctx, ReminderActivity::class.java, 11)
         val n = Notification.Builder(ctx, CH_REMINDER)
             .setSmallIcon(android.R.drawable.stat_sys_warning)
-            .setContentTitle("⚠️ 别忘了切换回原厂电话")
-            .setContentText("默认电话还是「自动重拨」，点这里恢复")
+            .setContentTitle("⚠️ 別忘了切換回原廠電話")
+            .setContentText("預設電話還是「自動重撥」，點這裡恢復")
             .setCategory(Notification.CATEGORY_REMINDER)
             .setContentIntent(p)
             .setFullScreenIntent(p, true)
@@ -127,7 +127,7 @@ object Notif {
                 if (incoming) android.R.drawable.sym_call_incoming
                 else android.R.drawable.sym_call_outgoing
             )
-            .setContentTitle(if (incoming) "来电" else "通话中")
+            .setContentTitle(if (incoming) "來電" else "通話中")
             .setContentText(number)
             .setCategory(Notification.CATEGORY_CALL)
             .setContentIntent(p)

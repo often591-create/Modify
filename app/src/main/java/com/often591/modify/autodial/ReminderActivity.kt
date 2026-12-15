@@ -22,19 +22,19 @@ class ReminderActivity : Activity() {
             gravity = Gravity.CENTER
             setBackgroundColor(Color.rgb(176, 0, 32))
         }
-        root.addView(Ui.text(this, "⚠️ 别忘了！", 34f, bold = true, color = Color.WHITE).apply { gravity = Gravity.CENTER })
+        root.addView(Ui.text(this, "⚠️ 別忘了！", 34f, bold = true, color = Color.WHITE).apply { gravity = Gravity.CENTER })
         root.addView(Ui.text(
             this,
-            "默认电话目前还是「自动重拨」。\n不改回去的话，来电也会由这个 App 处理。\n\n" +
-                "按下面的按钮后，在「电话 / 拨号」里选回 vivo 原本的「电话」。",
+            "預設電話目前還是「自動重撥」。\n不改回去的話，來電也會由這個 App 處理。\n\n" +
+                "按下面的按鈕後，在「電話 / 撥號」裡選回 vivo 原本的「電話」。",
             19f, color = Color.WHITE
         ).apply { gravity = Gravity.CENTER })
-        root.addView(Ui.button(this, "切换回原厂电话") {
+        root.addView(Ui.button(this, "切換回原廠電話") {
             DialerRole.openDefaultAppsSettings(this)
-            Toast.makeText(this, "请在「电话 / 拨号」里选回原本的「电话」", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "請在「電話 / 撥號」裡選回原本的「電話」", Toast.LENGTH_LONG).show()
             finish()
         })
-        root.addView(Ui.button(this, "继续使用自动重拨") { finish() })
+        root.addView(Ui.button(this, "繼續使用自動重撥") { finish() })
         setContentView(root)
     }
 
@@ -42,7 +42,7 @@ class ReminderActivity : Activity() {
         super.onResume()
         if (!DialerRole.isDefault(this)) {
             stopService(Intent(this, ReminderService::class.java))
-            Toast.makeText(this, "已恢复原厂电话 ✓", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "已恢復原廠電話 ✓", Toast.LENGTH_SHORT).show()
             finish()
         }
     }

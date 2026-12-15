@@ -134,11 +134,11 @@ class CompanionClient(
                 val code = it.firstOrNull()?.toInt() ?: 0
                 throw AuthException(
                     when (code) {
-                        2 -> "PIN 码不正确"
-                        3, 5 -> "尝试次数过多，请稍后再试"
-                        6 -> "Apple TV 暂时不接受配对"
-                        7 -> "Apple TV 正忙，请稍后再试"
-                        else -> "配对失败 (错误 $code)"
+                        2 -> "PIN 碼不正確"
+                        3, 5 -> "嘗試次數過多，請稍後再試"
+                        6 -> "Apple TV 暫時不接受配對"
+                        7 -> "Apple TV 正忙，請稍後再試"
+                        else -> "配對失敗 (錯誤 $code)"
                     }
                 )
             }
@@ -174,8 +174,8 @@ class CompanionClient(
                 "_pwTy" to 1L
             )
         )
-        val m2 = r4[Tlv8.PROOF] ?: throw AuthException("PIN 码不正确")
-        if (!m2.contentEquals(srp.expectedM2())) throw AuthException("PIN 码不正确")
+        val m2 = r4[Tlv8.PROOF] ?: throw AuthException("PIN 碼不正確")
+        if (!m2.contentEquals(srp.expectedM2())) throw AuthException("PIN 碼不正確")
 
         val k = srp.sessionKey
         val seed = ByteArray(32).also { SecureRandom().nextBytes(it) }
@@ -231,7 +231,7 @@ class CompanionClient(
         val atvSig = inner[Tlv8.SIGNATURE]
         if (atvId == null || atvSig == null || !atvId.contentEquals(creds.atvId) ||
             !crypto.ed25519Verify(creds.atvLtpk, serverPub + atvId + pub, atvSig)
-        ) throw AuthException("这台 Apple TV 的配对信息已失效，请重新配对")
+        ) throw AuthException("這臺 Apple TV 的配對資訊已失效，請重新配對")
 
         val sig = crypto.ed25519Sign(creds.ltsk, pub + creds.clientId + serverPub)
         val enc = crypto.chachaEncrypt(

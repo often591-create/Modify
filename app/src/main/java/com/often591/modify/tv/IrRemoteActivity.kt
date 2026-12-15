@@ -49,7 +49,7 @@ class IrRemoteActivity : Activity() {
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         titles.addView(text(device.name, 20f, bold = true))
-        titles.addView(text(if (blaster.available) "红外 · 手机顶部对准设备" else "这台手机没有红外发射器", 13f, Ui.SUB))
+        titles.addView(text(if (blaster.available) "紅外 · 手機頂部對準裝置" else "這臺手機沒有紅外發射器", 13f, Ui.SUB))
         header.addView(titles, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(key("", l.power, 56, Ui.RED, 20f, power = true))
         root.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))

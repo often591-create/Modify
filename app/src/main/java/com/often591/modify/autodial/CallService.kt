@@ -66,7 +66,7 @@ class CallService : InCallService() {
         if (c == null || c.state == Call.STATE_DISCONNECTED) {
             Notif.cancelCall(this)
         } else {
-            val number = c.details.handle?.schemeSpecificPart ?: "未知号码"
+            val number = c.details.handle?.schemeSpecificPart ?: "未知號碼"
             Notif.showCall(this, number, c.state == Call.STATE_RINGING)
         }
     }

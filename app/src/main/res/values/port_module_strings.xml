@@ -2,8 +2,6 @@
 <resources>
     <string name="mod_tv_t">TV remote</string>
     <string name="mod_tv_d">Control Apple TV and Xiaomi / Google TV from your phone on the same Wi-Fi, and drive IR televisions and air conditioners</string>
-    <string name="mod_dial_t">Auto redial</string>
-    <string name="mod_dial_d">As the default phone app it detects whether the call is answered, hangs up and redials when not, and stops once connected</string>
     <string name="mod_clock_t">Landscape clock</string>
-    <string name="mod_clock_d">Full-screen landscape digital clock that keeps the screen on; tap to switch 12/24 hour, long-press to show seconds</string>
+    <string name="mod_clock_d">Full-screen landscape digital clock that keeps the screen on; tap to switch 12/24 hour, long-press to toggle seconds</string>
 </resources>

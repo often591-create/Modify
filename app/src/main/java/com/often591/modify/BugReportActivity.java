@@ -115,6 +115,7 @@ public final class BugReportActivity extends Activity {
             try {
                 path = unpack(uri);
             } catch (Exception unavailable) {
+                failReason = unavailable.getClass().getSimpleName();
                 // Provider errors may contain file paths or report contents: do not display or log them.
             }
             final String done = path;
@@ -130,7 +131,7 @@ public final class BugReportActivity extends Activity {
                     status.setText(R.string.bug_cancelled);
                 } else if (done == null) {
                     feedbackCategory = FeedbackPolicy.Category.LOG_READ_FAILED;
-                    status.setText(R.string.bug_failed);
+                    status.setText(getString(R.string.bug_failed) + "\n(" + (failReason == null ? "?" : failReason) + ")");
                 } else {
                     feedbackCategory = FeedbackPolicy.Category.LOG_SUMMARY_READY;
                     status.setText(R.string.bug_opening);
@@ -152,6 +153,9 @@ public final class BugReportActivity extends Activity {
     }
 
     /** A counting wrapper so the progress bar knows how much of the picked file was read. */
+    /** Short non-sensitive code (exception class or stage), shown so a failure can be told apart without leaking file contents. */
+    private volatile String failReason;
+
     private final class Counting extends FilterInputStream {
         Counting(InputStream in) { super(in); }
         @Override public int read() throws IOException { int r = super.read(); if (r >= 0) counted++; return r; }
@@ -174,15 +178,16 @@ public final class BugReportActivity extends Activity {
 
     /** Returns the path the analysis engine expects, or null when the file could not be read. */
     private String unpack(Uri uri) throws IOException {
+        failReason = null;
         File work = new File(getCacheDir(), "work");
         deleteTree(work);
-        if (!work.mkdirs()) return null;
+        if (!work.mkdirs()) { failReason = "workdir"; return null; }
         if (looksLikeZip(uri)) {
             File dir = new File(work, "report");
             String root = dir.getCanonicalPath() + File.separator;
             long written = 0;
             try (InputStream raw = getContentResolver().openInputStream(uri)) {
-                if (raw == null) return null;
+                if (raw == null) { failReason = "noStream"; return null; }
                 try (ZipInputStream zip = new ZipInputStream(new Counting(new java.io.BufferedInputStream(raw, 1 << 16)))) {
                     ZipEntry e;
                     byte[] buf = new byte[1 << 16];
@@ -200,29 +205,31 @@ public final class BugReportActivity extends Activity {
                             int r;
                             while ((r = zip.read(buf)) > 0) {
                                 written += r;
-                                if (written > MAX_UNPACKED || Thread.currentThread().isInterrupted()) { deleteTree(work); return null; }
+                                if (written > MAX_UNPACKED || Thread.currentThread().isInterrupted()) { failReason = "tooLarge"; deleteTree(work); return null; }
                                 out.write(buf, 0, r);
                             }
                         }
                     }
                 }
             }
+            if (written == 0) failReason = "zipNoTxt";
             return written == 0 ? null : new File(work, "report.zip").getPath();
         }
         File f = new File(work, "report.txt");
         try (InputStream raw = getContentResolver().openInputStream(uri)) {
-            if (raw == null) return null;
+            if (raw == null) { failReason = "noStream"; return null; }
             try (InputStream in = new Counting(raw); OutputStream out = new java.io.FileOutputStream(f)) {
                 byte[] buf = new byte[1 << 16];
                 int r;
                 long written = 0;
                 while ((r = in.read(buf)) > 0) {
                     written += r;
-                    if (written > MAX_UNPACKED || Thread.currentThread().isInterrupted()) { deleteTree(work); return null; }
+                    if (written > MAX_UNPACKED || Thread.currentThread().isInterrupted()) { failReason = "tooLarge"; deleteTree(work); return null; }
                     out.write(buf, 0, r);
                 }
             }
         }
+        if (f.length() == 0) failReason = "empty";
         return f.length() == 0 ? null : f.getPath();
     }
 

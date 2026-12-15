@@ -76,10 +76,10 @@ public class MainActivity extends Activity {
             {Module.MONITOR, Module.ADB_HOST, Module.CAPABILITIES, Module.HISTORY},
             // everything the standard mode offers stays available here, so nobody has to switch modes
             {Module.CONVERT, Module.INSTALL, Module.PHOTO_GRADE, Module.INTEGRITY},
-            {Module.NETWORK, Module.BLUETOOTH, Module.BUG_REPORT, Module.TV_REMOTE, Module.AUTO_DIAL, Module.CLOCK}
+            {Module.NETWORK, Module.BLUETOOTH, Module.BUG_REPORT, Module.TV_REMOTE, Module.CLOCK}
         } : new Module[][]{
             {Module.CONVERT, Module.INSTALL, Module.PHOTO_GRADE, Module.INTEGRITY},
-            {Module.NETWORK, Module.BLUETOOTH, Module.BUG_REPORT, Module.TV_REMOTE, Module.AUTO_DIAL, Module.CLOCK}
+            {Module.NETWORK, Module.BLUETOOTH, Module.BUG_REPORT, Module.TV_REMOTE, Module.CLOCK}
         };
         String[] names = pro ? new String[]{S.get(R.string.main_5), S.get(R.string.main_6), S.get(R.string.main_4), S.get(R.string.main_diag)} : new String[]{S.get(R.string.main_4), S.get(R.string.main_diag)};
         for (int g = 0; g < groups.length; g++) {

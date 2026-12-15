@@ -19,19 +19,18 @@ import java.util.List;
 
 /** Reference list of common preinstalled apps; every change still goes through Guard and the journal. */
 public class PreinstalledActivity extends Activity {
-    private static final String[] EDITIONS = {"全部", "大陆版", "国际版"};
+    private static final String[] EDITIONS = {S.get(R.string.pre_0), S.get(R.string.pre_1), S.get(R.string.pre_2)};
     private static final class Row {
         final PreinstalledList.App app; final boolean installed, disabled; final String protection;
         Row(PreinstalledList.App app, boolean installed, boolean disabled, String protection) {
             this.app = app; this.installed = installed; this.disabled = disabled; this.protection = protection;
         }
         String state() {
-            if (!installed) return "本机未安装";
-            return (disabled ? "已停用" : "已启用") + (protection != null ? " · 受保护：" + protection : "");
+            if (!installed) return S.get(R.string.pre_installed_no);
+            return (disabled ? S.get(R.string.pre_3) : S.get(R.string.pre_4)) + (protection != null ? S.get(R.string.pre_5, protection) : "");
         }
         @Override public String toString() {
-            return "[" + app.levelLabel() + "] " + app.name + "\n" + app.pkg + " · " + app.editionLabel()
-                    + "\n用途：" + app.purpose + "\n状态：" + state();
+            return S.get(R.string.pre_6, "[", app.levelLabel(), app.name, app.pkg, app.editionLabel(), app.purpose, state());
         }
     }
 
@@ -46,7 +45,7 @@ public class PreinstalledActivity extends Activity {
     private final Runnable connection = () -> { if (!isFinishing() && !isDestroyed()) status.setText(statusText()); };
 
     @Override protected void onCreate(Bundle saved) {
-        super.onCreate(saved); setTitle("预装软件清单");
+        super.onCreate(saved); setTitle(S.get(R.string.pre_7));
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
         int pad = (int) (12 * getResources().getDisplayMetrics().density); box.setPadding(pad, pad, pad, pad);
         box.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -58,7 +57,7 @@ public class PreinstalledActivity extends Activity {
         });
         header = Ui.text(box, "", 13);
         try { list = PreinstalledList.load(this); }
-        catch (Exception e) { list = null; header.setText("清单读取失败：" + e.getMessage()); }
+        catch (Exception e) { list = null; header.setText(S.get(R.string.pre_8, e.getMessage())); }
         if (saved != null) { brand = saved.getInt("brand", -1); edition = saved.getInt("edition"); onlyInstalled = saved.getBoolean("onlyInstalled", true); }
         else brand = -1;
         if (list != null) {
@@ -67,8 +66,7 @@ public class PreinstalledActivity extends Activity {
                 brand = Math.max(0, detected);
                 if (detected < 0) onlyInstalled = false;
             }
-            header.setText(list.note + "\n“可安全停用”：停用后一般只失去该应用本身的功能；“小心”：可能影响其他功能、数据、安全或系统更新。清单更新于 " + list.updated
-                    + "；本机：" + Build.MANUFACTURER + " " + Build.MODEL + "。");
+            header.setText(S.get(R.string.pre_9, list.note, list.updated, Build.MANUFACTURER, Build.MODEL));
             LinearLayout brands = row(box);
             for (int i = 0; i < list.brands.size(); i++) {
                 final int index = i;
@@ -77,7 +75,7 @@ public class PreinstalledActivity extends Activity {
             LinearLayout filters = row(box);
             editionButton = button(filters, "", () -> { edition = (edition + 1) % EDITIONS.length; refresh(); });
             installedButton = button(filters, "", () -> { onlyInstalled = !onlyInstalled; refresh(); });
-            button(filters, "改动记录", this::openHistory);
+            button(filters, S.get(R.string.pre_10), this::openHistory);
         }
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setIndeterminate(true); progress.setVisibility(View.GONE); box.addView(progress);
@@ -106,17 +104,17 @@ public class PreinstalledActivity extends Activity {
         row.addView(b, new LinearLayout.LayoutParams(0, -2, 1)); return b;
     }
     private String statusText() {
-        String base = busy ? "正在读取本机应用状态…" : rows.isEmpty() ? (onlyInstalled ? "本机没有安装此清单中的应用。可点“只看已安装”查看全部。" : "没有符合条件的项目。")
-                : "共 " + rows.size() + " 项。点击项目查看说明或停用。";
-        return base + (Shell.ready() ? "" : "\nShizuku 未连接：只能查看，不能停用。");
+        String base = busy ? S.get(R.string.pre_11) : rows.isEmpty() ? (onlyInstalled ? S.get(R.string.pre_12) : S.get(R.string.pre_13))
+                : S.get(R.string.pre_14, rows.size());
+        return base + (Shell.ready() ? "" : S.get(R.string.pre_15));
     }
 
     private void refresh() {
         if (list == null || isFinishing() || isDestroyed()) return;
         for (int i = 0; i < brandButtons.size(); i++)
             brandButtons.get(i).setText((i == brand ? "● " : "") + list.brands.get(i).id);
-        editionButton.setText("版本：" + EDITIONS[edition]);
-        installedButton.setText(onlyInstalled ? "只看已安装 ✓" : "只看已安装");
+        editionButton.setText(S.get(R.string.pre_16, EDITIONS[edition]));
+        installedButton.setText(onlyInstalled ? S.get(R.string.pre_17) : S.get(R.string.pre_18));
         final PreinstalledList.Brand selected = list.brands.get(brand);
         final int filter = edition; final boolean installedOnly = onlyInstalled; final int token = ++generation;
         busy = true; progress.setVisibility(View.VISIBLE); status.setText(statusText());
@@ -136,7 +134,7 @@ public class PreinstalledActivity extends Activity {
                             || state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED;
                     if (installed) protection = Guard.protectionReason(getApplicationContext(), app.pkg);
                 } catch (PackageManager.NameNotFoundException absent) { /* not on this device */ }
-                catch (RuntimeException e) { protection = "无法核实：" + e.getClass().getSimpleName(); }
+                catch (RuntimeException e) { protection = S.get(R.string.pre_19, e.getClass().getSimpleName()); }
                 if (installedOnly && !installed) continue;
                 next.add(new Row(app, installed, disabled, protection));
             }
@@ -152,39 +150,38 @@ public class PreinstalledActivity extends Activity {
         if (row == null) return;
         PreinstalledList.App app = row.app;
         AlertDialog.Builder builder = new AlertDialog.Builder(this).setTitle(app.name)
-                .setMessage(app.pkg + "\n" + app.editionLabel() + " · 参考级别：" + app.levelLabel() + "\n用途：" + app.purpose
-                        + "\n状态：" + row.state() + "\n\n清单只作参考；能否停用以 Modify 的关键组件保护为准。停用会写入改动记录，可从改动记录还原。")
-                .setNegativeButton("关闭", null);
+                .setMessage(S.get(R.string.pre_20, app.pkg, app.editionLabel(), app.levelLabel(), app.purpose, row.state()))
+                .setNegativeButton(S.get(R.string.pre_21), null);
         if (row.installed && !row.disabled && row.protection == null && Shell.ready())
-            builder.setPositiveButton("停用", (d, w) -> confirm(row));
-        else if (row.installed && row.disabled) builder.setPositiveButton("去改动记录还原", (d, w) -> openHistory());
+            builder.setPositiveButton(S.get(R.string.pre_22), (d, w) -> confirm(row));
+        else if (row.installed && row.disabled) builder.setPositiveButton(S.get(R.string.pre_23), (d, w) -> openHistory());
         show(builder);
     }
 
     private void confirm(Row row) {
         PreinstalledList.App app = row.app;
         if (app.safe()) { disable(app); return; }
-        show(new AlertDialog.Builder(this).setTitle("这项标记为“小心”")
-                .setMessage(app.name + "（" + app.pkg + "）\n" + app.purpose + "\n\n停用可能影响其他功能、数据或系统更新。确定已经用不到吗？")
-                .setPositiveButton("仍要停用", (d, w) -> disable(app)).setNegativeButton("取消", null));
+        show(new AlertDialog.Builder(this).setTitle(S.get(R.string.pre_24))
+                .setMessage(S.get(R.string.pre_25, app.name, app.pkg, app.purpose))
+                .setPositiveButton(S.get(R.string.pre_26), (d, w) -> disable(app)).setNegativeButton(S.get(R.string.pre_27), null));
     }
 
     private void disable(PreinstalledList.App app) {
-        busy = true; progress.setVisibility(View.VISIBLE); status.setText("正在停用 " + app.name + "…");
-        ChangeLog.apply(getApplicationContext(), "停用 " + app.name + "（" + app.pkg + "）", app.pkg,
+        busy = true; progress.setVisibility(View.VISIBLE); status.setText(S.get(R.string.pre_28, app.name));
+        ChangeLog.apply(getApplicationContext(), S.get(R.string.pre_29, app.name, app.pkg), app.pkg,
                 () -> AppOperations.plan(getApplicationContext(), app.pkg, AppOperations.Action.DISABLE), result -> {
                     if (isFinishing() || isDestroyed()) return;
                     busy = false; progress.setVisibility(View.GONE);
-                    show(new AlertDialog.Builder(this).setTitle(result.ok ? "已停用" : "未确认停用")
-                            .setMessage(result.output + (result.ok ? "\n可在改动记录中还原。" : ""))
-                            .setPositiveButton("知道了", null));
+                    show(new AlertDialog.Builder(this).setTitle(result.ok ? S.get(R.string.pre_3) : S.get(R.string.pre_30))
+                            .setMessage(result.output + (result.ok ? S.get(R.string.pre_31) : ""))
+                            .setPositiveButton(S.get(R.string.pre_32), null));
                     refresh();
                 });
     }
 
     private void openHistory() {
         try { startActivity(new Intent(this, ModuleActivity.class).putExtra("module", Module.HISTORY.name())); }
-        catch (RuntimeException e) { show(new AlertDialog.Builder(this).setMessage("无法打开改动记录：" + e.getMessage()).setPositiveButton("知道了", null)); }
+        catch (RuntimeException e) { show(new AlertDialog.Builder(this).setMessage(S.get(R.string.pre_33, e.getMessage())).setPositiveButton(S.get(R.string.pre_32), null)); }
     }
 
     private void show(AlertDialog.Builder builder) {

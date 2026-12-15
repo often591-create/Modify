@@ -76,7 +76,7 @@ public final class OfflineSmokeTest {
             }
         }
         try(ActivityScenario<Activity> permissions=ActivityScenario.launch(intent(PermissionsActivity.class).putExtra("package",context.getPackageName()))){
-            awaitWorker();permissions.onActivity(activity->{assertPage(activity);assertTrue(contents(activity.getWindow().getDecorView()).contains("Shizuku 未连接"));});
+            awaitWorker();permissions.onActivity(activity->{assertPage(activity);assertTrue(contents(activity.getWindow().getDecorView()).contains(activity.getString(R.string.perm_7)));});
             permissions.recreate();awaitWorker();permissions.onActivity(OfflineSmokeTest::assertPage);
         }
         assertEquals("Opening pages must not mutate system state",before,ChangeLog.all(context).toString());

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pre_0">全部</string>
+    <string name="pre_1">大陸版</string>
+    <string name="pre_2">國際版</string>
+    <string name="pre_3">已停用</string>
+    <string name="pre_4">已啟用</string>
+    <string name="pre_5">" · 受保護：%s"</string>
+    <string name="pre_6">%1$s%2$s] %3$s\n%4$s · %5$s\n用途：%6$s\n狀態：%7$s</string>
+    <string name="pre_7">預裝軟體清單</string>
+    <string name="pre_8">清單讀取失敗：%s</string>
+    <string name="pre_9">%1$s\n“可安全停用”：停用後一般只失去該應用本身的功能；“小心”：可能影響其他功能、資料、安全或系統更新。清單更新於 %2$s；本機：%3$s %4$s。</string>
+    <string name="pre_10">改動記錄</string>
+    <string name="pre_11">正在讀取本機應用狀態…</string>
+    <string name="pre_12">本機沒有安裝此清單中的應用。可點“只看已安裝”檢視全部。</string>
+    <string name="pre_13">沒有符合條件的專案。</string>
+    <string name="pre_14">共 %s 項。點選專案檢視說明或停用。</string>
+    <string name="pre_15">\nShizuku 未連線：只能檢視，不能停用。</string>
+    <string name="pre_16">版本：%s</string>
+    <string name="pre_17">只看已安裝 ✓</string>
+    <string name="pre_18">只看已安裝</string>
+    <string name="pre_19">無法核實：%s</string>
+    <string name="pre_20">%1$s\n%2$s · 參考級別：%3$s\n用途：%4$s\n狀態：%5$s\n\n清單隻作參考；能否停用以 Modify 的關鍵元件保護為準。停用會寫入改動記錄，可從改動記錄還原。</string>
+    <string name="pre_21">關閉</string>
+    <string name="pre_22">停用</string>
+    <string name="pre_23">去改動記錄還原</string>
+    <string name="pre_24">這項標記為“小心”</string>
+    <string name="pre_25">%1$s（%2$s）\n%3$s\n\n停用可能影響其他功能、資料或系統更新。確定已經用不到嗎？</string>
+    <string name="pre_26">仍要停用</string>
+    <string name="pre_27">取消</string>
+    <string name="pre_28">正在停用 %s…</string>
+    <string name="pre_29">停用 %1$s（%2$s）</string>
+    <string name="pre_30">未確認停用</string>
+    <string name="pre_31">\n可在改動記錄中還原。</string>
+    <string name="pre_32">知道了</string>
+    <string name="pre_33">無法開啟改動記錄：%s</string>
+    <string name="pre_installed_no">本機未安裝</string>
+</resources>

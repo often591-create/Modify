@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pre_0">All</string>
+    <string name="pre_1">Mainland</string>
+    <string name="pre_2">International</string>
+    <string name="pre_3">Disabled</string>
+    <string name="pre_4">Enabled</string>
+    <string name="pre_5">" · Protected: %s"</string>
+    <string name="pre_6">%1$s%2$s] %3$s\n%4$s · %5$s\nPurpose: %6$s\nStatus: %7$s</string>
+    <string name="pre_7">Preinstalled apps list</string>
+    <string name="pre_8">Could not read the list: %s</string>
+    <string name="pre_9">%1$s\n“Safe to disable”: disabling usually only loses that app\'s own features. “Careful”: may affect other features, data, security or system updates. List updated %2$s; this phone: %3$s %4$s.</string>
+    <string name="pre_10">Change log</string>
+    <string name="pre_11">Reading this phone\'s app state…</string>
+    <string name="pre_12">None of the apps in this list are installed. Tap “Installed only” to see all.</string>
+    <string name="pre_13">No matching items.</string>
+    <string name="pre_14">%s items. Tap an item to read about it or disable it.</string>
+    <string name="pre_15">\nShizuku is not connected: view only, cannot disable.</string>
+    <string name="pre_16">Version: %s</string>
+    <string name="pre_17">Installed only ✓</string>
+    <string name="pre_18">Installed only</string>
+    <string name="pre_19">Cannot verify: %s</string>
+    <string name="pre_20">%1$s\n%2$s · reference level: %3$s\nPurpose: %4$s\nStatus: %5$s\n\nThe list is a reference only; whether an app can be disabled follows Modify\'s critical-component protection. Disabling is written to the change log and can be restored from there.</string>
+    <string name="pre_21">Close</string>
+    <string name="pre_22">Disable</string>
+    <string name="pre_23">Restore in change log</string>
+    <string name="pre_24">This one is marked “careful”</string>
+    <string name="pre_25">%1$s (%2$s)\n%3$s\n\nDisabling may affect other features, data or system updates. Are you sure you no longer need it?</string>
+    <string name="pre_26">Disable anyway</string>
+    <string name="pre_27">Cancel</string>
+    <string name="pre_28">Disabling %s…</string>
+    <string name="pre_29">Disable %1$s (%2$s)</string>
+    <string name="pre_30">Disable not confirmed</string>
+    <string name="pre_31">\nYou can restore it in the change log.</string>
+    <string name="pre_32">OK</string>
+    <string name="pre_33">Cannot open the change log: %s</string>
+    <string name="pre_installed_no">Not installed on this phone</string>
+</resources>

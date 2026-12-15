@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
             {Module.APPS, Module.FILES, Module.RECYCLE, Module.PRELOADED},
             {Module.MONITOR, Module.ADB_HOST, Module.CAPABILITIES, Module.HISTORY}
         } : new Module[][]{
-            {Module.CONVERT, Module.INSTALL, Module.PHOTO_GRADE, Module.BRIGHTNESS, Module.EXTRA_DIM},
+            {Module.CONVERT, Module.INSTALL, Module.PHOTO_GRADE, Module.BRIGHTNESS, Module.EXTRA_DIM, Module.INTEGRITY},
             {Module.NETWORK, Module.BLUETOOTH, Module.BUG_REPORT}
         };
         String[] names = pro ? new String[]{S.get(R.string.main_5), S.get(R.string.main_6)} : new String[]{S.get(R.string.main_4), S.get(R.string.main_diag)};

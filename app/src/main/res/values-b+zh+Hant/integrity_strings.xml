@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="integrity_title">檔案校驗中心</string>
+    <string name="integrity_desc">核對下載檔案、比較檔案內容與 SHA-256／SHA-512 指紋</string>
+    <string name="integrity_intro">唯讀所選檔案，不修改內容。Modify 不上傳檔案，不需要 Shizuku；雲端檔案可能由檔案提供者下載。指紋一致只驗證內容，不代表發行者可信或檔案安全。離開頁面會取消讀取。</string>
+    <string name="integrity_a">主要檔案 A</string>
+    <string name="integrity_b">比較檔案 B</string>
+    <string name="integrity_pick_a">選擇主要檔案</string>
+    <string name="integrity_pick_b">選擇比較檔案</string>
+    <string name="integrity_copy256">複製 SHA-256</string>
+    <string name="integrity_copy512">複製 SHA-512</string>
+    <string name="integrity_expected">與可信來源公布的校驗值比較</string>
+    <string name="integrity_hint">貼上 64 或 128 位十六進位校驗值</string>
+    <string name="integrity_progress">讀取進度</string>
+    <string name="integrity_ready">請選擇檔案。</string>
+    <string name="integrity_cancel">取消讀取</string>
+    <string name="integrity_failed">無法讀取完整檔案。請重新選擇，或使用本機副本。</string>
+    <string name="integrity_reading">正在讀取檔案…</string>
+    <string name="integrity_read_total">已讀取 %1$d / %2$d 位元組</string>
+    <string name="integrity_read_bytes">已讀取 %1$d 位元組（總量未知）</string>
+    <string name="integrity_cancelled">讀取已取消，不保留不完整結果。</string>
+    <string name="integrity_cancelling">已要求取消，正在等待檔案提供者返回。</string>
+    <string name="integrity_done">讀取完成。</string>
+    <string name="integrity_invalid">校驗值無效：請輸入完整的 64 或 128 位十六進位字串。</string>
+    <string name="integrity_wait_a">請先計算主要檔案校驗值。</string>
+    <string name="integrity_match">校驗值一致。</string>
+    <string name="integrity_mismatch">校驗值不一致，請勿將此檔案視為已驗證的下載檔案。</string>
+    <string name="integrity_same">A 與 B 的檔案長度和兩種指紋均一致。</string>
+    <string name="integrity_different">A 與 B 的檔案內容不同。</string>
+    <string name="integrity_no_result">尚無完整結果。</string>
+    <string name="integrity_result">%1$d 位元組\nSHA-256：%2$s\nSHA-512：%3$s</string>
+    <string name="integrity_copied">校驗值已複製。</string>
+</resources>

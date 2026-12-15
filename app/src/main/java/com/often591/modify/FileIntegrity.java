@@ -1,0 +1,76 @@
+package com.often591.modify;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InterruptedIOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Locale;
+import java.util.function.BooleanSupplier;
+import java.util.function.LongConsumer;
+
+/** Streaming, read-only digests. A failed or cancelled read never returns a partial digest. */
+final class FileIntegrity {
+    static final class Result {
+        final long bytes;
+        final String sha256, sha512;
+        Result(long bytes, String sha256, String sha512) {
+            this.bytes = bytes; this.sha256 = sha256; this.sha512 = sha512;
+        }
+        boolean sameContent(Result other) {
+            return other != null && bytes == other.bytes && sha256.equals(other.sha256)
+                    && sha512.equals(other.sha512);
+        }
+    }
+    private static final char[] HEX = "0123456789abcdef".toCharArray();
+    static Result read(InputStream in, BooleanSupplier cancelled, LongConsumer progress) throws IOException {
+        MessageDigest a = digest("SHA-256"), b = digest("SHA-512");
+        byte[] buffer = new byte[128 * 1024];
+        long total = 0;
+        while (true) {
+            check(cancelled);
+            int n = in.read(buffer);
+            if (n == -1) break;
+            if (n == 0) {
+                int one = in.read();
+                if (one == -1) break;
+                buffer[0] = (byte) one; n = 1;
+            }
+            check(cancelled);
+            if (Long.MAX_VALUE - total < n) throw new IOException("File size overflow");
+            a.update(buffer, 0, n); b.update(buffer, 0, n);
+            total += n;
+            progress.accept(total);
+        }
+        check(cancelled);
+        return new Result(total, hex(a.digest()), hex(b.digest()));
+    }
+    static String expected(String raw) {
+        if (raw == null) return null;
+        String s = raw.trim();
+        if (s.length() != 64 && s.length() != 128) return null;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (!(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F')) return null;
+        }
+        return s.toLowerCase(Locale.ROOT);
+    }
+    static boolean matches(Result result, String raw) {
+        String s = expected(raw);
+        return result != null && s != null && (s.length() == 64 ? result.sha256 : result.sha512).equals(s);
+    }
+    private static void check(BooleanSupplier cancelled) throws InterruptedIOException {
+        if (Thread.currentThread().isInterrupted() || cancelled.getAsBoolean()) throw new InterruptedIOException("Cancelled");
+    }
+    private static MessageDigest digest(String name) {
+        try { return MessageDigest.getInstance(name); }
+        catch (NoSuchAlgorithmException e) { throw new IllegalStateException(name, e); }
+    }
+    private static String hex(byte[] value) {
+        char[] out = new char[value.length * 2];
+        for (int i = 0; i < value.length; i++) {
+            int n = value[i] & 255; out[i * 2] = HEX[n >>> 4]; out[i * 2 + 1] = HEX[n & 15];
+        }
+        return new String(out);
+    }
+}

@@ -16,6 +16,7 @@ enum Module {
     BUG_REPORT(R.string.bug_title, R.string.bug_description),
     EXTRA_DIM(R.string.dim_title, R.string.dim_desc),
     BRIGHTNESS(R.string.bri_title, R.string.bri_desc),
+    INTEGRITY(R.string.integrity_title, R.string.integrity_desc),
     HISTORY(R.string.mod_history_t, R.string.mod_history_d);
 
     final int titleRes, descRes;
@@ -38,6 +39,7 @@ enum Module {
             case RECYCLE: return RecycleActivity.class;
             case EXTRA_DIM: return ExtraDimActivity.class;
             case BRIGHTNESS: return BrightnessActivity.class;
+            case INTEGRITY: return IntegrityActivity.class;
             case CAPABILITIES: return CapabilityActivity.class;
             default: return ModuleActivity.class;
         }

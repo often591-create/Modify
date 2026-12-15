@@ -1,0 +1,3 @@
+# Modify v1.1.33 / development candidate
+
+Base: v1.1.32 integration/handoff-1215 (91f71a02). Adds a read-only file integrity center with SHA-256 and SHA-512, expected digest verification, two-file comparison, progress, cancellation and English/Simplified/Traditional Chinese resources. No additional app permissions or network requests. Hash matches do not establish publisher identity or file safety. Core local Java 8 tests passed 63 assertions; Android build, lint, emulators and physical device acceptance must be checked for this commit. Slow document providers may not respond immediately to cancellation. No signing configuration change. Not a public release.

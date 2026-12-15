@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="integrity_title">File integrity center</string>
+    <string name="integrity_desc">Verify downloads and compare files with SHA-256 and SHA-512</string>
+    <string name="integrity_intro">Read selected files without changing them. No Shizuku or upload by Modify. A document provider may retrieve cloud files. Matching hashes verify content, not the publisher or safety. Leaving this page cancels the active read.</string>
+    <string name="integrity_a">Primary file (A)</string>
+    <string name="integrity_b">Compare another file (B)</string>
+    <string name="integrity_pick_a">Select primary file</string>
+    <string name="integrity_pick_b">Select comparison file</string>
+    <string name="integrity_copy256">Copy SHA-256</string>
+    <string name="integrity_copy512">Copy SHA-512</string>
+    <string name="integrity_expected">Compare with a trusted published checksum</string>
+    <string name="integrity_hint">Paste 64 or 128 hexadecimal characters</string>
+    <string name="integrity_progress">Read progress</string>
+    <string name="integrity_ready">Select a file to begin.</string>
+    <string name="integrity_cancel">Cancel reading</string>
+    <string name="integrity_failed">Could not read the complete file. Select it again or use a local copy.</string>
+    <string name="integrity_reading">Reading file…</string>
+    <string name="integrity_read_total">Read %1$d / %2$d bytes</string>
+    <string name="integrity_read_bytes">Read %1$d bytes (total unknown)</string>
+    <string name="integrity_cancelled">Read cancelled; no partial result retained.</string>
+    <string name="integrity_cancelling">Cancellation requested; waiting for the file provider to return.</string>
+    <string name="integrity_done">Reading complete.</string>
+    <string name="integrity_invalid">Invalid checksum: enter exactly 64 or 128 hexadecimal characters.</string>
+    <string name="integrity_wait_a">Waiting for the primary file.</string>
+    <string name="integrity_match">Checksum matches.</string>
+    <string name="integrity_mismatch">Checksum mismatch. Do not treat this file as the verified download.</string>
+    <string name="integrity_same">A and B have matching length and both hashes.</string>
+    <string name="integrity_different">A and B differ.</string>
+    <string name="integrity_no_result">No completed result.</string>
+    <string name="integrity_result">%1$d bytes\nSHA-256: %2$s\nSHA-512: %3$s</string>
+    <string name="integrity_copied">Checksum copied.</string>
+</resources>

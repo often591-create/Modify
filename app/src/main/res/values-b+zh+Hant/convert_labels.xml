@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cvm_jpeg">圖片 → JPEG</string>
+    <string name="cvm_png">圖片 → PNG</string>
+    <string name="cvm_webp">圖片 → WebP</string>
+    <string name="cvm_image_pdf">圖片 → PDF（支援多張合併）</string>
+    <string name="cvm_pdf_png">PDF → PNG 圖片 ZIP</string>
+    <string name="cvm_pdf_jpeg">PDF → JPEG 圖片 ZIP</string>
+    <string name="cvm_audio_wav">提取音訊 → WAV（無損，檔案很大）</string>
+    <string name="cvm_audio_m4a">AAC 音軌 → M4A（原樣封裝，不重新編碼）</string>
+    <string name="cvm_video_mp4">相容影片軌 → MP4（重新封裝）</string>
+    <string name="cvm_csv_json">CSV → JSON（字串二維陣列）</string>
+    <string name="cvm_json_csv">JSON 二維字串陣列 → CSV</string>
+    <string name="cvm_text_html">純文字 → HTML</string>
+    <string name="cvm_text_utf8">UTF-8／帶 BOM UTF-16 文字 → UTF-8</string>
+    <string name="cvm_text_utf16">UTF-8／帶 BOM UTF-16 文字 → UTF-16LE</string>
+    <string name="cvm_file_zip">任意檔案 → ZIP（支援多選）</string>
+    <string name="cvm_file_gzip">單個檔案 → GZIP</string>
+    <string name="cvm_archive_zip">RAR／7Z／TAR／ZIP → ZIP（重新壓縮）</string>
+    <string name="cvm_bmp">圖片 → BMP（24 位）</string>
+    <string name="cvm_ico">圖片 → ICO（256 畫素以內）</string>
+    <string name="cvm_archive_extract">壓縮包 → 解壓到新資料夾（不覆蓋已有檔案）</string>
+    <string name="cvm_aac_96">音訊 → M4A（AAC 96 kbps，體積最小）</string>
+    <string name="cvm_aac_128">音訊 → M4A（AAC 128 kbps，通用）</string>
+    <string name="cvm_aac_192">音訊 → M4A（AAC 192 kbps，較高音質）</string>
+    <string name="cvm_aac_256">音訊 → M4A（AAC 256 kbps，高音質）</string>
+    <string name="cvm_docx_text">Word 文件 → 純文字 TXT（只取文字）</string>
+    <string name="cvm_pptx_text">PowerPoint → 純文字 TXT（每頁文字）</string>
+    <string name="cvm_xlsx_csv">Excel → CSV（第一個工作表）</string>
+    <string name="cvt_0">（ZIP 容器）</string>
+    <string name="cvt_1">未識別的檔案</string>
+    <string name="cvt_2">其他檔案</string>
+    <string name="cvt_3">空檔案</string>
+    <string name="cvt_4">純文字</string>
+    <string name="cvt_5">壓縮包</string>
+    <string name="cvt_6">表格</string>
+    <string name="cvt_7">文件</string>
+    <string name="cvt_8">資料</string>
+    <string name="cvt_9">音訊</string>
+    <string name="cvt_10">影片</string>
+    <string name="cvt_11">圖片</string>
+    <string name="cvt_12">檔案</string>
+    <string name="cvt_13">" / "</string>
+    <string name="cvt_14">" ("</string>
+    <string name="cvt_15">)</string>
+</resources>

@@ -251,7 +251,7 @@ public final class ConvertActivity extends Activity {
                     }
                     if(r.kind==FileDetector.Kind.AUDIO||r.kind==FileDetector.Kind.VIDEO)probe(uri,facts);
                 }
-                if(i<8)text.append(name).append("  →  ").append(r.label).append('\n');
+                if(i<8)text.append(name).append("  →  ").append(ConvertLabels.detected(this,r.label)).append('\n');
             }
             if(input.size()>8)text.append(getString(R.string.cv_more,input.size()-8));
             final List<ConvertPolicy.Mode> modes=mine==generation?FileDetector.options(results,facts):null;
@@ -305,7 +305,7 @@ public final class ConvertActivity extends Activity {
                     header=true;TextView title=new TextView(this);
                     title.setText("▍"+category);title.setTextSize(16);title.setPadding(0,18,0,4);choices.addView(title);
                 }
-                final RadioButton radio=new RadioButton(this);radio.setText(mode.label);choices.addView(radio);
+                final RadioButton radio=new RadioButton(this);radio.setText(ConvertLabels.mode(this,mode));choices.addView(radio);
                 radio.setOnClickListener(v->{
                     selected=mode;
                     for(int k=0;k<choices.getChildCount();k++){

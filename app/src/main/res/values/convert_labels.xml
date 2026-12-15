@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cvm_jpeg">Image → JPEG</string>
+    <string name="cvm_png">Image → PNG</string>
+    <string name="cvm_webp">Image → WebP</string>
+    <string name="cvm_image_pdf">Image → PDF (several images can be merged)</string>
+    <string name="cvm_pdf_png">PDF → PNG images in a ZIP</string>
+    <string name="cvm_pdf_jpeg">PDF → JPEG images in a ZIP</string>
+    <string name="cvm_audio_wav">Extract audio → WAV (lossless, very large file)</string>
+    <string name="cvm_audio_m4a">AAC track → M4A (repackaged, not re-encoded)</string>
+    <string name="cvm_video_mp4">Compatible video track → MP4 (repackaged)</string>
+    <string name="cvm_csv_json">CSV → JSON (2-D array of strings)</string>
+    <string name="cvm_json_csv">JSON 2-D string array → CSV</string>
+    <string name="cvm_text_html">Plain text → HTML</string>
+    <string name="cvm_text_utf8">UTF-8 / UTF-16 with BOM text → UTF-8</string>
+    <string name="cvm_text_utf16">UTF-8 / UTF-16 with BOM text → UTF-16LE</string>
+    <string name="cvm_file_zip">Any files → ZIP (multiple selection)</string>
+    <string name="cvm_file_gzip">Single file → GZIP</string>
+    <string name="cvm_archive_zip">RAR / 7Z / TAR / ZIP → ZIP (recompress)</string>
+    <string name="cvm_bmp">Image → BMP (24-bit)</string>
+    <string name="cvm_ico">Image → ICO (up to 256 px)</string>
+    <string name="cvm_archive_extract">Archive → extract to a new folder (never overwrites)</string>
+    <string name="cvm_aac_96">Audio → M4A (AAC 96 kbps, smallest)</string>
+    <string name="cvm_aac_128">Audio → M4A (AAC 128 kbps, general)</string>
+    <string name="cvm_aac_192">Audio → M4A (AAC 192 kbps, higher quality)</string>
+    <string name="cvm_aac_256">Audio → M4A (AAC 256 kbps, high quality)</string>
+    <string name="cvm_docx_text">Word document → plain text TXT (text only)</string>
+    <string name="cvm_pptx_text">PowerPoint → plain text TXT (text of each slide)</string>
+    <string name="cvm_xlsx_csv">Excel → CSV (first sheet)</string>
+    <string name="cvt_0">(ZIP container)</string>
+    <string name="cvt_1">Unrecognized file</string>
+    <string name="cvt_2">Other file</string>
+    <string name="cvt_3">Empty file</string>
+    <string name="cvt_4">Plain text</string>
+    <string name="cvt_5">archive</string>
+    <string name="cvt_6">table</string>
+    <string name="cvt_7">document</string>
+    <string name="cvt_8">data</string>
+    <string name="cvt_9">audio</string>
+    <string name="cvt_10">video</string>
+    <string name="cvt_11">image</string>
+    <string name="cvt_12">file</string>
+    <string name="cvt_13">" / "</string>
+    <string name="cvt_14">" ("</string>
+    <string name="cvt_15">)</string>
+</resources>

@@ -52,10 +52,12 @@ public final class OfficeTextTest {
         try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(bigZip))) {
             z.putNextEntry(new ZipEntry("word/document.xml"));
             byte[] chunk = new byte[1 << 20]; java.util.Arrays.fill(chunk, (byte) 'a');
-            for (int i = 0; i < 65; i++) z.write(chunk);
+            for (int i = 0; i < 3; i++) z.write(chunk);
             z.closeEntry();
         }
+        OfficeText.maxEntryBytes = 2 << 20; // 3 MiB entry against a 2 MiB cap keeps the host heap small
         expectFail(() -> OfficeText.docx(bigZip, OK), "entry too large");
+        OfficeText.maxEntryBytes = 24 * 1024 * 1024;
         // Entities are never resolved beyond the five predefined ones and numeric references (no XXE / billion laughs).
         eq("&xxe;\n", OfficeText.docx(zip("word/document.xml", "<!DOCTYPE d [<!ENTITY xxe SYSTEM \"file:///etc/passwd\">]><w:p><w:r><w:t>&xxe;</w:t></w:r></w:p>"), OK), "no entity expansion");
         check(OfficeText.csv("a").equals("a") && OfficeText.csv("").isEmpty() && OfficeText.csv("-1.5").equals("-1.5") && OfficeText.csv("@x").equals("'@x") && OfficeText.csv("+cmd").equals("'+cmd"), "csv cell rules");

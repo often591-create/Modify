@@ -16,7 +16,8 @@ import java.util.zip.ZipInputStream;
  * uses a tiny tag scanner instead of an XML parser, so there are no entities to resolve, no DTDs and no network.
  */
 final class OfficeText {
-    static final int MAX_ENTRY_BYTES = 64 * 1024 * 1024;
+    /** Per-entry cap; the XML is held in memory as bytes and as a String. Tests lower it. */
+    static int maxEntryBytes = 24 * 1024 * 1024;
     static final int MAX_ENTRIES = 5000;
     static final long MAX_OUTPUT_CHARS = 32L * 1024 * 1024;
     static final int MAX_SLIDES = 2000;
@@ -38,7 +39,7 @@ final class OfficeText {
                 ByteArrayOutputStream buf = new ByteArrayOutputStream();
                 byte[] chunk = new byte[16384];
                 for (int n; (n = zip.read(chunk)) != -1; ) {
-                    if (buf.size() + n > MAX_ENTRY_BYTES) throw new IOException("Office 文件内部内容过大");
+                    if (buf.size() + n > maxEntryBytes) throw new IOException("Office 文件内部内容过大");
                     buf.write(chunk, 0, n);
                 }
                 found.put(name, buf.toByteArray());

@@ -8,8 +8,8 @@ android {
         applicationId 'com.often591.modify'
         minSdk 26
         targetSdk 35
-        versionCode 71
-        versionName '1.1.41'
+        versionCode 72
+        versionName '1.1.42'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64' }
         externalNativeBuild { cmake { arguments '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON' } }
@@ -48,9 +48,7 @@ dependencies {
     implementation 'me.zhanghai.android.libarchive:library:1.1.7'
     implementation 'dev.rikka.shizuku:api:13.1.5'
     implementation 'dev.rikka.shizuku:provider:13.1.5'
-    // Elliptic-curve and cipher primitives that API 26-32 lack, needed by the Apple TV / Google TV pairing
-    implementation 'org.bouncycastle:bcprov-jdk18on:1.79'
-    implementation 'org.bouncycastle:bcpkix-jdk18on:1.79'
+    // Bouncy Castle (bcprov/bcpkix 1.72, which the Apple TV / Google TV pairing needs) already comes with pdfbox-android.
     testImplementation 'junit:junit:4.13.2'
     androidTestImplementation 'androidx.test:core:1.6.1'
     androidTestImplementation 'androidx.test:runner:1.6.2'

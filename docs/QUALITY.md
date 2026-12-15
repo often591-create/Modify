@@ -107,7 +107,7 @@ RAR3／4 的上游 low-distance 算法样例使用 Unix 属性 `0040`，没有�
 - 包名 `com.often591.modify`；versionName **0.8**、versionCode **8**；Java、minSdk 26、targetSdk 35、Shizuku API 13.1.5。
 - 固定使用仓库 `SIGNING_KEY`，缺失、指纹不符或 APK／测试 APK 证书不一致则阻止发布。证书 SHA-256 为 `6915564d906ef4e4e0391acf724655245c8ef5549dcd5599e15cdcf5d8107428`。
 - release 不可调试；包含 arm64-v8a、armeabi-v7a、x86、x86_64。CI 模拟器运行 x86_64，其他 ABI 仍需设备验证。
-- 无 INTERNET 权限、广告、遥测、数据上传或自动下载；只处理用户选择、打开或分享的本地文件。
+- 无广告、遥测、数据上传或自动下载；只处理用户选择、打开或分享的本地文件。INTERNET 权限仅用于“ADB 主机”页连接用户手动输入的局域网 IPv4 地址（AdbHostPolicy 拒绝域名和公网地址），由冒烟测试固定整套权限清单。
 - 系统写操作通过 ChangeLog 记录真实结果及可用还原；Guard 保护关键组件，单项、批次和还原均不能绕过。
 - 删除文件、自装应用卸载二次确认；Shizuku 安装保留一次明确确认。不可逆操作不伪造逆指令，装回系统应用不是应用数据备份。
 - 普通应用权限和 ADB／Shell 能力不替代 Root、系统签名或设备管理专属授权。机型不支持时说明原因。

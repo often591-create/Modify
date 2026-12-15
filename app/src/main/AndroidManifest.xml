@@ -2,11 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <!-- Core offline app/device management must list unknown installed and disabled
          packages. A fixed queries list cannot provide this user-requested feature.
-         The package list stays on this device; this APK has no INTERNET permission. -->
+         The package list stays on this device; it is never sent anywhere. -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
-    <!-- Read system network status only; no sockets, location, Wi-Fi scans or INTERNET. -->
+    <!-- Read system network status only; no location or Wi-Fi scans. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- INTERNET is used only by the ADB host screen, to open a TCP socket to a private-network IPv4 address
+         that the user types (see AdbHostPolicy). No telemetry, uploads, ads or downloads. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>

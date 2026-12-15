@@ -425,10 +425,15 @@ public final class OfflineSmokeTest {
         try(ActivityScenario<Activity> screen=ActivityScenario.launch(malformed)){screen.onActivity(OfflineSmokeTest::assertPage);}
         assertEquals(before,ChangeLog.all(context).toString());
     }
-    @Test public void shippingManifestHasNoNetworkAndOnlyUserEntryActivitiesExported()throws Exception {
+    @Test public void shippingManifestHasExactPermissionSetAndOnlyUserEntryActivitiesExported()throws Exception {
         PackageInfo info=context.getPackageManager().getPackageInfo(context.getPackageName(),PackageManager.GET_PERMISSIONS|PackageManager.GET_ACTIVITIES);
         assertEquals("com.often591.modify",info.packageName);
-        if(info.requestedPermissions!=null)assertFalse(Arrays.asList(info.requestedPermissions).contains("android.permission.INTERNET"));
+        // INTERNET exists only for the ADB host screen (private IPv4 literals, see AdbHostPolicy); nothing else may be added silently.
+        java.util.Set<String> requested=new java.util.TreeSet<>();
+        if(info.requestedPermissions!=null)for(String name:info.requestedPermissions)if(name.startsWith("android.permission."))requested.add(name);
+        assertEquals(new java.util.TreeSet<>(Arrays.asList("android.permission.ACCESS_NETWORK_STATE","android.permission.FOREGROUND_SERVICE",
+                "android.permission.FOREGROUND_SERVICE_DATA_SYNC","android.permission.FOREGROUND_SERVICE_SPECIAL_USE","android.permission.INTERNET",
+                "android.permission.POST_NOTIFICATIONS","android.permission.QUERY_ALL_PACKAGES","android.permission.REQUEST_INSTALL_PACKAGES")),requested);
         assertNotNull(info.activities);
         for(ActivityInfo activity:info.activities){
             assertNotEquals("Removed optimization activity must not be launchable",context.getPackageName()+".TuningActivity",activity.name);

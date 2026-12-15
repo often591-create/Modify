@@ -31,10 +31,12 @@ public final class AdbHostActivity extends Activity {
     private UsbManager usb;
     private LinearLayout deviceList;
     private TextView status, output, keyText;
-    private EditText command;
+    private EditText command, hostInput, portInput;
+    private Button tcpip;
     private Button run, disconnect;
     private volatile AdbClient client;
     private volatile boolean busy;
+    private volatile boolean viaUsb;
     private int generation;
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
@@ -60,6 +62,13 @@ public final class AdbHostActivity extends Activity {
         Ui.text(page, getString(R.string.ad_note), 14).setTextColor(Ui.muted(this));
         keyText = Ui.text(page, "", 13);
         Ui.button(page, getString(R.string.ad_reset_key), v -> askResetKey());
+        Ui.section(page, getString(R.string.ad_wifi_section));
+        Ui.text(page, getString(R.string.ad_wifi_note), 13).setTextColor(Ui.muted(this));
+        hostInput = new EditText(this); hostInput.setHint(R.string.ad_host_hint); hostInput.setSingleLine();
+        hostInput.setInputType(android.text.InputType.TYPE_CLASS_PHONE); page.addView(hostInput);
+        portInput = new EditText(this); portInput.setHint(R.string.ad_port_hint); portInput.setSingleLine();
+        portInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER); page.addView(portInput);
+        Ui.button(page, getString(R.string.ad_wifi_connect), v -> connectWifi());
         Ui.section(page, getString(R.string.ad_usb_section));
         deviceList = new LinearLayout(this); deviceList.setOrientation(LinearLayout.VERTICAL); page.addView(deviceList);
         Ui.button(page, getString(R.string.ad_scan), v -> scan());
@@ -70,6 +79,7 @@ public final class AdbHostActivity extends Activity {
         Ui.button(page, getString(R.string.ad_preset_model), v -> execute("getprop ro.product.model"));
         Ui.button(page, getString(R.string.ad_preset_android), v -> execute("getprop ro.build.version.release"));
         Ui.button(page, getString(R.string.ad_preset_battery), v -> execute("dumpsys battery"));
+        tcpip = Ui.button(page, getString(R.string.ad_tcpip), v -> enableTcpip());
         disconnect = Ui.button(page, getString(R.string.ad_disconnect), v -> { closeClient(); status.setText(R.string.ad_disconnected); refresh(); });
         output = Ui.text(page, "", 13); output.setTextIsSelectable(true);
         showKey();
@@ -101,7 +111,7 @@ public final class AdbHostActivity extends Activity {
 
     private void refresh() {
         boolean on = client != null;
-        run.setEnabled(on && !busy); disconnect.setEnabled(on);
+        run.setEnabled(on && !busy); disconnect.setEnabled(on); tcpip.setEnabled(on && !busy && viaUsb);
     }
 
     private void scan() {
@@ -184,7 +194,55 @@ public final class AdbHostActivity extends Activity {
             runOnUiThread(() -> {
                 busy = false;
                 if (isDestroyed() || id != generation) { if (result != null) io.execute(result::close); return; }
-                client = result; status.setText(text); refresh();
+                client = result; viaUsb = result != null; status.setText(text); refresh();
+            });
+        });
+    }
+
+    private void connectWifi() {
+        String host = hostInput.getText().toString().trim();
+        if (!AdbHostPolicy.isPrivate(host)) { status.setText(R.string.ad_bad_host); return; }
+        int port = AdbHostPolicy.port(portInput.getText().toString());
+        if (port < 0) { status.setText(R.string.ad_bad_port); return; }
+        if (busy) return;
+        closeClient();
+        final int id = generation;
+        busy = true; refresh(); status.setText(R.string.ad_connecting); output.setText("");
+        io.execute(() -> {
+            AdbClient made = null; String message; boolean ok = false;
+            try {
+                AdbClient c = new AdbClient(new AdbSocketTransport(host, port, 5000), key(), "modify@" + Build.MODEL);
+                made = c;
+                c.connect(45_000);
+                message = getString(R.string.ad_connected, c.banner());
+                ok = true;
+            } catch (AdbClient.Unauthorized e) { message = getString(R.string.ad_not_authorized); }
+            catch (Exception e) { message = getString(R.string.ad_connect_fail, String.valueOf(e.getMessage())); }
+            final AdbClient result = ok ? made : null;
+            if (!ok && made != null) made.close();
+            final String text = message;
+            runOnUiThread(() -> {
+                busy = false;
+                if (isDestroyed() || id != generation) { if (result != null) io.execute(result::close); return; }
+                client = result; viaUsb = false; status.setText(text); refresh();
+            });
+        });
+    }
+
+    private void enableTcpip() {
+        AdbClient c = client;
+        if (c == null || !viaUsb || busy) return;
+        busy = true; refresh(); status.setText(R.string.ad_running);
+        final int id = generation;
+        io.execute(() -> {
+            String text;
+            try { text = getString(R.string.ad_tcpip_done, c.service("tcpip:5555", 4096, 10_000).trim()); }
+            catch (IOException e) { text = getString(R.string.ad_cmd_fail, String.valueOf(e.getMessage())); }
+            final String shown = text;
+            runOnUiThread(() -> {
+                busy = false;
+                if (isDestroyed() || id != generation) return;
+                closeClient(); status.setText(shown); refresh();
             });
         });
     }

@@ -103,10 +103,16 @@ final class AdbClient implements java.io.Closeable {
 
     /** Runs "shell:<command>" and returns combined output, capped at maxBytes. */
     String shell(String command, int maxBytes, int totalTimeoutMs) throws IOException {
-        if (!connected) throw new IOException("not connected");
         if (command == null || command.isEmpty() || command.indexOf('\0') >= 0) throw new IOException("invalid command");
+        return service("shell:" + command, maxBytes, totalTimeoutMs);
+    }
+
+    /** Opens an adb service such as "shell:ls" or "tcpip:5555" and collects what it prints. */
+    String service(String name, int maxBytes, int totalTimeoutMs) throws IOException {
+        if (!connected) throw new IOException("not connected");
+        if (name == null || name.isEmpty() || name.indexOf('\0') >= 0) throw new IOException("invalid service");
         int local = nextLocal++;
-        send(OPEN, local, 0, ("shell:" + command + "\0").getBytes(StandardCharsets.UTF_8));
+        send(OPEN, local, 0, (name + "\0").getBytes(StandardCharsets.UTF_8));
         long deadline = System.nanoTime() + totalTimeoutMs * 1_000_000L;
         int remote = -1;
         boolean truncated = false;

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ad_wifi_section">Wi-Fi connection</string>
+    <string name="ad_wifi_note">Only local-network IPs (such as 192.168.x.x) are accepted; internet addresses are refused. The other phone must be in TCP mode first: connect by USB and tap "Enable Wi-Fi mode" below. Pairing-code setup used by Android 11+ wireless debugging is not supported yet.</string>
+    <string name="ad_host_hint">IP of the other phone, e.g. 192.168.1.20</string>
+    <string name="ad_port_hint">Port (default 5555)</string>
+    <string name="ad_wifi_connect">Connect over Wi-Fi</string>
+    <string name="ad_bad_host">Enter a local-network IPv4 address (10.x, 172.16–31.x, 192.168.x or 169.254.x).</string>
+    <string name="ad_bad_port">The port must be a number from 1024 to 65535.</string>
+    <string name="ad_tcpip">Enable Wi-Fi mode (make the other phone listen on 5555)</string>
+    <string name="ad_tcpip_done">Asked the other phone to switch to TCP mode; this connection will drop. It replied: %1$s\nMake sure both phones are on the same Wi-Fi, then connect with its IP.</string>
+</resources>

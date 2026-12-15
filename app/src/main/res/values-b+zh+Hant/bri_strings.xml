@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bri_title">個人化亮度</string>
+    <string name="bri_desc">用光線感應器自動調亮度，曲線會學你的習慣</string>
+    <string name="bri_intro">用手機的光線感應器決定亮度，一開始就比系統自動亮度更暗。你每次手動拉亮度，它會記住“這種光線下我要這麼亮”，慢慢變成你自己的曲線。開著時會改用手動亮度模式。</string>
+    <string name="bri_toggle">開啟／關閉個人化亮度</string>
+    <string name="bri_on">個人化亮度：已開啟</string>
+    <string name="bri_off">個人化亮度：已關閉</string>
+    <string name="bri_need_write">點上面的按鈕後，需要在設定頁開啟“修改系統設定”。只要開一次。</string>
+    <string name="bri_no_sensor">這臺手機沒有光線感應器，沒辦法使用。</string>
+    <string name="bri_live">現在環境光：%1$d lux，亮度：%2$d</string>
+    <string name="bri_scale">整體亮度：%1$d％</string>
+    <string name="bri_scale_note">整體往下調，所有光線下都會更暗。拉到太低可能看不清，請自己調整。</string>
+    <string name="bri_reset">恢復成初始曲線</string>
+    <string name="bri_learn_note">學習方式：開著的時候，你手動拉亮度，停手約一秒後它就記下來。不會因為它自己調的亮度而學錯。</string>
+    <string name="bri_notif_title">個人化亮度已開啟</string>
+    <string name="bri_notif_text">點這裡調整</string>
+</resources>

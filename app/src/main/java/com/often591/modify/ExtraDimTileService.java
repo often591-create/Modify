@@ -25,6 +25,7 @@ public final class ExtraDimTileService extends TileService {
     }
 
     @SuppressWarnings("deprecation")
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
     private void openScreen() {
         Intent i = new Intent(this, ExtraDimActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (android.os.Build.VERSION.SDK_INT >= 34)

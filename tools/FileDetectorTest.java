@@ -25,7 +25,15 @@ public final class FileDetectorTest {
         check(one(bytes(0x89,'P','N','G'),"application/pdf","fake.pdf").kind==FileDetector.Kind.IMAGE);
         FileDetector.Result zip=one(bytes('P','K',3,4),null,"a.zip");
         check(zip.kind==FileDetector.Kind.ARCHIVE&&zip.repack);
-        check(one(bytes('P','K',3,4),null,"a.docx").kind==FileDetector.Kind.OTHER);
+        check(one(bytes('P','K',3,4),null,"a.docx").kind==FileDetector.Kind.DOCX);
+        check(one(bytes('P','K',3,4),null,"a.pptx").kind==FileDetector.Kind.PPTX);
+        check(one(bytes('P','K',3,4),null,"a.xlsx").kind==FileDetector.Kind.XLSX);
+        check(one(bytes('P','K',3,4),null,"a.apk").kind==FileDetector.Kind.OTHER);
+        check(one(bytes('P','K',3,4),null,"a.docx").extract);
+        check(FileDetector.options(new FileDetector.Result[]{one(bytes('P','K',3,4),null,"a.docx")},null).contains(ConvertPolicy.Mode.DOCX_TEXT));
+        check(FileDetector.options(new FileDetector.Result[]{one(bytes('P','K',3,4),null,"a.xlsx")},null).contains(ConvertPolicy.Mode.XLSX_CSV));
+        check(!FileDetector.options(new FileDetector.Result[]{one(bytes('P','K',3,4),null,"a.xlsx")},null).contains(ConvertPolicy.Mode.DOCX_TEXT));
+        check(FileDetector.options(new FileDetector.Result[]{one(bytes('P','K',3,4),null,"a.pptx")},null).contains(ConvertPolicy.Mode.PPTX_TEXT));
         FileDetector.Result gz=one(bytes(0x1f,0x8b,8),null,"a.gz");
         check(gz.kind==FileDetector.Kind.ARCHIVE&&!gz.repack);
         byte[] csv="a,b\n1,2\n".getBytes(StandardCharsets.UTF_8);

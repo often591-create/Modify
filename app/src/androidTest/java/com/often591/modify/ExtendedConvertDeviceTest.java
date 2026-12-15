@@ -52,6 +52,28 @@ public final class ExtendedConvertDeviceTest {
             assertFalse(ExtendedConvert.convertsToCsv("[[\"a\"]] extra"));
         }finally{delete(dir);}
     }
+    @Test public void officeFilesConvertToTextAndCsvThroughTheEngine()throws Exception{
+        File dir=root();
+        try{
+            File docx=new File(dir,"a.docx");
+            try(ZipOutputStream z=new ZipOutputStream(new FileOutputStream(docx))){
+                z.putNextEntry(new ZipEntry("word/document.xml"));
+                z.write("<w:document><w:body><w:p><w:r><w:t>你好</w:t></w:r></w:p><w:p><w:r><w:t>world &amp; co</w:t></w:r></w:p></w:body></w:document>".getBytes(StandardCharsets.UTF_8));
+                z.closeEntry();
+            }
+            assertEquals("你好\nworld & co\n",new String(read(convert(dir,ConvertPolicy.Mode.DOCX_TEXT,docx)),StandardCharsets.UTF_8));
+            File xlsx=new File(dir,"a.xlsx");
+            try(ZipOutputStream z=new ZipOutputStream(new FileOutputStream(xlsx))){
+                z.putNextEntry(new ZipEntry("xl/sharedStrings.xml"));z.write("<sst><si><t>x,y</t></si></sst>".getBytes(StandardCharsets.UTF_8));z.closeEntry();
+                z.putNextEntry(new ZipEntry("xl/worksheets/sheet1.xml"));
+                z.write("<worksheet><sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\"><v>2</v></c></row></sheetData></worksheet>".getBytes(StandardCharsets.UTF_8));z.closeEntry();
+            }
+            byte[] csv=read(convert(dir,ConvertPolicy.Mode.XLSX_CSV,xlsx));
+            assertEquals("\ufeff\"x,y\",2\r\n",new String(csv,StandardCharsets.UTF_8));
+            File fake=write(dir,"b.docx","not a zip".getBytes(StandardCharsets.UTF_8));
+            try{convert(dir,ConvertPolicy.Mode.DOCX_TEXT,fake);fail("non-zip must be rejected");}catch(IOException expected){}
+        }finally{delete(dir);}
+    }
     @Test public void arbitraryFilesCanBePackedAndRepacked()throws Exception{
         File dir=root();
         try{

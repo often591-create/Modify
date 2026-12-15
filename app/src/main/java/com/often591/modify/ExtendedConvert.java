@@ -102,6 +102,9 @@ final class ExtendedConvert {
                 break;
             }
             case ARCHIVE_ZIP:repack(app,inputs.get(0),out,cancel,progress);break;
+            case DOCX_TEXT:out.write(OfficeText.docx(inputs.get(0),()->check(cancel)).getBytes(StandardCharsets.UTF_8));break;
+            case PPTX_TEXT:out.write(OfficeText.pptx(inputs.get(0),()->check(cancel)).getBytes(StandardCharsets.UTF_8));break;
+            case XLSX_CSV:out.write(new byte[]{(byte)0xEF,(byte)0xBB,(byte)0xBF});out.write(OfficeText.xlsx(inputs.get(0),()->check(cancel)).getBytes(StandardCharsets.UTF_8));break;
             default:throw new IOException("转换模式需要媒体文件输出");
         }
         check(cancel);progress.update(1,1,"转换完成");

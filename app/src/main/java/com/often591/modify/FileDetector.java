@@ -8,7 +8,7 @@ import java.util.Locale;
 /** Plain Java content sniffing and "only what is really possible" format lists for the converter. */
 final class FileDetector {
     enum Kind {
-        IMAGE("图片"),PDF("PDF 文档"),AUDIO("音频"),VIDEO("视频"),CSV("CSV 表格"),JSON("JSON 数据"),
+        IMAGE("图片"),PDF("PDF 文档"),DOCX("Word 文档"),PPTX("PowerPoint"),XLSX("Excel 表格"),AUDIO("音频"),VIDEO("视频"),CSV("CSV 表格"),JSON("JSON 数据"),
         TEXT("纯文本"),ARCHIVE("压缩包"),OTHER("其他文件");
         final String label;
         Kind(String label){this.label=label;}
@@ -58,6 +58,11 @@ final class FileDetector {
         if(is(b,n,0,'#','!','A','M','R'))return new Result(Kind.AUDIO,"AMR 音频",false);
         if(is(b,n,0,'I','D','3')||n>=2&&(b[0]&255)==0xFF&&(b[1]&0xE0)==0xE0&&(b[1]&255)!=0xFE)return new Result(Kind.AUDIO,"MP3／AAC 音频",false);
         ArchiveFormat archive=ArchiveFormat.detect(b,n);
+        if(archive==ArchiveFormat.ZIP){
+            if("docx".equals(ext))return new Result(Kind.DOCX,"Word 文档（DOCX）",false,true);
+            if("pptx".equals(ext))return new Result(Kind.PPTX,"PowerPoint（PPTX）",false,true);
+            if("xlsx".equals(ext))return new Result(Kind.XLSX,"Excel 表格（XLSX）",false,true);
+        }
         if(archive==ArchiveFormat.ZIP&&containerExtension(ext))
             return new Result(Kind.OTHER,ext.toUpperCase(Locale.ROOT)+" 文件（ZIP 容器）",false,true);
         if(archive!=ArchiveFormat.UNKNOWN)
@@ -115,6 +120,9 @@ final class FileDetector {
                     add(out,count,ConvertPolicy.Mode.JPEG,ConvertPolicy.Mode.PNG,ConvertPolicy.Mode.WEBP,
                         ConvertPolicy.Mode.BMP,ConvertPolicy.Mode.ICO,ConvertPolicy.Mode.IMAGE_PDF);break;
                 case PDF:add(out,count,ConvertPolicy.Mode.PDF_PNG,ConvertPolicy.Mode.PDF_JPEG);break;
+                case DOCX:if(count==1)add(out,count,ConvertPolicy.Mode.DOCX_TEXT,ConvertPolicy.Mode.ARCHIVE_EXTRACT);break;
+                case PPTX:if(count==1)add(out,count,ConvertPolicy.Mode.PPTX_TEXT,ConvertPolicy.Mode.ARCHIVE_EXTRACT);break;
+                case XLSX:if(count==1)add(out,count,ConvertPolicy.Mode.XLSX_CSV,ConvertPolicy.Mode.ARCHIVE_EXTRACT);break;
                 case AUDIO:case VIDEO:
                     if(count==1){
                         if(f.audio)add(out,count,ConvertPolicy.Mode.AUDIO_WAV);
@@ -148,7 +156,7 @@ final class FileDetector {
             case IMAGE_PDF:return "文档";
             case AUDIO_WAV:case AUDIO_M4A:case AAC_96:case AAC_128:case AAC_192:case AAC_256:return "音频";
             case VIDEO_MP4:return "视频";
-            case CSV_JSON:case JSON_CSV:case TEXT_HTML:case TEXT_UTF8:case TEXT_UTF16:return "文本／数据";
+            case CSV_JSON:case JSON_CSV:case TEXT_HTML:case TEXT_UTF8:case TEXT_UTF16:case DOCX_TEXT:case PPTX_TEXT:case XLSX_CSV:return "文本／数据";
             default:return "压缩／打包";
         }
     }

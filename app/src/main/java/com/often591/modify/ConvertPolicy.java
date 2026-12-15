@@ -26,7 +26,10 @@ final class ConvertPolicy {
         AAC_96("音频 → M4A（AAC 96 kbps，体积最小）","audio/mp4",".m4a",false,false),
         AAC_128("音频 → M4A（AAC 128 kbps，通用）","audio/mp4",".m4a",false,false),
         AAC_192("音频 → M4A（AAC 192 kbps，较高音质）","audio/mp4",".m4a",false,false),
-        AAC_256("音频 → M4A（AAC 256 kbps，高音质）","audio/mp4",".m4a",false,false);
+        AAC_256("音频 → M4A（AAC 256 kbps，高音质）","audio/mp4",".m4a",false,false),
+        DOCX_TEXT("Word 文档 → 纯文本 TXT（只取文字）","text/plain",".txt",false,false),
+        PPTX_TEXT("PowerPoint → 纯文本 TXT（每页文字）","text/plain",".txt",false,false),
+        XLSX_CSV("Excel → CSV（第一个工作表）","text/csv",".csv",false,false);
         boolean extended(){return ordinal()>=AUDIO_WAV.ordinal() && this!=BMP && this!=ICO && this!=ARCHIVE_EXTRACT;}
         boolean folder(){return this==ARCHIVE_EXTRACT;}
         boolean media(){return this==AUDIO_WAV||this==AUDIO_M4A||this==VIDEO_MP4||aac();}

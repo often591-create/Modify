@@ -1,40 +1,26 @@
 package com.often591.modify;
 
 enum Module {
-    CONVERT("文件转换", "影音、图片、PDF、表格数据、文本与压缩包"),
-    INSTALL("安装与解压", "APK、ZIP、XAPK、APKS、APKM、批量与进度"),
-    APPS("应用管理", "搜索、批次、权限、导出、缓存、后台限制"),
-    PRELOADED("预装软件清单", "vivo、OPPO、小米常见预装：用途与停用风险"),
-    MONITOR("系统监测", "实时更新耗电、CPU、内存、温度、进程与日志"),
-    FILES("文件", "Android/data、obb、复制、重命名、删除"),
-    RECYCLE("回收桶", "经 Modify 删除的文件：还原或永久删除"),
-    CAPABILITIES("权限与能力", "普通应用权限与 Shizuku / ADB 权限"),
-    TOOLS("屏幕与操作", "截图、录屏、点击与滑动"),
-    PHOTO_GRADE("照片调色", "本地调色预设与 PNG 导出"),
-    BLUETOOTH("蓝牙音频", "查看可用输出设备与音频能力"),
-    ADB_HOST("ADB 主机", "用 USB 连接另一台手机并执行命令"),
-    NETWORK("网络诊断", "查看连接与系统验证状态"),
-    BUG_REPORT("错误报告", "离线汇总日志标记"),
-    HISTORY("改动记录", "查看和一键还原");
+    CONVERT(R.string.mod_convert_t, R.string.mod_convert_d),
+    INSTALL(R.string.mod_install_t, R.string.mod_install_d),
+    APPS(R.string.mod_apps_t, R.string.mod_apps_d),
+    PRELOADED(R.string.mod_preloaded_t, R.string.mod_preloaded_d),
+    MONITOR(R.string.mod_monitor_t, R.string.mod_monitor_d),
+    FILES(R.string.mod_files_t, R.string.mod_files_d),
+    RECYCLE(R.string.mod_recycle_t, R.string.mod_recycle_d),
+    CAPABILITIES(R.string.mod_capabilities_t, R.string.mod_capabilities_d),
+    TOOLS(R.string.mod_tools_t, R.string.mod_tools_d),
+    PHOTO_GRADE(R.string.photo_title, R.string.photo_description),
+    BLUETOOTH(R.string.bt_title, R.string.bt_desc),
+    ADB_HOST(R.string.ad_title, R.string.ad_desc),
+    NETWORK(R.string.net_title, R.string.net_description),
+    BUG_REPORT(R.string.bug_title, R.string.bug_description),
+    HISTORY(R.string.mod_history_t, R.string.mod_history_d);
 
-    final String title, desc;
-    Module(String title, String desc) { this.title = title; this.desc = desc; }
-    String title(android.content.Context context) {
-        if (this == PHOTO_GRADE) return context.getString(R.string.photo_title);
-        if (this == NETWORK) return context.getString(R.string.net_title);
-        if (this == BUG_REPORT) return context.getString(R.string.bug_title);
-        if (this == BLUETOOTH) return context.getString(R.string.bt_title);
-        if (this == ADB_HOST) return context.getString(R.string.ad_title);
-        return title;
-    }
-    String description(android.content.Context context) {
-        if (this == PHOTO_GRADE) return context.getString(R.string.photo_description);
-        if (this == NETWORK) return context.getString(R.string.net_description);
-        if (this == BUG_REPORT) return context.getString(R.string.bug_description);
-        if (this == BLUETOOTH) return context.getString(R.string.bt_desc);
-        if (this == ADB_HOST) return context.getString(R.string.ad_desc);
-        return desc;
-    }
+    final int titleRes, descRes;
+    Module(int titleRes, int descRes) { this.titleRes = titleRes; this.descRes = descRes; }
+    String title(android.content.Context context) { return context.getString(titleRes); }
+    String description(android.content.Context context) { return context.getString(descRes); }
     Class<?> screen() {
         switch (this) {
             case CONVERT: return ConvertActivity.class;

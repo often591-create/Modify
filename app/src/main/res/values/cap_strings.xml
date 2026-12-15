@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cap_0">Permissions and capabilities</string>
+    <string name="cap_1">Normal app permissions</string>
+    <string name="cap_2">Without Shizuku: read model and battery info, list visible apps, choose local files, extract and inspect packages, ask Android to install a complete single APK, and export APKs you are allowed to read. File access is granted per use by the system picker; no unrelated contacts or location permissions are requested, and the network permission is only used by ADB host to reach a local-network address you type.</string>
+    <string name="cap_3">Notification permission (install / recording progress)</string>
+    <string name="cap_4">This app\'s system permission settings</string>
+    <string name="cap_5">Shizuku / ADB-level permissions</string>
+    <string name="cap_6">Request authorization / reconnect</string>
+    <string name="cap_7">Request failed: %s</string>
+    <string name="cap_8">Check actual identity and permissions</string>
+    <string name="cap_9">Command service replied:\n%s</string>
+    <string name="cap_10">Could not run: %s</string>
+    <string name="cap_11">Integrated: silent and batch installs, split-install sessions, disabling/uninstalling apps, changeable runtime permissions, background limits, Android/data and obb access as far as the system allows, processes/logs, screenshots/recording/input. The system still makes the final permission check for every action.</string>
+    <string name="cap_12">Permission limits</string>
+    <string name="cap_13">ADB / shell is not root or a system signature. It cannot grant arbitrary signature permissions, bypass device-management policy, modify read-only system partitions or decrypt other apps\' private data. When a vendor refuses or a capability is missing, the specific reason is shown. Protection of critical components is checked again at run and restore time.\n\nChanges are supported for the primary user only; simulated taps and swipes also check the current foreground user to avoid touching work profiles or other users.</string>
+    <string name="cap_14">Manage other apps\' permissions</string>
+    <string name="cap_15">System apps and special permission settings</string>
+    <string name="cap_16">%s\nAvailable capabilities are still limited by the device system.</string>
+    <string name="cap_17">The system does not provide this page: %s</string>
+    <string name="cap_18">OK</string>
+</resources>

@@ -12,6 +12,8 @@ import rikka.shizuku.Shizuku;
 public class MainActivity extends Activity {
     private TextView status, output, guide;
     private Button action, test, openShizuku, getShizuku;
+    private boolean pro;
+    private android.view.View[] proOnly;
     private FeedbackPolicy.Category feedbackCategory = FeedbackPolicy.Category.GENERAL;
     private final Runnable shellChanged = this::refresh;
 
@@ -27,6 +29,16 @@ public class MainActivity extends Activity {
         tagline.setTextColor(Ui.muted(this));
         Ui.text(box, "v" + BuildConfig.VERSION_NAME + " · " + Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE, 12)
                 .setTextColor(Ui.muted(this));
+        pro = getSharedPreferences("home", MODE_PRIVATE).getBoolean("pro", false);
+        Ui.section(box, pro ? S.get(R.string.main_mode_pro) : S.get(R.string.main_mode_normal));
+        if (!pro) {
+            TextView hint = Ui.text(box, S.get(R.string.main_normal_hint), 13);
+            hint.setTextColor(Ui.muted(this));
+        }
+        Ui.button(box, pro ? S.get(R.string.main_switch_normal) : S.get(R.string.main_switch_pro), v -> {
+            getSharedPreferences("home", MODE_PRIVATE).edit().putBoolean("pro", !pro).apply();
+            recreate();
+        });
         status = Ui.text(box, "", 16);
         status.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 12));
         action = Ui.button(box, S.get(R.string.main_1), v -> {
@@ -56,12 +68,15 @@ public class MainActivity extends Activity {
                     output.setText(r.ok ? identity(r.output) : r.output);
                 }, "id"));
         output = Ui.text(box, "", 13);
-        Module[][] groups = {
-            {Module.INSTALL, Module.CONVERT, Module.PHOTO_GRADE},
+        proOnly = new android.view.View[]{status, action, guide, openShizuku, getShizuku, test, output};
+        Module[][] groups = pro ? new Module[][]{
             {Module.APPS, Module.FILES, Module.RECYCLE, Module.PRELOADED},
-            {Module.NETWORK, Module.BLUETOOTH, Module.ADB_HOST, Module.BUG_REPORT, Module.MONITOR, Module.CAPABILITIES, Module.TOOLS, Module.HISTORY}
+            {Module.MONITOR, Module.ADB_HOST, Module.CAPABILITIES, Module.TOOLS, Module.HISTORY}
+        } : new Module[][]{
+            {Module.CONVERT, Module.INSTALL, Module.PHOTO_GRADE},
+            {Module.NETWORK, Module.BLUETOOTH, Module.BUG_REPORT}
         };
-        String[] names = {S.get(R.string.main_4), S.get(R.string.main_5), S.get(R.string.main_6)};
+        String[] names = pro ? new String[]{S.get(R.string.main_5), S.get(R.string.main_6)} : new String[]{S.get(R.string.main_4), S.get(R.string.main_diag)};
         for (int g = 0; g < groups.length; g++) {
             Ui.section(box, names[g]);
             for (Module m : groups[g]) {
@@ -108,13 +123,14 @@ public class MainActivity extends Activity {
         if (isDestroyed() || isFinishing()) return;
         Shell.connect();
         boolean ok = Shell.ready();
+        if (proOnly != null) for (android.view.View v : proOnly) if (v != null) v.setVisibility(pro ? android.view.View.VISIBLE : android.view.View.GONE);
         status.setText((ok ? "● " : "○ ") + Shell.connectionMessage());
         status.setBackground(Ui.round(ok ? (Ui.dark(this) ? 0xFF1F3B2A : 0xFFE3F6EA) : (Ui.dark(this) ? 0xFF3D3320 : 0xFFFFF1D6), 14, this));
         guide.setText(ok ? "" : S.get(R.string.main_steps));
         action.setEnabled(Shell.running() && !Shell.ready());
         test.setEnabled(Shell.ready());
         boolean installed = getPackageManager().getLaunchIntentForPackage("moe.shizuku.privileged.api") != null;
-        openShizuku.setVisibility(!ok && installed ? android.view.View.VISIBLE : android.view.View.GONE);
-        getShizuku.setVisibility(!ok && !installed ? android.view.View.VISIBLE : android.view.View.GONE);
+        openShizuku.setVisibility(pro && !ok && installed ? android.view.View.VISIBLE : android.view.View.GONE);
+        getShizuku.setVisibility(pro && !ok && !installed ? android.view.View.VISIBLE : android.view.View.GONE);
     }
 }

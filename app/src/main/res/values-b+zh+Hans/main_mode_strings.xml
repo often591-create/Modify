@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="main_mode_normal">普通模式</string>
+    <string name="main_mode_pro">专业模式（需要 Shizuku／ADB）</string>
+    <string name="main_switch_pro">切换到专业模式</string>
+    <string name="main_switch_normal">切换到普通模式</string>
+    <string name="main_normal_hint">普通模式不需要任何特殊授权，所有功能离线运行。需要管理应用、Android/data、系统监测、ADB 等系统级功能时，请切换到专业模式。</string>
+</resources>

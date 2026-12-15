@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_convert_t">檔案轉換</string>
+    <string name="mod_convert_d">影音、圖片、PDF、表格資料、文字與壓縮包</string>
+    <string name="mod_install_t">安裝與解壓</string>
+    <string name="mod_install_d">APK、ZIP、XAPK、APKS、APKM、批次與進度</string>
+    <string name="mod_apps_t">應用管理</string>
+    <string name="mod_apps_d">搜尋、批次、許可權、匯出、快取、後臺限制</string>
+    <string name="mod_preloaded_t">預裝軟體清單</string>
+    <string name="mod_preloaded_d">vivo、OPPO、小米常見預裝：用途與停用風險</string>
+    <string name="mod_monitor_t">系統監測</string>
+    <string name="mod_monitor_d">實時更新耗電、CPU、記憶體、溫度、程序與日誌</string>
+    <string name="mod_files_t">檔案</string>
+    <string name="mod_files_d">Android/data、obb、複製、重新命名、刪除</string>
+    <string name="mod_recycle_t">回收桶</string>
+    <string name="mod_recycle_d">經 Modify 刪除的檔案：還原或永久刪除</string>
+    <string name="mod_capabilities_t">許可權與能力</string>
+    <string name="mod_capabilities_d">普通應用許可權與 Shizuku / ADB 許可權</string>
+    <string name="mod_tools_t">螢幕與操作</string>
+    <string name="mod_tools_d">截圖、錄屏、點選與滑動</string>
+    <string name="mod_history_t">改動記錄</string>
+    <string name="mod_history_d">檢視和一鍵還原</string>
+    <string name="mod_st_restored">已還原</string>
+    <string name="mod_st_cancelled">已取消，未確認有改動</string>
+    <string name="mod_st_unchanged">未成功，沒有改動任何內容</string>
+</resources>

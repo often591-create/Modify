@@ -41,23 +41,28 @@ public final class ClockActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
         h24 = p.getBoolean(KEY_24H, true);
-        seconds = p.getBoolean(KEY_SECONDS, false);
+        seconds = p.getBoolean(KEY_SECONDS, true);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER);
-        box.setBackgroundColor(Color.BLACK);
+        box.setPadding(24, 24, 24, 24);
+        box.setBackgroundColor(0xFF0A0A0A);
         time = new TextView(this);
         time.setTextColor(Color.WHITE);
-        time.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        time.setTextSize(96);
+        time.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        time.setFontFeatureSettings("tnum");
         time.setGravity(Gravity.CENTER);
         time.setIncludeFontPadding(false);
+        time.setMaxLines(1);
+        time.setAutoSizeTextTypeUniformWithConfiguration(24, 600, 2, android.util.TypedValue.COMPLEX_UNIT_SP);
         date = new TextView(this);
-        date.setTextColor(0xFFAAAAAA);
-        date.setTextSize(22);
+        date.setTextColor(Color.WHITE);
         date.setGravity(Gravity.CENTER);
-        box.addView(time);
-        box.addView(date);
+        date.setIncludeFontPadding(false);
+        date.setMaxLines(1);
+        date.setAutoSizeTextTypeUniformWithConfiguration(12, 200, 2, android.util.TypedValue.COMPLEX_UNIT_SP);
+        // the digits take the whole width of the screen, the date sits below them
+        box.addView(time, new LinearLayout.LayoutParams(-1, 0, 3f));
+        box.addView(date, new LinearLayout.LayoutParams(-1, 0, 1f));
         box.setOnClickListener(v -> toggle(KEY_24H));
         box.setOnLongClickListener(v -> { toggle(KEY_SECONDS); return true; });
         setContentView(box);
@@ -71,7 +76,7 @@ public final class ClockActivity extends Activity {
     }
 
     private void render() {
-        String pattern = (h24 ? "HH:mm" : "h:mm") + (seconds ? ":ss" : "") + (h24 ? "" : " a");
+        String pattern = (h24 ? "HH:mm" : "hh:mm") + (seconds ? ":ss" : "") + (h24 ? "" : " a");
         Date now = new Date();
         time.setText(new SimpleDateFormat(pattern, Locale.getDefault()).format(now));
         date.setText(DateFormat.getDateInstance(DateFormat.FULL, Locale.getDefault()).format(now));

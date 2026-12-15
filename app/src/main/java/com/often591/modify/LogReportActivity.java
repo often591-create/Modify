@@ -128,11 +128,6 @@ public final class LogReportActivity extends Activity {
             }
             return in;
         });
-        if (Appearance.ultra(this)) {
-            getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK));
-            getWindow().setStatusBarColor(android.graphics.Color.BLACK);
-            getWindow().setNavigationBarColor(android.graphics.Color.BLACK);
-        }
         setContentView(root);
 
         out = new File(getCacheDir(), "out");

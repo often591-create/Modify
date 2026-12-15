@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
             {Module.APPS, Module.FILES, Module.RECYCLE, Module.PRELOADED},
             {Module.MONITOR, Module.ADB_HOST, Module.CAPABILITIES, Module.HISTORY}
         } : new Module[][]{
-            {Module.CONVERT, Module.INSTALL, Module.PHOTO_GRADE},
+            {Module.CONVERT, Module.INSTALL, Module.PHOTO_GRADE, Module.EXTRA_DIM},
             {Module.NETWORK, Module.BLUETOOTH, Module.BUG_REPORT}
         };
         String[] names = pro ? new String[]{S.get(R.string.main_5), S.get(R.string.main_6)} : new String[]{S.get(R.string.main_4), S.get(R.string.main_diag)};
@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
             }
         }
         Ui.section(box, getString(R.string.feedback_settings));
-        int[] looks = {R.string.look_system, R.string.look_light, R.string.look_dark, R.string.look_ultra};
+        int[] looks = {R.string.look_system, R.string.look_light, R.string.look_dark};
         Ui.button(box, S.get(R.string.main_look, getString(looks[Appearance.get(this)]).replaceAll("（.*", "")), v -> {
             String[] items = new String[looks.length];
             for (int i = 0; i < items.length; i++) items[i] = getString(looks[i]);

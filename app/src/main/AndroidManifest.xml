@@ -7,6 +7,7 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- Read system network status only; no location or Wi-Fi scans. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions"/>
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
@@ -74,6 +75,11 @@
         <activity android:name=".AdbHostActivity" android:label="@string/ad_title" android:exported="false"/>
         <activity android:name=".NetworkActivity" android:label="@string/net_title" android:exported="false"/>
         <activity android:name=".BugReportActivity" android:label="@string/bug_title" android:exported="false"/>
+        <activity android:name=".ExtraDimActivity" android:label="@string/dim_title" android:exported="false"/>
+        <service android:name=".ExtraDimTileService" android:label="@string/dim_tile" android:icon="@drawable/ic_dim"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
+        </service>
         <activity android:name=".LogReportActivity" android:label="@string/lr_title" android:exported="false" android:process=":logreport"/>
         <activity android:name=".MonitorActivity" android:label="@string/act_monitor" android:exported="false"/>
         <activity android:name=".CapabilityActivity" android:label="@string/act_capability" android:exported="false"/>

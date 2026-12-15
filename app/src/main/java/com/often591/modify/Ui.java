@@ -30,12 +30,6 @@ final class Ui {
             }
             return in;
         });
-        if (Appearance.ultra(a)) {
-            a.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.BLACK));
-            s.setBackgroundColor(Color.BLACK);
-            a.getWindow().setStatusBarColor(Color.BLACK);
-            a.getWindow().setNavigationBarColor(Color.BLACK);
-        }
         a.setContentView(s);
         return box;
     }
@@ -54,7 +48,7 @@ final class Ui {
     }
     static int dp(Context c, int v) { return (int) (v * c.getResources().getDisplayMetrics().density + 0.5f); }
     static int accent(Context c) { return dark(c) ? Color.parseColor("#5B8CFF") : Color.parseColor("#2F6BFF"); }
-    static int cardColor(Context c) { return Appearance.ultra(c) ? Color.parseColor("#12141A") : dark(c) ? Color.parseColor("#1F2430") : Color.parseColor("#F1F4FA"); }
+    static int cardColor(Context c) { return dark(c) ? Color.parseColor("#1F2430") : Color.parseColor("#F1F4FA"); }
     static int muted(Context c) { return dark(c) ? Color.parseColor("#9AA3B5") : Color.parseColor("#5F6B7E"); }
     static GradientDrawable round(int color, int radiusDp, Context c) {
         GradientDrawable d = new GradientDrawable();

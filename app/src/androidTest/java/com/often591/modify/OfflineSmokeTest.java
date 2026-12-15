@@ -66,7 +66,7 @@ public final class OfflineSmokeTest {
         try(ActivityScenario<Activity> main=ActivityScenario.launch(intent(MainActivity.class))){
             main.onActivity(activity->{assertPage(activity);assertTrue(contents(activity.getWindow().getDecorView()).contains("Shizuku 未启动"));
                 assertNull("Removed optimization must not remain on the home screen",button(activity.getWindow().getDecorView(),"优化"));
-                Button test=button(activity.getWindow().getDecorView(),"检测 Shizuku");assertNotNull(test);assertFalse(test.isEnabled());});
+                Button test=button(activity.getWindow().getDecorView(),activity.getString(R.string.main_3));assertNotNull(test);assertFalse(test.isEnabled());});
             main.recreate();main.onActivity(OfflineSmokeTest::assertPage);
         }
         for(Module module:Module.values()){
@@ -181,8 +181,8 @@ public final class OfflineSmokeTest {
     }
     @Test public void unavailablePrivilegeActionsStayDisabledAndExplained()throws Exception {
         try(ActivityScenario<Activity> files=ActivityScenario.launch(intent(FilesActivity.class))){
-            files.onActivity(activity->{View decor=activity.getWindow().getDecorView();assertTrue(contents(decor).contains("Shizuku 未连接"));
-                Button paste=button(decor,"粘贴");assertNotNull(paste);assertFalse(paste.isEnabled());});
+            files.onActivity(activity->{View decor=activity.getWindow().getDecorView();assertTrue(contents(decor).contains(activity.getString(R.string.files_2)));
+                Button paste=button(decor,activity.getString(R.string.files_8));assertNotNull(paste);assertFalse(paste.isEnabled());});
         }
         try(ActivityScenario<Activity> install=ActivityScenario.launch(intent(InstallActivity.class))){
             install.onActivity(activity->{View decor=activity.getWindow().getDecorView();assertTrue(contents(decor).contains("Shizuku 未启动"));
@@ -203,8 +203,8 @@ public final class OfflineSmokeTest {
         }
         try(ActivityScenario<Activity> screen=ActivityScenario.launch(intent(ModuleActivity.class).putExtra("module","TUNE"))){
             awaitWorker();screen.onActivity(activity->{
-                assertPage(activity);assertEquals("改动记录与还原",activity.getTitle().toString());
-                assertNotNull(button(activity.getWindow().getDecorView(),"全部还原"));
+                assertPage(activity);assertEquals(activity.getString(R.string.module_0),activity.getTitle().toString());
+                assertNotNull(button(activity.getWindow().getDecorView(),activity.getString(R.string.module_3)));
             });
             screen.recreate();awaitWorker();screen.onActivity(OfflineSmokeTest::assertPage);
         }

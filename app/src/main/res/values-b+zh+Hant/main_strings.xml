@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="main_0">手機上的瑞士軍刀：裝包、轉檔案、管應用、看系統</string>
+    <string name="main_0">手機上的瑞士軍刀：裝包、轉檔案、管應用程式、看系統</string>
     <string name="main_1">授權 Shizuku</string>
     <string name="main_2">授權失敗：%s</string>
     <string name="main_3">檢測 Shizuku / ADB 身份</string>
@@ -8,5 +8,4 @@
     <string name="main_5">管理</string>
     <string name="main_6">監測與高階</string>
     <string name="main_7">離線工具 · 無廣告 · 不收集資料\n修改前記錄原狀態；未知或失敗結果保留供核對。</string>
-    <string name="main_8">不連線 Shizuku 也能用：檔案轉換（完全離線）、普通許可權安裝單個 APK。連線後才能用：免廠商驗證安裝、分包安裝、管理 Android/data、停用應用等。\n首次連線：安裝並啟動 Shizuku → 回到這裡點「授權 Shizuku」。</string>
 </resources>

@@ -11,7 +11,7 @@ import rikka.shizuku.Shizuku;
 
 public class MainActivity extends Activity {
     private TextView status, output, guide;
-    private Button action, test;
+    private Button action, test, openShizuku, getShizuku;
     private FeedbackPolicy.Category feedbackCategory = FeedbackPolicy.Category.GENERAL;
     private final Runnable shellChanged = this::refresh;
 
@@ -41,6 +41,14 @@ public class MainActivity extends Activity {
         });
         guide = Ui.text(box, "", 13);
         guide.setTextColor(Ui.muted(this));
+        openShizuku = Ui.button(box, S.get(R.string.main_open_shizuku), v -> {
+            Intent launch = getPackageManager().getLaunchIntentForPackage("moe.shizuku.privileged.api");
+            if (launch != null) startActivity(launch);
+        });
+        getShizuku = Ui.button(box, S.get(R.string.main_get_shizuku), v -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://shizuku.rikka.app/download/"))); }
+            catch (RuntimeException ignored) { }
+        });
         test = Ui.button(box, S.get(R.string.main_3), v ->
                 Shell.run(r -> {
                     if (isDestroyed() || isFinishing()) return;
@@ -102,8 +110,11 @@ public class MainActivity extends Activity {
         boolean ok = Shell.ready();
         status.setText((ok ? "● " : "○ ") + Shell.connectionMessage());
         status.setBackground(Ui.round(ok ? (Ui.dark(this) ? 0xFF1F3B2A : 0xFFE3F6EA) : (Ui.dark(this) ? 0xFF3D3320 : 0xFFFFF1D6), 14, this));
-        guide.setText(ok ? "" : S.get(R.string.main_8));
+        guide.setText(ok ? "" : S.get(R.string.main_steps));
         action.setEnabled(Shell.running() && !Shell.ready());
         test.setEnabled(Shell.ready());
+        boolean installed = getPackageManager().getLaunchIntentForPackage("moe.shizuku.privileged.api") != null;
+        openShizuku.setVisibility(!ok && installed ? android.view.View.VISIBLE : android.view.View.GONE);
+        getShizuku.setVisibility(!ok && !installed ? android.view.View.VISIBLE : android.view.View.GONE);
     }
 }

@@ -8,5 +8,4 @@
     <string name="main_5">Manage</string>
     <string name="main_6">Monitoring and advanced</string>
     <string name="main_7">Offline tools · no ads · no data collection\nThe original state is recorded before any change; unknown or failed results are kept for you to check.</string>
-    <string name="main_8">Works without Shizuku: file conversion (fully offline) and installing a single APK with normal permissions. Needs Shizuku: vendor-check-free install, split installs, managing Android/data, disabling apps and more.\nFirst connection: install and start Shizuku → come back here and tap “Authorize Shizuku”.</string>
 </resources>

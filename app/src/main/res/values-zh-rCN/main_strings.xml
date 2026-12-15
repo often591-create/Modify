@@ -8,5 +8,4 @@
     <string name="main_5">管理</string>
     <string name="main_6">监测与高级</string>
     <string name="main_7">离线工具 · 无广告 · 不收集数据\n修改前记录原状态；未知或失败结果保留供核对。</string>
-    <string name="main_8">不连接 Shizuku 也能用：文件转换（完全离线）、普通权限安装单个 APK。连接后才能用：免厂商验证安装、分包安装、管理 Android/data、停用应用等。\n首次连接：安装并启动 Shizuku → 回到这里点「授权 Shizuku」。</string>
 </resources>

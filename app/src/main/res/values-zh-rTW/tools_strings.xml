@@ -2,7 +2,7 @@
 <resources>
     <string name="tools_0">截圖、錄屏與操作</string>
     <string name="tools_1">截圖與錄屏</string>
-    <string name="tools_2">選擇儲存位置後有 3 秒準備時間。錄屏可切換到其他應用，並透過通知或此頁停止；最長 180 秒，不錄製音訊。系統保護的視窗可能為空白。</string>
+    <string name="tools_2">選擇儲存位置後有 3 秒準備時間。錄屏可切換到其他應用程式，並透過通知或此頁停止；最長 180 秒，不錄製音訊。系統保護的視窗可能為空白。</string>
     <string name="tools_3">儲存 PNG 截圖</string>
     <string name="tools_4">錄製 MP4</string>
     <string name="tools_5">停止錄屏並儲存</string>
@@ -30,7 +30,7 @@
     <string name="tools_27">請選擇系統文件儲存器中的位置。</string>
     <string name="tools_28">開始截圖？</string>
     <string name="tools_29">開始錄屏？</string>
-    <string name="tools_30">開始後有 3 秒準備時間，可切換到其他應用。%s</string>
+    <string name="tools_30">開始後有 3 秒準備時間，可切換到其他應用程式。%s</string>
     <string name="tools_31">截圖將儲存到剛才選擇的位置。</string>
     <string name="tools_32">最多錄製 %s 秒；回此頁或用通知停止。</string>
     <string name="tools_33">開始</string>

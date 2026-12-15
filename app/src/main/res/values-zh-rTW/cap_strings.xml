@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="cap_0">許可權與能力</string>
-    <string name="cap_1">普通應用許可權</string>
-    <string name="cap_2">無需 Shizuku：讀取機型與電池資訊、檢視可見應用、選擇本地檔案、解壓與檢查安裝包、請求 Android 系統安裝完整單 APK、匯出允許讀取的 APK。檔案訪問由系統選擇器按次授權，不申請無關的聯絡人或定位許可權；網路許可權只用於“ADB 主機”連線你手動輸入的區域網地址。</string>
-    <string name="cap_3">通知許可權（安裝／錄屏進度）</string>
-    <string name="cap_4">本應用的系統許可權設定</string>
-    <string name="cap_5">Shizuku / ADB 級許可權</string>
+    <string name="cap_0">權限與能力</string>
+    <string name="cap_1">普通應用程式權限</string>
+    <string name="cap_2">無需 Shizuku：讀取機型與電池資訊、檢視可見應用程式、選擇本地檔案、解壓與檢查安裝包、請求 Android 系統安裝完整單 APK、匯出允許讀取的 APK。檔案存取由系統選擇器按次授權，不申請無關的聯絡人或定位權限；網路權限只用於“ADB 主機”連線你手動輸入的區域網地址。</string>
+    <string name="cap_3">通知權限（安裝／錄屏進度）</string>
+    <string name="cap_4">本應用程式的系統權限設定</string>
+    <string name="cap_5">Shizuku / ADB 級權限</string>
     <string name="cap_6">請求授權 / 重新連線</string>
     <string name="cap_7">請求失敗：%s</string>
-    <string name="cap_8">檢測實際身份與許可權</string>
+    <string name="cap_8">檢測實際身份與權限</string>
     <string name="cap_9">指令服務返回：\n%s</string>
     <string name="cap_10">未能執行：%s</string>
-    <string name="cap_11">已接入：靜默與批次安裝、分包會話、應用停用／解除安裝、可更改的執行時許可權、後臺限制、受系統允許的 Android/data 與 obb 訪問、程序／日誌、截圖／錄屏／輸入。每項操作仍由系統做最終許可權檢查。</string>
-    <string name="cap_12">許可權邊界</string>
-    <string name="cap_13">ADB / Shell 不等於 Root 或系統簽名。不能任意授予 signature 許可權、繞過裝置管理策略、修改只讀系統分割槽或解密其他應用的私有資料。廠商拒絕或能力缺失時會顯示具體原因。關鍵元件保護在執行和還原時都會重新檢查。\n\n修改僅支援主使用者；模擬點選和滑動還會核對當前前臺使用者，避免誤改工作資料或其他使用者。</string>
-    <string name="cap_14">管理其他應用的許可權</string>
-    <string name="cap_15">系統應用與特殊許可權設定</string>
+    <string name="cap_11">已接入：靜默與批次安裝、分包會話、應用程式停用／解除安裝、可更改的執行時權限、後臺限制、受系統允許的 Android/data 與 obb 存取、行程／日誌、截圖／錄屏／輸入。每項操作仍由系統做最終權限檢查。</string>
+    <string name="cap_12">權限邊界</string>
+    <string name="cap_13">ADB / Shell 不等於 Root 或系統簽名。不能任意授予 signature 權限、繞過裝置管理策略、修改只讀系統分割槽或解密其他應用程式的私有資料。廠商拒絕或能力缺失時會顯示具體原因。關鍵元件保護在執行和還原時都會重新檢查。\n\n修改僅支援主使用者；模擬點選和滑動還會核對當前前臺使用者，避免誤改工作資料或其他使用者。</string>
+    <string name="cap_14">管理其他應用程式的權限</string>
+    <string name="cap_15">系統應用程式與特殊權限設定</string>
     <string name="cap_16">%s\n可用能力仍受裝置系統限制。</string>
     <string name="cap_17">系統未提供此頁面：%s</string>
     <string name="cap_18">知道了</string>

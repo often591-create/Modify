@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="main_open_shizuku">Open Shizuku</string>
+    <string name="main_get_shizuku">Get Shizuku (official guide)</string>
+    <string name="main_steps">First-time setup takes three steps:\n1) Install and open Shizuku\n2) Tap “Start” in Shizuku (on Android 11 or newer you can use wireless debugging, no computer needed)\n3) Come back here and tap “Connect / authorize Shizuku”\n\nWithout it you can still use file conversion (fully offline) and install a single APK with normal permission. Shizuku is needed for installs without vendor checks, split installs, managing Android/data, disabling apps and more.</string>
+</resources>

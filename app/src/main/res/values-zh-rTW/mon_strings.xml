@@ -2,7 +2,7 @@
 <resources>
     <string name="mon_0">系統監測</string>
     <string name="mon_1">系統監測 · 實時更新</string>
-    <string name="mon_2">頁面在前臺時，所有專案自動取樣。電池、記憶體、CPU、頻率與日誌目標間隔 1 秒；溫度、程序與程序 CPU 為 2 秒；累計耗電統計為 5 秒。實際速度取決於系統響應，各項顯示自己的取樣時間。離開頁面即停止新取樣。</string>
+    <string name="mon_2">頁面在前臺時，所有專案自動取樣。電池、記憶體、CPU、頻率與日誌目標間隔 1 秒；溫度、行程與行程 CPU 為 2 秒；累計耗電統計為 5 秒。實際速度取決於系統響應，各項顯示自己的取樣時間。離開頁面即停止新取樣。</string>
     <string name="mon_3">正在檢查 Shizuku…</string>
     <string name="mon_4">立即重新取樣</string>
     <string name="mon_5">匯出當前全部快照</string>
@@ -16,12 +16,12 @@
     <string name="mon_13">單位 kHz，按核心調頻策略組顯示。離線核心或未公開節點不會偽造數值。</string>
     <string name="mon_14">溫度與熱限制</string>
     <string name="mon_15">自動讀取系統熱管理服務；Android 舊版本或廠商未公開時會顯示原因。</string>
-    <string name="mon_16">程序列表</string>
-    <string name="mon_17">自動更新 Shell 可見的程序；僅檢視，不會結束程序。</string>
-    <string name="mon_18">程序 CPU</string>
+    <string name="mon_16">行程列表</string>
+    <string name="mon_17">自動更新 Shell 可見的行程；僅檢視，不會結束行程。</string>
+    <string name="mon_18">行程 CPU</string>
     <string name="mon_19">自動讀取系統 top；CPU 計算口徑和取樣視窗由系統決定。</string>
     <string name="mon_20">系統日誌 · 最近 300 行</string>
-    <string name="mon_21">持續更新最近日誌，不清空系統日誌；複製或匯出的是點選時的快照。日誌可能含應用資訊。</string>
+    <string name="mon_21">持續更新最近日誌，不清空系統日誌；複製或匯出的是點選時的快照。日誌可能含應用程式資訊。</string>
     <string name="mon_22">累計耗電統計</string>
     <string name="mon_23">自動更新自充電週期以來的系統估算；它是累計統計，不是瞬時功耗。</string>
     <string name="mon_24">%1$s · 自動 %2$s 秒</string>

@@ -1,30 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="rb_row_empty">[空位置] %1$s\n%2$s\n可永久刪除這個空的回收桶位置</string>
+    <string name="rb_row_empty">[空位置] %1$s\n%2$s\n可永久刪除這個空的回收筒位置</string>
     <string name="rb_size_unknown">大小未知</string>
     <string name="rb_tag_dir">"[目錄] "</string>
     <string name="rb_tag_unavail">"[不可用] "</string>
     <string name="rb_orig">\n原位置：%1$s</string>
     <string name="rb_orig_unknown">未記錄（可還原到 %1$s/ 下）</string>
     <string name="rb_deleted">\n刪除時間：%1$s · %2$s</string>
-    <string name="rb_title">回收桶</string>
-    <string name="rb_intro">這裡只有透過 Modify 刪除時移入回收桶的檔案，可還原到原位置或永久刪除。用其他方式刪除的檔案不會出現在這裡，Modify 也無法找回。</string>
+    <string name="rb_title">回收筒</string>
+    <string name="rb_intro">這裡只有透過 Modify 刪除時移入回收筒的檔案，可還原到原位置或永久刪除。用其他方式刪除的檔案不會出現在這裡，Modify 也無法找回。</string>
     <string name="rb_refresh">重新整理</string>
     <string name="rb_cap_btn">空間上限</string>
     <string name="rb_empty_btn">清空</string>
     <string name="rb_no_shizuku">Shizuku 未連線。請先在首頁啟動並授權，再點擊重新整理。</string>
-    <string name="rb_uninstall_warn">回收桶的檔案存放在原應用程式的 Android/data（或 obb）資料夾裡：該應用程式被解除安裝或清除資料時，裡面的回收內容會被系統一併刪除，無法還原。</string>
+    <string name="rb_uninstall_warn">回收筒的檔案存放在原應用程式的 Android/data（或 obb）資料夾裡：該應用程式被解除安裝或清除資料時，裡面的回收內容會被系統一併刪除，無法還原。</string>
     <string name="rb_summary0">空間上限：%1$s。滿了只提示清理，不會自動永久刪除。\n%2$s</string>
     <string name="rb_above">%1$s 以上</string>
     <string name="rb_summary">已用 %1$s / 上限 %2$s · %3$d 項</string>
-    <string name="rb_full">\n回收桶已滿：新的刪除不會移入回收桶。請永久刪除不需要的項目或調高上限。</string>
+    <string name="rb_full">\n回收筒已滿：新的刪除不會移入回收筒。請永久刪除不需要的項目或調高上限。</string>
     <string name="rb_truncated">\n項目過多，只顯示前 2000 項。</string>
-    <string name="rb_only_primary">回收桶只支援主使用者（使用者 0）。</string>
-    <string name="rb_reading">正在讀取回收桶…</string>
-    <string name="rb_read_fail">無法讀取回收桶：%1$s</string>
-    <string name="rb_is_empty">回收桶是空的。</string>
+    <string name="rb_only_primary">回收筒只支援主使用者（使用者 0）。</string>
+    <string name="rb_reading">正在讀取回收筒…</string>
+    <string name="rb_read_fail">無法讀取回收筒：%1$s</string>
+    <string name="rb_is_empty">回收筒是空的。</string>
     <string name="rb_hint">點擊項目可還原或永久刪除。</string>
-    <string name="rb_dlg_slot">空的回收桶位置</string>
+    <string name="rb_dlg_slot">空的回收筒位置</string>
     <string name="rb_dlg_cannot">無法還原此項目</string>
     <string name="rb_purge_dots">永久刪除…</string>
     <string name="rb_cancel">取消</string>
@@ -58,7 +58,7 @@
     <string name="rb_purging">正在永久刪除 %1$s…</string>
     <string name="rb_purged">已永久刪除</string>
     <string name="rb_purge_unconfirmed">永久刪除未確認完成</string>
-    <string name="rb_empty_title">清空回收桶？</string>
+    <string name="rb_empty_title">清空回收筒？</string>
     <string name="rb_empty_msg">將永久刪除 %1$d 項，無法還原。</string>
     <string name="rb_empty_again">再次確認清空</string>
     <string name="rb_empty_msg2">這 %1$d 項會被永久刪除。</string>
@@ -69,6 +69,6 @@
     <string name="rb_stopped">已停止清空</string>
     <string name="rb_stopped_msg">已永久刪除 %1$d 項；停止於 %2$s：%3$s</string>
     <string name="rb_cap_default">%1$s（預設）</string>
-    <string name="rb_cap_title">回收桶空間上限</string>
+    <string name="rb_cap_title">回收筒空間上限</string>
     <string name="rb_ok">知道了</string>
 </resources>

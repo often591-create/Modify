@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="main_open_shizuku">開啟 Shizuku</string>
+    <string name="main_get_shizuku">獲取 Shizuku（官方說明）</string>
+    <string name="main_steps">首次使用只需三步：\n① 安裝並開啟 Shizuku\n② 在 Shizuku 裡點“啟動”（Android 11 以上可用無線除錯，不需要電腦）\n③ 回到這裡，點“連線／授權 Shizuku”\n\n不連線也能用：檔案轉換（完全離線）、普通權限安裝單個 APK。需要 Shizuku：免廠商檢查安裝、分包安裝、管理 Android/data、停用應用程式等。</string>
+</resources>

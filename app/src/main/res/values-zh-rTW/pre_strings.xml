@@ -7,12 +7,12 @@
     <string name="pre_4">已啟用</string>
     <string name="pre_5">" · 受保護：%s"</string>
     <string name="pre_6">%1$s%2$s] %3$s\n%4$s · %5$s\n用途：%6$s\n狀態：%7$s</string>
-    <string name="pre_7">預裝軟體清單</string>
+    <string name="pre_7">預載軟體清單</string>
     <string name="pre_8">清單讀取失敗：%s</string>
-    <string name="pre_9">%1$s\n“可安全停用”：停用後一般只失去該應用本身的功能；“小心”：可能影響其他功能、資料、安全或系統更新。清單更新於 %2$s；本機：%3$s %4$s。</string>
+    <string name="pre_9">%1$s\n“可安全停用”：停用後一般只失去該應用程式本身的功能；“小心”：可能影響其他功能、資料、安全或系統更新。清單更新於 %2$s；本機：%3$s %4$s。</string>
     <string name="pre_10">改動記錄</string>
-    <string name="pre_11">正在讀取本機應用狀態…</string>
-    <string name="pre_12">本機沒有安裝此清單中的應用。可點“只看已安裝”檢視全部。</string>
+    <string name="pre_11">正在讀取本機應用程式狀態…</string>
+    <string name="pre_12">本機沒有安裝此清單中的應用程式。可點“只看已安裝”檢視全部。</string>
     <string name="pre_13">沒有符合條件的專案。</string>
     <string name="pre_14">共 %s 項。點選專案檢視說明或停用。</string>
     <string name="pre_15">\nShizuku 未連線：只能檢視，不能停用。</string>

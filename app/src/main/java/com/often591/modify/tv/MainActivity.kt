@@ -198,12 +198,13 @@ class MainActivity : Activity() {
     }
 
     private fun confirmDelete(d: Device) {
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("刪除「${d.name}」？")
             .setMessage("刪除後需要重新配對。")
             .setPositiveButton("刪除") { _, _ -> DeviceStore.delete(this, d.id); refresh() }
             .setNegativeButton("取消", null)
-            .show()
+        if (d.type == TvType.GOOGLE) dialog.setNeutralButton("重新配對") { _, _ -> pairGoogle(d) }
+        dialog.show()
     }
 
     private fun manualAdd() {
@@ -237,7 +238,13 @@ class MainActivity : Activity() {
         progress = msg?.let { ProgressDialog.show(this, null, it, true, false) }
     }
 
+    override fun onDestroy() {
+        busy(null)
+        super.onDestroy()
+    }
+
     private fun fail(e: Throwable) = runOnUiThread {
+        if (isFinishing || isDestroyed) return@runOnUiThread
         busy(null)
         Toast.makeText(this, e.message ?: e.javaClass.simpleName, Toast.LENGTH_LONG).show()
     }
@@ -245,6 +252,7 @@ class MainActivity : Activity() {
     private fun pair(d: Device) = if (d.type == TvType.APPLE) pairApple(d) else pairGoogle(d)
 
     private fun paired(d: Device, creds: String) = runOnUiThread {
+        if (isFinishing || isDestroyed) return@runOnUiThread
         busy(null)
         d.credentials = creds
         DeviceStore.save(this, d)
@@ -261,6 +269,7 @@ class MainActivity : Activity() {
                 c.startPairing()
             } catch (e: Exception) { c.close(); fail(e); return@thread }
             runOnUiThread {
+                if (isFinishing || isDestroyed) { c.close(); return@runOnUiThread }
                 busy(null)
                 ask("輸入 Apple TV 螢幕上的 4 位 PIN", "PIN", true, { pin ->
                     busy("正在配對…")
@@ -279,19 +288,18 @@ class MainActivity : Activity() {
     private fun pairGoogle(d: Device) {
         busy("正在連線 ${d.name}…")
         thread {
-            val p: GoogleTvPairing
-            try {
-                p = GoogleTvPairing(d.host, IdentityStore.get(this))
-                p.start("Android 遙控器")
-            } catch (e: Exception) { fail(e); return@thread }
+            val p = try { GoogleTvPairing(d.host, IdentityStore.get(this)) }
+                catch (e: Exception) { fail(e); return@thread }
+            try { p.start("Android 遙控器") }
+            catch (e: Exception) { p.close(); fail(e); return@thread }
             runOnUiThread {
+                if (isFinishing || isDestroyed) { p.close(); return@runOnUiThread }
                 busy(null)
                 ask("輸入電視螢幕上的 6 位配對碼", "例如 1A2B3C", false, { code ->
                     busy("正在配對…")
                     thread {
                         try {
-                            p.finish(code)
-                            paired(d, "ok")
+                            paired(d, p.finish(code))
                         } catch (e: Exception) { p.close(); fail(e) }
                     }
                 }, { p.close() })

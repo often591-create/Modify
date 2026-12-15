@@ -22,7 +22,18 @@ abstract class Controller {
     protected abstract fun isOpen(): Boolean
     protected abstract fun shutdown()
 
-    fun connect() = exec.execute { ensure() }
+    @Volatile private var closed = false
+
+    protected fun enqueue(action: () -> Unit) {
+        if (closed) return
+        try {
+            exec.execute { if (!closed) action() }
+        } catch (e: java.util.concurrent.RejectedExecutionException) {
+            if (!closed) throw e
+        }
+    }
+
+    fun connect() = enqueue { ensure() }
 
     protected fun ensure(): Boolean {
         if (isOpen()) return true
@@ -39,22 +50,27 @@ abstract class Controller {
     }
 
     /** Runs [action], reconnecting once if the connection has dropped. */
-    protected fun send(action: () -> Unit) = exec.execute {
-        if (!ensure()) return@execute
+    protected fun send(action: () -> Unit) = enqueue {
+        if (!ensure() || closed) return@enqueue
         try {
             action()
         } catch (e: Exception) {
             shutdown()
-            if (ensure()) try { action() } catch (_: Exception) { shutdown() }
+            if (!closed && ensure()) try { action() } catch (_: Exception) { shutdown() }
         }
     }
 
     abstract fun down(b: Btn)
     abstract fun up(b: Btn)
 
-    fun close() {
-        exec.execute { shutdown() }
-        exec.shutdown()
+    @Synchronized fun close() {
+        if (closed) return
+        closed = true
+        onStatus = null
+        // Shut down on the controller queue, after any already executing key handler.
+        exec.execute {
+            try { shutdown() } finally { exec.shutdown() }
+        }
     }
 
     companion object {
@@ -115,14 +131,20 @@ class GoogleController(private val ctx: Context, private val d: Device) : Contro
     override val supported = Btn.values().toSet()
 
     override fun open() {
-        val r = GoogleTvRemote(d.host, IdentityStore.get(ctx))
+        val r = GoogleTvRemote(d.host, IdentityStore.get(ctx), d.credentials ?: error("請重新配對電視"))
         remote = r
         r.onDisconnected = { onStatus?.invoke("連線已斷開，按任意鍵重連") }
         r.connect()
     }
 
     override fun isOpen() = remote?.connected == true
-    override fun shutdown() { remote?.close(); remote = null }
+    override fun shutdown() {
+        pending.values.forEach { it.cancel(false) }
+        pending.clear()
+        longActive.clear()
+        remote?.close()
+        remote = null
+    }
 
     private fun code(b: Btn) = when (b) {
         Btn.POWER -> GKey.POWER; Btn.HOME -> GKey.HOME; Btn.BACK -> GKey.BACK
@@ -134,7 +156,7 @@ class GoogleController(private val ctx: Context, private val d: Device) : Contro
 
     // Short tap -> SHORT; held > 500 ms -> START_LONG ... END_LONG (like the real remote).
     override fun down(b: Btn) {
-        exec.execute {
+        enqueue {
             pending.remove(b)?.cancel(false)
             pending[b] = exec.schedule({
                 pending.remove(b)
@@ -145,7 +167,7 @@ class GoogleController(private val ctx: Context, private val d: Device) : Contro
     }
 
     override fun up(b: Btn) {
-        exec.execute {
+        enqueue {
             if (longActive.remove(b)) {
                 send { remote!!.key(code(b), GKey.END_LONG) }
             } else {

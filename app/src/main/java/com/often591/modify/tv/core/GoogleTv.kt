@@ -19,7 +19,6 @@ import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509KeyManager
-import javax.net.ssl.X509TrustManager
 import kotlin.concurrent.thread
 
 // ---------------- Minimal protobuf ----------------
@@ -101,7 +100,7 @@ private fun Map<Int, List<Any>>.long(f: Int): Long? = this[f]?.firstOrNull() as?
 class ClientIdentity(val key: PrivateKey, val cert: X509Certificate)
 
 object GoogleTvTls {
-    fun connect(host: String, port: Int, id: ClientIdentity, timeoutMs: Int = 6000): SSLSocket {
+    fun connect(host: String, port: Int, id: ClientIdentity, pin: String?, timeoutMs: Int = 6000): SSLSocket {
         val km = object : X509KeyManager {
             override fun chooseClientAlias(keyType: Array<out String>?, issuers: Array<out Principal>?, socket: Socket?) = "me"
             override fun getClientAliases(keyType: String?, issuers: Array<out Principal>?) = arrayOf("me")
@@ -110,20 +109,21 @@ object GoogleTvTls {
             override fun chooseServerAlias(keyType: String?, issuers: Array<out Principal>?, socket: Socket?) = null
             override fun getServerAliases(keyType: String?, issuers: Array<out Principal>?) = null
         }
-        val trustAll = object : X509TrustManager {
-            override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
-            override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
-            override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
-        }
+        val peer = TvPeer.forConnection(port, pin)
         val ctx = SSLContext.getInstance("TLS")
-        ctx.init(arrayOf(km), arrayOf(trustAll), SecureRandom())
+        ctx.init(arrayOf(km), arrayOf(peer), SecureRandom())
         val raw = Socket()
-        raw.connect(InetSocketAddress(host, port), timeoutMs)
-        raw.tcpNoDelay = true
-        val s = ctx.socketFactory.createSocket(raw, host, port, true) as SSLSocket
-        s.soTimeout = 15000
-        s.startHandshake()
-        return s
+        try {
+            raw.connect(InetSocketAddress(host, port), timeoutMs)
+            raw.tcpNoDelay = true
+            val s = ctx.socketFactory.createSocket(raw, host, port, true) as SSLSocket
+            s.soTimeout = 15000
+            s.startHandshake()
+            return s
+        } catch (e: Exception) {
+            try { raw.close() } catch (_: Exception) {}
+            throw e
+        }
     }
 }
 
@@ -150,7 +150,7 @@ class GoogleTvPairing(private val host: String, private val id: ClientIdentity, 
 
     /** Connects and asks the TV to show a 6-character code. Returns when the code is on screen. */
     fun start(clientName: String) {
-        val s = GoogleTvTls.connect(host, 6467, id)
+        val s = GoogleTvTls.connect(host, 6467, id, null)
         socket = s
         serverKey = s.session.peerCertificates[0].publicKey as RSAPublicKey
         send(outer { it.msg(10, Pb().str(1, "atvremote").str(2, clientName)) })
@@ -167,7 +167,7 @@ class GoogleTvPairing(private val host: String, private val id: ClientIdentity, 
     }
 
     /** Sends the code shown on the TV. */
-    fun finish(code: String) {
+    fun finish(code: String): String {
         val c = code.trim().uppercase()
         if (c.length != 6 || !c.all { it in "0123456789ABCDEF" }) throw AuthException("配對碼應為 6 位（0-9、A-F）")
         val client = id.cert.publicKey as RSAPublicKey
@@ -180,6 +180,7 @@ class GoogleTvPairing(private val host: String, private val id: ClientIdentity, 
         if (!m.containsKey(41)) throw IOException("Pairing not acknowledged")
         log("Paired")
         close()
+        return TvPeer.fingerprint(server)
     }
 
     override fun close() { try { socket?.close() } catch (_: Exception) {} }
@@ -195,7 +196,7 @@ object GKey {
     const val SHORT = 3; const val START_LONG = 1; const val END_LONG = 2
 }
 
-class GoogleTvRemote(private val host: String, private val id: ClientIdentity, private val log: (String) -> Unit = {}) : Closeable {
+class GoogleTvRemote(private val host: String, private val id: ClientIdentity, private val pin: String, private val log: (String) -> Unit = {}) : Closeable {
     private var socket: SSLSocket? = null
     private val ready = CountDownLatch(1)
     @Volatile var connected = false
@@ -208,7 +209,7 @@ class GoogleTvRemote(private val host: String, private val id: ClientIdentity, p
     private fun send(b: ByteArray) = Pb.writeDelimited(socket!!.outputStream, b)
 
     fun connect() {
-        val s = GoogleTvTls.connect(host, 6466, id)
+        val s = GoogleTvTls.connect(host, 6466, id, pin)
         socket = s
         s.soTimeout = 0
         connected = true

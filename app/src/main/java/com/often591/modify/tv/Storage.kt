@@ -2,6 +2,7 @@ package com.often591.modify.tv
 
 import android.content.Context
 import com.often591.modify.tv.core.ClientIdentity
+import com.often591.modify.tv.core.TvPeer
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
@@ -25,9 +26,9 @@ data class Device(
     var name: String,
     var host: String,
     var port: Int,
-    var credentials: String? = null, // Apple TV pairing keys, or "ok" for Google TV
+    var credentials: String? = null, // Apple TV pairing keys or the paired Google TV public key fingerprint
 ) {
-    val paired get() = credentials != null
+    val paired get() = if (type == TvType.GOOGLE) TvPeer.paired(credentials) else credentials != null
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("type", type.name).put("name", name)

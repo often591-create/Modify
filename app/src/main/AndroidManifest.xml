@@ -7,8 +7,6 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- Read system network status only; no location or Wi-Fi scans. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
-    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions"/>
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
@@ -19,7 +17,6 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
     <application android:name=".ModifyApplication" android:label="Modify" android:allowBackup="false" android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules" android:extractNativeLibs="true"
@@ -78,21 +75,9 @@
         <activity android:name=".AdbHostActivity" android:label="@string/ad_title" android:exported="false"/>
         <activity android:name=".NetworkActivity" android:label="@string/net_title" android:exported="false"/>
         <activity android:name=".BugReportActivity" android:label="@string/bug_title" android:exported="false"/>
-        <activity android:name=".ExtraDimActivity" android:label="@string/dim_title" android:exported="false"/>
-        <service android:name=".ExtraDimTileService" android:label="@string/dim_tile" android:icon="@drawable/ic_dim"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">
-            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
-        </service>
         <activity android:name=".LogReportActivity" android:label="@string/lr_title" android:exported="false" android:process=":logreport"/>
         <activity android:name=".MonitorActivity" android:label="@string/act_monitor" android:exported="false"/>
         <activity android:name=".CapabilityActivity" android:label="@string/act_capability" android:exported="false"/>
-        <activity android:name=".BrightnessActivity" android:label="@string/bri_title" android:exported="false"/>
-        <service android:name=".BrightnessService" android:exported="false" android:foregroundServiceType="specialUse">
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="ambient light brightness control"/>
-        </service>
-        <service android:name=".DimService" android:exported="false" android:foregroundServiceType="specialUse">
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="screen dimming overlay"/>
-        </service>
         <service android:name=".InstallService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <service android:name=".ArchiveService" android:process=":archive" android:exported="false"/>
         <activity android:name=".InstallActivity" android:label="@string/act_install" android:exported="true" android:launchMode="singleTop">

@@ -1,3 +1,0 @@
-# Modify v1.1.34 (candidate)
-
-Includes v1.1.33 file integrity center. Fixes personal brightness lifecycle: records original mode, conditionally restores automatic brightness on ordinary service stop if permission remains, stops when manual mode or settings permission is lost, rejects invalid sensor values, handles failed sensor registration and writes, cleans partial initialization, and avoids delayed activity callbacks after leaving the screen. 53 Java 8 safety policy assertions passed locally. Android build/lint/emulator tests pending. Forced process death, permission revocation, or OEM write restrictions can prevent mode restoration; physical-device verification deferred by user. Existing signing configuration unchanged. No public release yet.

@@ -49,7 +49,12 @@ public class InstallService extends Service {
     }
     private void refresh() {
         if (work == null || !work.busy()) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); return; }
-        getSystemService(NotificationManager.class).notify(101, notification(work.stage, work.done, work.total));
+        // The foreground notification was already posted by onCreate. A rejected progress
+        // refresh must not crash the process in the middle of a package install.
+        try {
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) manager.notify(101, notification(work.stage, work.done, work.total));
+        } catch (RuntimeException unavailable) { /* in-app progress remains available */ }
     }
     @Override public void onDestroy() { if (work != null) work.unlisten(observer); super.onDestroy(); }
     @Override public void onTimeout(int startId, int foregroundServiceType) {

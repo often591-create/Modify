@@ -73,6 +73,8 @@ public final class Downloader {
         public String url, name, tag = "";
         /** Final HTTP resource after redirects. A validator is only meaningful within this resource. */
         public String resource = "";
+        // Populated only by a successful probe. Never use a saved checkpoint as a request URL.
+        private String resolvedRequest;
         public long size = -1;
         public boolean ranges;
         /** The final address after redirects is plain http (an https link was downgraded, or was never secure). */
@@ -84,7 +86,10 @@ public final class Downloader {
                                              Cancellation cancellation) throws IOException {
         for (int i = 0; i < 8; i++) {
             cancellation.check();
-            HttpURLConnection c = o.open(new URL(url));
+            URL target = new URL(url);
+            if (!"http".equalsIgnoreCase(target.getProtocol()) && !"https".equalsIgnoreCase(target.getProtocol()))
+                throw new Fatal(BAD_REDIRECT);
+            HttpURLConnection c = o.open(target);
             boolean returned = false;
             try {
                 // Track before getResponseCode(), which can block before any response headers arrive.
@@ -125,6 +130,10 @@ public final class Downloader {
             Info i = new Info();
             i.url = url;
             i.resource = resource(c.getURL());
+            // Signed CDNs generate a new query on every trip through the original link. Pin the
+            // exact probed URI for this attempt, retaining the final URI check on every response.
+            if (c.getURL().getQuery() != null && !i.resource.equals(resource(new URL(url))))
+                i.resolvedRequest = i.resource;
             i.insecure = "http".equalsIgnoreCase(c.getURL().getProtocol());
             String type = String.valueOf(c.getContentType());
             if (type.startsWith("text/html")) throw new Fatal(WEB_PAGE);
@@ -170,7 +179,12 @@ public final class Downloader {
         if (result != Resume.RESUME || hasSha256) return result;
         if (oldResource == null || oldResource.isEmpty() || newResource == null || newResource.isEmpty())
             return Resume.RESTART;
-        return oldResource.equals(newResource) ? Resume.RESUME : Resume.CHANGED;
+        if (oldResource.equals(newResource)) return Resume.RESUME;
+        // A refreshed query can also select different bytes. Never splice across queries.
+        int query = oldResource.indexOf('?');
+        if (query > 0 && query == newResource.indexOf('?')
+                && oldResource.regionMatches(0, newResource, 0, query)) return Resume.RESTART;
+        return Resume.CHANGED;
     }
 
     /** Fragments are not sent in HTTP requests; otherwise compare conservatively without DNS lookups. */
@@ -269,8 +283,13 @@ public final class Downloader {
         return n.length() == 0 ? "download.bin" : n;
     }
 
+    // Size comes from a server header. Bound checkpoint memory before allocating arrays.
+    private static boolean canSegment(Info i) {
+        return i.ranges && i.size > 0 && i.size <= BLOCK * 262144L;
+    }
+
     public static int blocks(Info i) {
-        return i.ranges ? (int) ((i.size + BLOCK - 1) / BLOCK) : 1;
+        return canSegment(i) ? (int) (1 + (i.size - 1) / BLOCK) : 1;
     }
 
     // ---- one run ----
@@ -309,7 +328,7 @@ public final class Downloader {
         resource = info.resource == null || info.resource.isEmpty() ? resource(new URL(info.url)) : info.resource;
         // A restarted run can also retry internally. Without byte identity, use one complete response instead
         // of silently mixing blocks (or retries) from representations sharing a weak ETag.
-        ranged = info.ranges && (validator(info.tag) || expectedSha256);
+        ranged = canSegment(info) && (validator(info.tag) || expectedSha256);
         done = new AtomicLongArray(ranged ? blocks(info) : 1);
         // The document can have been edited/truncated while paused. Validate every claimed block, not the sum.
         if (ranged && validProgress(info, progress, out.size()))
@@ -320,7 +339,7 @@ public final class Downloader {
     }
 
     static boolean validProgress(Info info, long[] progress, long localSize) {
-        if (!info.ranges || info.size < 0 || progress == null || progress.length != blocks(info)
+        if (!canSegment(info) || progress == null || progress.length != blocks(info)
                 || localSize < 0 || localSize > info.size) return false;
         for (int b = 0; b < progress.length; b++) {
             long start = b * BLOCK, bytes = progress[b], limit = Math.min(BLOCK, info.size - start);
@@ -395,7 +414,8 @@ public final class Downloader {
     private void fetch(int b) throws IOException {
         long start = ranged ? b * BLOCK + done.get(b) : -1;
         long end = ranged ? b * BLOCK + blockSize(b) - 1 : -1;
-        HttpURLConnection c = connect(opener, info.url, start, end, ranged ? info.tag : null, cancellation);
+        String request = info.resolvedRequest != null ? info.resolvedRequest : info.url;
+        HttpURLConnection c = connect(opener, request, start, end, ranged ? info.tag : null, cancellation);
         try {
             int code = c.getResponseCode();
             if (code >= 500 || code == 429) throw new IOException("server " + code);
@@ -404,6 +424,9 @@ public final class Downloader {
             // Recheck after every redirect chain. Rotating signed URLs may change the resource URI,
             // but only an expected final SHA-256 can safely prove identity across those requests.
             if (!expectedSha256 && !resource.equals(resource(c.getURL()))) throw new Fatal(CHANGED);
+            String responseTag = c.getHeaderField("ETag");
+            if (ranged && validator(info.tag) && responseTag != null && !info.tag.equals(responseTag))
+                throw new Fatal(CHANGED);
             long responseEnd = end;
             if (ranged) {
                 long[] r = range(c.getHeaderField("Content-Range"));

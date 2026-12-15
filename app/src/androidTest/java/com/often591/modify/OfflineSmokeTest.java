@@ -81,6 +81,49 @@ public final class OfflineSmokeTest {
         }
         assertEquals("Opening pages must not mutate system state",before,ChangeLog.all(context).toString());
     }
+    @Test public void failedReselectionCannotShowStaleIntegritySuccess() {
+        try (ActivityScenario<Activity> screen = ActivityScenario.launch(intent(IntegrityActivity.class))) {
+            screen.onActivity(activity -> {
+                IntegrityActivity page = (IntegrityActivity) activity;
+                try {
+                    java.lang.reflect.Field pending = IntegrityActivity.class.getDeclaredField("pendingPicker");
+                    java.lang.reflect.Field a = IntegrityActivity.class.getDeclaredField("a");
+                    java.lang.reflect.Field b = IntegrityActivity.class.getDeclaredField("b");
+                    java.lang.reflect.Field input = IntegrityActivity.class.getDeclaredField("expected");
+                    pending.setAccessible(true);
+                    a.setAccessible(true);
+                    b.setAccessible(true);
+                    input.setAccessible(true);
+                    FileIntegrity.Result hash = FileIntegrity.read(new java.io.ByteArrayInputStream(new byte[]{1}),
+                            () -> false, count -> {});
+                    android.widget.EditText expected = (android.widget.EditText) input.get(page);
+                    a.set(page, hash);
+                    b.set(page, hash);
+                    expected.setText(hash.sha256);
+                    View root = activity.getWindow().getDecorView();
+                    pending.setInt(page, 301);
+                    page.onActivityResult(301, Activity.RESULT_CANCELED, null);
+                    assertSame(hash, a.get(page));
+                    assertSame(hash, b.get(page));
+                    assertTrue(contents(root).contains(page.getString(R.string.integrity_match)));
+                    expected.setText(hash.sha256 + new String(new char[500]).replace((char) 0, ' ') + "x");
+                    assertTrue(contents(root).contains(page.getString(R.string.integrity_invalid)));
+                    expected.setText(hash.sha256);
+                    pending.setInt(page, 302);
+                    page.onActivityResult(302, Activity.RESULT_OK, new Intent());
+                    assertSame(hash, a.get(page));
+                    assertNull(b.get(page));
+                    pending.setInt(page, 301);
+                    page.onActivityResult(301, Activity.RESULT_OK, new Intent().setData(Uri.parse("file:///invalid")));
+                    assertNull(a.get(page));
+                    assertNull(b.get(page));
+                    assertFalse(button(root, page.getString(R.string.integrity_copy256)).isEnabled());
+                    assertTrue(contents(root).contains(page.getString(R.string.integrity_failed)));
+                } catch (Exception e) { throw new AssertionError(e); }
+            });
+        }
+    }
+
     @Test public void bugReportPageIsPrivateAndReadOnly() {
         String before = ChangeLog.all(context).toString();
         try (ActivityScenario<Activity> screen = ActivityScenario.launch(intent(BugReportActivity.class))) {

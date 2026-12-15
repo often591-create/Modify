@@ -16,10 +16,7 @@ import java.io.File;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.Locale;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 
 /**
  * Picks a bug report (ZIP or TXT, hundreds of MB are fine), unpacks only what the analysis needs into
@@ -103,7 +100,7 @@ public final class BugReportActivity extends Activity {
         feedbackCategory = FeedbackPolicy.Category.GENERAL;
         cancelled = false;
         counted = 0;
-        total = size(uri);
+        total = 0;
         pick.setEnabled(false);
         cancel.setEnabled(true);
         bar.setProgress(0);
@@ -113,7 +110,10 @@ public final class BugReportActivity extends Activity {
         worker = new Thread(() -> {
             String path = null;
             try {
-                path = unpack(uri);
+                total = size(uri);
+                if (!cancelled && !Thread.currentThread().isInterrupted()) path = unpack(uri);
+            } catch (BugReportFiles.Invalid invalid) {
+                failReason = invalid.getMessage();
             } catch (Exception unavailable) {
                 failReason = unavailable.getClass().getSimpleName();
                 // Provider errors may contain file paths or report contents: do not display or log them.
@@ -143,7 +143,7 @@ public final class BugReportActivity extends Activity {
     }
 
     private long size(Uri uri) {
-        try (Cursor c = getContentResolver().query(uri, null, null, null, null)) {
+        try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.SIZE}, null, null, null)) {
             if (c != null && c.moveToFirst()) {
                 int i = c.getColumnIndex(OpenableColumns.SIZE);
                 if (i >= 0 && !c.isNull(i)) return c.getLong(i);
@@ -152,7 +152,6 @@ public final class BugReportActivity extends Activity {
         return 0;
     }
 
-    /** A counting wrapper so the progress bar knows how much of the picked file was read. */
     /** Short non-sensitive code (exception class or stage), shown so a failure can be told apart without leaking file contents. */
     private volatile String failReason;
 
@@ -161,13 +160,6 @@ public final class BugReportActivity extends Activity {
         @Override public int read() throws IOException { int r = super.read(); if (r >= 0) counted++; return r; }
         @Override public int read(byte[] b, int off, int len) throws IOException { int r = super.read(b, off, len); if (r > 0) counted += r; return r; }
         @Override public long skip(long n) throws IOException { long r = super.skip(n); counted += r; return r; }
-    }
-
-    private boolean looksLikeZip(Uri uri) {
-        try (InputStream s = getContentResolver().openInputStream(uri)) {
-            byte[] b = new byte[4];
-            return s != null && s.read(b) == 4 && b[0] == 'P' && b[1] == 'K' && b[2] == 3 && b[3] == 4;
-        } catch (IOException e) { return false; }
     }
 
     private static void deleteTree(File f) {
@@ -179,64 +171,31 @@ public final class BugReportActivity extends Activity {
     /** Returns the path the analysis engine expects, or null when the file could not be read. */
     private String unpack(Uri uri) throws IOException {
         failReason = null;
-        File work = new File(getCacheDir(), "work");
-        deleteTree(work);
-        if (!work.mkdirs()) { failReason = "workdir"; return null; }
-        if (looksLikeZip(uri)) {
-            File dir = new File(work, "report");
-            String root = dir.getCanonicalPath() + File.separator;
-            long written = 0;
-            try (InputStream raw = getContentResolver().openInputStream(uri)) {
-                if (raw == null) { failReason = "noStream"; return null; }
-                try (ZipInputStream zip = new ZipInputStream(new Counting(new java.io.BufferedInputStream(raw, 1 << 16)))) {
-                    ZipEntry e;
-                    byte[] buf = new byte[1 << 16];
-                    while ((e = zip.getNextEntry()) != null) {
-                        if (Thread.currentThread().isInterrupted()) return null;
-                        String n = e.getName();
-                        boolean want = (!n.contains("/") && n.endsWith(".txt"))
-                                || ((n.startsWith("FS/mnt/rescue/") || n.startsWith("FS/cache/recovery/")
-                                || n.startsWith("FS/data/anr/") || n.startsWith("FS/data/tombstones/")) && !n.endsWith(".pb"));
-                        // Some phones put the report in a sub-folder (bugreports/bugreport-….txt): flatten it so the engine finds it.
-                        boolean nested = !want && n.contains("/") && n.endsWith(".txt") && !n.startsWith("FS/");
-                        File f = nested ? new File(dir, n.substring(n.lastIndexOf('/') + 1)) : new File(dir, n);
-                        if (!(want || nested) || e.isDirectory() || !f.getCanonicalPath().startsWith(root)) continue;
-                        File parent = f.getParentFile();
-                        if (parent != null) parent.mkdirs();
-                        try (OutputStream out = new java.io.FileOutputStream(f)) {
-                            int r;
-                            while ((r = zip.read(buf)) > 0) {
-                                written += r;
-                                if (written > MAX_UNPACKED || Thread.currentThread().isInterrupted()) { failReason = "tooLarge"; deleteTree(work); return null; }
-                                out.write(buf, 0, r);
-                            }
-                        }
-                    }
+        // A destroyed screen may still be unwinding a provider read. Do not share its partial files.
+        synchronized (BugReportFiles.class) {
+            if (cancelled || Thread.currentThread().isInterrupted()) return null;
+            File work = new File(getCacheDir(), "work");
+            deleteTree(work);
+            if (!work.mkdirs()) { failReason = "workdir"; return null; }
+            boolean success = false;
+            try {
+                String path;
+                try (InputStream raw = getContentResolver().openInputStream(uri)) {
+                    if (raw == null) { failReason = "noStream"; return null; }
+                    path = BugReportFiles.read(new Counting(raw), work, MAX_UNPACKED);
                 }
-            }
-            if (written == 0) failReason = "zipNoTxt";
-            return written == 0 ? null : new File(work, "report.zip").getPath();
-        }
-        File f = new File(work, "report.txt");
-        try (InputStream raw = getContentResolver().openInputStream(uri)) {
-            if (raw == null) { failReason = "noStream"; return null; }
-            try (InputStream in = new Counting(raw); OutputStream out = new java.io.FileOutputStream(f)) {
-                byte[] buf = new byte[1 << 16];
-                int r;
-                long written = 0;
-                while ((r = in.read(buf)) > 0) {
-                    written += r;
-                    if (written > MAX_UNPACKED || Thread.currentThread().isInterrupted()) { failReason = "tooLarge"; deleteTree(work); return null; }
-                    out.write(buf, 0, r);
-                }
+                if (cancelled || Thread.currentThread().isInterrupted()) return null;
+                success = true;
+                return path;
+            } finally {
+                if (!success) deleteTree(work);
             }
         }
-        if (f.length() == 0) failReason = "empty";
-        return f.length() == 0 ? null : f.getPath();
     }
 
     @Override protected void onDestroy() {
         handler.removeCallbacks(ticker);
+        cancelled = true;
         if (worker != null) worker.interrupt();
         super.onDestroy();
     }

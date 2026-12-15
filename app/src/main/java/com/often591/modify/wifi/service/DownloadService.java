@@ -208,14 +208,23 @@ public class DownloadService extends Service {
     /** One attempt. Returns {message, outcome} with outcome ok, paused, network or failed. */
     private String[] download() {
         SharedPreferences s = state(this);
-        PowerManager.WakeLock wake = ((PowerManager) getSystemService(POWER_SERVICE))
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wifianalyzer:download");
-        @SuppressWarnings("deprecation")
-        WifiManager.WifiLock wifi = NetInfo.wifi(this).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "wifianalyzer:download");
+        PowerManager.WakeLock wake = null;
+        WifiManager.WifiLock wifi = null;
         ParcelFileDescriptor file = null;
         try {
-            wake.acquire(12 * 3_600_000L);
-            wifi.acquire();
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            if (pm != null) {
+                wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wifianalyzer:download");
+                wake.acquire(12 * 3_600_000L);
+            }
+            // A Wi-Fi radio is optional (e.g. Ethernet devices). Its performance lock is best effort.
+            try {
+                WifiManager manager = NetInfo.wifi(this);
+                if (manager != null) {
+                    wifi = manager.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "wifianalyzer:download");
+                    wifi.acquire();
+                }
+            } catch (RuntimeException unavailable) { /* keep the normal network route */ }
             Downloader.Opener opener = opener(this, s.getBoolean("metered", false));
             Downloader.Info info;
             try {
@@ -324,8 +333,8 @@ public class DownloadService extends Service {
             job = null;
             channel = null;
             try { if (file != null) file.close(); } catch (IOException ignored) { }
-            if (wifi.isHeld()) wifi.release();
-            if (wake.isHeld()) wake.release();
+            try { if (wifi != null && wifi.isHeld()) wifi.release(); } catch (RuntimeException ignored) { }
+            try { if (wake != null && wake.isHeld()) wake.release(); } catch (RuntimeException ignored) { }
         }
     }
 

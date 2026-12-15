@@ -106,7 +106,8 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
         stage = state == State.INSTALLING ? "正在停止：本项提交如已开始，将先等待系统返回，再停止后续项目" : "正在取消读取";
         notifyUi(true);
         new Thread(() -> {
-            CancellationSignal signal = readSignal; if (signal != null) signal.cancel();
+            CancellationSignal signal = readSignal;
+            if (signal != null) try { signal.cancel(); } catch (RuntimeException ignored) { }
             ParcelFileDescriptor fd = reading; if (fd != null) try { fd.close(); } catch (Exception ignored) {}
         }, "modify-cancel-reader").start();
     }

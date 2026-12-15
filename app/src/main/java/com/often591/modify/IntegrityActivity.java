@@ -55,7 +55,16 @@ public final class IntegrityActivity extends Activity {
         expected.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         expected.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         expected.setHint(R.string.integrity_hint);
-        expected.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(512)});
+        // LengthFilter alone can silently truncate a bad paste to a valid digest.
+        expected.setFilters(new android.text.InputFilter[]{(source, start, end, dest, from, to) -> {
+            int remaining = 512 - dest.length() + to - from;
+            if (end - start <= remaining) return null;
+            if (remaining <= 0) {
+                expected.setError(getString(R.string.integrity_invalid));
+                return "";
+            }
+            return source.subSequence(start, start + remaining - 1).toString() + "…";
+        }});
         box.addView(expected);
         if (saved != null) expected.setText(saved.getString("expected", ""));
         Ui.section(box, getString(R.string.integrity_b));
@@ -84,14 +93,19 @@ public final class IntegrityActivity extends Activity {
     }
     @Override protected void onActivityResult(int request, int code, Intent data) {
         super.onActivityResult(request, code, data);
-        if (request != PICK_A && request != PICK_B) return;
+        if ((request != PICK_A && request != PICK_B) || pendingPicker != request || active != null) return;
         pendingPicker = 0;
         if (code != RESULT_OK) { render(); return; }
+        // A cancelled picker preserves the previous selection. A replacement invalidates it
+        // immediately, even if the provider returned no usable URI.
+        if (request == PICK_A) a = null;
+        b = null;
+        progress.setIndeterminate(false);
+        progress.setProgress(0);
         Uri uri = data == null ? null : data.getData();
-        if (uri == null || !"content".equals(uri.getScheme()) || active != null || (request == PICK_B && a == null)) {
+        if (uri == null || !"content".equals(uri.getScheme()) || (request == PICK_B && a == null)) {
             status.setText(R.string.integrity_failed); render(); return;
         }
-        if (request == PICK_A) { a = null; b = null; } else b = null;
         Job job = new Job(request);
         active = job;
         progress.setIndeterminate(true);
@@ -176,10 +190,11 @@ public final class IntegrityActivity extends Activity {
     private void copy(String value) {
         if (value == null) return;
         ClipboardManager clipboard = (ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-        if (clipboard != null) {
+        try {
+            if (clipboard == null) { status.setText(R.string.integrity_failed); return; }
             clipboard.setPrimaryClip(ClipData.newPlainText("SHA", value));
             status.setText(R.string.integrity_copied);
-        }
+        } catch (RuntimeException unavailable) { status.setText(R.string.integrity_failed); }
     }
     @Override protected void onStop() { cancelActive(); super.onStop(); }
     @Override protected void onDestroy() { cancelActive(); super.onDestroy(); }

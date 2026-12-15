@@ -63,6 +63,39 @@ public class DownloadIdentityTest {
         }
     }
 
+    @Test public void signedRedirectIsResolvedOnlyOncePerAttempt() throws Exception {
+        try (Resources server = new Resources()) {
+            Downloader.Info info = Downloader.probe(HTTP, server.url("/signed"));
+            assertEquals(server.url("/a?sig=1"), info.resource);
+            File file = File.createTempFile("download-signed", ".bin");
+            try (RandomAccessFile out = new RandomAccessFile(file, "rw")) {
+                Downloader d = new Downloader(HTTP, info, out.getChannel(), null);
+                assertNull(d.run(4));
+                assertTrue(d.complete());
+                assertEquals(1, server.redirected.get());
+                assertArrayEquals(server.a, Files.readAllBytes(file.toPath()));
+            } finally { assertTrue(file.delete()); }
+        }
+    }
+
+    @Test public void changedQueryRestartsWithoutReusingOldBytes() {
+        String tag = "\"v1\"", a = "https://cdn.example/file?sig=1", b = "https://cdn.example/file?sig=2";
+        assertEquals(Downloader.Resume.RESTART, Downloader.resume(10, 10, tag, tag, a, b, false));
+        assertEquals(Downloader.Resume.CHANGED, Downloader.resume(10, 11, tag, tag, a, b, false));
+        assertEquals(Downloader.Resume.CHANGED, Downloader.resume(10, 10, tag, tag, a, "https://cdn.example/other?sig=2", false));
+        assertEquals(Downloader.Resume.CHANGED, Downloader.resume(10, 10, tag, tag, a, "https://other.example/file?sig=2", false));
+        assertEquals(Downloader.Resume.RESUME, Downloader.resume(10, 10, tag, tag, a, b, true));
+    }
+
+    @Test public void oversizedRangeMetadataCannotAllocateHugeCheckpoints() throws Exception {
+        Downloader.Info i = new Downloader.Info();
+        i.ranges = true;
+        i.size = 1L << 53;
+        assertEquals(1, Downloader.blocks(i));
+        i.size = Long.MAX_VALUE;
+        assertEquals(1, Downloader.blocks(i));
+    }
+
     @Test public void checkpointIdentityIsRequiredEvenWhenStrongTagsMatch() {
         String tag = "\"v1\"", a = "https://host/a", b = "https://host/b";
         assertEquals(Downloader.Resume.RESUME, Downloader.resume(10, 10, tag, tag, a, a, false));
@@ -116,6 +149,7 @@ public class DownloadIdentityTest {
                     if (line.regionMatches(true, 0, "Range:", 0, 6)) range = line.substring(6).trim();
                 OutputStream out = client.getOutputStream();
                 String destination = path.equals("/stable") ? "/a"
+                        : path.equals("/signed") ? "/a?sig=" + redirected.incrementAndGet()
                         : path.equals("/switch") ? redirected.incrementAndGet() <= 2 ? "/a" : "/b"
                         : path.equals("/a") && redirectA ? "/b" : null;
                 if (destination != null) {

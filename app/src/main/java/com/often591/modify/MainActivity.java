@@ -10,6 +10,8 @@ import android.widget.TextView;
 import rikka.shizuku.Shizuku;
 
 public class MainActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Appearance.wrap(base)); }
+
     private TextView status, output, guide;
     private Button action, test, openShizuku, getShizuku;
     private boolean pro;
@@ -86,6 +88,17 @@ public class MainActivity extends Activity {
             }
         }
         Ui.section(box, getString(R.string.feedback_settings));
+        int[] looks = {R.string.look_system, R.string.look_light, R.string.look_dark, R.string.look_ultra};
+        Ui.button(box, S.get(R.string.main_look, getString(looks[Appearance.get(this)]).replaceAll("（.*", "")), v -> {
+            String[] items = new String[looks.length];
+            for (int i = 0; i < items.length; i++) items[i] = getString(looks[i]);
+            new android.app.AlertDialog.Builder(this).setTitle(R.string.main_look_title)
+                    .setSingleChoiceItems(items, Appearance.get(this), (dialog, which) -> {
+                        Appearance.set(this, which);
+                        dialog.dismiss();
+                        recreate();
+                    }).setNegativeButton(android.R.string.cancel, null).show();
+        });
         Ui.button(box, getString(R.string.feedback_title), v -> FeedbackDialog.show(this, feedbackCategory));
         Shizuku.addBinderReceivedListenerSticky(received);
         Shizuku.addBinderDeadListener(dead);

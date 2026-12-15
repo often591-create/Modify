@@ -19,6 +19,8 @@ import java.util.List;
 
 /** Reference list of common preinstalled apps; every change still goes through Guard and the journal. */
 public class PreinstalledActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Appearance.wrap(base)); }
+
     private static final String[] EDITIONS = {S.get(R.string.pre_0), S.get(R.string.pre_1), S.get(R.string.pre_2)};
     private static final class Row {
         final PreinstalledList.App app; final boolean installed, disabled; final String protection;

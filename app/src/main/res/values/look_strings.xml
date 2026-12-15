@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="main_look">Appearance: %1$s</string>
+    <string name="main_look_title">Choose appearance</string>
+    <string name="look_system">Follow system</string>
+    <string name="look_light">Light</string>
+    <string name="look_dark">Dark</string>
+    <string name="look_ultra">Ultra dark (pure black, saves power on OLED)</string>
+</resources>

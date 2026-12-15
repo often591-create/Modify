@@ -21,6 +21,8 @@ import java.util.List;
 
 /** Recycled history list; preferences and JSON are read/written on the serialized worker. */
 public class ModuleActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Appearance.wrap(base)); }
+
     private boolean busy;
     private TextView status;
     private ArrayAdapter<String> adapter;

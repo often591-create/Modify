@@ -23,6 +23,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** One-page offline converter: choose, pick a target, and watch a cancellable progress bar. */
 public final class ConvertActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Appearance.wrap(base)); }
+
     private static final int PICK=71,SAVE=72,TREE=73;
     private final ArrayList<Uri> sources=new ArrayList<>();
     private LinearLayout choices;

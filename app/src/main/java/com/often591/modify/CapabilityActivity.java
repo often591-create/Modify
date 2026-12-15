@@ -15,6 +15,8 @@ import rikka.shizuku.Shizuku;
 
 /** Reports the two real privilege boundaries without claiming root/system-signature powers. */
 public class CapabilityActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Appearance.wrap(base)); }
+
     private TextView state, diagnostic;
     private final Runnable observer = this::refresh;
     private final Shizuku.OnRequestPermissionResultListener permission = (code, result) -> Shell.ui(this::refresh);

@@ -18,6 +18,8 @@ import java.util.List;
 
 /** Declared permission inventory plus reversible primary-user runtime grants. */
 public final class PermissionsActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Appearance.wrap(base)); }
+
     private static final class Entry {
         final String name, label, detail, reason;
         final boolean granted;

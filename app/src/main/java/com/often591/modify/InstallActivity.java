@@ -18,6 +18,8 @@ import rikka.shizuku.Shizuku;
 
 /** External callers provide files only. The user must confirm the entire visible plan once. */
 public class InstallActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Appearance.wrap(base)); }
+
     private TextView connection, stage, details, results;
     private ProgressBar progress;
     private Button install, systemInstall, choose, cancel, open, authorize;

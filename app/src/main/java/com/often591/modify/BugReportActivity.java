@@ -11,6 +11,8 @@ import java.io.InputStream;
 
 /** User-selected TXT or ZIP; no shell access, storage permission, raw output or saved results. */
 public final class BugReportActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Appearance.wrap(base)); }
+
     private static final int PICK_REPORT = 73;
     private Button pick, cancel;
     private TextView status;

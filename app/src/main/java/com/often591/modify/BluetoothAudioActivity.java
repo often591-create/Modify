@@ -16,6 +16,8 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.RejectedExecutionException;
 
 public final class BluetoothAudioActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Appearance.wrap(base)); }
+
     private static final BluetoothReadWorker WORK = new BluetoothReadWorker();
     private final Handler main = new Handler(Looper.getMainLooper());
     private AudioManager audio;

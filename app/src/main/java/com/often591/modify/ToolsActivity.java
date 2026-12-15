@@ -28,6 +28,8 @@ import java.util.Locale;
 import java.util.UUID;
 
 public class ToolsActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Appearance.wrap(base)); }
+
     private static final int SAVE = 42, NOTIFICATIONS = 43;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView captureStatus,inputStatus;

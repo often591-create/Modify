@@ -13,6 +13,8 @@ import java.util.List;
 
 /** Passive, user-triggered diagnostics; no network traffic, identifiers or persistent data. */
 public final class NetworkActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Appearance.wrap(base)); }
+
     private TextView summary, detail;
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);

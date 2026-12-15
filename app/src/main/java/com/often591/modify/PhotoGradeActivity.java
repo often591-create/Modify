@@ -18,6 +18,8 @@ import java.util.concurrent.Executors;
 
 /** User-selected document in, new PNG out; no storage or network permission. */
 public final class PhotoGradeActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Appearance.wrap(base)); }
+
     private static final int PICK = 71, SAVE = 72;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final int[] presetLabels = {R.string.photo_original, R.string.photo_warm, R.string.photo_cool,

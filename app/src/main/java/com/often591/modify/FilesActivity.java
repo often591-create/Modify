@@ -19,6 +19,8 @@ import org.json.JSONObject;
 
 /** Privileged scoped browser; destructive actions still go through the durable journal. */
 public class FilesActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Appearance.wrap(base)); }
+
     private static final class Entry {
         final String name, type, path, reason;
         final long size;

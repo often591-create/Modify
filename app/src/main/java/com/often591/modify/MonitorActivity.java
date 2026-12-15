@@ -23,6 +23,8 @@ import java.util.Locale;
 
 /** Live, foreground-only reads. Nothing clears logs, resets counters, or changes the system. */
 public class MonitorActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Appearance.wrap(base)); }
+
     private static final int EXPORT=24;
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static final MonitorLoop.Dispatch DISPATCH=new MonitorLoop.Dispatch() {

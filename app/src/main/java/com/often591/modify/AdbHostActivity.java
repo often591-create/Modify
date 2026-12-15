@@ -25,6 +25,8 @@ import java.util.concurrent.Executors;
 
 /** Uses this phone as an ADB host over USB. Every action is user-initiated; commands are never retried. */
 public final class AdbHostActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Appearance.wrap(base)); }
+
     private static final String ACTION_PERMISSION = "com.often591.modify.USB_PERMISSION";
     private static final String KEY_FILE = "adb_key.pk8";
     private final ExecutorService io = Executors.newSingleThreadExecutor();

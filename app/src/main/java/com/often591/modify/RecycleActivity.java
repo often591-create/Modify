@@ -16,6 +16,8 @@ import java.util.List;
 
 /** Lists only what Modify moved into its bin; restore or permanently delete through the journal. */
 public class RecycleActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Appearance.wrap(base)); }
+
     private final class Row {
         final RecycleBin.Item item;
         Row(RecycleBin.Item item) { this.item = item; }

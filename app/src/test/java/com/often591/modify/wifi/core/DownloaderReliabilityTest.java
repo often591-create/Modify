@@ -258,7 +258,7 @@ public class DownloaderReliabilityTest {
             cancel.stop();
             assertTrue("Cancelling blocked the caller", System.nanoTime() - start < TimeUnit.SECONDS.toNanos(2));
             assertTrue("Probe waited for the read timeout", finished.await(2, TimeUnit.SECONDS));
-            assertTrue(error.get() instanceof IOException);
+            assertTrue("probe ended with " + error.get(), error.get() instanceof IOException);
             assertEquals(redirect ? 2 : 1, server.requests.get());
             worker.join(1000);
         }

@@ -29,7 +29,7 @@ public class ShellService extends IShellService.Stub {
     @Override public String fileOperation(String operation, String source, String destination) {
         return RemoteFiles.operation(operation, source, destination);
     }
-    @Override public String importObb(String target, ParcelFileDescriptor source, long size) { return RemoteFiles.importObb(target, source, size); }
+    @Override public String importObb(String target, ParcelFileDescriptor source, long size,String sha256) { return RemoteFiles.importObb(target, source, size,sha256); }
     @Override public String screenshot(ParcelFileDescriptor output) { return RemoteCapture.screenshot(output); }
     @Override public String record(ParcelFileDescriptor output, int seconds, String token) { return RemoteCapture.record(output, seconds, token); }
     @Override public String stopCapture(String token) { return RemoteCapture.stop(token); }

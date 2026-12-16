@@ -30,9 +30,10 @@ final class ArchiveReader {
         Part(File file, ApkManifest manifest,ReviewedApk reviewed) { this.file = file; this.manifest = manifest; this.reviewed=reviewed; }
     }
     static final class Obb {
-        final File file; final String target, pkg;
-        Obb(File file, String name) throws IOException {
+        final File file; final String target, pkg; final ObbDigest reviewed;
+        Obb(File file, String name, Progress progress) throws IOException {
             this.file = file; this.pkg = ArchivePolicy.obbPackage(name);
+            this.reviewed=ObbDigest.capture(file,progress::cancelled,n->progress.update(n,file.length(),"核对 OBB SHA-256"));
             this.target = "/storage/emulated/0/Android/obb/" + pkg + "/" + name.substring(name.lastIndexOf('/') + 1);
         }
     }
@@ -169,7 +170,7 @@ final class ArchiveReader {
                     if (crc.getValue() != e.getCrc()) throw new IOException("压缩包 CRC 校验失败，文件可能损坏");
                 } catch (IOException e1) { target.delete(); throw e1; }
                 done += copied;
-                if (suffix.equals(".obb")) obbs.add(new Obb(target, e.getName())); else inspect(target, depth + 1);
+                if (suffix.equals(".obb")) obbs.add(new Obb(target, e.getName(),progress)); else inspect(target, depth + 1);
             }
         } catch (java.util.zip.ZipException e) { throw new IOException("不是有效 ZIP/APK，文件损坏或压缩包已加密", e); }
     }
@@ -241,7 +242,7 @@ final class ArchiveReader {
                     if(target!=null)target.delete();throw e;
                 }
                 if(target!=null) {
-                    if(obb) obbs.add(new Obb(target,name)); else inspect(target,depth+1);
+                    if(obb) obbs.add(new Obb(target,name,progress)); else inspect(target,depth+1);
                 }
             }
         }

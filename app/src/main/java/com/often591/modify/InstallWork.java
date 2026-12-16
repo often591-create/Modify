@@ -298,7 +298,7 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
         if (index >= set.obbs.size()) { next.run(); return; }
         ArchiveReader.Obb obb = set.obbs.get(index);
         ChangeLog.apply(app, "导入 OBB " + obb.target, "@file:" + obb.target,
-                () -> new ChangeLog.Plan(() -> Shell.importObbNow(obb.file, obb.target, this), null), result -> {
+                () -> new ChangeLog.Plan(() -> Shell.importObbNow(obb, this), null), result -> {
                     if (result.ok) append(obb.target + "：" + result.output);
                     else append(InstallCheck.failure(obb.target, "导入 OBB", result.output,
                             "应用本身已安装。确认 Android/obb 可访问且空间足够后，可重新选择安装包导入；同名 OBB 不会被覆盖。"));

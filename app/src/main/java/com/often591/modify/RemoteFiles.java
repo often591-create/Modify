@@ -203,7 +203,7 @@ final class RemoteFiles {
     }
 
     /** Imports only an APK-matched expansion file; never accepts arbitrary destination paths. */
-    static String importObb(String target, ParcelFileDescriptor source, long size) {
+    static String importObb(String target, ParcelFileDescriptor source, long size,String sha256) {
         if (source == null) return "-1\nOBB 输入流无效";
         synchronized (MUTATION_LOCK) {
             AtomicReference<Closeable> activeOutput = new AtomicReference<>();
@@ -219,11 +219,10 @@ final class RemoteFiles {
             },180,TimeUnit.SECONDS);
             try (java.io.InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(source)) {
                 if (!FilePolicy.validObbTarget(target)) throw new IOException("OBB 目标包名或文件名无效");
-                if (size <= 0 || size > 8L * 1024 * 1024 * 1024) throw new IOException("OBB 大小必须为 1 字节到 8 GiB");
+                if (!ObbDigest.valid(size,sha256)) throw new IOException("OBB 大小或 SHA-256 无效");
                 String tail = target.substring(FilePolicy.OBB.length() + 1);
                 String packageName = tail.substring(0,tail.indexOf('/'));
                 String filename = FilePolicy.name(target);
-                Budget budget = new Budget();
                 try (Directory root = open(FilePolicy.OBB)) {
                     boolean madePackage = false;
                     try { Os.mkdir(root.entry(packageName),0700); madePackage = true; }
@@ -232,20 +231,23 @@ final class RemoteFiles {
                     boolean complete = false;
                     try (Directory directory = root.child(packageName)) {
                         StructStat created = null;
-                        try (ParcelFileDescriptor output = NativeFiles.createExclusive(directory.entry(filename));
-                             OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(output)) {
-                            activeOutput.set(out);
-                            created = Os.fstat(output.getFileDescriptor());
-                            byte[] buffer = new byte[65536]; long left = size;
-                            while (left > 0) {
-                                int count = in.read(buffer,0,(int)Math.min(buffer.length,left));
-                                if (count < 0) throw new IOException("OBB 输入提前结束");
-                                if (count == 0) continue;
-                                budget.bytes(count); out.write(buffer,0,count); left -= count;
+                        try {
+                            try (ParcelFileDescriptor output = NativeFiles.createExclusive(directory.entry(filename));
+                                 OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(output)) {
+                                activeOutput.set(out);
+                                created = Os.fstat(output.getFileDescriptor());
+                                ObbDigest.verify(in,out,size,sha256,timedOut::get,n->{});
+                                out.flush();
+                                output.getFileDescriptor().sync();
                             }
-                            if (in.read() != -1) throw new IOException("OBB 大小与确认时不一致");
-                            output.getFileDescriptor().sync();
-                            if (!same(created,checkedStat(directory,filename))) throw new IOException("OBB 目标在写入时发生变化");
+                            activeOutput.set(null);
+                            try (ParcelFileDescriptor input=NativeFiles.openReadOnly(directory.entry(filename));
+                                 InputStream readback=new ParcelFileDescriptor.AutoCloseInputStream(input)) {
+                                activeOutput.set(readback);
+                                if (!same(created,Os.fstat(input.getFileDescriptor()))) throw new IOException("OBB 目标身份已改变");
+                                ObbDigest.verify(readback,null,size,sha256,timedOut::get,n->{});
+                            }
+                            if (timedOut.get() || !same(created,checkedStat(directory,filename))) throw new IOException("OBB 目标在验证时发生变化");
                             complete = true;
                         } finally {
                             activeOutput.set(null);
@@ -263,7 +265,7 @@ final class RemoteFiles {
                         }
                     }
                 }
-                return "0\nOBB 已写入 " + target;
+                return "0\nOBB 已写入并读回 SHA-256 验证 " + target;
             } catch (Exception e) { return "-1\nOBB 导入失败：" + (timedOut.get() ? "传输超过 180 秒，已关闭输入输出流" : reason(e)); }
             finally { watchdog.shutdownNow(); }
         }

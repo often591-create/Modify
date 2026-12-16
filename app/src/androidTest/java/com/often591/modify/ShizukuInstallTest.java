@@ -183,6 +183,44 @@ public final class ShizukuInstallTest {
         }
     }
 
+    @Test public void test02b_obbChangedBytesAreRemovedAndValidBytesReadBackWithoutOverwrite() throws Exception {
+        assertTrue("Fixture install failed",install(new Transfer()).ok);
+        String name="main.1."+FIXTURE+".obb", parent=FilePolicy.OBB+"/"+FIXTURE;
+        shellCommand("mkdir -p "+parent);
+        File payload=new File(directory,"fixture.obb");
+        byte[] original=new byte[3*65536];for(int i=0;i<original.length;i++)original[i]=(byte)(i%251);
+        java.nio.file.Files.write(payload.toPath(),original);
+        ArchiveReader.Progress review=new ArchiveReader.Progress(){
+            public void update(long done,long total,String stage){}
+            public boolean cancelled(){return false;}
+        };
+        ArchiveReader.Obb obb=io(()->new ArchiveReader.Obb(payload,name,review));
+        try {
+            Transfer changed=new Transfer();
+            changed.firstChunk=()->{
+                try(java.io.RandomAccessFile f=new java.io.RandomAccessFile(payload,"rw")){
+                    f.seek(f.length()-1);f.write(0);f.getFD().sync();
+                }
+            };
+            Shell.Result invalid=io(()->Shell.importObbNow(obb,changed));changed.assertHealthy();
+            assertFalse(invalid.output,invalid.ok);
+            assertTrue(invalid.output,invalid.output.contains("SHA-256"));
+            assertEquals("Corrupted incomplete OBB left behind",-1L,listedSize(parent,name));
+            java.nio.file.Files.write(payload.toPath(),original);
+            Transfer stopped=new Transfer();stopped.firstChunk=()->stopped.cancel.set(true);
+            Shell.Result cancelled=io(()->Shell.importObbNow(obb,stopped));stopped.assertHealthy();
+            assertFalse(cancelled.output,cancelled.ok);
+            assertEquals("Cancelled incomplete OBB left behind",-1L,listedSize(parent,name));
+            Shell.Result valid=io(()->Shell.importObbNow(obb,new Transfer()));
+            assertTrue(valid.output,valid.ok);
+            assertEquals(original.length,listedSize(parent,name));
+            assertTrue(shellCommand("sha256sum "+obb.target).startsWith(obb.reviewed.sha256+" "));
+            Shell.Result duplicate=io(()->Shell.importObbNow(obb,new Transfer()));
+            assertFalse("Existing OBB was overwritten",duplicate.ok);
+            assertTrue(shellCommand("sha256sum "+obb.target).startsWith(obb.reviewed.sha256+" "));
+        } finally { shellCommand("rm -f "+obb.target); }
+    }
+
     @Test public void test06_extendedArchiveInstallsWithOriginalPackageIdentity() throws Exception {
         File archive = new File(directory, "renamed.download");
         ExtendedArchiveTest.writeArchive(archive, me.zhanghai.android.libarchive.Archive.FILTER_NONE, true,

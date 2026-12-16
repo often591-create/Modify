@@ -425,7 +425,7 @@ final class Shell {
         }
     }
 
-    static Result importObbNow(File file, String target, TransferProgress progress) {
+    static Result importObbNow(ArchiveReader.Obb obb, TransferProgress progress) {
         if (Looper.myLooper() == Looper.getMainLooper()) return new Result(false, "禁止在主线程导入");
         IShellService s = service;
         if (s == null || !freshReady(s) || !ChangeLog.primaryUser()) return new Result(false, "Shizuku 未连接或用户不受支持");
@@ -433,22 +433,19 @@ final class Shell {
         ExecutorService transfer = Executors.newSingleThreadExecutor();
         try {
             pipe = ParcelFileDescriptor.createReliablePipe(); final ParcelFileDescriptor write = pipe[1];
-            long size = file.length();
+            long size = obb.reviewed.bytes;
             producer = transfer.submit(() -> {
-                try (InputStream in = new FileInputStream(file); OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(write)) {
-                    long copied = 0; byte[] buffer = new byte[65536];
-                    for (int n; (n = in.read(buffer)) != -1;) {
-                        if (progress.cancelled()) throw new java.io.InterruptedIOException("用户取消导入");
-                        out.write(buffer, 0, n); copied += n; progress.update(copied, size, "导入 OBB 数据");
-                    }
-                    if (copied != size) throw new java.io.IOException("OBB 大小改变");
+                try (InputStream in = new FileInputStream(obb.file); OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(write)) {
+                    ObbDigest.verify(in,out,size,obb.reviewed.sha256,progress::cancelled,
+                            n->progress.update(n,size,"导入 OBB 数据"));
+                    out.flush();
                 }
                 return null;
             });
             Result r;
             try (ParcelFileDescriptor read = pipe[0]) {
                 if (!freshReady(s)) return new Result(false, "Shizuku 授权已失效，未导入 OBB");
-                r = parse(s.importObb(target, read, size));
+                r = parse(s.importObb(obb.target, read, size,obb.reviewed.sha256));
             }
             if (!r.ok) return r;
             producer.get(5, TimeUnit.SECONDS); return r;

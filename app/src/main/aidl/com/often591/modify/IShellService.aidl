@@ -15,7 +15,7 @@ interface IShellService {
     String installCreate(long totalSize) = 8;
     String installWrite(int session, String name, in ParcelFileDescriptor apk, long size) = 9;
     String installFinish(int session, boolean commit) = 10;
-    String importObb(String target, in ParcelFileDescriptor source, long size) = 11;
+    String importObb(String target, in ParcelFileDescriptor source, long size, String sha256) = 11;
     String screenshot(in ParcelFileDescriptor output) = 12;
     String record(in ParcelFileDescriptor output, int seconds, String token) = 13;
     String stopCapture(String token) = 14;

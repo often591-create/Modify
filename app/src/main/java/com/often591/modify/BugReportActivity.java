@@ -37,6 +37,7 @@ public final class BugReportActivity extends Activity {
     private TextView status;
     private ProgressBar bar;
     private Thread worker;
+    private volatile ReportBundle reading;
     private volatile boolean cancelled;
     private volatile long counted, total;
     private FeedbackPolicy.Category feedbackCategory = FeedbackPolicy.Category.GENERAL;
@@ -46,9 +47,11 @@ public final class BugReportActivity extends Activity {
             if (worker == null) return;
             double mb = 1024d * 1024d;
             bar.setProgress(total > 0 ? (int) Math.min(1000, counted * 1000 / total) : 0,Motion.speed(BugReportActivity.this)>0);
-            status.setText(total > 0
+            ReportBundle current=reading;
+            String message=total > 0
                     ? getString(R.string.rep_progress, counted / mb, total / mb)
-                    : getString(R.string.rep_folder_progress, counted / mb));
+                    : getString(R.string.rep_folder_progress, counted / mb);
+            status.setText(current!=null&&!current.phase.isEmpty()?getString(R.string.rep_unpack,message):message);
             handler.postDelayed(this, 200);
         }
     };
@@ -60,7 +63,6 @@ public final class BugReportActivity extends Activity {
         Desk.top(this,box,getString(R.string.bug_title),null);
         Ui.text(box, getString(R.string.bug_privacy), 14);
         Ui.text(box, getString(R.string.rep_hint), 14);
-        Ui.text(box, getString(R.string.rep_encoding), 13);
         pick = Ui.button(box, getString(R.string.bug_pick), v -> {
             if (worker != null) return;
             try {
@@ -78,6 +80,7 @@ public final class BugReportActivity extends Activity {
             catch(RuntimeException error){status.setText(R.string.rep_failed);}
         });
         folder.setTag("reports.folder");
+        Desk.secondary(folder);
         cancel = Ui.button(box, getString(R.string.bug_cancel), v -> {
             if (worker == null) return;
             cancelled = true;
@@ -146,6 +149,7 @@ public final class BugReportActivity extends Activity {
             runOnUiThread(() -> {
                 if (isDestroyed() || isFinishing()) return;
                 worker = null;
+                reading=null;
                 handler.removeCallbacks(ticker);
                 bar.setVisibility(android.view.View.GONE);
                 enableInputs(true);
@@ -158,6 +162,7 @@ public final class BugReportActivity extends Activity {
                     int reason="tooLarge".equals(failReason)?R.string.rep_large:
                             "tooManyEntries".equals(failReason)||"depth".equals(failReason)?R.string.rep_many:
                             "noText".equals(failReason)?R.string.rep_no_text:
+                            "nested".equals(failReason)?R.string.rep_inner_failed:
                             "loading".equals(failReason)?R.string.rep_loading:R.string.rep_failed;
                     status.setText(getString(R.string.rep_reason,getString(reason),failReason==null?"?":failReason));
                 } else {
@@ -231,6 +236,7 @@ public final class BugReportActivity extends Activity {
             boolean success = false;
             try {
                 ReportBundle bundle=new ReportBundle(work,MAX_UNPACKED);
+                reading=bundle;
                 if(treeMode){
                     new ReportTree(getContentResolver(),uri,bundle,Counting::new,signal).read();
                 }else{

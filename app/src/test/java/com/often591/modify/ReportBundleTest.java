@@ -10,6 +10,49 @@ import org.junit.rules.TemporaryFolder;
 import static org.junit.Assert.*;
 
 public class ReportBundleTest {
+    private static byte[] wrapper(String name,byte[] content)throws IOException{
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+        try(ZipOutputStream out=new ZipOutputStream(bytes)){
+            out.putNextEntry(new ZipEntry("unrelated.zip"));out.write(utf("not a zip"));out.closeEntry();
+            out.putNextEntry(new ZipEntry(name));out.write(content);out.closeEntry();
+            out.putNextEntry(new ZipEntry("after.log"));out.write(utf("am_low_memory: []"));out.closeEntry();
+        }
+        return bytes.toByteArray();
+    }
+    @Test public void originalPhoneBundleAndPartlyExtractedFolderFindSameMain()throws Exception{
+        Map<String,String> entries=new LinkedHashMap<>();
+        entries.put("main_entry.txt","bugreport-main.txt\n");
+        entries.put("bugreport-main.txt",MAIN+"field\u0000value\nANR in demo.game");
+        entries.put("FS/data/anr/anr_01","Input dispatching timed out");
+        byte[] inner=pack(entries);
+        String path="logs/BUGREPORT-phone model.ZIP";
+        for(boolean folder:new boolean[]{false,true}){
+            ReportBundle b=new ReportBundle(tmp.newFolder(),1<<20);
+            if(folder)b.file(path,new ByteArrayInputStream(inner),false);
+            else b.input(new ByteArrayInputStream(wrapper(path,inner)),"phone.zip");
+            assertArrayEquals(utf(MAIN+"field value\nANR in demo.game"),Files.readAllBytes(b.finish().toPath()));
+            ReportBundle result=ReportBundle.load(b.dir);
+            assertEquals(path+"!/bugreport-main.txt",result.sources.get(0).name);
+            assertEquals(2,result.sources.get(0).evidence.counts[0]);
+            assertTrue(new File(b.dir,"FS/data/anr/anr_01").isFile());
+            if(!folder)assertTrue(result.sources.stream().anyMatch(s->s.name.equals("after.log")&&s.evidence.counts[3]==1));
+        }
+    }
+    @Test public void invalidEmbeddedReportCannotSilentlyFallBackToOtherLogs()throws Exception{
+        ReportBundle b=new ReportBundle(tmp.newFolder(),1<<20);
+        byte[] invalid=wrapper("bugreport.zip",utf("broken"));
+        assertThrows(IOException.class,()->b.input(new ByteArrayInputStream(invalid),"original.zip"));
+    }
+    @Test public void nestedArchivesShareBudgetAndBoundDepth()throws Exception{
+        byte[] payload=pack(Collections.singletonMap("bugreport-main.txt",MAIN));
+        ReportBundle b=new ReportBundle(tmp.newFolder(),payload.length+10);
+        byte[] zipped=wrapper("bugreport.zip",payload);
+        assertThrows(BugReportFiles.Invalid.class,()->b.input(new ByteArrayInputStream(zipped),"original.zip"));
+        for(int i=0;i<4;i++)payload=wrapper("bugreport.zip",payload);
+        ReportBundle deep=new ReportBundle(tmp.newFolder(),1<<20);
+        ByteArrayInputStream stream=new ByteArrayInputStream(payload);
+        assertThrows(BugReportFiles.Invalid.class,()->deep.input(stream,"original.zip"));
+    }
     @Test public void contextUsesNormalizedBytePositionsNotCharacterIndexes()throws Exception{
         String data="名字\n"+String.join("",Collections.nCopies(70000,"z"))+"\n前\nANR in app.one\r\n後\nline\nhidden\nANR in app.two";
         ReportBundle b=zip(Collections.singletonMap("one.txt",data));

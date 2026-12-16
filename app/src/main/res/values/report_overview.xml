@@ -1,13 +1,13 @@
 <resources>
     <string name="rep_title">Diagnostic overview</string>
-    <string name="rep_hint">Choose an original Android ZIP, a TXT or LOG file, or its extracted folder. Select the folder containing the main report and FS together. Files are read locally. The last sample stays in the app cache until cleared, replaced or evicted.</string>
-    <string name="rep_folder">Choose extracted report folder</string>
+    <string name="rep_hint">Select the file exactly as your phone saved it. Modify finds and unpacks the system report automatically. The last result stays in the local cache until cleared, replaced or evicted.</string>
+    <string name="rep_folder">Or choose a folder</string>
     <string name="rep_progress">Reading %1$.1f / %2$.1f MiB</string>
     <string name="rep_folder_progress">Read %1$.1f MiB</string>
     <string name="rep_failed">Unable to read or save the report. Check permissions, storage space and file integrity.</string>
     <string name="rep_large">Over 3 GiB of input after extraction. Select only the folder for one report.</string>
     <string name="rep_many">Too many entries, long paths or nested folders. Select a smaller report folder.</string>
-    <string name="rep_no_text">No readable text report found. Try a bugreport ZIP, dumpstate.txt or a folder with text logs.</string>
+    <string name="rep_no_text">No readable report found. Choose the original file saved by your phone.</string>
     <string name="rep_loading">Folder is still loading. Wait for the file provider to finish and retry.</string>
     <string name="rep_ready">Imported. Reopen the last result to inspect it again.</string>
     <string name="rep_clear">Clear local diagnostic cache</string>

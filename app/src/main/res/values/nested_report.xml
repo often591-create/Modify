@@ -1,0 +1,5 @@
+<resources>
+    <string name="rep_unpack">Found the system report. Unpacking and analyzing…\n%1$s</string>
+    <string name="rep_inner_ready">Automatically opened the embedded system report</string>
+    <string name="rep_inner_failed">No readable system report inside. Save the complete report again and retry.</string>
+</resources>

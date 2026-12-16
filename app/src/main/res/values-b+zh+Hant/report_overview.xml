@@ -1,13 +1,13 @@
 <resources>
     <string name="rep_title">日誌診斷總覽</string>
-    <string name="rep_hint">原始 ZIP、單一 TXT 或 LOG 都能直接選。解壓後請選同時包含主報告和 FS 的資料夾。全程在本機讀取，最近一次樣本會留在快取，直到手動清除、重新匯入或系統清理。</string>
-    <string name="rep_folder">選擇已解壓的報告資料夾</string>
+    <string name="rep_hint">直接選手機剛產生的原檔，不用解壓或挑格式。程式會自動尋找並解開裡面的系統報告。最近一次結果會留在本機快取，直到清除、重新匯入或系統清理。</string>
+    <string name="rep_folder">也可以選擇資料夾</string>
     <string name="rep_progress">正在讀取 %1$.1f / %2$.1f MiB</string>
     <string name="rep_folder_progress">已讀取 %1$.1f MiB</string>
     <string name="rep_failed">無法讀取或儲存報告。請確認授權、剩餘空間和檔案是否完整。</string>
     <string name="rep_large">解壓後讀取量超過 3 GiB，請只選單份報告的資料夾。</string>
     <string name="rep_many">項目過多、路徑太長或目錄過深。請縮小資料夾範圍。</string>
-    <string name="rep_no_text">找不到可讀取的 文字報告。請選 bugreport ZIP、dumpstate.txt 或含文字日誌的資料夾。</string>
+    <string name="rep_no_text">找不到可讀的報告，請選手機儲存的完整原檔。</string>
     <string name="rep_loading">資料夾仍在載入，請等待檔案提供者完成後重試。</string>
     <string name="rep_ready">匯入完成，可從上次結果再次查看。</string>
     <string name="rep_clear">清除本機診斷快取</string>

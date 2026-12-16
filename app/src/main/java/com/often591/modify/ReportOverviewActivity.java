@@ -76,6 +76,7 @@ public final class ReportOverviewActivity extends Activity {
         LinearLayout hero=Desk.panel(box);
         Ui.text(hero,label,18);
         Ui.text(hero,coverage,15).setTag("reports.coverage");
+        if(main.name.contains("!/"))Ui.text(hero,getString(R.string.rep_inner_ready),15);
         Ui.text(hero,getString(R.string.rep_main)+" · "+main.name,13);
         Button full=Ui.button(hero,getString(R.string.rep_more),v->{
             File input=new File(bundle.dir,"report.txt");

@@ -120,12 +120,17 @@ final class ReportEvidence {
     private byte[] line;
     private int used;
     private boolean overlong;
+    private int padding;
     void read(byte[] data,int length){
         if(binary)return;
         if(line==null)line=new byte[MAX_LINE];
         for(int i=0;i<length;i++){
             byte b=data[i];
-            if(b==0){binary=true;return;}
+            if(b==0){
+                // Vendor dumps sometimes contain padded fields. Preserve offsets for the native reader.
+                if(!dump||++padding>65536){binary=true;return;}
+                data[i]=b=' ';
+            }
             if(b=='\n'){
                 accept(line,used,overlong);
                 lineOffset=cursor+i+1;

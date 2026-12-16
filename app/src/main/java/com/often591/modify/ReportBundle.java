@@ -29,6 +29,13 @@ final class ReportBundle {
     String kind="FILE";
     private String sample=UUID.randomUUID().toString();
     private int nameBytes;
+    private int nested;
+    volatile String phase="";
+    static boolean reportZip(String path){
+        String name=leaf(path).toLowerCase(Locale.ROOT);
+        return name.endsWith(".zip")&&(name.contains("bugreport")||name.contains("bug_report")
+                ||name.contains("bug-report")||name.startsWith("dumpstate"));
+    }
     ReportBundle(File dir,long limit){this.dir=dir;remaining=limit;}
     static void check() throws InterruptedIOException {
         if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
@@ -72,16 +79,51 @@ final class ReportBundle {
         in.reset();
         if(a=='P'&&b=='K'&&(c==3&&d==4||c==5&&d==6)){
             kind="ZIP";
-            try(ZipInputStream zip=new ZipInputStream(in)){
-                ZipEntry entry;
-                while((entry=zip.getNextEntry())!=null){
-                    check();
-                    if(entry.isDirectory()){account();drain(zip,null,null);}
-                    else file(entry.getName(),zip,false);
-                    zip.closeEntry();
-                }
-            }
+            archive(in,"",0);
         }else file(valid(name)?name:"report.txt",in,true);
+    }
+    private void archive(InputStream input,String prefix,int depth)throws IOException{
+        // A nested inflater owns only its view of this entry, never the parent archive.
+        try(ZipInputStream zip=new ZipInputStream(new BufferedInputStream(new FilterInputStream(input){
+            @Override public void close(){}
+        },65536))){
+            ZipEntry entry;
+            while((entry=zip.getNextEntry())!=null){
+                check();
+                String name=prefix+entry.getName();
+                if(entry.isDirectory()){account();drain(zip,null,null);}
+                else if(valid(entry.getName())&&valid(name)&&reportZip(name))nested(name,zip,depth+1);
+                else file(name,zip,false);
+                zip.closeEntry();
+            }
+        }
+    }
+    private void nested(String name,InputStream input,int depth)throws IOException{
+        account();
+        if(depth>3||++nested>16)throw new BugReportFiles.Invalid("depth");
+        phase="nested";
+        // Charge the embedded ZIP and its expanded payload against the same global limit.
+        InputStream limited=new FilterInputStream(input){
+            @Override public int read(byte[] bytes,int off,int len)throws IOException{
+                check();
+                int n=super.read(bytes,off,(int)Math.min(len,remaining+1));
+                if(n>remaining)throw new BugReportFiles.Invalid("tooLarge");
+                if(n>0)remaining-=n;
+                return n;
+            }
+        };
+        int before=sources.size();
+        archive(limited,name+"!/",depth);
+        // ZipInputStream stops before the central directory. Consume the tail for CRC and quota checks.
+        byte[] tail=new byte[8192];
+        while(limited.read(tail,0,tail.length)>0)check();
+        boolean found=false;
+        for(int i=before;i<sources.size();i++){
+            Source item=sources.get(i);
+            if(item.state==TEXT&&rank(item)>=4){found=true;break;}
+        }
+        if(!found)throw new BugReportFiles.Invalid("nested");
+        phase="";
     }
     private long drain(InputStream in,OutputStream out,ReportEvidence scan)throws IOException{
         long bytes=0;
@@ -98,6 +140,7 @@ final class ReportBundle {
         return bytes;
     }
     void file(String name,InputStream in,boolean single)throws IOException{
+        if(!single&&valid(name)&&reportZip(name)){nested(name,in,1);return;}
         if(!valid(name)||!single&&!candidate(name)){
             skip(name,valid(name)?OTHER:UNSAFE);
             drain(in,null,null);
@@ -186,9 +229,11 @@ final class ReportBundle {
         int best=0;
         for(Source s:sources)if(s.state==TEXT){
             int score=rank(s);
+            if(nested>0&&score>=4&&s.name.contains("!/"))score+=10;
             if(main==null||score>best||score==best&&(s.bytes>main.bytes||
                     s.bytes==main.bytes&&s.name.compareTo(main.name)<0)){best=score;main=s;}
         }
+        if(nested>0&&best<4)throw new BugReportFiles.Invalid("nested");
         if(main==null)throw new BugReportFiles.Invalid("noText");
         main.primary=true;
         // Only a fixed local path goes to the native reader. Never pass an archive-supplied path.

@@ -15,9 +15,17 @@ import java.util.concurrent.Executors;
 public final class AppDiagnosticsActivity extends Activity {
     @Override protected void attachBaseContext(Context base){super.attachBaseContext(Appearance.wrap(base));}
     private final ExecutorService read=Executors.newSingleThreadExecutor();
-    private String pkg;private TextView status,details,memory;private Button refresh,probe,copy,previous,next;
-    private AppDiagnostics.Snapshot snapshot;private int generation,page;private boolean resumed,busy;
-    private final Runnable shellChanged=()->{Shell.connect();controls();};
+    private String pkg;private TextView status,details,memory;private Button refresh,probe,copy,previous,next,liveButton;
+    private AppDiagnostics.Snapshot snapshot;private int generation,page;private boolean resumed,busy,live;
+    private Object liveSession;
+    private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private final AppMemoryTimeline timeline=new AppMemoryTimeline();
+    private final Runnable poll=()->{if(live&&resumed&&!busy)sampleMemory(true);};
+    private final Runnable shellChanged=()->{
+        Shell.connect();
+        if(live&&liveSession!=Shell.connectionIdentity())stopLive(true);
+        controls();
+    };
     @Override protected void onCreate(Bundle saved){
         super.onCreate(saved);requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         pkg=getIntent().getStringExtra("package");
@@ -26,7 +34,9 @@ public final class AppDiagnosticsActivity extends Activity {
         Desk.top(this,box,getString(R.string.appdiag_title),null);
         status=Ui.text(box,pkg,14);
         refresh=Ui.button(box,getString(R.string.appdiag_refresh),v->load());
-        probe=Ui.button(box,getString(R.string.appdiag_memory),v->sampleMemory());
+        probe=Ui.button(box,getString(R.string.appdiag_memory),v->sampleMemory(false));
+        liveButton=Ui.button(box,getString(R.string.appdiag_live_start),v->{if(live)stopLive(false);else startLive();});
+        liveButton.setTag("appdiag.live");
         copy=Ui.button(box,getString(R.string.appdiag_copy),v->{
             if(snapshot!=null)Desk.copyReport(this,getString(R.string.appdiag_title),report(snapshot,0,snapshot.components.size(),96_000)+"\n\n"+memory.getText());
         });
@@ -37,27 +47,41 @@ public final class AppDiagnosticsActivity extends Activity {
         next=Ui.button(navigation,getString(R.string.appdiag_next),v->{if(snapshot!=null&&(page+1)*32<snapshot.components.size()){page++;renderPage();}});
         next.setLayoutParams(Desk.flex());
         details=Ui.text(box,"",14);details.setTextIsSelectable(true);
-        memory=Ui.text(box,"",14);memory.setTextIsSelectable(true);
+        memory=Ui.text(box,"",14);memory.setTextIsSelectable(true);memory.setTag("appdiag.pss");
         controls();
     }
     @Override protected void onResume(){super.onResume();resumed=true;if(pkg==null)return;Shell.listen(shellChanged);Shell.connect();load();}
-    @Override protected void onPause(){resumed=false;generation++;busy=false;Shell.unlisten(shellChanged);super.onPause();}
-    @Override protected void onDestroy(){generation++;read.shutdownNow();super.onDestroy();}
+    @Override protected void onPause(){resumed=false;stopLive(false);generation++;snapshot=null;Shell.unlisten(shellChanged);super.onPause();}
+    @Override protected void onDestroy(){generation++;handler.removeCallbacksAndMessages(null);read.shutdownNow();super.onDestroy();}
+    private void finishStaleRead(){
+        // Keep at most one submitted read. Do not enable a new request until the old
+        // one returns, even if its result was invalidated by stop/pause.
+        busy=false;
+        if(!resumed||isDestroyed()||isFinishing())return;
+        controls();
+        if(snapshot==null)load();
+    }
     private void controls(){if(refresh==null||probe==null||copy==null)return;
-        refresh.setEnabled(!busy);probe.setEnabled(!busy&&snapshot!=null&&Shell.ready()&&ChangeLog.primaryUser());
+        boolean ready=snapshot!=null&&Shell.ready()&&ChangeLog.primaryUser();
+        refresh.setEnabled(!busy&&!live);probe.setEnabled(!busy&&!live&&ready);
+        if(liveButton!=null){liveButton.setText(live?R.string.appdiag_live_stop:R.string.appdiag_live_start);
+            liveButton.setEnabled(live||!busy&&ready);}
         copy.setEnabled(!busy&&snapshot!=null);
         if(previous!=null){previous.setEnabled(snapshot!=null&&page>0&&!busy);
             next.setEnabled(snapshot!=null&&(page+1)*32<snapshot.components.size()&&!busy);}
     }
     private boolean current(int token){return token==generation&&resumed&&!isDestroyed()&&!isFinishing();}
     private void load(){
-        if(!resumed||busy)return;
+        if(!resumed||busy||live)return;
+        timeline.clear();
         int token=++generation;busy=true;snapshot=null;details.setText("");memory.setText("");status.setText(R.string.perm_6);controls();
         Context app=getApplicationContext();read.execute(()->{
             AppDiagnostics.Snapshot result=null;String error="";
             try{result=AppDiagnostics.read(app,pkg);}catch(Exception unavailable){error=AccessPolicy.cleanDescription(unavailable.getMessage());}
             final AppDiagnostics.Snapshot data=result;final String fail=error;
-            Shell.ui(()->{if(!current(token))return;busy=false;snapshot=data;
+            Shell.ui(()->{
+                if(!current(token)){finishStaleRead();return;}
+                busy=false;snapshot=data;
                 status.setText(pkg+"\n"+(data==null?getString(R.string.appdiag_unavailable)+": "+fail:data.owner.label));
                 if(data!=null){page=0;renderPage();}controls();
             });
@@ -91,20 +115,52 @@ public final class AppDiagnosticsActivity extends Activity {
         if(s.componentCount>s.components.size())out.append("\n").append(getString(R.string.appdiag_omitted,s.componentCount-s.components.size()));
         return out.toString();
     }
-    private void sampleMemory(){
-        if(!resumed||busy||snapshot==null)return;
+    private void startLive(){
+        if(!resumed||busy||snapshot==null||live)return;
+        Object bound=Shell.connectionIdentity();
+        if(bound==null||!ChangeLog.primaryUser())return;
+        timeline.clear();liveSession=bound;live=true;controls();sampleMemory(true);
+    }
+    private void stopLive(boolean disconnected){
+        if(!live)return;
+        live=false;liveSession=null;handler.removeCallbacks(poll);
+        // In-flight Binder reads cannot be trusted after a session change or user stop.
+        generation++;
+        if(memory!=null)memory.setText(memory.getText()+"\n"+getString(disconnected?R.string.appdiag_live_lost:R.string.appdiag_live_stopped));
+        controls();
+    }
+    private void sampleMemory(boolean fromLive){
+        if(!resumed||busy||snapshot==null||fromLive!=live)return;
         final AppDiagnostics.Snapshot old=snapshot;final Object session=Shell.connectionIdentity();
-        int token=++generation;busy=true;memory.setText(R.string.perm_6);controls();
+        if(fromLive&&session!=liveSession){stopLive(true);return;}
+        int token=++generation;busy=true;if(!fromLive||timeline.points().isEmpty())memory.setText(R.string.perm_6);controls();
         Context app=getApplicationContext();read.execute(()->{
             AppMemoryPolicy.Sample result=null;String error="";
             try{result=AppDiagnostics.readMemory(app,old.owner,session);}catch(Exception unavailable){error=AccessPolicy.cleanDescription(unavailable.getMessage());}
             final AppMemoryPolicy.Sample sample=result;final String fail=error;
-            Shell.ui(()->{if(!current(token))return;busy=false;
-                if(sample==null||session!=Shell.connectionIdentity())memory.setText(getString(R.string.appdiag_unavailable)+": "+fail);
-                else if(sample.noProcess)memory.setText(R.string.appdiag_no_process);
-                else{
-                    StringBuilder value=new StringBuilder(getString(R.string.appdiag_pss,sample.totalKib)).append("\n").append(DateFormat.getDateTimeInstance().format(new Date()));
+            Shell.ui(()->{
+                if(!current(token)){finishStaleRead();return;}
+                busy=false;
+                if(sample==null||session!=Shell.connectionIdentity()){
+                    memory.setText(getString(R.string.appdiag_unavailable)+": "+fail);
+                    if(fromLive)stopLive(true);
+                }else{
+                    StringBuilder value=new StringBuilder(sample.noProcess?getString(R.string.appdiag_no_process):
+                            getString(R.string.appdiag_pss,sample.totalKib)).append("\n").append(DateFormat.getDateTimeInstance().format(new Date()));
                     for(AppMemoryPolicy.Process p:sample.processes)value.append("\n").append(p.name).append(" · PID ").append(p.pid).append(" · ").append(p.pssKib).append(" KiB");
+                    if(fromLive){
+                        timeline.add(android.os.SystemClock.elapsedRealtime(),sample.noProcess?-1:sample.totalKib);
+                        AppMemoryTimeline.Summary history=timeline.summary();
+                        value.append("\n\n").append(getString(R.string.appdiag_live_count,history.points,history.valid));
+                        if(history.valid>0)value.append("\n").append(getString(R.string.appdiag_live_summary,history.min,Math.round(history.mean),history.max));
+                        java.util.List<AppMemoryTimeline.Point> points=timeline.points();
+                        for(int i=Math.max(0,points.size()-10);i<points.size();i++){
+                            AppMemoryTimeline.Point point=points.get(i);
+                            value.append("\n").append((point.at-points.get(0).at)/1000).append(" s · ")
+                                    .append(point.valid()?point.pssKib+" KiB":getString(R.string.appdiag_no_process));
+                        }
+                        handler.removeCallbacks(poll);handler.postDelayed(poll,AppMemoryTimeline.INTERVAL_MS);
+                    }
                     memory.setText(value.toString());
                 }controls();
             });

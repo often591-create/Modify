@@ -18,4 +18,10 @@
     <string name="appdiag_next">Next</string>
     <string name="appdiag_page">Details %1$d–%2$d / %3$d</string>
     <string name="appdiag_clipped">Report length limit reached; use individual pages.</string>
+    <string name="appdiag_live_start">Start live PSS (5 s after each read)</string>
+    <string name="appdiag_live_stop">Stop live monitoring</string>
+    <string name="appdiag_live_stopped">Live monitoring stopped.</string>
+    <string name="appdiag_live_lost">Connection or sample could not be verified; monitoring stopped.</string>
+    <string name="appdiag_live_count">Retained samples: %1$d · valid: %2$d</string>
+    <string name="appdiag_live_summary">Min / mean / max: %1$d / %2$d / %3$d KiB</string>
 </resources>

@@ -468,13 +468,40 @@ public final class ShizukuInstallTest {
 
     @Test public void test13a_memorySampleUsesExactPackageAndSession() throws Exception {
         AccessPolicy.Row owner=io(()->AccessStore.read(app,app.getPackageName()));
-        Object session=Shell.connectionIdentity();
-        AppMemoryPolicy.Sample sample=io(()->AppDiagnostics.readMemory(app,owner,session));
+        awaitReady();assertShellIdentity();
+        AppMemoryPolicy.Sample sample=io(()->{
+            Object session=Shell.connectionIdentity();assertNotNull("No active UserService",session);
+            try{return AppDiagnostics.readMemory(app,owner,session);}
+            catch(Exception error){Shell.Result raw=Shell.runNow("dumpsys","meminfo",owner.pkg);
+                throw new IllegalStateException(error.getMessage()+"; raw fixture meminfo: "+raw.output.substring(0,Math.min(raw.output.length(),3500)),error);}
+        });
         assertFalse(sample.noProcess);assertTrue(sample.totalKib>0);
         for(AppMemoryPolicy.Process item:sample.processes)
             assertTrue(item.name.equals(owner.pkg)||item.name.startsWith(owner.pkg+":"));
         try{io(()->AppDiagnostics.readMemory(app,owner,new Object()));fail("stale connection accepted");}
-        catch(Exception expected){}
+        catch(AssertionError expected){assertTrue(expected.getCause() instanceof IllegalStateException);}
+    }
+
+    @Test public void test13aa_liveMemoryStopsAndDiscardsInFlightSample() throws Exception {
+        Intent intent=new Intent(app,AppDiagnosticsActivity.class).putExtra("package",app.getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try(ActivityScenario<AppDiagnosticsActivity> scenario=ActivityScenario.launch(intent)){
+            AtomicBoolean ready=new AtomicBoolean();
+            awaitCondition("Live memory start never became available",()->{
+                scenario.onActivity(a->{android.widget.Button b=a.getWindow().getDecorView().findViewWithTag("appdiag.live");ready.set(b!=null&&b.isEnabled());});
+                return ready.get();
+            },30);
+            scenario.onActivity(a->{
+                android.widget.Button b=a.getWindow().getDecorView().findViewWithTag("appdiag.live");
+                b.performClick();assertEquals(a.getString(R.string.appdiag_live_stop),b.getText().toString());
+                b.performClick();assertEquals(a.getString(R.string.appdiag_live_start),b.getText().toString());
+            });
+            awaitCondition("Stopped read did not finish",()->{
+                scenario.onActivity(a->{android.widget.Button b=a.getWindow().getDecorView().findViewWithTag("appdiag.live");ready.set(b.isEnabled());});
+                return ready.get();
+            },40);
+            scenario.onActivity(a->{android.widget.TextView t=a.getWindow().getDecorView().findViewWithTag("appdiag.pss");
+                assertTrue(t.getText().toString().contains(a.getString(R.string.appdiag_live_stopped)));});
+        }
     }
 
     @Test public void test13b_appOpsScopeAndExactDefaultUndo() throws Exception {
@@ -719,7 +746,10 @@ public final class ShizukuInstallTest {
         assertEquals(FIXTURE, info.packageName);
         assertEquals(1L, Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode & 0xffffffffL);
         assertNotNull(info.applicationInfo); assertEquals(0, info.applicationInfo.flags & ApplicationInfo.FLAG_HAS_CODE);
-        assertArrayEquals(new String[]{"android.permission.CAMERA"},info.requestedPermissions);
+        assertNotNull(info.requestedPermissions);
+        assertEquals(new HashSet<>(java.util.Arrays.asList("android.permission.CAMERA","android.permission.WAKE_LOCK")),
+                new HashSet<>(java.util.Arrays.asList(info.requestedPermissions)));
+        assertEquals(2,info.requestedPermissions.length);
         assertTrue(info.activities == null || info.activities.length == 0); assertTrue(info.services == null || info.services.length == 0);
         assertTrue(info.receivers == null || info.receivers.length == 0); assertTrue(info.providers == null || info.providers.length == 0);
     }

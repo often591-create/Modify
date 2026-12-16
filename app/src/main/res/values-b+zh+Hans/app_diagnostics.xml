@@ -18,4 +18,10 @@
     <string name="appdiag_next">下一页</string>
     <string name="appdiag_page">明细 %1$d–%2$d / %3$d</string>
     <string name="appdiag_clipped">报告过长，已截断；请逐页查看。</string>
+    <string name="appdiag_live_start">开始连续 PSS 监测（每次读取后 5 秒）</string>
+    <string name="appdiag_live_stop">停止连续监测</string>
+    <string name="appdiag_live_stopped">连续监测已停止。</string>
+    <string name="appdiag_live_lost">连接或读取未核实，监测已停止。</string>
+    <string name="appdiag_live_count">保留样本 %1$d 条，有效 %2$d 条</string>
+    <string name="appdiag_live_summary">最小 / 平均 / 最大：%1$d / %2$d / %3$d KiB</string>
 </resources>

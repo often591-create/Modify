@@ -73,6 +73,8 @@ public final class OfflineSmokeTest {
                 assertPage(a);
                 Button memory=button(a.getWindow().getDecorView(),a.getString(R.string.appdiag_memory));
                 assertNotNull(memory);assertFalse(memory.isEnabled());
+                Button live=button(a.getWindow().getDecorView(),a.getString(R.string.appdiag_live_start));
+                assertNotNull(live);assertFalse(live.isEnabled());
             });
         }
     }

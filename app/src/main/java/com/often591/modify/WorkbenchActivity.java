@@ -220,9 +220,12 @@ public final class WorkbenchActivity extends Activity {
             if(all)session.picked.clear();else session.picked.addAll(session.items.keySet());
             session.reference=null;session.notice=0;render();
         });
-        if(session.items.size()>1)secondary(Ui.button(body,getString(R.string.bench_order),v->{
-            ordering=true;render();toTop();
-        })).setTag("bench.order");
+        if(session.items.size()>1){
+            Button order=Ui.button(body,getString(R.string.bench_order),v->{
+                ordering=true;render();toTop();
+            });
+            order.setTag("bench.order");secondary(order);
+        }
         gap(body,8);
         LinearLayout list=panel(body);
         for(BenchSession.Item i:session.items.values()){

@@ -26,7 +26,7 @@ final class AppOperations {
         PermissionControl.requireSession(context,session);PermissionControl.foreground(context);
         if(reviewed==null||!reviewed.matches(AppTargetSnapshot.read(context,pkg)))
             throw new IllegalStateException(context.getString(R.string.apps_6));
-        ChangeLog.Plan prepared=prepare(context,pkg,action);
+        ChangeLog.Plan prepared=prepare(context,pkg,action,reviewed,session);
         if(action==Action.DISABLE||action==Action.ENABLE||action==Action.RESTRICT||action==Action.UNRESTRICT){
             AccessPolicy.Row owner=AccessStore.read(context,pkg);
             if(owner.uid!=reviewed.target.uid||owner.first!=reviewed.target.installedAt||owner.updated!=reviewed.target.updatedAt)
@@ -49,7 +49,7 @@ final class AppOperations {
             }catch(Exception changed){return Shell.refused(String.valueOf(changed.getMessage()));}
         });
     }
-    private static ChangeLog.Plan prepare(Context context, String pkg, Action action) throws Exception {
+    private static ChangeLog.Plan prepare(Context context, String pkg, Action action,AppTargetSnapshot reviewed,Object session) throws Exception {
         PackageManager pm = context.getPackageManager();
         String protection = Guard.protectionReason(context, pkg);
         if (protection != null) throw new IllegalStateException(protection);
@@ -115,24 +115,29 @@ final class AppOperations {
         if (action == Action.FORCE_STOP)
             return new ChangeLog.Plan(new String[]{"am", "force-stop", "--user", "0", pkg}, null).noLastingState();
         if (action == Action.RESTRICT || action == Action.UNRESTRICT) {
-            Shell.Result read = Shell.runNow("cmd", "appops", "get", "--user", "0", pkg, "RUN_ANY_IN_BACKGROUND");
-            if (!read.ok) throw new IllegalStateException("无法读取原始后台模式：" + read.output);
-            String old = AppCommandPolicy.backgroundMode(read.output);
-            String desired = action == Action.RESTRICT ? "ignore" : "allow";
-            return new ChangeLog.Plan(() -> {
+            AppOpPolicy.Observation old=readBackground(pkg);
+            String desired=action==Action.RESTRICT?"ignore":"allow";
+            if(!BackgroundPolicy.canChange(old,desired))
+                throw new IllegalStateException("后台模式已是目标值，或无法明确核实原始范围");
+            String previous=BackgroundPolicy.inverse(old);
+            return new ChangeLog.Plan(()->{
                 try{
-                    Shell.Result latest=Shell.runNow("cmd","appops","get","--user","0",pkg,"RUN_ANY_IN_BACKGROUND");
-                    if(!latest.ok||!old.equals(AppCommandPolicy.backgroundMode(latest.output)))
-                        return Shell.refused("后台模式已变化，请刷新后重新确认");
-                }catch(RuntimeException invalid){return Shell.refused("无法重新核实原后台模式");}
-                Shell.Result result = Shell.runNow("cmd", "appops", "set", "--user", "0", pkg, "RUN_ANY_IN_BACKGROUND", desired);
-                if (!result.ok) return result;
-                Shell.Result after = Shell.runNow("cmd", "appops", "get", "--user", "0", pkg, "RUN_ANY_IN_BACKGROUND");
-                try {
-                    if (after.ok && desired.equals(AppCommandPolicy.backgroundMode(after.output))) return result;
-                } catch (IllegalArgumentException ignored) {}
-                return new Shell.Result(false, "后台限制结果待确认：" + after.output);
-            }, new String[]{"cmd", "appops", "set", "--user", "0", pkg, "RUN_ANY_IN_BACKGROUND", old});
+                    PermissionControl.requireSession(context,session);PermissionControl.foreground(context);
+                    if(!old.same(readBackground(pkg))||!reviewed.matches(AppTargetSnapshot.read(context,pkg))
+                            ||Guard.isProtected(context,pkg)||!PermissionControl.singleOwner(pm,AccessStore.read(context,pkg)))
+                        return Shell.refused("后台模式或目标已变化，请刷新后重新确认");
+                    PermissionControl.requireSession(context,session);
+                }catch(Exception invalid){return Shell.refused("无法重新核实原后台模式");}
+                Shell.Result result=Shell.runNow("cmd","appops","set","--user","0",pkg,BackgroundPolicy.OP,desired);
+                if(!result.ok)return result;
+                try{
+                    PermissionControl.foreground(context);
+                    if(BackgroundPolicy.effective(readBackground(pkg),desired)
+                            &&reviewed.matches(AppTargetSnapshot.read(context,pkg))
+                            &&session==Shell.connectionIdentity())return result;
+                }catch(Exception ignored){}
+                return new Shell.Result(false,"后台限制结果待确认：请刷新核对");
+            },new String[]{"cmd","appops","set","--user","0",pkg,BackgroundPolicy.OP,previous}).withBackground(desired);
         }
         if (action == Action.CACHE) {
             Shell.Result help = Shell.runNow("cmd", "package", "help");
@@ -141,6 +146,11 @@ final class AppOperations {
             return new ChangeLog.Plan(() -> confirmed(Shell.runNow("pm", "clear", "--user", "0", "--cache-only", pkg)), null).noLastingState();
         }
         throw new IllegalStateException("不支持的应用操作");
+    }
+    static AppOpPolicy.Observation readBackground(String pkg){
+        if(!Guard.validPackage(pkg))return AppOpPolicy.UNKNOWN;
+        Shell.Result read=Shell.runNow("cmd","appops","get","--user","0",pkg,BackgroundPolicy.OP);
+        return read.ok?BackgroundPolicy.parse(read.output):AppOpPolicy.UNKNOWN;
     }
     private static String enabledCommand(int state) {
         switch (state) {

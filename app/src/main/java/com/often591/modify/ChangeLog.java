@@ -22,6 +22,8 @@ final class ChangeLog {
         private String[] targets;
         private AccessPolicy.Row owner;
         private Operation preflight;
+        private String backgroundExpected;
+        Plan withBackground(String mode){if(!BackgroundPolicy.desired(mode))throw new IllegalArgumentException("Invalid background transition");backgroundExpected=mode;return this;}
         Plan before(Operation check){if(check==null||preflight!=null)throw new IllegalArgumentException("Invalid preflight");preflight=check;return this;}
         Plan withOwner(AccessPolicy.Row row){owner=row;return this;}
         private boolean leavesNoState;
@@ -208,6 +210,7 @@ final class ChangeLog {
                     if(!pkg.equals(plan.owner.pkg)||plan.owner.first<=0||plan.undo==null)throw new IllegalStateException("Invalid permission target");
                     item.put("accessUid",plan.owner.uid).put("accessInstalled",plan.owner.first).put("accessUpdated",plan.owner.updated);
                 }
+                if(plan.backgroundExpected!=null)item.put("backgroundExpected",plan.backgroundExpected);
                 if (plan.undo != null) {
                     if (plan.undo.length == 0 || plan.undo.length > 16) throw new IllegalStateException("还原步骤数量无效");
                     JSONArray commands = new JSONArray();
@@ -296,6 +299,13 @@ final class ChangeLog {
             boolean permission="pm".equals(a[0])&&("grant".equals(a[1])||"revoke".equals(a[1]));
             boolean mediaOp="cmd".equals(a[0])&&"appops".equals(a[1])&&PermissionControl.supportedOp(commands[i][6]);
             boolean owned=item.has("accessUid")||item.has("accessInstalled");
+            if(item.has("backgroundExpected")){
+                String[] normalized=commands[i];String expected=item.optString("backgroundExpected","");
+                if(commands.length!=1||normalized.length!=8||!owned||!item.has("accessUpdated")
+                        ||!"cmd".equals(normalized[0])||!"appops".equals(normalized[1])
+                        ||!BackgroundPolicy.OP.equals(normalized[6])||!BackgroundPolicy.desired(expected)
+                        ||expected.equals(normalized[7]))return null;
+            }
             if(permission||mediaOp||owned){
                 try{
                     AccessPolicy.Row now=AccessStore.read(c,key);
@@ -438,10 +448,26 @@ final class ChangeLog {
                 Shell.Result user = Shell.runNow("am", "get-current-user");
                 if (!user.ok || !user.output.trim().equals("0")) { r = fail("当前前台用户不是主用户，已阻止显示还原"); break; }
             }
+            Object backgroundSession=null;
             if(item.has("accessInstalled")){
                 Shell.Result user=Shell.runNow("am","get-current-user");
                 if(!user.ok||!"0".equals(user.output.trim())||validatedUndoSteps(c,item)==null){
                     r=fail(c.getString(R.string.pa_identity));break;
+                }
+                if(item.has("backgroundExpected")){
+                    backgroundSession=Shell.connectionIdentity();
+                    BackgroundPolicy.Restore decision;
+                    try{
+                        PermissionControl.requireSession(c,backgroundSession);
+                        decision=BackgroundPolicy.restore(AppOperations.readBackground(cmd[5]),cmd[7],
+                                item.optString("backgroundExpected",""));
+                        PermissionControl.foreground(c);PermissionControl.requireSession(c,backgroundSession);
+                    }catch(Exception changed){r=fail(c.getString(R.string.pa_session));break;}
+                    if(decision==BackgroundPolicy.Restore.REFUSE){r=fail(c.getString(R.string.pa_cannot));break;}
+                    if(validatedUndoSteps(c,item)==null){r=fail(c.getString(R.string.pa_identity));break;}
+                    if(decision==BackgroundPolicy.Restore.ALREADY){
+                        item.put("restoreStep",i+1);save(c,list);r=new Shell.Result(true,c.getString(R.string.ops_restored,cmd[6]));continue;
+                    }
                 }
                 if("cmd".equals(cmd[0])&&"appops".equals(cmd[1])&&PermissionControl.supportedOp(cmd[6])){
                     AppOpPolicy.Observation mode=PermissionControl.readObservation(cmd[5],cmd[6]);
@@ -459,6 +485,13 @@ final class ChangeLog {
             if(r.ok&&item.has("accessUpdated")&&"cmd".equals(cmd[0])&&"appops".equals(cmd[1])
                     &&PermissionControl.supportedOp(cmd[6])&&!PermissionControl.readObservation(cmd[5],cmd[6]).confirms(cmd[7]))
                 r=fail(c.getString(R.string.pa_unclear));
+            if(r.ok&&item.has("backgroundExpected")){
+                try{
+                    PermissionControl.foreground(c);PermissionControl.requireSession(c,backgroundSession);
+                    if(!BackgroundPolicy.exact(AppOperations.readBackground(cmd[5]),cmd[7])
+                            ||backgroundSession!=Shell.connectionIdentity())r=fail(c.getString(R.string.pa_unclear));
+                }catch(Exception changed){r=fail(c.getString(R.string.pa_unclear));}
+            }
             if(r.ok&&item.has("accessInstalled")&&validatedUndoSteps(c,item)==null)
                 r=fail(c.getString(R.string.pa_identity));
             if (!r.ok) break;

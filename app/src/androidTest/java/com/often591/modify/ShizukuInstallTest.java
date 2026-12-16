@@ -504,6 +504,34 @@ public final class ShizukuInstallTest {
         }
     }
 
+    @Test public void test13ab_backgroundDefaultAndStaleUndo() throws Exception {
+        if(Build.VERSION.SDK_INT<28)return;
+        Shell.Result installed=install(new Transfer());assertTrue(installed.output,installed.ok);
+        assertInstalledFixture();
+        AccessPolicy.Row target=io(()->AccessStore.read(app,FIXTURE));
+        shellCommand("cmd appops set --user 0 "+FIXTURE+" "+BackgroundPolicy.OP+" default");
+        AppOpPolicy.Observation prior=io(()->AppOperations.readBackground(FIXTURE));
+        assertEquals("default",BackgroundPolicy.inverse(prior));
+        assertTrue(BackgroundPolicy.canChange(prior,"ignore"));
+        Shell.Result restricted=await(cb->ChangeLog.apply(app,"test background restrict",FIXTURE,
+                ()->AppOperations.plan(app,FIXTURE,AppOperations.Action.RESTRICT),cb));
+        assertTrue(restricted.output,restricted.ok);
+        assertTrue(BackgroundPolicy.effective(io(()->AppOperations.readBackground(FIXTURE)),"ignore"));
+        JSONObject record=lastFixtureRecord();
+        assertEquals("ignore",record.getString("backgroundExpected"));
+        assertEquals("default",record.getJSONArray("undoSteps").getJSONArray(0).getString(7));
+        undoAccessChange(target);
+        assertTrue(BackgroundPolicy.exact(io(()->AppOperations.readBackground(FIXTURE)),"default"));
+        Shell.Result next=await(cb->ChangeLog.apply(app,"test background restrict again",FIXTURE,
+                ()->AppOperations.plan(app,FIXTURE,AppOperations.Action.RESTRICT),cb));
+        assertTrue(next.output,next.ok);
+        shellCommand("cmd appops set --user 0 "+FIXTURE+" "+BackgroundPolicy.OP+" deny");
+        JSONArray records=ChangeLog.all(app);int index=records.length()-1;String expected=records.getJSONObject(index).toString();
+        Shell.Result stale=io(()->ChangeLog.restoreOne(app,index,expected));
+        assertFalse(stale.ok);
+        assertTrue(BackgroundPolicy.exact(io(()->AppOperations.readBackground(FIXTURE)),"deny"));
+    }
+
     @Test public void test13b_appOpsScopeAndExactDefaultUndo() throws Exception {
         if(Build.VERSION.SDK_INT<28)return;
         Shell.Result installed=install(new Transfer());assertTrue(installed.output,installed.ok);

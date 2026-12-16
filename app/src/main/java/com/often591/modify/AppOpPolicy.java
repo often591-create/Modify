@@ -52,7 +52,7 @@ final class AppOpPolicy {
     }
     /** A single-op query is the only authorization input for a write. Reject UID/duplicate/mixed replies. */
     static Observation single(String raw, String op) {
-        if (!supported(op) || !clean(raw)) return UNKNOWN;
+        if ((!supported(op) && !"RUN_ANY_IN_BACKGROUND".equals(op)) || !clean(raw)) return UNKNOWN;
         String text=raw.trim();
         Matcher unset=UNSET.matcher(text);
         if (unset.matches()) return new Observation(Source.DEFAULT,unset.group(1));

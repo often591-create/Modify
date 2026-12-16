@@ -68,6 +68,10 @@ final class UndoVerifier {
                     if(!observed.confirms(cmd[7])&&!("allow".equals(cmd[7])&&observed.source==AppOpPolicy.Source.DEFAULT&&"allow".equals(observed.mode)))
                         return mismatch(cmd[6],cmd[7],String.valueOf(observed.mode));
                     actual=cmd[7];
+                }else if(BackgroundPolicy.OP.equals(cmd[6])&&"default".equals(cmd[7])){
+                    AppOpPolicy.Observation observed=BackgroundPolicy.parse(after.output);
+                    if(!BackgroundPolicy.exact(observed,"default"))return mismatch(cmd[6],cmd[7],String.valueOf(observed.mode));
+                    actual="default";
                 }else{
                     actual=AppCommandPolicy.operationMode(after.output,cmd[6]);
                     if(!cmd[7].equals(actual))return mismatch(cmd[6],cmd[7],actual);

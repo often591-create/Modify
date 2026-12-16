@@ -28,6 +28,9 @@ public class UndoVerifierHarness {
   reset();response("");response("RUN_ANY_IN_BACKGROUND: allow");test(false,"cmd","appops","set","--user","0",p,"RUN_ANY_IN_BACKGROUND","ignore");
   reset();response("");response("No operations.");test(true,"cmd","appops","set","--user","0",p,"RUN_ANY_IN_BACKGROUND","default");
   reset();response("");response("unrecognized OEM text");test(false,"cmd","appops","set","--user","0",p,"RUN_ANY_IN_BACKGROUND","default");
+  reset();response("");response("No operations.\nDefault mode: allow");test(true,"cmd","appops","set","--user","0",p,"RUN_ANY_IN_BACKGROUND","default");
+  reset();response("");response("RUN_ANY_IN_BACKGROUND: allow");test(false,"cmd","appops","set","--user","0",p,"RUN_ANY_IN_BACKGROUND","default");
+  reset();response("");response("Uid mode: RUN_ANY_IN_BACKGROUND: default");test(false,"cmd","appops","set","--user","0",p,"RUN_ANY_IN_BACKGROUND","default");
   for(String op:new String[]{"PLAY_AUDIO","VIBRATE"}){
    reset();response("");response(op+": allow");test(true,"cmd","appops","set","--user","0",p,op,"allow");
    reset();response("");response("No operations.\nDefault mode: allow");test(true,"cmd","appops","set","--user","0",p,op,"allow");

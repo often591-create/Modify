@@ -24,6 +24,7 @@ sources=(
   "$project_root/app/src/main/java/com/often591/modify/BoundedCommandOutput.java"
   "$project_root/app/src/main/java/com/often591/modify/AppCommandPolicy.java"
   "$project_root/app/src/main/java/com/often591/modify/AppOpPolicy.java"
+  "$project_root/app/src/main/java/com/often591/modify/BackgroundPolicy.java"
   "$project_root/app/src/main/java/com/often591/modify/UndoVerifier.java"
 )
 

@@ -44,7 +44,7 @@ final class InstallInspector {
         }
         out.present = true;
         ApplicationInfo app = info.applicationInfo;
-        out.installedForUser = app == null || (app.flags & ApplicationInfo.FLAG_INSTALLED) != 0;
+        out.installedForUser = app != null && (app.flags & ApplicationInfo.FLAG_INSTALLED) != 0;
         out.versionName = info.versionName == null ? "" : info.versionName;
         try {
             if (Build.VERSION.SDK_INT >= 28) modern(info, out);
@@ -93,3 +93,4 @@ final class InstallInspector {
 
     static InstallCheck.Device device() { return new InstallCheck.Device(Build.VERSION.SDK_INT, Build.SUPPORTED_ABIS); }
 }
+

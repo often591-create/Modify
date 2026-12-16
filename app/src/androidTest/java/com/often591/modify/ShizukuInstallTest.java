@@ -159,6 +159,30 @@ public final class ShizukuInstallTest {
         }
     }
 
+    @Test public void test02a_sameLengthMutationDuringTransferNeverCommits() throws Exception {
+        Set<Integer> before=sessionIds();
+        try(SessionProbe probe=new SessionProbe()){
+            Transfer progress=new Transfer();
+            progress.firstChunk=()->{
+                probe.watch(observeNewSession(before));
+                File file=fixture.parts.get(0).file;
+                try(java.io.RandomAccessFile mutable=new java.io.RandomAccessFile(file,"rw")){
+                    long position=mutable.length()-1;mutable.seek(position);int value=mutable.read();
+                    mutable.seek(position);mutable.write(value^1);mutable.getFD().sync();
+                }
+            };
+            Shell.Result result=install(progress);progress.assertHealthy();
+            assertFalse(result.output,result.ok);
+            assertTrue("Digest mismatch was not reported: "+result.output,result.output.contains("SHA-256"));
+            assertFalse("Changed bytes reached commit",progress.commitStage.get());
+            assertTrue(probe.watched.get()>=0);
+            assertTrue("Changed session was not abandoned",probe.finished.await(15,TimeUnit.SECONDS));
+            assertEquals(Boolean.FALSE,probe.results.get(probe.watched.get()));
+            awaitCondition("Changed session was not removed",()->installer().getSessionInfo(probe.watched.get())==null,10);
+            assertFalse(isInstalled());
+        }
+    }
+
     @Test public void test06_extendedArchiveInstallsWithOriginalPackageIdentity() throws Exception {
         File archive = new File(directory, "renamed.download");
         ExtendedArchiveTest.writeArchive(archive, me.zhanghai.android.libarchive.Archive.FILTER_NONE, true,
@@ -728,12 +752,13 @@ public final class ShizukuInstallTest {
 
     private interface Checked { void run() throws Exception; }
     private static final class Transfer implements Shell.TransferProgress {
-        final AtomicBoolean cancel = new AtomicBoolean(), started = new AtomicBoolean();
+        final AtomicBoolean cancel = new AtomicBoolean(), started = new AtomicBoolean(),commitStage=new AtomicBoolean();
         final AtomicLong maximum = new AtomicLong();
         final AtomicReference<Throwable> failure = new AtomicReference<>();
         final CountDownLatch injectionDone = new CountDownLatch(1);
         Checked firstChunk;
         @Override public void update(long done, long total, String stage) {
+            if(stage.contains("提交"))commitStage.set(true);
             maximum.set(Math.max(maximum.get(), done));
             if (done > 0 && started.compareAndSet(false, true) && firstChunk != null) {
                 try {

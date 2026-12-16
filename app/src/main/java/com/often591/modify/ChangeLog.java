@@ -109,7 +109,17 @@ final class ChangeLog {
             if (!pkg.equals(parsed.packageName) || !parsed.split.isEmpty()
                     || parsed.splitRequired || !parsed.requiredSplitTypes.isEmpty() || parsed.vendingSplitsRequired)
                 throw new IllegalStateException("APK 与确认时的包名不一致，已阻止安装");
-            return new Plan(() -> Shell.installNow(apk), null);
+            ReviewedApk reviewed=ReviewedApk.capture(apk,()->false,n->{});
+            ArchiveReader.Part part=new ArchiveReader.Part(apk,parsed,reviewed);
+            ApkFacts.Signers signer=ApkFacts.read(apk,android.os.Build.VERSION.SDK_INT).signers;
+            Shell.TransferProgress progress=new Shell.TransferProgress(){
+                public void update(long done,long total,String stage){}
+                public boolean cancelled(){return false;}
+            };
+            return new Plan(()->{
+                Shell.Result result=Shell.installSetNow(java.util.Collections.singletonList(part),progress);
+                return result.ok?verifiedInstall(c,pkg,parsed.versionCode,signer.current,result):result;
+            },null);
         }, true, cb);
     }
 
@@ -122,8 +132,26 @@ final class ChangeLog {
                 if (!checked.packageName.equals(set.pkg) || checked.versionCode != set.version
                         || !checked.split.equals(part.manifest.split)) throw new IllegalStateException("APK 与确认内容不一致");
             }
-            return new Plan(() -> Shell.installSetNow(set.files(), progress), null);
+            java.util.List<ArchiveReader.Part> reviewed=java.util.Collections.unmodifiableList(new ArrayList<>(set.parts));
+            ArchiveReader.Part base=null;
+            for(ArchiveReader.Part part:reviewed)if(part.manifest.split.isEmpty())base=part;
+            if(base==null)throw new IllegalStateException("缺少基础 APK");
+            ApkFacts.Signers signer=ApkFacts.read(base.file,android.os.Build.VERSION.SDK_INT).signers;
+            return new Plan(() -> {
+                Shell.Result result=Shell.installSetNow(reviewed,progress);
+                if(!result.ok)return result;
+                return verifiedInstall(c,set.pkg,set.version,signer.current,result);
+            }, null);
         }, true, cb);
+    }
+
+    private static Shell.Result verifiedInstall(Context c,String pkg,long version,java.util.List<String> signers,Shell.Result success){
+        InstallCheck.Installed installed=InstallInspector.installed(c,pkg);
+        if(!installed.present||!installed.installedForUser||installed.queryFailure!=null||installed.version!=version)
+            return fail("系统报告安装成功，但尚未核实目标包与版本");
+        if(!signers.isEmpty()&&(!installed.signersKnown||!new java.util.TreeSet<>(signers).equals(new java.util.TreeSet<>(installed.current))))
+            return fail("系统报告安装成功，但安装后的签名未核实一致");
+        return success;
     }
 
     /** Normal Android installer: durable request first, Android supplies the user confirmation. */
@@ -135,7 +163,11 @@ final class ChangeLog {
                 if (!primaryUser() || set.parts.size() != 1 || !set.obbs.isEmpty()) throw new IllegalStateException("系统安装入口仅支持主用户的完整单 APK");
                 java.io.File file = set.parts.get(0).file;
                 ApkManifest checked = ApkManifest.read(file);
-                if (!checked.packageName.equals(set.pkg) || checked.versionCode != set.version) throw new IllegalStateException("APK 与确认内容不同");
+                if (!checked.packageName.equals(set.pkg) || checked.versionCode != set.version||!checked.split.isEmpty()
+                        ||checked.splitRequired||!checked.requiredSplitTypes.isEmpty()||checked.vendingSplitsRequired)
+                    throw new IllegalStateException("APK 与确认内容不同");
+                ApkFacts.Signers signer=ApkFacts.read(file,android.os.Build.VERSION.SDK_INT).signers;
+                set.parts.get(0).reviewed.verify(file,()->false,n->{});
                 intent = SystemInstallBridge.create(app, file);
                 String pendingId = UUID.randomUUID().toString();
                 JSONArray list = all(app);
@@ -143,6 +175,8 @@ final class ChangeLog {
                 JSONObject pending = new JSONObject().put("id", pendingId).put("title", "系统安装 " + set.pkg).put("package", set.pkg)
                         .put("state", "pending").put("irreversible", true).put("time", System.currentTimeMillis())
                         .put("expectedVersion", set.version).put("external", true).put("result", "等待 Android 系统安装器确认");
+                pending.put("expectedDigest",set.parts.get(0).reviewed.sha256)
+                        .put("expectedSigners",new JSONArray(signer.current));
                 InstallerCache.addLease(app, pending, file);
                 list.put(pending);
                 save(app, list); id = pendingId; result = new Shell.Result(true, "等待系统确认");
@@ -175,10 +209,16 @@ final class ChangeLog {
                             if (activityResult == android.app.Activity.RESULT_CANCELED) {
                                 state = "cancelled"; result = fail("系统安装已取消；若系统未返回准确结果，请在应用列表核对");
                             } else if (activityResult == android.app.Activity.RESULT_OK) {
-                                android.content.pm.PackageInfo installed = app.getPackageManager().getPackageInfo(item.optString("package"), 0);
-                                long version = android.os.Build.VERSION.SDK_INT >= 28 ? installed.getLongVersionCode() : installed.versionCode & 0xffffffffL;
-                                if (version == item.optLong("expectedVersion")) { state = "applied"; result = new Shell.Result(true, "系统安装成功，已核对版本"); }
-                                else result = fail("系统返回成功，但版本与预期不同，请核对");
+                                java.util.List<String> expectedSigners=new ArrayList<>();
+                                JSONArray recorded=item.optJSONArray("expectedSigners");
+                                if(recorded!=null)for(int j=0;j<recorded.length();j++){
+                                    String cert=recorded.getString(j);
+                                    if(!cert.matches("[a-f0-9]{64}"))throw new IllegalStateException("安装记录签名无效");
+                                    expectedSigners.add(cert);
+                                }
+                                result=verifiedInstall(app,item.optString("package"),item.optLong("expectedVersion",-1),
+                                        expectedSigners,new Shell.Result(true,"系统安装成功，已核对版本及可确认的签名"));
+                                if(result.ok)state="applied";
                             } else result = fail("系统安装结果待确认，请在应用列表核对");
                         } catch (Exception e) { result = fail("系统安装结果待确认：" + e.getMessage()); }
                         item.put("state", state).put("result", result.output); save(app, list);

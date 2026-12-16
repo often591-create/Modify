@@ -351,14 +351,15 @@ final class Shell {
 
     interface TransferProgress { void update(long done, long total, String stage); boolean cancelled(); }
 
-    static Result installSetNow(java.util.List<File> apks, TransferProgress progress) {
+    static Result installSetNow(java.util.List<ArchiveReader.Part> apks, TransferProgress progress) {
         if (Looper.myLooper() == Looper.getMainLooper()) return new Result(false, "禁止在主线程安装");
         IShellService s = service;
         if (s == null || !freshReady(s)) return new Result(false, "Shizuku 未连接或授权已失效");
         long total = 0;
-        for (File f : apks) {
-            if (!f.isFile() || f.length() <= 0 || f.length() > 4L*1024*1024*1024) return new Result(false, "APK 文件无效或过大");
-            total += f.length();
+        for (ArchiveReader.Part part : apks) {
+            if(part==null||part.reviewed==null||!part.file.isFile()||part.file.length()!=part.reviewed.bytes)
+                return refused("APK 文件与确认内容不一致");
+            total += part.reviewed.bytes;
         }
         if (apks.isEmpty() || apks.size() > 256 || total > 16L*1024*1024*1024) return new Result(false, "安装包数量或大小超出限制");
         int session = -1; boolean committed = false;
@@ -370,11 +371,11 @@ final class Shell {
             long completed = 0;
             for (int i = 0; i < apks.size(); i++) {
                 if (progress.cancelled()) return new Result(false, "已取消，正在放弃尚未提交的安装会话");
-                File file = apks.get(i);
-                Result write = writeSession(s, session, "part" + i + ".apk", file, completed, total, progress,
+                ArchiveReader.Part part = apks.get(i);
+                Result write = writeSession(s, session, "part" + i + ".apk", part.file,part.reviewed, completed, total, progress,
                         "写入安装会话：第 " + (i + 1) + "/" + apks.size() + " 个 APK");
                 if (!write.ok) return write;
-                completed += file.length();
+                completed += part.reviewed.bytes;
             }
             if (progress.cancelled()) return new Result(false, "已取消，安装会话未提交");
             if (!freshReady(s)) return new Result(false, "Shizuku 授权已失效，安装会话未提交");
@@ -392,7 +393,7 @@ final class Shell {
         }
     }
 
-    private static Result writeSession(IShellService s, int session, String name, File file,
+    private static Result writeSession(IShellService s, int session, String name, File file,ReviewedApk reviewed,
                                        long completed, long total, TransferProgress progress, String stage) {
         if (!freshReady(s)) return new Result(false, "Shizuku 授权已失效，未写入安装会话");
         ParcelFileDescriptor[] pipe = null;
@@ -401,20 +402,11 @@ final class Shell {
         try {
             pipe = ParcelFileDescriptor.createReliablePipe();
             final ParcelFileDescriptor write = pipe[1];
-            final long size = file.length();
+            final long size = reviewed.bytes;
             producer = transfer.submit(() -> {
                 try (OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(write);
                      InputStream in = new FileInputStream(file)) {
-                    byte[] buf = new byte[65536]; long sent = 0;
-                    while (sent < size) {
-                        if (progress.cancelled()) throw new java.io.InterruptedIOException("用户取消传输");
-                        int n = in.read(buf, 0, (int)Math.min(buf.length, size - sent));
-                        if (n < 0) throw new java.io.EOFException("APK 提前结束");
-                        if (n == 0) continue;
-                        out.write(buf, 0, n); sent += n;
-                        progress.update(completed + sent, total, stage);
-                    }
-                    if (in.read() != -1) throw new java.io.IOException("APK 大小发生变化");
+                    reviewed.transfer(in,out,progress::cancelled,n->progress.update(completed+n,total,stage));
                 }
                 return null;
             });
@@ -584,3 +576,4 @@ final class Shell {
     static void background(Runnable r) { IO.execute(r); }
     static void ui(Runnable r) { UI.post(r); }
 }
+

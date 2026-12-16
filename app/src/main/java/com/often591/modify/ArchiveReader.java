@@ -26,8 +26,8 @@ final class ArchiveReader {
         }
     }
     static final class Part {
-        final File file; final ApkManifest manifest;
-        Part(File file, ApkManifest manifest) { this.file = file; this.manifest = manifest; }
+        final File file; final ApkManifest manifest; final ReviewedApk reviewed;
+        Part(File file, ApkManifest manifest,ReviewedApk reviewed) { this.file = file; this.manifest = manifest; this.reviewed=reviewed; }
     }
     static final class Obb {
         final File file; final String target, pkg;
@@ -41,7 +41,7 @@ final class ArchiveReader {
         long version; String label;
         InstallSet(String pkg) { this.pkg = pkg; label = pkg; }
         List<File> files() { List<File> out = new ArrayList<>(); for (Part p : parts) out.add(p.file); return out; }
-        long bytes() { long n = 0; for (Part p : parts) n += p.file.length(); return n; }
+        long bytes() { long n = 0; for (Part p : parts) n += p.reviewed.bytes; return n; }
     }
     private final File directory; private final Device device; private final Progress progress;
     private final List<Part> parts = new ArrayList<>(); private final List<Obb> obbs = new ArrayList<>();
@@ -111,7 +111,9 @@ final class ArchiveReader {
                 // minSdk, targetSdk, ABI and signer fit are reported by the pre-install
                 // diagnosis, which blocks confirmation instead of hiding the details.
                 ApkManifest meta = ApkManifest.read(file);
-                parts.add(new Part(file, meta)); return;
+                ReviewedApk reviewed=ReviewedApk.capture(file,progress::cancelled,
+                        n->progress.update(n,file.length(),"核对 APK SHA-256"));
+                parts.add(new Part(file, meta,reviewed)); return;
             }
             if (zip.getEntry("BundleConfig.pb") != null && zip.getEntry("base/manifest/AndroidManifest.xml") != null)
                 throw new IOException("这是 Android AAB 发布源包，必须由开发者生成并签名 APK/APKS 后安装；不能用 Modify 的签名替代");
@@ -246,3 +248,4 @@ final class ArchiveReader {
     }
     private void checkCancel() throws InterruptedIOException { if (progress.cancelled() || Thread.currentThread().isInterrupted()) throw new InterruptedIOException("已取消读取"); }
 }
+

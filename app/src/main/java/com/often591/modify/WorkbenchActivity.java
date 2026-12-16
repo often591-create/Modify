@@ -1,0 +1,261 @@
+package com.often591.modify;
+
+import static com.often591.modify.Desk.*;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.text.format.Formatter;
+import android.view.View;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+
+/** A temporary, read-only selection. All writes and package review stay in their normal screens. */
+public final class WorkbenchActivity extends Activity {
+    private static final int PICK=11;
+    private BenchSession session;
+    private LinearLayout body;
+    private ProgressBar bar;
+    private TextView status;
+    private boolean picking;
+    @Override protected void attachBaseContext(Context c){super.attachBaseContext(Appearance.wrap(c));}
+    @Override protected void onCreate(Bundle state){
+        super.onCreate(state);
+        LinearLayout page=Ui.page(this);
+        top(this,page,getString(R.string.bench_title),v->new AlertDialog.Builder(this)
+                .setTitle(R.string.bench_title).setMessage(R.string.bench_help)
+                .setPositiveButton(android.R.string.ok,null).show());
+        body=line(this,false);page.addView(body,lp(-1,-2));
+        session=(BenchSession)getLastNonConfigurationInstance();
+        picking=state!=null&&state.getBoolean("picking");
+        if(session!=null)return;
+        session=new BenchSession(getApplicationContext());
+        if(state==null){receive(getIntent());return;}
+        ArrayList<Uri> files=state.getParcelableArrayList("files");
+        ArrayList<Uri> checked=state.getParcelableArrayList("checked");
+        if(files!=null&&!files.isEmpty()){
+            session.scan(files,false);
+            if(checked!=null)session.picked.retainAll(checked);
+        }
+    }
+    @Override public Object onRetainNonConfigurationInstance(){return session;}
+    @Override protected void onSaveInstanceState(Bundle state){
+        super.onSaveInstanceState(state);
+        state.putBoolean("picking",picking);
+        state.putParcelableArrayList("files",new ArrayList<>(session.items.keySet()));
+        state.putParcelableArrayList("checked",new ArrayList<>(session.picked));
+    }
+    @Override protected void onStart(){
+        super.onStart();session.refresh=this::render;session.progress=this::progress;render();
+    }
+    @Override protected void onStop(){
+        session.refresh=null;session.progress=null;super.onStop();
+    }
+    @Override protected void onDestroy(){
+        if(!isChangingConfigurations())session.cancel();
+        super.onDestroy();
+    }
+    private void pick(){
+        if(picking||session.busy())return;
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+        try{picking=true;startActivityForResult(i,PICK);}
+        catch(RuntimeException e){picking=false;message(R.string.desk_unavailable);}
+    }
+    @Override protected void onActivityResult(int code,int result,Intent data){
+        super.onActivityResult(code,result,data);
+        if(code!=PICK)return;
+        picking=false;
+        if(result==RESULT_OK&&data!=null)receive(data);
+    }
+    private void message(int id){Toast.makeText(this,id,Toast.LENGTH_SHORT).show();}
+    private void receive(Intent data){
+        LinkedHashSet<Uri> input=new LinkedHashSet<>();
+        if(data.getData()!=null)input.add(data.getData());
+        ClipData clip=data.getClipData();
+        if(clip!=null){
+            if(clip.getItemCount()>ConvertPolicy.MAX_IMAGES){message(R.string.cv_max32);return;}
+            for(int i=0;i<clip.getItemCount();i++)input.add(clip.getItemAt(i).getUri());
+        }
+        for(Uri uri:input)if(uri==null||!"content".equals(uri.getScheme())||uri.toString().length()>2048){
+            message(R.string.cv_only_granted);return;
+        }
+        input.removeAll(session.items.keySet());
+        if(input.size()+session.items.size()>ConvertPolicy.MAX_IMAGES){message(R.string.cv_max32);return;}
+        if(input.isEmpty()&&(clip!=null||data.getData()!=null)){message(R.string.bench_already);return;}
+        session.scan(new ArrayList<>(input),false);
+    }
+    private ArrayList<Uri> selected(){
+        ArrayList<Uri> files=new ArrayList<>();
+        for(Uri u:session.items.keySet())if(session.picked.contains(u))files.add(u);
+        return files;
+    }
+    static Intent route(Context c,Class<?> screen,List<Uri> files,String preset){
+        Intent i=new Intent(c,screen).setData(files.get(0));
+        if(files.size()>1){
+            ClipData clip=ClipData.newRawUri("",files.get(0));
+            for(int n=1;n<files.size();n++)clip.addItem(new ClipData.Item(files.get(n)));
+            i.setClipData(clip);
+        }
+        if(preset!=null)i.putExtra("bench.format",preset);
+        return i;
+    }
+    private void open(Class<?> screen,String preset){
+        ArrayList<Uri> files=selected();
+        if(files.isEmpty()||session.busy())return;
+        try{startActivity(route(this,screen,files,preset));}
+        catch(RuntimeException e){message(R.string.desk_unavailable);}
+    }
+    private String size(long n){return n<0?"—":Formatter.formatShortFileSize(this,n);}
+    private String name(BenchSession.Item i){
+        return i.name.isEmpty()?getString(R.string.bench_unnamed):i.name;
+    }
+    private void progress(){
+        if(status==null||!session.busy())return;
+        bar.setProgress(session.index-1);
+        status.setText(getString(session.hashing?R.string.bench_hashing:R.string.bench_reading,
+                session.index,session.total)+"   ·   "+size(session.bytes));
+    }
+    private void empty(){
+        LinearLayout hero=line(this,false);body.addView(hero,lp(-1,-2));
+        GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xff112344,0xff234698,0xff4547ad});
+        bg.setCornerRadius(dp(this,22));hero.setBackground(bg);pad(hero,20,22);
+        hero.addView(icon(this,R.drawable.desk_workbench,0xff77efd7),lp(dp(this,42),dp(this,42)));
+        gap(hero,16);hero.addView(label(this,getString(R.string.bench_intro),23,Color.WHITE,true));
+        gap(hero,10);hero.addView(label(this,getString(R.string.bench_start),14,0xffdee8ff,false));
+        gap(hero,18);
+        Button add=Ui.button(hero,getString(R.string.bench_pick),v->pick());
+        surface(add,Color.WHITE,14,false);add.setTextColor(0xff163d99);
+        gap(body,16);
+        int[] pictures={R.drawable.desk_integrity,R.drawable.desk_convert,R.drawable.desk_install};
+        int[] text={R.string.bench_tip_hash,R.string.bench_tip_convert,R.string.bench_tip_install};
+        LinearLayout tips=panel(body);
+        for(int i=0;i<3;i++){
+            if(i>0)gap(tips,16);
+            LinearLayout row=line(this,true);tips.addView(row,lp(-1,-2));
+            row.addView(icon(this,pictures[i],blue(this)),lp(dp(this,24),dp(this,24)));gap(row,13);
+            row.addView(label(this,getString(text[i]),14,ink(this),false),flex());
+        }
+    }
+    private void render(){
+        body.removeAllViews();status=null;bar=null;
+        if(session.items.isEmpty()){empty();return;}
+        LinearLayout actions=panel(body);
+        if(session.busy()){
+            status=Ui.text(actions,"",16);
+            bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(session.total);actions.addView(bar,lp(-1,dp(this,18)));progress();
+            secondary(Ui.button(actions,getString(android.R.string.cancel),v->session.cancel()));
+            return;
+        }
+        ArrayList<Uri> files=selected();
+        ArrayList<FileIntegrity.Result> hashes=new ArrayList<>();
+        boolean images=true,packages=true,ok=true,complete=true;
+        long total=0;
+        for(Uri u:files){
+            BenchSession.Item i=session.items.get(u);
+            hashes.add(i.digest);complete&=i.digest!=null;
+            ok&=i.type!=null;images&=i.type!=null&&i.type.kind==FileDetector.Kind.IMAGE;
+            packages&=i.packageCandidate;
+            total=total<0||i.size<0||i.size>Long.MAX_VALUE-total?-1:total+i.size;
+        }
+        BenchPolicy.Groups groups=BenchPolicy.group(hashes);
+        TextView count=label(this,getString(R.string.bench_selection,files.size(),session.items.size(),size(total)),18,ink(this),true);
+        actions.addView(count);count.setTag("bench.count");
+        if(session.notice!=0)Ui.text(actions,getString(session.notice),14);
+        if(!files.isEmpty()){
+            gap(actions,5);
+            if(groups.copies>0){
+                TextView result=label(this,getString(R.string.bench_sets,groups.sets,groups.copies,size(groups.bytes)),
+                        15,Ui.dark(this)?0xff7ae6d5:0xff006e68,true);
+                actions.addView(result);result.setTag("bench.result");gap(actions,5);
+                Ui.button(actions,getString(R.string.bench_unique),v->{
+                    for(int n=0;n<files.size();n++)if(groups.extra[n])session.picked.remove(files.get(n));
+                    session.notice=R.string.bench_kept;render();
+                }).setTag("bench.unique");
+            }else if(complete)Ui.text(actions,getString(R.string.bench_distinct),14);
+            Button scan=Ui.button(actions,getString(complete?R.string.bench_again:R.string.bench_scan),v->session.scan(files,true));
+            scan.setTag("bench.scan");
+            if(complete||groups.copies>0)secondary(scan);
+            if(complete)secondary(Ui.button(actions,getString(R.string.bench_copy),v->report(files)));
+            if(ok){
+                pair(actions,R.string.desk_convert,v->open(ConvertActivity.class,null),
+                        R.string.bench_zip,v->open(ConvertActivity.class,"FILE_ZIP"));
+                if(images)secondary(Ui.button(actions,getString(R.string.bench_pdf),v->open(ConvertActivity.class,"IMAGE_PDF")));
+                if(packages)secondary(Ui.button(actions,getString(R.string.bench_review),v->open(InstallActivity.class,null)));
+                if(files.size()==1)secondary(Ui.button(actions,getString(R.string.desk_integrity),v->open(IntegrityActivity.class,null)));
+            }else Ui.text(actions,getString(R.string.bench_retry),14);
+        }
+        gap(body,12);
+        boolean all=files.size()==session.items.size();
+        pair(body,R.string.bench_add,v->pick(),all?R.string.bench_none:R.string.bench_all,v->{
+            if(all)session.picked.clear();else session.picked.addAll(session.items.keySet());
+            session.notice=0;render();
+        });
+        gap(body,8);
+        LinearLayout list=panel(body);
+        for(BenchSession.Item i:session.items.values()){
+            int n=files.indexOf(i.uri);int group=n<0?0:groups.group[n];
+            LinearLayout row=line(this,true);list.addView(row,lp(-1,-2));pad(row,0,9);
+            CheckBox check=new CheckBox(this);check.setChecked(n>=0);
+            check.setContentDescription(name(i));check.setTag("bench.item");
+            row.addView(check,lp(dp(this,45),dp(this,48)));
+            LinearLayout labels=line(this,false);row.addView(labels,flex());
+            TextView title=label(this,name(i),15,ink(this),true);title.setMaxLines(2);
+            title.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);labels.addView(title);
+            String meta=i.type==null?getString(R.string.bench_error):ConvertLabels.detected(this,i.type.label)+"  ·  "+size(i.size);
+            labels.addView(label(this,meta,13,Ui.muted(this),false));
+            if(group>0)labels.addView(label(this,getString(R.string.bench_group,group),13,blue(this),true));
+            if(i.digest!=null)labels.addView(label(this,"SHA-256  "+i.digest.sha256.substring(0,12)+"…",12,Ui.muted(this),false));
+            row.setOnClickListener(v->check.performClick());
+            check.setOnCheckedChangeListener((v,on)->{
+                if(on)session.picked.add(i.uri);else session.picked.remove(i.uri);
+                session.notice=0;render();
+            });
+            action(row,R.drawable.desk_info,getString(R.string.desk_tools_help)+" · "+name(i),v->detail(i,meta));
+        }
+        gap(body,8);
+        if(!files.isEmpty())secondary(Ui.button(body,getString(R.string.bench_remove),v->{
+            for(Uri uri:files)session.items.remove(uri);
+            session.picked.clear();session.notice=0;render();
+        }));
+        Ui.text(body,getString(R.string.bench_safe),13);
+    }
+    private void detail(BenchSession.Item item,String meta){
+        String text=meta;
+        if(item.digest!=null)text+="\n\nSHA-256\n"+item.digest.sha256+"\n\nSHA-512\n"+item.digest.sha512;
+        AlertDialog.Builder d=new AlertDialog.Builder(this).setTitle(name(item)).setMessage(text)
+                .setNegativeButton(android.R.string.cancel,null);
+        if(item.digest!=null)d.setPositiveButton(R.string.bench_copy,(dlg,which)->report(java.util.Collections.singletonList(item.uri)));
+        d.show();
+    }
+    private void report(List<Uri> files){
+        StringBuilder report=new StringBuilder();
+        for(Uri u:files){
+            BenchSession.Item item=session.items.get(u);
+            if(item==null||item.digest==null)return;
+            report.append(item.digest.sha256).append("  ").append(name(item)).append('\n');
+        }
+        copyReport(this,"SHA-256",report.toString());
+    }
+    private void pair(LinearLayout box,int a,View.OnClickListener one,int b,View.OnClickListener two){
+        gap(box,5);LinearLayout row=tileRow(this);box.addView(row,lp(-1,-2));gap(box,5);
+        Button left=Ui.button(row,getString(a),one);secondary(left);
+        LinearLayout.LayoutParams params=flex();params.setMargins(0,0,dp(this,9),0);left.setLayoutParams(params);
+        Button right=Ui.button(row,getString(b),two);secondary(right);
+        params=flex();right.setLayoutParams(params);
+    }
+}

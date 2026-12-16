@@ -10,12 +10,13 @@ import android.provider.OpenableColumns;
 import java.io.File;
 import java.io.FileNotFoundException;
 
-/** Test-APK-only fixture. It exposes its own APK at one fixed read-only content URI. */
+/** Test-APK-only fixture. It exposes its own APK at two fixed read-only content URIs. */
 public final class SmokeApkProvider extends ContentProvider {
     static final Uri APK = Uri.parse("content://com.often591.modify.smokeprovider/fixture.apk");
+    static final Uri COPY=Uri.parse("content://com.often591.modify.smokeprovider/copy.apk");
     @Override public boolean onCreate() { return true; }
     private File apk(Uri uri) throws FileNotFoundException {
-        if (!APK.equals(uri) || getContext() == null) throw new FileNotFoundException("Unknown test fixture");
+        if ((!APK.equals(uri) && !COPY.equals(uri)) || getContext() == null) throw new FileNotFoundException("Unknown test fixture");
         File file = new File(getContext().getApplicationInfo().sourceDir);
         if (!file.isFile()) throw new FileNotFoundException("Instrumentation APK is unavailable");
         return file;
@@ -25,7 +26,7 @@ public final class SmokeApkProvider extends ContentProvider {
         return ParcelFileDescriptor.open(apk(uri), ParcelFileDescriptor.MODE_READ_ONLY);
     }
     @Override public String getType(Uri uri) {
-        if (!APK.equals(uri)) throw new IllegalArgumentException("Unknown test fixture");
+        if (!APK.equals(uri) && !COPY.equals(uri)) throw new IllegalArgumentException("Unknown test fixture");
         return "application/vnd.android.package-archive";
     }
     @Override public Cursor query(Uri uri,String[] projection,String selection,String[] args,String sortOrder) {
@@ -34,7 +35,7 @@ public final class SmokeApkProvider extends ContentProvider {
             String[] columns=projection==null?new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE}:projection;
             MatrixCursor cursor=new MatrixCursor(columns,1);Object[] values=new Object[columns.length];
             for(int i=0;i<columns.length;i++){
-                if(OpenableColumns.DISPLAY_NAME.equals(columns[i]))values[i]="fixture.apk";
+                if(OpenableColumns.DISPLAY_NAME.equals(columns[i]))values[i]=COPY.equals(uri)?"copy.apk":"fixture.apk";
                 else if(OpenableColumns.SIZE.equals(columns[i]))values[i]=file.length();
             }
             cursor.addRow(values);return cursor;

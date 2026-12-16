@@ -10,6 +10,9 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
+import android.view.Gravity;
+import android.widget.FrameLayout;
+import android.animation.ValueAnimator;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -25,10 +28,18 @@ final class DevicePanel extends LinearLayout {
     private final Paint contour=new Paint(Paint.ANTI_ALIAS_FLAG);
     private ScheduledExecutorService worker;
     private DeviceSnapshot last=new DeviceSnapshot();
+    private final TrafficHistory history=new TrafficHistory();
+    private final TextView[] speeds=new TextView[2];
+    private TrafficPlot plot;
+    View trafficDetail(){
+        plot=new TrafficPlot(getContext(),history);
+        return plot.content(this);
+    }
+    void dismissDetail(){plot=null;}
     DevicePanel(Context c) {
         super(c);setOrientation(VERTICAL);setWillNotDraw(false);setClipToOutline(true);
         GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xff11234a,0xff1c3983,0xff2b55bf});
+                new int[]{0xff0a1838,0xff163273,0xff3744a4});
         bg.setCornerRadius(dp(c,23));setBackground(bg);
         setForeground(new RippleDrawable(ColorStateList.valueOf(0x30ffffff),null,Ui.round(Color.WHITE,23,c)));
         contour.setStyle(Paint.Style.STROKE);contour.setColor(0x18a5ceff);contour.setStrokeWidth(dp(c,1));
@@ -38,46 +49,78 @@ final class DevicePanel extends LinearLayout {
         TextView model=single(label(c,Build.MODEL,15,Color.WHITE,true));top.addView(model,flex());
         gap(top,6);top.addView(label(c,"Android "+Build.VERSION.RELEASE,12,0xffd7e5ff,true));
         gap(top,5);top.addView(icon(c,R.drawable.desk_chevron,0xffd7e5ff),lp(dp(c,14),dp(c,14)));
-        gap(this,18);
+        gap(this,13);
         int[] names={R.string.desk_battery,R.string.desk_ram,R.string.desk_disk};
         int[] palette={0xff60edd0,0xff95caff,0xffd6b9ff};
         LinearLayout row=line(c,true);addView(row,lp(-1,-2));
         for(int i=0;i<3;i++){
-            if(i>0)gap(row,16);
+            if(i>0)gap(row,7);
             LinearLayout cell=line(c,false);row.addView(cell,flex());
-            values[i]=label(c,"—",25,Color.WHITE,true);values[i].setTypeface(Typeface.DEFAULT_BOLD);
-            values[i].setAutoSizeTextTypeUniformWithConfiguration(13,25,1,android.util.TypedValue.COMPLEX_UNIT_SP);
-            values[i].setMaxLines(1);
-            cell.addView(values[i],lp(-1,dp(c,34)));gap(cell,2);
-            TextView caption=label(c,c.getString(names[i]),12,0xffdce7ff,false);
-            caption.setMinLines(c.getResources().getConfiguration().fontScale>1.25f?2:1);
-            cell.addView(caption);gap(cell,10);
-            meters[i]=new Meter(c,palette[i]);cell.addView(meters[i],lp(-1,dp(c,5)));
+            FrameLayout ring=new FrameLayout(c);
+            cell.addView(ring,lp(-1,dp(c,80)));
+            meters[i]=new Meter(c,palette[i]);ring.addView(meters[i],new FrameLayout.LayoutParams(-1,-1));
+            values[i]=label(c,"—",19,Color.WHITE,true);values[i].setTypeface(Typeface.DEFAULT_BOLD);
+            values[i].setAutoSizeTextTypeUniformWithConfiguration(10,20,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+            values[i].setMaxLines(1);values[i].setGravity(Gravity.CENTER);pad(values[i],10,0);
+            ring.addView(values[i],new FrameLayout.LayoutParams(-1,dp(c,35),Gravity.CENTER));
+            TextView caption=label(c,c.getString(names[i]),12,0xffe1e9ff,false);
+            caption.setGravity(Gravity.CENTER);cell.addView(caption,lp(-1,-2));
+        }
+        gap(this,13);
+        View divider=new View(c);divider.setBackgroundColor(0x2bffffff);addView(divider,lp(-1,dp(c,1)));
+        gap(this,9);
+        LinearLayout flow=line(c,true);addView(flow,lp(-1,-2));
+        flow.addView(icon(c,R.drawable.desk_monitor,0xffa6c4ff),lp(dp(c,20),dp(c,20)));gap(flow,10);
+        for(int i=0;i<2;i++){
+            speeds[i]=label(c,"—",13,i==0?0xffa3f9e7:0xffd1e5ff,true);
+            speeds[i].setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+            speeds[i].setMaxLines(1);speeds[i].setGravity(Gravity.CENTER);
+            flow.addView(speeds[i],new LinearLayout.LayoutParams(0,dp(c,26),1));
         }
     }
     @Override protected void onDraw(Canvas canvas){
         super.onDraw(canvas);
         float d=getResources().getDisplayMetrics().density;
-        for(int i=0;i<15;i++)canvas.drawCircle(getWidth()+38*d,-62*d,(93+8*i)*d,contour);
+        for(int i=0;i<18;i++)canvas.drawCircle(getWidth()+50*d,-56*d,(92+8*i)*d,contour);
+        for(int x=0;x<7;x++)for(int y=0;y<4;y++)canvas.drawPoint((7+x*8)*d,getHeight()-(14+y*8)*d,contour);
     }
     void start(){
         if(worker!=null)return;
         final Context app=getContext().getApplicationContext();
         final ScheduledExecutorService w=Executors.newSingleThreadScheduledExecutor(r->new Thread(r,"modify-home-metrics"));
-        worker=w;
-        w.scheduleWithFixedDelay(()->{
-            DeviceSnapshot s=DeviceSnapshot.read(app);
-            post(()->{
-                if(worker!=w||!isAttachedToWindow())return;
-                last=s;show(0,s.battery);show(1,DeviceSnapshot.used(s.ram,s.available));show(2,DeviceSnapshot.used(s.disk,s.free));
-            });
-        },0,3,TimeUnit.SECONDS);
+        worker=w;history.breakLine();
+        w.scheduleWithFixedDelay(new Runnable(){
+            int tick;
+            @Override public void run(){
+                DeviceSnapshot s=tick++%3==0?DeviceSnapshot.read(app):null;
+                long rx=-1,tx=-1;
+                try{
+                    rx=android.net.TrafficStats.getTotalRxBytes();
+                    tx=android.net.TrafficStats.getTotalTxBytes();
+                }catch(RuntimeException ignored){}
+                long now=android.os.SystemClock.elapsedRealtime(),received=rx,sent=tx;
+                post(()->{
+                    if(worker!=w||!isAttachedToWindow())return;
+                    if(s!=null){
+                        last=s;show(0,s.battery);show(1,DeviceSnapshot.used(s.ram,s.available));show(2,DeviceSnapshot.used(s.disk,s.free));
+                    }
+                    history.add(now,received,sent);
+                    Context c=getContext();
+                    for(int i=0;i<2;i++){
+                        String rate=TrafficPlot.rate(c,history.latest(i==0?history.down:history.up));
+                        speeds[i].setText((i==0?"↓  ":"↑  ")+rate);
+                        speeds[i].setContentDescription(c.getString(i==0?R.string.bench_rx:R.string.bench_tx)+" "+rate);
+                    }
+                    if(plot!=null)plot.update(DevicePanel.this);
+                });
+            }
+        },0,1,TimeUnit.SECONDS);
     }
     void stop(){if(worker!=null){worker.shutdownNow();worker=null;}}
     @Override protected void onDetachedFromWindow(){stop();super.onDetachedFromWindow();}
     private void show(int idx,int value){
         if(meters[idx].value==value)return;
-        values[idx].setText(DeviceSnapshot.percent(value));meters[idx].value=value;meters[idx].invalidate();
+        values[idx].setText(DeviceSnapshot.percent(value));meters[idx].change(value);
     }
     String detail(){
         Context c=getContext();DeviceSnapshot s=last;
@@ -88,11 +131,35 @@ final class DevicePanel extends LinearLayout {
     }
     private static final class Meter extends View {
         final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);final int color;int value=-1;
-        Meter(Context c,int color){super(c);this.color=color;}
+        float reading;
+        ValueAnimator animator;
+        Meter(Context c,int color){super(c);this.color=color;p.setStrokeCap(Paint.Cap.ROUND);p.setStyle(Paint.Style.STROKE);}
+        void change(int next){
+            if(animator!=null)animator.cancel();
+            value=next;
+            if(next<0||!ValueAnimator.areAnimatorsEnabled()){reading=Math.max(0,next);invalidate();return;}
+            animator=ValueAnimator.ofFloat(reading,next);
+            animator.setDuration(470);
+            animator.addUpdateListener(a->{reading=(Float)a.getAnimatedValue();invalidate();});
+            animator.start();
+        }
+        @Override protected void onDetachedFromWindow(){
+            if(animator!=null)animator.cancel();
+            super.onDetachedFromWindow();
+        }
         @Override protected void onDraw(Canvas canvas){
-            int w=getWidth(),h=getHeight();
-            p.setColor(0x3bffffff);canvas.drawRoundRect(0,0,w,h,h,h,p);
-            if(value>0){p.setColor(color);canvas.drawRoundRect(0,0,w*value/100f,h,h,h,p);}
+            float d=getResources().getDisplayMetrics().density;
+            float x=getWidth()/2f,y=getHeight()/2f,r=Math.min(x,y)-5*d;
+            if(r<=0)return;
+            p.setStrokeWidth(5*d);p.setColor(0x40ffffff);
+            canvas.drawArc(x-r,y-r,x+r,y+r,130,280,false,p);
+            if(reading>0){
+                p.setColor(color);
+                canvas.drawArc(x-r,y-r,x+r,y+r,130,2.8f*reading,false,p);
+                double end=Math.toRadians(130+2.8*reading);
+                p.setStrokeWidth(d*1.6f);p.setColor(Color.WHITE);
+                canvas.drawCircle(x+(float)Math.cos(end)*r,y+(float)Math.sin(end)*r,d,p);
+            }
         }
     }
 }

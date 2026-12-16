@@ -17,6 +17,7 @@ final class ToolCatalog {
         }
     }
     static final Tool[] ALL={
+        new Tool(Module.WORKBENCH, R.drawable.desk_workbench, R.string.bench_title, R.string.bench_sub, 0xff4a45bc, false, "duplicates deduplicate duplicates batch workbench zip pdf sha256 sha512 檔案 文件 查重 重複 重复 去重 工作台 批次 批量"),
         new Tool(Module.INSTALL, R.drawable.desk_install, R.string.desk_install, R.string.desk_install_d, 0xff2157d4, false, "apk xapk apks apkm zip rar 解压 解壓 安装 安裝 installer package android"),
         new Tool(Module.CONVERT, R.drawable.desk_convert, R.string.desk_convert, R.string.desk_convert_d, 0xff006e68, false, "converter pdf word excel ppt docx xlsx pptx json csv mp3 mp4 wav m4a jpg png 轉檔 转档 文件转换 格式 压缩包 壓縮檔"),
         new Tool(Module.DOWNLOAD, R.drawable.desk_download, R.string.desk_download, R.string.desk_download_d, 0xff155dba, false, "http https download link sha256 下載 下载 直链 续传 續傳"),

@@ -119,6 +119,9 @@ public final class ConvertActivity extends Activity {
         }
         if(found.size()>ConvertPolicy.MAX_IMAGES){state.setText(getString(R.string.cv_max32));return;}
         clearSelection();sources.addAll(found);
+        String preset=intent.getStringExtra("bench.format");
+        // Only a suggestion. Re-analyze the inputs and require a destination and confirmation.
+        if("FILE_ZIP".equals(preset)||"IMAGE_PDF".equals(preset))restoreChoice=preset;
         state.setText(getString(R.string.cv_received));
         analyze();
         refresh();

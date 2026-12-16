@@ -153,6 +153,49 @@ public final class OfflineSmokeTest {
         }
     }
 
+    private static void awaitBench(ActivityScenario<WorkbenchActivity> screen,String tag)throws Exception{
+        AtomicBoolean present=new AtomicBoolean();
+        long deadline=android.os.SystemClock.elapsedRealtime()+20000;
+        do{
+            screen.onActivity(a->present.set(a.getWindow().getDecorView().findViewWithTag(tag)!=null));
+            if(present.get())return;
+            Thread.sleep(100);
+        }while(android.os.SystemClock.elapsedRealtime()<deadline);
+        fail("Missing workbench control "+tag);
+    }
+    @Test public void duplicatesSurviveRotationAndOnlyChangeSelection()throws Exception{
+        String before=ChangeLog.all(context).toString();
+        java.util.List<Uri> files=Arrays.asList(SmokeApkProvider.APK,SmokeApkProvider.COPY);
+        Intent route=WorkbenchActivity.route(context,ConvertActivity.class,files,"FILE_ZIP");
+        assertEquals("FILE_ZIP",route.getStringExtra("bench.format"));
+        assertEquals(2,route.getClipData().getItemCount());
+        assertEquals(files.get(1),route.getClipData().getItemAt(1).getUri());
+        Intent launch=WorkbenchActivity.route(context,WorkbenchActivity.class,files,null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try(ActivityScenario<WorkbenchActivity> screen=ActivityScenario.launch(launch)){
+            awaitBench(screen,"bench.scan");
+            screen.onActivity(a->{
+                View root=a.getWindow().getDecorView();
+                assertTrue(contents(root).contains("fixture.apk"));
+                assertTrue(contents(root).contains("copy.apk"));
+                assertNull(root.findViewWithTag("bench.unique"));
+                root.findViewWithTag("bench.scan").performClick();
+            });
+            awaitBench(screen,"bench.unique");
+            screen.recreate();
+            awaitBench(screen,"bench.unique");
+            screen.onActivity(a->{
+                View root=a.getWindow().getDecorView();
+                assertNotNull(root.findViewWithTag("bench.result"));
+                assertTrue(contents(root).contains("SHA-256"));
+                root.findViewWithTag("bench.unique").performClick();
+                assertNull(root.findViewWithTag("bench.unique"));
+                assertTrue(contents(root).contains("1 / 2"));
+                assertTrue(contents(root).contains("copy.apk"));
+            });
+        }
+        assertEquals(before,ChangeLog.all(context).toString());
+    }
+
     @Test public void catalogAndDeviceReadingsAreBounded(){
         java.util.Set<Module> seen=java.util.EnumSet.noneOf(Module.class);
         for(ToolCatalog.Tool t:ToolCatalog.ALL)assertTrue(seen.add(t.module));

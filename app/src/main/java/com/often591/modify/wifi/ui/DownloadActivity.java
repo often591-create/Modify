@@ -117,6 +117,7 @@ public class DownloadActivity extends BaseActivity {
         result = new LinearLayout(this); result.setOrientation(LinearLayout.VERTICAL);
         resultTitle = Ui.body(this, ""); result.addView(resultTitle);
         result.addView(Ui.primary(this, getString(R.string.desk_integrity), v -> handoff(com.often591.modify.IntegrityActivity.class)));
+        result.addView(Ui.button(this, getString(R.string.bench_title), v -> handoff(com.often591.modify.WorkbenchActivity.class)));
         install = Ui.button(this, getString(R.string.desk_install), v -> handoff(com.often591.modify.InstallActivity.class));
         result.addView(install);
         result.addView(Ui.button(this, getString(R.string.desk_convert), v -> handoff(com.often591.modify.ConvertActivity.class)));

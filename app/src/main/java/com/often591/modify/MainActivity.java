@@ -110,6 +110,7 @@ public class MainActivity extends Activity {
         refresh();render();
         int initialY=saved==null?0:saved.getInt("y",0);
         scroll.post(()->{if(!query.hasFocus())scroll.scrollTo(0,initialY);});
+        if(saved==null)shortcut(getIntent());
     }
     private void bar(){
         LinearLayout row=line(this,true);page.addView(row,lp(-1,-2));
@@ -139,7 +140,7 @@ public class MainActivity extends Activity {
         query.setText("");endInput();refresh();render();
     }
     private void metrics(){
-        show(new AlertDialog.Builder(this).setTitle(R.string.desk_device).setMessage(device.detail())
+        show(new AlertDialog.Builder(this).setTitle(R.string.desk_device).setView(device.trafficDetail()).setOnDismissListener(d->device.dismissDetail())
                 .setPositiveButton(R.string.desk_monitor,(d,w)->launch(ToolCatalog.byName("MONITOR")))
                 .setNegativeButton(android.R.string.cancel,null));
     }
@@ -274,6 +275,10 @@ public class MainActivity extends Activity {
             if(!searching){Button all=Ui.button(empty,getString(R.string.desk_all),v->{tab=0;render();});secondary(all);}
             return;
         }
+        Tool bench=ToolCatalog.byName("WORKBENCH");
+        if(tab==0&&!searching&&visible.remove(bench)){
+            grid.addView(workbenchTile(bench),lp(-1,-2));gap(grid,11);
+        }
         android.content.res.Configuration cfg=getResources().getConfiguration();
         int cols=cfg.screenWidthDp>=840?4:cfg.screenWidthDp>=590?3:2;
         if(cfg.fontScale>1.35f||cfg.screenWidthDp<335)cols=Math.max(1,cols-1);
@@ -290,15 +295,8 @@ public class MainActivity extends Activity {
         }
         if(!searching&&tab==2)secondary(Ui.button(grid,getString(R.string.desk_erase),v->erase(false)));
     }
-    private LinearLayout tile(Tool tool){
+    private void pinAction(LinearLayout row,Tool tool){
         String key=tool.module.name();
-        LinearLayout tile=line(this,false);tile.setTag("tool."+key);surface(tile,paper(this),19,true);
-        tile.setPadding(dp(this,14),dp(this,10),dp(this,10),dp(this,15));
-        LinearLayout row=line(this,true);tile.addView(row,lp(-1,-2));
-        ImageView img=icon(this,tool.icon,Ui.dark(this)?mix(tool.color,0.50f):tool.color);
-        img.setBackground(Ui.round(Ui.dark(this)?(tool.color&0xffffff)|0x68_000000:mix(tool.color,0.90f),13,this));pad(img,9,9);
-        row.addView(img,lp(dp(this,40),dp(this,40)));
-        row.addView(new android.widget.Space(this),flex());
         ImageView star=action(row,R.drawable.desk_star,"",v->{
             if(stars.contains(key))stars.remove(key);else stars.add(key);
             String order=prefs.getString("pinOrder","");
@@ -308,15 +306,71 @@ public class MainActivity extends Activity {
             if(tab==1&&query.length()==0)render();else starState((ImageView)v,tool);
         });
         star.setTag("pin."+key);starState(star,tool);
+    }
+    private LinearLayout workbenchTile(Tool tool){
+        LinearLayout card=line(this,true);card.setTag("tool.WORKBENCH");
+        surface(card,Ui.dark(this)?0xff272650:0xffe8e8ff,19,false);
+        card.setPadding(dp(this,14),dp(this,13),dp(this,6),dp(this,13));
+        ImageView glyph=icon(this,tool.icon,Color.WHITE);pad(glyph,9,9);
+        android.graphics.drawable.GradientDrawable gradient=new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xff476cf2,0xff6138bd});
+        gradient.setCornerRadius(dp(this,14));glyph.setBackground(gradient);
+        card.addView(glyph,lp(dp(this,46),dp(this,46)));gap(card,13);
+        LinearLayout text=line(this,false);card.addView(text,flex());
+        text.addView(label(this,getString(tool.title),17,ink(this),true));gap(text,3);
+        text.addView(label(this,getString(tool.note),13,Ui.dark(this)?0xffc9c6ff:0xff4a4984,false));
+        pinAction(card,tool);card.setOnClickListener(v->launch(tool));
+        card.setOnLongClickListener(v->toolOptions(tool));
+        return card;
+    }
+    private boolean toolOptions(Tool tool){
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle(tool.module.title(this))
+                .setMessage(tool.module.description(this)).setNegativeButton(android.R.string.cancel,null)
+                .setPositiveButton(R.string.desk_open,(d,i)->launch(tool));
+        android.content.pm.ShortcutManager manager=getSystemService(android.content.pm.ShortcutManager.class);
+        try{
+            if(manager!=null&&manager.isRequestPinShortcutSupported()){
+                dialog.setNeutralButton(R.string.bench_pin,(d,w)->{
+                    try{
+                        Intent route=new Intent(this,MainActivity.class).setAction(getPackageName()+".tool."+tool.module.name());
+                        android.content.pm.ShortcutInfo item=new android.content.pm.ShortcutInfo.Builder(this,"tool."+tool.module.name())
+                                .setShortLabel(getString(tool.title)).setIntent(route)
+                                .setIcon(android.graphics.drawable.Icon.createWithResource(this,R.mipmap.ic_launcher)).build();
+                        if(!manager.requestPinShortcut(item,null))unavailable();
+                    }catch(RuntimeException e){unavailable();}
+                });
+            }
+        }catch(RuntimeException ignored){}
+        show(dialog);return true;
+    }
+    private void shortcut(Intent intent){
+        String key=getPackageName()+".tool.";
+        String action=intent==null?null:intent.getAction();
+        if(action==null||!action.startsWith(key))return;
+        Tool t=ToolCatalog.byName(action.substring(key.length()));
+        // Route only by known module. Do not forward caller extras, URIs, grants or commands.
+        if(t!=null)launch(t);
+    }
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);shortcut(intent);
+    }
+    private LinearLayout tile(Tool tool){
+        String key=tool.module.name();
+        LinearLayout tile=line(this,false);tile.setTag("tool."+key);surface(tile,paper(this),19,true);
+        tile.setPadding(dp(this,14),dp(this,10),dp(this,10),dp(this,15));
+        LinearLayout row=line(this,true);tile.addView(row,lp(-1,-2));
+        ImageView img=icon(this,tool.icon,Ui.dark(this)?mix(tool.color,0.50f):tool.color);
+        img.setBackground(Ui.round(Ui.dark(this)?(tool.color&0xffffff)|0x68_000000:mix(tool.color,0.90f),13,this));pad(img,9,9);
+        row.addView(img,lp(dp(this,40),dp(this,40)));
+        row.addView(new android.widget.Space(this),flex());
+        pinAction(row,tool);
         gap(tile,7);
         String title=getString(tool.title);
         TextView label=label(this,title,16,ink(this),true);label.setTypeface(Typeface.DEFAULT_BOLD);
         tile.addView(label,lp(-1,-2));gap(tile,5);
         TextView note=label(this,tool.advanced&&!pro?getString(R.string.desk_pro):getString(tool.note),12,Ui.muted(this),false);
         tile.addView(note);tile.setOnClickListener(v->launch(tool));
-        tile.setOnLongClickListener(v->{show(new AlertDialog.Builder(this).setTitle(tool.module.title(this))
-                .setMessage(tool.module.description(this)).setNegativeButton(android.R.string.cancel,null)
-                .setPositiveButton(R.string.desk_open,(d,i)->launch(tool)));return true;});
+        tile.setOnLongClickListener(v->toolOptions(tool));
         return tile;
     }
     private int mix(int rgb,float a){

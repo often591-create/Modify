@@ -1,6 +1,7 @@
 package com.often591.modify;
 
 enum Module {
+    WORKBENCH(R.string.bench_title, R.string.bench_help),
     CONVERT(R.string.mod_convert_t, R.string.mod_convert_d),
     DOWNLOAD(R.string.desk_download, R.string.desk_download_desc),
     INSTALL(R.string.mod_install_t, R.string.mod_install_d),
@@ -26,6 +27,7 @@ enum Module {
     String description(android.content.Context context) { return context.getString(descRes); }
     Class<?> screen() {
         switch (this) {
+            case WORKBENCH: return WorkbenchActivity.class;
             case CONVERT: return ConvertActivity.class;
             case DOWNLOAD: return com.often591.modify.wifi.ui.DownloadActivity.class;
             case INSTALL: return InstallActivity.class;

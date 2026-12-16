@@ -1,0 +1,143 @@
+package com.often591.modify;
+
+import android.content.ContentResolver;
+import android.content.Context;
+import android.content.res.AssetFileDescriptor;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.CancellationSignal;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.provider.OpenableColumns;
+
+import java.io.BufferedInputStream;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/** Main-thread model survives configuration changes. The worker never holds an Activity. */
+final class BenchSession {
+    static final class Item {
+        final Uri uri;
+        String name="";
+        long size=-1;
+        FileDetector.Result type;
+        boolean packageCandidate;
+        FileIntegrity.Result digest;
+        Item(Uri uri){this.uri=uri;}
+    }
+    final LinkedHashMap<Uri,Item> items=new LinkedHashMap<>();
+    final LinkedHashSet<Uri> picked=new LinkedHashSet<>();
+    private final ContentResolver resolver;
+    private final Handler main=new Handler(Looper.getMainLooper());
+    private Job active;
+    Runnable refresh,progress;
+    int index,total,notice;
+    long bytes;
+    boolean hashing;
+    BenchSession(Context app){resolver=app.getContentResolver();}
+    boolean busy(){return active!=null;}
+
+    void scan(List<Uri> input,boolean full){
+        if(input.isEmpty()||busy())return;
+        for(Uri uri:input){
+            if(!items.containsKey(uri))picked.add(uri);
+            // A cancelled recheck must not leave old hashes attached to potentially changed data.
+            items.put(uri,new Item(uri));
+        }
+        hashing=full;index=1;total=input.size();bytes=0;notice=0;
+        active=new Job(new ArrayList<>(input),full);
+        active.start();
+        if(refresh!=null)refresh.run();
+    }
+    void cancel(){
+        Job job=active;
+        if(job==null)return;
+        job.stopped.set(true);
+        job.interrupt();
+        // Some providers implement cancellation with blocking IPC. Keep it off the UI thread.
+        new Thread(()->{try{job.signal.cancel();}catch(RuntimeException ignored){}},"modify-cancel-read").start();
+        active=null;notice=R.string.bench_cancelled;
+        if(refresh!=null)refresh.run();
+    }
+    private final class Job extends Thread {
+        final AtomicBoolean stopped=new AtomicBoolean();
+        final CancellationSignal signal=new CancellationSignal();
+        final List<Uri> files;
+        final boolean full;
+        long lastUpdate;
+        Job(List<Uri> files,boolean full){
+            super("modify-file-workbench");this.files=files;this.full=full;
+        }
+        @Override public void run(){
+            int failed=0;
+            for(int n=0;n<files.size()&&!stopped.get();n++){
+                Item item=new Item(files.get(n));
+                int pos=n+1;publish(pos,0);
+                try{read(item,pos);}
+                catch(IOException|RuntimeException e){
+                    item.type=null;item.digest=null;item.packageCandidate=false;failed++;
+                }
+                if(stopped.get())return;
+                main.post(()->{if(active==this)items.put(item.uri,item);});
+            }
+            int status=failed>0?R.string.bench_failed:0;
+            main.post(()->{
+                if(active!=this)return;
+                active=null;notice=status;
+                if(refresh!=null)refresh.run();
+            });
+        }
+        void publish(int pos,long count){
+            long now=SystemClock.elapsedRealtime();
+            if(count!=0&&now-lastUpdate<160)return;
+            lastUpdate=now;
+            main.post(()->{
+                if(active!=this)return;
+                index=pos;bytes=count;
+                if(progress!=null)progress.run();
+            });
+        }
+        void read(Item item,int pos)throws IOException{
+            Uri uri=item.uri;
+            String[] cols={OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE};
+            try(Cursor c=resolver.query(uri,cols,null,null,null,signal)){
+                if(c!=null&&c.moveToFirst()){
+                    int name=c.getColumnIndex(cols[0]),size=c.getColumnIndex(cols[1]);
+                    if(name>=0)item.name=BenchPolicy.clean(c.getString(name));
+                    if(size>=0&&!c.isNull(size))item.size=c.getLong(size);
+                }
+            }catch(RuntimeException ignored){/* metadata is optional */}
+            signal.throwIfCanceled();
+            String mime=null;
+            try{mime=resolver.getType(uri);}catch(RuntimeException ignored){}
+            try(AssetFileDescriptor fd=resolver.openAssetFileDescriptor(uri,"r",signal)){
+                if(fd==null)throw new IOException();
+                try(BufferedInputStream stream=new BufferedInputStream(fd.createInputStream())){
+                    byte[] head=new byte[FileDetector.HEAD];int used=0;stream.mark(head.length+1);
+                    while(used<head.length){
+                        signal.throwIfCanceled();
+                        int n=stream.read(head,used,head.length-used);
+                        if(n<0)break;
+                        if(n==0)throw new IOException();
+                        used+=n;
+                    }
+                    item.type=FileDetector.detect(head,used,mime,item.name);
+                    ArchiveFormat f=ArchiveFormat.detect(head,used);
+                    item.packageCandidate=(f==ArchiveFormat.ZIP||f==ArchiveFormat.RAR||f==ArchiveFormat.RAR5)
+                            &&(item.type.kind==FileDetector.Kind.OTHER||item.type.kind==FileDetector.Kind.ARCHIVE);
+                    if(full){
+                        stream.reset();
+                        FileIntegrity.Result r=FileIntegrity.read(stream,stopped::get,b->publish(pos,b));
+                        if(item.size>=0&&r.bytes!=item.size)throw new IOException();
+                        item.size=r.bytes;item.digest=r;
+                    }
+                }
+            }
+        }
+    }
+}

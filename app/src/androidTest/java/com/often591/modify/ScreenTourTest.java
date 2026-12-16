@@ -26,7 +26,7 @@ import static org.junit.Assert.*;
 public class ScreenTourTest {
     private static final Class<?>[] SCREENS = {MainActivity.class, ModuleActivity.class, AppsActivity.class,
             PermissionsActivity.class, PreinstalledActivity.class, FilesActivity.class, RecycleActivity.class,
-            InstallActivity.class, ConvertActivity.class, MonitorActivity.class,
+            WorkbenchActivity.class, InstallActivity.class, ConvertActivity.class, MonitorActivity.class,
             com.often591.modify.wifi.ui.MainActivity.class, BluetoothAudioActivity.class, AdbHostActivity.class, CapabilityActivity.class,
             PhotoGradeActivity.class, BugReportActivity.class, IntegrityActivity.class, com.often591.modify.wifi.ui.DownloadActivity.class};
 

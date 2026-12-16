@@ -41,6 +41,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".ModuleActivity"/>
+        <activity android:name=".WorkbenchActivity" android:label="@string/bench_title" android:exported="false"/>
         <activity android:name=".IntegrityActivity" android:label="@string/integrity_title" android:exported="false"/>
         <activity android:name=".ConvertActivity" android:label="@string/act_convert" android:exported="true" android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden|keyboard|navigation|uiMode">

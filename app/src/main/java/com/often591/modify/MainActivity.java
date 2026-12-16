@@ -33,6 +33,7 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private LinearLayout page,grid,access,tools,connection,searchBar;
     private DevicePanel device;
+    private ScrollView scroll;
     private TextView status,output,guide,accessLabel,mode;
     private Button action,test,openShizuku,getShizuku,download;
     private final TextView[] tabs=new TextView[3];
@@ -68,7 +69,13 @@ public class MainActivity extends Activity {
         prefs=getSharedPreferences("home",MODE_PRIVATE);pro=prefs.getBoolean("pro",false);
         stars=new HashSet<>(prefs.getStringSet("stars",java.util.Collections.emptySet()));
         if(saved!=null){tab=saved.getInt("tab");expanded=saved.getBoolean("expanded");}
-        page=Ui.page(this);page.setFocusableInTouchMode(true);page.requestFocus();
+        page=Ui.page(this);
+        // Focusing the tall content child scrolls it past the status-bar inset on API 35.
+        // Keep the viewport focused until the user actually taps the search field.
+        scroll=(ScrollView)page.getParent();
+        scroll.setDescendantFocusability(android.view.ViewGroup.FOCUS_BEFORE_DESCENDANTS);
+        scroll.setFocusableInTouchMode(true);
+        scroll.requestFocus();
         page.setPadding(dp(this,18),dp(this,8),dp(this,18),dp(this,30));
         bar();
         device=new DevicePanel(this);device.setOnClickListener(v->metrics());
@@ -101,14 +108,13 @@ public class MainActivity extends Activity {
         query.setOnEditorActionListener((v,i,e)->{endInput();return true;});
         if(saved!=null)query.setText(saved.getString("query",""));
         refresh();render();
-        if(saved!=null){
-            ScrollView scroll=(ScrollView)page.getParent();
-            scroll.post(()->scroll.scrollTo(0,saved.getInt("y")));
-        }
+        int initialY=saved==null?0:saved.getInt("y",0);
+        scroll.post(()->{if(!query.hasFocus())scroll.scrollTo(0,initialY);});
     }
     private void bar(){
         LinearLayout row=line(this,true);page.addView(row,lp(-1,-2));
         ImageView mark=icon(this,R.drawable.ic_launcher_foreground,Color.WHITE);
+        mark.setTag("home.logo");
         mark.setBackground(Ui.round(0xff2559e3,11,this));
         // Use the safe area of the adaptive launcher mark without the launcher's outer padding.
         mark.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -175,7 +181,7 @@ public class MainActivity extends Activity {
     private void endInput(){
         InputMethodManager imm=getSystemService(InputMethodManager.class);
         if(imm!=null)imm.hideSoftInputFromWindow(query.getWindowToken(),0);
-        query.clearFocus();page.requestFocus();
+        scroll.requestFocus();
     }
     private void buildAccess(){
         access=line(this,false);page.addView(access,lp(-1,-2));gap(access,10);
@@ -347,7 +353,7 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy(){if(popup!=null)popup.dismiss();super.onDestroy();}
     @Override protected void onSaveInstanceState(Bundle out){
         super.onSaveInstanceState(out);out.putString("query",query.getText().toString());out.putInt("tab",tab);
-        out.putBoolean("expanded",expanded);out.putInt("y",((ScrollView)page.getParent()).getScrollY());
+        out.putBoolean("expanded",expanded);out.putInt("y",scroll.getScrollY());
     }
     @Override public void onBackPressed(){
         if(query.length()>0){query.setText("");endInput();}

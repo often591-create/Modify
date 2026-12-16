@@ -84,6 +84,11 @@ public class ScreenTourTest {
             Thread.sleep(1200);
             if(screen==MainActivity.class)scenario.onActivity(a->{
                 android.view.View root=a.getWindow().getDecorView();
+                android.view.View logo=root.findViewWithTag("home.logo");
+                android.graphics.Rect area=new android.graphics.Rect();
+                assertNotNull(logo);
+                assertTrue("Toolbar clipped in "+file.getName(),logo.getLocalVisibleRect(area)
+                        && area.top==0 && area.bottom==logo.getHeight() && area.width()==logo.getWidth());
                 android.widget.EditText search=root.findViewWithTag("home.query");
                 assertNotNull(search);
                 assertEquals("Wrong language in "+file.getName(),hint,search.getHint().toString());

@@ -1,0 +1,2 @@
+# v1.2.27 (109)
+OBB progress tests observe the destination independently of the import IO queue. On API 26 sdcardfs returning EINVAL for RENAME_NOREPLACE, verify a clean refusal, manual extraction guidance, stage removal and preservation of an existing file by size and digest. Other errors remain fatal. On API 35 require actual publication, readback and duplicate refusal. Never fall back to overwriting rename. OEM volumes still need hardware tests.

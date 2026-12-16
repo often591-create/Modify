@@ -236,6 +236,23 @@ public final class ShizukuInstallTest {
             Transfer publishing=new Transfer();
             publishing.firstChunk=()->assertObbHidden(parent,name);
             Shell.Result valid=io(()->Shell.importObbNow(obb,publishing));publishing.assertHealthy();
+            // API 26 sdcardfs rejects RENAME_NOREPLACE. Require a clean refusal,
+            // then prove an existing destination survives an independent retry.
+            if (Build.VERSION.SDK_INT == 26 && !valid.ok &&
+                    valid.output.contains("不支持原子且不覆盖的重命名") && valid.output.contains("errno 22")) {
+                assertTrue(valid.output,valid.output.contains("手动"));
+                assertEquals(-1L,listedSize(parent,name));
+                assertFalse(shellCommand("ls -a "+parent).contains(".modify-obb-"));
+                sized(obb.target,23);
+                String before = shellCommand("sha256sum "+obb.target).trim();
+                assertTrue(before,before.matches("[0-9a-f]{64} +.+"));
+                Shell.Result retry=io(()->Shell.importObbNow(obb,new Transfer()));
+                assertFalse("Existing OBB accepted on unsupported volume",retry.ok);
+                assertEquals(23L,listedSize(parent,name));
+                assertEquals(before,shellCommand("sha256sum "+obb.target).trim());
+                assertFalse(shellCommand("ls -a "+parent).contains(".modify-obb-"));
+                return;
+            }
             assertTrue(valid.output,valid.ok);
             assertEquals(original.length,listedSize(parent,name));
             assertFalse(shellCommand("ls -a "+parent).contains(".modify-obb-"));

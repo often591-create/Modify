@@ -279,7 +279,13 @@ final class RemoteFiles {
                     }
                 }
                 return "0\nOBB 已读回 SHA-256 验证并原子发布 " + target;
-            } catch (Exception e) { return "-1\nOBB 导入失败：" + (timedOut.get() ? "传输超过 180 秒，已关闭输入输出流" : reason(e)); }
+            } catch (Exception e) {
+                String detail = timedOut.get() ? "传输超过 180 秒，已关闭输入输出流" : reason(e);
+                if (detail != null && detail.contains("不支持原子且不覆盖的重命名")) {
+                    detail += "。请检查目标目录，确认没有同名文件后，从原始安装包手动提取 OBB 到 " + target + "，遇到覆盖提示请取消。";
+                }
+                return "-1\nOBB 导入失败：" + detail;
+            }
             finally { watchdog.shutdownNow(); }
         }
     }

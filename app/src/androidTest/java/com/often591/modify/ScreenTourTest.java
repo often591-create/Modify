@@ -63,7 +63,7 @@ public class ScreenTourTest {
                     ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(configure);
                 });
                 try {
-                    if("zh-TW".equals(v[0])&&"1.0".equals(v[1]))reviewBench(inst,app,out);
+                    if("zh-TW".equals(v[0]))reviewBench(inst,app,out,v[1]);
                     for (Class<?> screen : SCREENS) {
                         String name=screen==com.often591.modify.wifi.ui.MainActivity.class?"WifiMainActivity":screen.getSimpleName();
                         shoot(inst,app,screen,new File(out,name+"-"+v[0]+"-"+v[1]+".png"),c.fontScale,expectedHint);
@@ -117,7 +117,7 @@ public class ScreenTourTest {
             assertTrue(image.compress(Bitmap.CompressFormat.PNG,90,o));
         }finally{image.recycle();}
     }
-    private static void reviewBench(Instrumentation inst,Context app,File out)throws Exception{
+    private static void reviewBench(Instrumentation inst,Context app,File out,String scale)throws Exception{
         Intent intent=WorkbenchActivity.route(app,WorkbenchActivity.class,
                 java.util.Arrays.asList(SmokeApkProvider.APK,SmokeApkProvider.COPY),null)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -136,7 +136,7 @@ public class ScreenTourTest {
                 assertTrue("Missing "+tag,ready.get());
             }
             inst.waitForIdleSync();Thread.sleep(500);
-            capture(inst,new File(out,"DuplicateReview-zh-TW-1.0.png"));
+            capture(inst,new File(out,"DuplicateReview-zh-TW-"+scale+".png"));
         }
     }
 }

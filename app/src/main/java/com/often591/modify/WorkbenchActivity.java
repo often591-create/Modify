@@ -32,7 +32,7 @@ public final class WorkbenchActivity extends Activity {
     private boolean picking,ordering;
     @Override protected void attachBaseContext(Context c){super.attachBaseContext(Appearance.wrap(c));}
     @Override protected void onCreate(Bundle state){
-        super.onCreate(state);
+        super.onCreate(state);requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         LinearLayout page=Ui.page(this);
         top(this,page,getString(R.string.bench_title),v->new AlertDialog.Builder(this)
                 .setTitle(R.string.bench_title).setMessage(R.string.bench_help)
@@ -188,7 +188,7 @@ public final class WorkbenchActivity extends Activity {
                     review.exact()?good():attention(),true);
             result.setTag("bench.verdict");actions.addView(result);
             if(!review.missing.isEmpty())Ui.text(actions,getString(R.string.bench_missing_files,
-                    android.text.TextUtils.join("、",review.missing)),13);
+                    android.text.TextUtils.join("\n",review.missing)),13);
         }
         if(!files.isEmpty()){
             gap(actions,5);
@@ -201,11 +201,10 @@ public final class WorkbenchActivity extends Activity {
                     session.reference=null;session.notice=R.string.bench_kept;render();
                 }).setTag("bench.unique");
             }else if(complete)Ui.text(actions,getString(R.string.bench_distinct),14);
-            Button scan=Ui.button(actions,getString(complete?R.string.bench_again:R.string.bench_scan),v->session.scan(files,true));
+            Button scan=pair(actions,complete?R.string.bench_again:R.string.bench_scan,v->{
+                session.scan(files,true);toTop();
+            },R.string.bench_check_short,v->compare(files),!complete&&groups.copies==0);
             scan.setTag("bench.scan");
-            if(complete||groups.copies>0)secondary(scan);
-            if(complete)secondary(Ui.button(actions,getString(R.string.bench_copy),v->report(files)));
-            secondary(Ui.button(actions,getString(R.string.bench_compare),v->compare(files)));
             if(ok){
                 pair(actions,R.string.desk_convert,v->open(ConvertActivity.class,null),
                         R.string.bench_zip,v->open(ConvertActivity.class,"FILE_ZIP"));
@@ -220,12 +219,16 @@ public final class WorkbenchActivity extends Activity {
             if(all)session.picked.clear();else session.picked.addAll(session.items.keySet());
             session.reference=null;session.notice=0;render();
         });
+        View.OnClickListener arrange=v->{ordering=true;render();toTop();};
         if(session.items.size()>1){
-            Button order=Ui.button(body,getString(R.string.bench_order),v->{
-                ordering=true;render();toTop();
-            });
-            order.setTag("bench.order");secondary(order);
-        }
+            Button order;
+            if(complete&&!files.isEmpty()){
+                order=pair(body,R.string.bench_order,arrange,R.string.bench_copy,v->report(files),false);
+            }else{
+                order=Ui.button(body,getString(R.string.bench_order),arrange);secondary(order);
+            }
+            order.setTag("bench.order");
+        }else if(complete&&!files.isEmpty())secondary(Ui.button(body,getString(R.string.bench_copy),v->report(files)));
         gap(body,8);
         LinearLayout list=panel(body);
         for(BenchSession.Item i:session.items.values()){
@@ -236,7 +239,7 @@ public final class WorkbenchActivity extends Activity {
             row.addView(check,lp(dp(this,45),dp(this,48)));
             LinearLayout labels=line(this,false);row.addView(labels,flex());
             TextView title=label(this,name(i),15,ink(this),true);title.setMaxLines(2);
-            title.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);labels.addView(title);
+            title.setEllipsize(android.text.TextUtils.TruncateAt.END);labels.addView(title);
             String meta=i.type==null?getString(R.string.bench_error):ConvertLabels.detected(this,i.type.label)+"  ·  "+size(i.size);
             labels.addView(label(this,meta,13,Ui.muted(this),false));
             if(n>=0&&review!=null){
@@ -343,10 +346,15 @@ public final class WorkbenchActivity extends Activity {
         copyReport(this,"SHA-256",report.toString());
     }
     private void pair(LinearLayout box,int a,View.OnClickListener one,int b,View.OnClickListener two){
+        pair(box,a,one,b,two,false);
+    }
+    private Button pair(LinearLayout box,int a,View.OnClickListener one,int b,View.OnClickListener two,boolean primary){
         gap(box,5);LinearLayout row=tileRow(this);box.addView(row,lp(-1,-2));gap(box,5);
-        Button left=Ui.button(row,getString(a),one);secondary(left);
+        Button left=Ui.button(row,getString(a),one);
+        if(primary)pad(left,10,12);else secondary(left);
         LinearLayout.LayoutParams params=flex();params.setMargins(0,0,dp(this,9),0);left.setLayoutParams(params);
         Button right=Ui.button(row,getString(b),two);secondary(right);
         params=flex();right.setLayoutParams(params);
+        return left;
     }
 }

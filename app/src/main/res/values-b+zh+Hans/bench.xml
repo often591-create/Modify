@@ -66,4 +66,5 @@
     <string name="bench_unlisted">未列入清单</string>
     <string name="bench_ambiguous">存在同名文件，请单独核对</string>
     <string name="bench_unknown">无法核对文件或文件名</string>
+    <string name="bench_check_short">核对清单</string>
 </resources>

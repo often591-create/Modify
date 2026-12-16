@@ -175,6 +175,7 @@ public final class OfflineSmokeTest {
             awaitBench(screen,"bench.scan");
             screen.onActivity(a->{
                 View root=a.getWindow().getDecorView();
+                assertNull("Native title must not duplicate the workbench toolbar",a.getActionBar());
                 assertTrue(contents(root).contains("fixture.apk"));
                 assertTrue(contents(root).contains("copy.apk"));
                 assertNull(root.findViewWithTag("bench.unique"));

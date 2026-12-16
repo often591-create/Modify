@@ -66,4 +66,5 @@
     <string name="bench_unlisted">Not listed</string>
     <string name="bench_ambiguous">Duplicate name. Check separately.</string>
     <string name="bench_unknown">Could not verify file or name</string>
+    <string name="bench_check_short">Check list</string>
 </resources>

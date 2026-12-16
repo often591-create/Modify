@@ -7,6 +7,9 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -18,7 +21,7 @@ import static org.junit.Assert.*;
 /**
  * Layout review aid: opens every screen in several languages and font sizes and writes real
  * emulator screenshots to the app's external files directory (collected by CI). It asserts
- * only that each screen opens and renders; looking at the images is the actual review.
+ * that the requested home language, font scale and tile dimensions reached the UI.
  */
 public class ScreenTourTest {
     private static final Class<?>[] SCREENS = {MainActivity.class, ModuleActivity.class, AppsActivity.class,
@@ -44,10 +47,28 @@ public class ScreenTourTest {
                 Locale.setDefault(locale);
                 c.setLocale(locale);
                 c.fontScale = Float.parseFloat(v[1]);
-                app.getResources().updateConfiguration(c, app.getResources().getDisplayMetrics());
-                for (Class<?> screen : SCREENS) {
-                    String name=screen==com.often591.modify.wifi.ui.MainActivity.class?"WifiMainActivity":screen.getSimpleName();
-                    shoot(inst, app, screen, new File(out, name + "-" + v[0] + "-" + v[1] + ".png"));
+                String expectedHint=app.createConfigurationContext(c).getString(R.string.desk_search);
+                // An Activity can have a different Resources instance to the Application.
+                // Apply before onCreate so even the first view uses the intended configuration.
+                ActivityLifecycleCallback configure=(activity,stage)->{
+                    if(stage!=Stage.PRE_ON_CREATE || !app.getPackageName().equals(activity.getPackageName()))return;
+                    android.content.res.Resources resources=activity.getResources();
+                    Configuration current=new Configuration(resources.getConfiguration());
+                    current.setLocale(locale);
+                    current.fontScale=c.fontScale;
+                    resources.updateConfiguration(current,resources.getDisplayMetrics());
+                };
+                inst.runOnMainSync(()->{
+                    app.getResources().updateConfiguration(c,app.getResources().getDisplayMetrics());
+                    ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(configure);
+                });
+                try {
+                    for (Class<?> screen : SCREENS) {
+                        String name=screen==com.often591.modify.wifi.ui.MainActivity.class?"WifiMainActivity":screen.getSimpleName();
+                        shoot(inst,app,screen,new File(out,name+"-"+v[0]+"-"+v[1]+".png"),c.fontScale,expectedHint);
+                    }
+                } finally {
+                    inst.runOnMainSync(()->ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(configure));
                 }
             }
         } finally {
@@ -56,13 +77,18 @@ public class ScreenTourTest {
         }
     }
 
-    private static void shoot(Instrumentation inst, Context app, Class<?> screen, File file) throws Exception {
+    private static void shoot(Instrumentation inst, Context app, Class<?> screen, File file, float scale, String hint) throws Exception {
         Intent intent = new Intent(app, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try (ActivityScenario<Activity> scenario = ActivityScenario.launch(intent)) {
             inst.waitForIdleSync();
             Thread.sleep(1200);
             if(screen==MainActivity.class)scenario.onActivity(a->{
                 android.view.View root=a.getWindow().getDecorView();
+                android.widget.EditText search=root.findViewWithTag("home.query");
+                assertNotNull(search);
+                assertEquals("Wrong language in "+file.getName(),hint,search.getHint().toString());
+                assertEquals("Wrong text scale in "+file.getName(),scale,
+                        search.getResources().getConfiguration().fontScale,0.01f);
                 for(String id:new String[]{"INSTALL","CONVERT","DOWNLOAD","INTEGRITY"}){
                     android.view.View tile=root.findViewWithTag("tool."+id);
                     assertNotNull(id,tile);

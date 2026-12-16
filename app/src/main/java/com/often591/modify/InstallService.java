@@ -42,7 +42,7 @@ public class InstallService extends Service {
     private Notification notification(String text, long done, long total) {
         PendingIntent open = PendingIntent.getActivity(this, 101, new Intent(this, InstallActivity.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent cancel = PendingIntent.getService(this, 102, new Intent(this, InstallService.class).setAction("cancel"), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this, "installer").setSmallIcon(android.R.drawable.stat_sys_download)
+        return new Notification.Builder(this, "installer").setSmallIcon(R.drawable.ic_modify_status)
                 .setContentTitle("Modify 安装器").setContentText(text).setContentIntent(open).setOngoing(true)
                 .setProgress(100, total > 0 ? (int)Math.min(100, done * 100.0 / total) : 0, total <= 0 || text.contains("提交"))
                 .addAction(new Notification.Action.Builder(null, "停止", cancel).build()).build();

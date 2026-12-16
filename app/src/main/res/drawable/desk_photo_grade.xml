@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.85" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M6,3 H18 Q21,3 21,6 V18 Q21,21 18,21 H6 Q3,21 3,18 V6 Q3,3 6,3 Z M3,17 L8,12 L12,16 L17,10 L21,14 M8,6 A1.5,1.5 0,1 1,7.99 6"/>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#A8FFFFFF" android:fillType="evenOdd"
+        android:pathData="M5.8,8.1 a6.2,6.2 0 1,0 12.4,0 a6.2,6.2 0 1,0 -12.4,0 Z" />
+    <path android:fillColor="#88FFFFFF" android:fillType="evenOdd"
+        android:pathData="M1.7,15.3 a6.2,6.2 0 1,0 12.4,0 a6.2,6.2 0 1,0 -12.4,0 Z" />
+    <path android:fillColor="#A8FFFFFF" android:fillType="evenOdd"
+        android:pathData="M9.9,15.3 a6.2,6.2 0 1,0 12.4,0 a6.2,6.2 0 1,0 -12.4,0 Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M9.95,11.2 Q12,9.1 14.05,11.2 Q14.8,12.8 13.75,14 Q12,14.7 10.25,14 Q9.2,12.8 9.95,11.2Z" />
 </vector>

@@ -37,6 +37,7 @@ public class ScreenTourTest {
         assertNotNull(root);
         File out = new File(root, "tour");
         assertTrue(out.isDirectory() || out.mkdirs());
+        ArtworkProbe.capture(app,out);
         Locale originalLocale=Locale.getDefault();
         Configuration original = new Configuration(app.getResources().getConfiguration());
         String[][] variants = {{"en", "1.0"}, {"zh-TW", "1.0"}, {"zh-CN", "1.0"}, {"en", "1.5"}, {"zh-TW", "1.5"}};

@@ -205,6 +205,10 @@ public final class OfflineSmokeTest {
         assertEquals(before,ChangeLog.all(context).toString());
     }
 
+    @Test public void launcherAndPinnedToolArtworkUseSafeDistinctGlyphs()throws Exception{
+        ArtworkProbe.verify(context);
+    }
+
     @Test public void catalogAndDeviceReadingsAreBounded(){
         java.util.Set<Module> seen=java.util.EnumSet.noneOf(Module.class);
         for(ToolCatalog.Tool t:ToolCatalog.ALL)assertTrue(seen.add(t.module));

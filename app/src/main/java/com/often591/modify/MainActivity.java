@@ -6,7 +6,6 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -110,16 +109,17 @@ public class MainActivity extends Activity {
         refresh();render();
         int initialY=saved==null?0:saved.getInt("y",0);
         scroll.post(()->{if(!query.hasFocus())scroll.scrollTo(0,initialY);});
+        ToolArtwork.refreshOldPins(this);
         if(saved==null)shortcut(getIntent());
     }
     private void bar(){
         LinearLayout row=line(this,true);page.addView(row,lp(-1,-2));
-        ImageView mark=icon(this,R.drawable.ic_launcher_foreground,Color.WHITE);
+        ImageView mark=new ImageView(this);
         mark.setTag("home.logo");
-        mark.setBackground(Ui.round(0xff2559e3,11,this));
-        // Use the safe area of the adaptive launcher mark without the launcher's outer padding.
-        mark.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        row.addView(mark,lp(dp(this,35),dp(this,35)));gap(row,9);
+        mark.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        mark.setImageResource(R.mipmap.ic_launcher);
+        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(mark,lp(dp(this,38),dp(this,38)));gap(row,10);
         TextView title=label(this,"Modify",24,ink(this),true);title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setAutoSizeTextTypeUniformWithConfiguration(15,24,1,android.util.TypedValue.COMPLEX_UNIT_SP);title.setMaxLines(1);
         row.addView(title,new LinearLayout.LayoutParams(0,dp(this,45),1));
@@ -311,10 +311,7 @@ public class MainActivity extends Activity {
         LinearLayout card=line(this,true);card.setTag("tool.WORKBENCH");
         surface(card,Ui.dark(this)?0xff272650:0xffe8e8ff,19,false);
         card.setPadding(dp(this,14),dp(this,13),dp(this,6),dp(this,13));
-        ImageView glyph=icon(this,tool.icon,Color.WHITE);pad(glyph,9,9);
-        android.graphics.drawable.GradientDrawable gradient=new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xff476cf2,0xff6138bd});
-        gradient.setCornerRadius(dp(this,14));glyph.setBackground(gradient);
+        ImageView glyph=ToolArtwork.badge(this,tool,46);
         card.addView(glyph,lp(dp(this,46),dp(this,46)));gap(card,13);
         LinearLayout text=line(this,false);card.addView(text,flex());
         text.addView(label(this,getString(tool.title),17,ink(this),true));gap(text,3);
@@ -335,7 +332,7 @@ public class MainActivity extends Activity {
                         Intent route=new Intent(this,MainActivity.class).setAction(getPackageName()+".tool."+tool.module.name());
                         android.content.pm.ShortcutInfo item=new android.content.pm.ShortcutInfo.Builder(this,"tool."+tool.module.name())
                                 .setShortLabel(getString(tool.title)).setIntent(route)
-                                .setIcon(android.graphics.drawable.Icon.createWithResource(this,R.mipmap.ic_launcher)).build();
+                                .setIcon(ToolArtwork.pinIcon(this,tool)).build();
                         if(!manager.requestPinShortcut(item,null))unavailable();
                     }catch(RuntimeException e){unavailable();}
                 });
@@ -359,9 +356,8 @@ public class MainActivity extends Activity {
         LinearLayout tile=line(this,false);tile.setTag("tool."+key);surface(tile,paper(this),19,true);
         tile.setPadding(dp(this,14),dp(this,10),dp(this,10),dp(this,15));
         LinearLayout row=line(this,true);tile.addView(row,lp(-1,-2));
-        ImageView img=icon(this,tool.icon,Ui.dark(this)?mix(tool.color,0.50f):tool.color);
-        img.setBackground(Ui.round(Ui.dark(this)?(tool.color&0xffffff)|0x68_000000:mix(tool.color,0.90f),13,this));pad(img,9,9);
-        row.addView(img,lp(dp(this,40),dp(this,40)));
+        ImageView img=ToolArtwork.badge(this,tool,42);
+        row.addView(img,lp(dp(this,42),dp(this,42)));
         row.addView(new android.widget.Space(this),flex());
         pinAction(row,tool);
         gap(tile,7);
@@ -372,9 +368,6 @@ public class MainActivity extends Activity {
         tile.addView(note);tile.setOnClickListener(v->launch(tool));
         tile.setOnLongClickListener(v->toolOptions(tool));
         return tile;
-    }
-    private int mix(int rgb,float a){
-        return Color.rgb((int)(Color.red(rgb)*(1-a)+255*a),(int)(Color.green(rgb)*(1-a)+255*a),(int)(Color.blue(rgb)*(1-a)+255*a));
     }
     private void starState(ImageView star,Tool t){
         boolean saved=stars.contains(t.module.name());

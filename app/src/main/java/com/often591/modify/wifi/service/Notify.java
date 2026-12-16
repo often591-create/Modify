@@ -47,7 +47,8 @@ public final class Notify {
 
     public static Notification.Builder builder(Context c, String channel) {
         Notification.Builder b = new Notification.Builder(c, channel);
-        b.setSmallIcon(R.drawable.wd_ic_notify).setColor(c.getColor(R.color.wd_accent)).setShowWhen(true);
+        int icon=DOWNLOAD.equals(channel)||DONE.equals(channel)?R.drawable.ic_modify_status:R.drawable.wd_ic_notify;
+        b.setSmallIcon(icon).setColor(c.getColor(R.color.wd_accent)).setShowWhen(true);
         return b;
     }
 

@@ -1,0 +1,15 @@
+<resources>
+    <string name="power_hint">Combine words, exclude with -beta or use \"exact phrase\". Try mb>=100 sdk&lt;35 perm>10 or uid=10001. Slots store this search and filters locally. Saving replaces a slot.</string>
+    <string name="view_slot">Apply %1$d</string>
+    <string name="view_save">Save here</string>
+    <string name="view_clear">Clear saved searches</string>
+    <string name="power_files">Name, -exclude, mb>=10</string>
+    <string name="power_history">Summarize filtered records</string>
+    <string name="power_packages">Most frequent packages · top 10</string>
+    <string name="power_permissions">Permission distribution in results</string>
+    <string name="power_permission_line">%1$s · %2$d granted / %3$d declared · %4$d unknown</string>
+    <string name="power_mark">Set reference</string>
+    <string name="power_mark_clear">Clear reference</string>
+    <string name="power_delta">%1$s · %2$.1f%% → %3$.1f%% (%4$+.1f pp)</string>
+    <string name="power_wait">Waiting for a valid reading</string>
+</resources>

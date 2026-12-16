@@ -142,14 +142,14 @@ public class PreinstalledActivity extends Activity {
         installedButton.setText(onlyInstalled ? S.get(R.string.pre_17) : S.get(R.string.pre_18));
         final PreinstalledList.Brand selected = list.brands.get(brand);
         final int choice=stateFilter;
-        final String query=keyword.toLowerCase(java.util.Locale.ROOT);
+        final SmartQuery query=new SmartQuery(keyword,false,false);
         final int filter = edition; final boolean installedOnly = onlyInstalled; final int token = ++generation;
         busy = true; progress.setVisibility(View.VISIBLE); status.setText(statusText());
         Shell.background(() -> {
             List<Row> next = new ArrayList<>();
             PackageManager pm = getApplicationContext().getPackageManager();
             for (PreinstalledList.App app : selected.apps) {
-                if(!query.isEmpty()&&!(app.pkg+" "+app.name+" "+app.purpose).toLowerCase(java.util.Locale.ROOT).contains(query))continue;
+                if(!query.matches(app.pkg+" "+app.name+" "+app.purpose+" "+app.levelLabel()+" "+app.editionLabel()))continue;
                 if (filter == 1 && "global".equals(app.edition)) continue;
                 if (filter == 2 && "cn".equals(app.edition)) continue;
                 boolean installed = false, disabled = false; String protection = null;

@@ -34,6 +34,56 @@ public final class PhotoGradeActivity extends Activity {
     private android.widget.CheckBox compare;
     private TextView settings;
     private boolean busy;
+    private final java.util.ArrayList<String> edits=new java.util.ArrayList<>();
+    private int position=-1;
+    private Button undo,redo;
+    private boolean restoring;
+    private String values(){
+        return Math.max(0,presets.getSelectedItemPosition())+","+strength.getProgress()+","+light.getProgress()+","+contrast.getProgress();
+    }
+    private void remember(){
+        if(restoring||undo==null)return;
+        String value=values();
+        if(position<0||!value.equals(edits.get(position))){
+            while(edits.size()>position+1)edits.remove(edits.size()-1);
+            edits.add(value);if(edits.size()>40)edits.remove(0);position=edits.size()-1;
+        }
+        updateButtons();
+    }
+    private void restoreEdit(String state){
+        restoring=true;
+        String[] v=state.split(",");
+        presets.setSelection(Integer.parseInt(v[0]));strength.setProgress(Integer.parseInt(v[1]));
+        light.setProgress(Integer.parseInt(v[2]));contrast.setProgress(Integer.parseInt(v[3]));
+        compare.setChecked(false);restoring=false;refresh();Motion.reveal(preview,4,0);
+    }
+    private void recipes(){
+        if(busy)return;
+        android.content.SharedPreferences p=getSharedPreferences("photo_recipes",0);
+        LinearLayout panel=Desk.line(this,false);Desk.pad(panel,18,6);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(panel);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(R.string.edit_presets)
+                .setView(scroll).setNegativeButton(android.R.string.cancel,null).create();
+        Ui.text(panel,getString(R.string.edit_stored),14);
+        for(int i=1;i<=4;i++){
+            String key="slot"+i,state=p.getString(key,null);
+            String name=getString(R.string.edit_empty);
+            if(state!=null){
+                String[] v=state.split(",");
+                name=getString(presetLabels[Integer.parseInt(v[0])])+" · "+getString(R.string.grade_settings,
+                        Integer.parseInt(v[1]),Integer.parseInt(v[2])-80,Integer.parseInt(v[3])+40);
+            }
+            Ui.text(panel,i+"  "+name,14);
+            LinearLayout row=Desk.line(this,true);panel.addView(row);
+            Button use=Ui.button(row,getString(R.string.view_slot,i),v->{restoreEdit(state);remember();dialog.dismiss();});
+            use.setEnabled(state!=null);use.setLayoutParams(Desk.flex());Desk.gap(row,8);
+            Button store=Ui.button(row,getString(R.string.view_save),v->{
+                p.edit().putString(key,values()).apply();dialog.dismiss();recipes();
+            });
+            store.setLayoutParams(Desk.flex());Desk.secondary(store);
+        }
+        dialog.show();
+    }
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         setTitle(R.string.photo_title);
@@ -59,18 +109,24 @@ public final class PhotoGradeActivity extends Activity {
         compare=new android.widget.CheckBox(this);
         compare.setText(R.string.grade_compare);box.addView(compare);
         compare.setOnCheckedChangeListener((v,on)->refresh());
+        LinearLayout tools=Desk.line(this,true);box.addView(tools);
+        undo=Ui.button(tools,getString(R.string.edit_undo),v->restoreEdit(edits.get(--position)));
+        undo.setLayoutParams(Desk.flex());Desk.gap(tools,8);
+        redo=Ui.button(tools,getString(R.string.edit_redo),v->restoreEdit(edits.get(++position)));
+        redo.setLayoutParams(Desk.flex());
+        Desk.secondary(Ui.button(box,getString(R.string.edit_presets),v->recipes()));
         Desk.secondary(Ui.button(box,getString(R.string.grade_reset),v->{
             if(busy)return;
             presets.setSelection(0);strength.setProgress(100);light.setProgress(80);contrast.setProgress(60);
-            compare.setChecked(false);refresh();
+            compare.setChecked(false);refresh();remember();
         }));
         presets.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
             public void onNothingSelected(android.widget.AdapterView<?> a){}
-            public void onItemSelected(android.widget.AdapterView<?> a,android.view.View v,int i,long id){refresh();}
+            public void onItemSelected(android.widget.AdapterView<?> a,android.view.View v,int i,long id){refresh();remember();}
         });
         status = Ui.text(box, getString(R.string.photo_initial), 14);
         save = Ui.button(box, getString(R.string.photo_save), v -> save());
-        refresh();
+        refresh();remember();
     }
     private android.widget.SeekBar slider(LinearLayout box,int max,int value,int title){
         Ui.text(box,getString(title),13);
@@ -80,7 +136,7 @@ public final class PhotoGradeActivity extends Activity {
         bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
             public void onProgressChanged(android.widget.SeekBar b,int n,boolean fromUser){refresh();}
             public void onStartTrackingTouch(android.widget.SeekBar b){}
-            public void onStopTrackingTouch(android.widget.SeekBar b){}
+            public void onStopTrackingTouch(android.widget.SeekBar b){remember();}
         });
         return bar;
     }
@@ -97,6 +153,7 @@ public final class PhotoGradeActivity extends Activity {
         updateButtons();
     }
     private void updateButtons() {
+        undo.setEnabled(!busy&&position>0);redo.setEnabled(!busy&&position+1<edits.size());
         choose.setEnabled(!busy);
         presets.setEnabled(!busy);
         compare.setEnabled(!busy && edited!=null);

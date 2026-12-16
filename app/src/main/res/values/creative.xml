@@ -1,0 +1,17 @@
+<resources>
+    <string name="edit_undo">Undo</string>
+    <string name="edit_redo">Redo</string>
+    <string name="edit_presets">My color presets</string>
+    <string name="edit_stored">Saved adjustments only</string>
+    <string name="edit_empty">Empty</string>
+    <string name="hash_list">Compare with a checksum list</string>
+    <string name="hash_list_hint">Paste up to 500 SHA-256 or SHA-512 lines, each with two spaces before the filename. Only the digest of A is compared. Check the filename and trust the source before use.</string>
+    <string name="hash_list_stats">A matches %1$d entries · %2$d valid · %3$d invalid</string>
+    <string name="hash_large">Too many entries or over 256 KiB of text</string>
+    <string name="clock_zones">World clock</string>
+    <string name="clock_local">Local only</string>
+    <string name="bt_compare">Compare with first reading</string>
+    <string name="bt_before">Before</string>
+    <string name="bt_after">Now</string>
+    <string name="bt_equal">No change from first reading</string>
+</resources>

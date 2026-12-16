@@ -278,6 +278,37 @@ public final class AppsActivity extends Activity {
         rev.setText(R.string.pi_desc);rev.setChecked(reverse);
         inner.addView(order);inner.addView(rev);Ui.section(inner,getString(R.string.pi_state));inner.addView(scope);
         Ui.text(inner,getString(R.string.pi_hint),14);
+        Ui.text(inner,getString(R.string.power_hint),14);
+        android.content.SharedPreferences prefs=getSharedPreferences("inventory_views",0);
+        for(int slot=1;slot<=3;slot++){
+            String key="view"+slot;
+            String saved=prefs.getString(key,null);
+            LinearLayout row=Desk.line(this,true);inner.addView(row);
+            Button recall=Ui.button(row,getString(R.string.view_slot,slot),v->{
+                if(saved==null)return;
+                String[] parts=saved.split("/",5);
+                if(parts.length!=5)return;
+                sort=Integer.parseInt(parts[0]);condition=Integer.parseInt(parts[1]);reverse=Boolean.parseBoolean(parts[2]);
+                filter.setSelection(Integer.parseInt(parts[3]));search.setText(parts[4]);
+                prompt.dismiss();show();appList.setSelection(0);
+            });
+            recall.setEnabled(saved!=null);recall.setLayoutParams(Desk.flex());
+            Desk.gap(row,6);
+            Button store=Ui.button(row,getString(R.string.view_save),v->{
+                prefs.edit().putString(key,order.getSelectedItemPosition()+"/"+scope.getSelectedItemPosition()+"/"+
+                        rev.isChecked()+"/"+filter.getSelectedItemPosition()+"/"+search.getText()).apply();
+                prompt.dismiss();options();
+            });
+            store.setLayoutParams(Desk.flex());Desk.secondary(store);
+            if(saved!=null){
+                String[] p=saved.split("/",5);
+                if(p.length==5)Ui.text(inner,getResources().getStringArray(R.array.pi_order)[Integer.parseInt(p[0])]
+                        +" · "+getResources().getStringArray(R.array.pi_filter)[Integer.parseInt(p[1])]+"  "+p[4],13);
+            }
+        }
+        Desk.secondary(Ui.button(inner,getString(R.string.view_clear),v->{
+            prefs.edit().clear().apply();prompt.dismiss();options();
+        }));
         prompt=new AlertDialog.Builder(this).setTitle(R.string.pi_sort).setView(pane)
                 .setNegativeButton(android.R.string.cancel,null)
                 .setNeutralButton(R.string.pi_reset,(d,w)->{sort=condition=0;reverse=false;filter.setSelection(0);search.setText("");show();})
@@ -396,15 +427,13 @@ public final class AppsActivity extends Activity {
         String q=search.getText().toString().trim().toLowerCase(Locale.ROOT); int f=filter.getSelectedItemPosition();
         List<App> visible=new ArrayList<>();
         long now=System.currentTimeMillis();
-        String[] terms=q.split("\\s+");
+        SmartQuery terms=new SmartQuery(q,true,true);
         for (App app:all) {
             if(reviewOnly){if(selected.contains(app.pkg))visible.add(app);continue;}
             if (f==0 && (app.system || !app.installed) || f==1 && (!app.system || !app.installed)
                     || f==2 && (!app.installed || app.enabled) || f==3 && (!app.system || app.installed)) continue;
             if(!app.accepts(condition,now))continue;
-            boolean matches=true;
-            for(String term:terms)if(!app.lookup.contains(term)){matches=false;break;}
-            if(matches)visible.add(app);
+            if(terms.matches(app.lookup,app.bytes,app.target,app.uid,app.count))visible.add(app);
         }
         visible.sort((a,b)->{
             long x=a.metric(sort),y=b.metric(sort);

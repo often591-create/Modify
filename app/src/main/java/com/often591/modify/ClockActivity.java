@@ -22,7 +22,16 @@ import java.util.Locale;
 /** Full-screen landscape digital clock. Works offline, sends nothing, keeps the screen on while open. */
 public final class ClockActivity extends Activity {
     private static final String PREFS = "clock", KEY_24H = "h24", KEY_SECONDS = "seconds";
-    private TextView time, date;
+    private TextView time, date, world;
+    private java.text.SimpleDateFormat foreign;
+    private void selectZone(String id){
+        foreign=null;
+        if(!id.isEmpty()){
+            foreign=new java.text.SimpleDateFormat("EEE HH:mm",java.util.Locale.getDefault());
+            foreign.setTimeZone(java.util.TimeZone.getTimeZone(id));
+        }
+        world.setVisibility(foreign==null?View.GONE:View.VISIBLE);
+    }
     private boolean h24, seconds;
     private boolean showDate,stayAwake,shift;
     private int palette;
@@ -73,6 +82,11 @@ public final class ClockActivity extends Activity {
         // the digits take the whole width of the screen, the date sits below them
         box.addView(time, new LinearLayout.LayoutParams(-1, 0, 3f));
         box.addView(date, new LinearLayout.LayoutParams(-1, 0, 1f));
+        world=new TextView(this);
+        world.setGravity(Gravity.CENTER);world.setMaxLines(1);
+        world.setAutoSizeTextTypeUniformWithConfiguration(10,80,2,android.util.TypedValue.COMPLEX_UNIT_SP);
+        box.addView(world,new LinearLayout.LayoutParams(-1,0,.8f));
+        selectZone(p.getString("zone",""));
         box.setOnClickListener(v -> toggle(KEY_24H));
         box.setOnLongClickListener(v -> { toggle(KEY_SECONDS); return true; });
         android.widget.FrameLayout root=new android.widget.FrameLayout(this);
@@ -84,6 +98,21 @@ public final class ClockActivity extends Activity {
         options.setOnClickListener(v->options());
         int side=Ui.dp(this,48);
         root.addView(options,new android.widget.FrameLayout.LayoutParams(side,side,Gravity.TOP|Gravity.END));
+        TextView globe=new TextView(this);
+        globe.setGravity(Gravity.CENTER);globe.setText("🌐");globe.setTextSize(20);
+        globe.setContentDescription(getString(R.string.clock_zones));Motion.press(globe);
+        globe.setOnClickListener(v->{
+            String[] zones=java.util.TimeZone.getAvailableIDs();
+            java.util.Arrays.sort(zones);
+            java.util.List<String> names=new java.util.ArrayList<>(java.util.Arrays.asList(zones));
+            names.add(0,getString(R.string.clock_local));
+            SearchPicker.show(this,R.string.clock_zones,names,index->{
+                String id=index==0?"":zones[index-1];
+                getSharedPreferences(PREFS,0).edit().putString("zone",id).apply();
+                selectZone(id);render();
+            });
+        });
+        root.addView(globe,new android.widget.FrameLayout.LayoutParams(side,side,Gravity.TOP|Gravity.START));
         setContentView(root);
         applyLook();
     }
@@ -112,6 +141,7 @@ public final class ClockActivity extends Activity {
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         time.setTextColor(COLORS[palette]);date.setTextColor(COLORS[palette]);date.setAlpha(.76f);
         date.setVisibility(showDate?View.VISIBLE:View.GONE);
+        world.setTextColor(COLORS[palette]);
         format=new SimpleDateFormat((h24?"HH:mm":"hh:mm")+(seconds?":ss":"")+(h24?"":" a"),Locale.getDefault());
         calendar=DateFormat.getDateInstance(DateFormat.FULL,Locale.getDefault());
         handler.removeCallbacks(tick);tick.run();
@@ -131,7 +161,8 @@ public final class ClockActivity extends Activity {
         String today=calendar.format(now);
         if(!today.equals(lastDay)){date.setText(today);lastDay=today;}
         int minute=(int)(now.getTime()/60000L);
-        for(TextView view:new TextView[]{time,date}){
+        if(foreign!=null)world.setText(foreign.getTimeZone().getID()+" · "+foreign.format(now));
+        for(TextView view:new TextView[]{time,date,world}){
             view.setTranslationX(shift?Ui.dp(this,minute%9)-Ui.dp(this,4):0);
             view.setTranslationY(shift?Ui.dp(this,(minute/9)%7)-Ui.dp(this,3):0);
         }

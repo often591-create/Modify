@@ -17,6 +17,8 @@ public final class ReportOverviewActivity extends Activity {
     private EditText search;
     private ReportBundle bundle;
     private Thread reader;
+    private Thread lookup;
+    private android.app.AlertDialog progress;
     private int filter,page,event=-1;
     private String[] kinds,states,modes;
     private final List<ReportBundle.Source> found=new ArrayList<>();
@@ -46,7 +48,81 @@ public final class ReportOverviewActivity extends Activity {
         },"report-index");
         reader.start();
     }
-    @Override protected void onDestroy(){reader.interrupt();super.onDestroy();}
+    @Override protected void onDestroy(){
+        reader.interrupt();if(lookup!=null)lookup.interrupt();
+        if(progress!=null)progress.dismiss();super.onDestroy();
+    }
+    private void findText(){
+        EditText term=new EditText(this);term.setSingleLine();term.setHint(R.string.lookup_tip);
+        term.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        term.setFilters(new InputFilter[]{new InputFilter.LengthFilter(128)});
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(R.string.lookup_title)
+                .setMessage(R.string.rep_private).setView(term).setNegativeButton(android.R.string.cancel,null)
+                .setPositiveButton(android.R.string.ok,null).create();
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
+        dialog.getButton(-1).setOnClickListener(v->{
+            String q=term.getText().toString().trim();
+            if(q.length()<2){term.setError(getString(R.string.lookup_tip));return;}
+            dialog.dismiss();runLookup(q);
+        });
+    }
+    private void runLookup(String q){
+        if(lookup!=null)return;
+        progress=new android.app.AlertDialog.Builder(this).setMessage(R.string.bug_working)
+                .setNegativeButton(android.R.string.cancel,(d,w)->stopLookup())
+                .setOnCancelListener(d->stopLookup()).show();
+        lookup=new Thread(()->{
+            Thread task=Thread.currentThread();
+            try(InputStream in=new FileInputStream(new File(bundle.dir,"report.txt"))){
+                if(!bundle.current())throw new IOException();
+                LogLookup result=LogLookup.scan(in,q);
+                runOnUiThread(()->finishLookup(task,result));
+            }catch(IOException error){runOnUiThread(()->finishLookup(task,null));}
+        },"report-text-search");
+        lookup.start();
+    }
+    private void stopLookup(){if(lookup!=null)lookup.interrupt();lookup=null;}
+    private void finishLookup(Thread task,LogLookup result){
+        if(isFinishing()||isDestroyed()||lookup!=task)return;
+        lookup=null;progress.dismiss();
+        if(result==null||!bundle.current()){Toast.makeText(this,R.string.rep_failed,Toast.LENGTH_SHORT).show();return;}
+        showMatches(result,false);
+    }
+    private void showMatches(LogLookup result,boolean tail){
+        String[] labels=new String[result.lines.size()];
+        for(int i=0;i<labels.length;i++)labels[i]=getString(R.string.rep_line,result.number(i,tail));
+        android.app.AlertDialog.Builder dialog=new android.app.AlertDialog.Builder(this)
+                .setTitle(getString(tail?R.string.lookup_tail_stats:R.string.lookup_stats,result.count,labels.length,result.continued))
+                .setItems(labels,null).setNeutralButton(R.string.lookup_title,(d,i)->findText())
+                .setNegativeButton(android.R.string.cancel,null);
+        if(result.count>LogLookup.LIMIT)dialog.setPositiveButton(tail?R.string.lookup_head:R.string.lookup_tail,
+                (d,i)->showMatches(result,!tail));
+        android.app.AlertDialog list=dialog.show();
+        list.getListView().setOnItemClickListener((parent,v,i,id)->
+            excerpt(labels[i],result.offset(i,tail),result.number(i,tail),result.snippet(i,tail)+"\n\n"));
+    }
+    private void compareCounts(){
+        SharedPreferences p=getSharedPreferences("marker_counts",0);
+        long time=p.getLong("date",0);
+        StringBuilder msg=new StringBuilder(getString(R.string.marker_hint));
+        if(time>0)msg.append("\n").append(java.text.DateFormat.getDateTimeInstance().format(new Date(time)));
+        for(int i=0;i<hits.length;i++){
+            long old=p.getLong("m"+i,0);
+            if(hits[i]==0&&old==0)continue;
+            msg.append("\n\n").append(kinds[i]).append("  ");
+            if(time>0)msg.append(old).append(" → ");
+            msg.append(hits[i]);
+            if(time>0)msg.append(" (").append(hits[i]>old?"+":"").append(hits[i]-old).append(')');
+        }
+        android.app.AlertDialog.Builder d=new android.app.AlertDialog.Builder(this).setTitle(R.string.marker_title)
+                .setMessage(msg).setNegativeButton(android.R.string.cancel,null)
+                .setPositiveButton(R.string.power_mark,(dialog,i)->{
+                    SharedPreferences.Editor ed=p.edit().clear().putLong("date",System.currentTimeMillis());
+                    for(int k=0;k<hits.length;k++)ed.putLong("m"+k,hits[k]);ed.apply();compareCounts();
+                });
+        if(time>0)d.setNeutralButton(R.string.power_mark_clear,(dialog,i)->p.edit().clear().apply());
+        d.show();
+    }
     @Override protected void onSaveInstanceState(Bundle out){
         super.onSaveInstanceState(out);
         out.putInt("scope",filter);out.putInt("page",page);out.putInt("event",event);
@@ -90,6 +166,8 @@ public final class ReportOverviewActivity extends Activity {
         });
         full.setTag("reports.deep");
         full.setEnabled(bundle.verified);
+        Desk.secondary(Ui.button(hero,getString(R.string.lookup_title),v->findText()));
+        if(bundle.verified)Desk.secondary(Ui.button(hero,getString(R.string.marker_title),v->compareCounts()));
         if(bundle.verified)Ui.text(hero,getString(R.string.rep_deep_hint),13);
         Desk.secondary(Ui.button(hero,getString(R.string.rep_jump),v->
                 ((ScrollView)box.getParent()).smoothScrollTo(0,scope.getTop())));
@@ -258,12 +336,15 @@ public final class ReportOverviewActivity extends Activity {
         }
     }
     private void excerpt(String title,long offset,long number){
+        excerpt(title,offset,number,"");
+    }
+    private void excerpt(String title,long offset,long number,String match){
         try{
             ScrollView scroll=new ScrollView(this);
             TextView content=new TextView(this);
             int p=Ui.dp(this,18);content.setPadding(p,p,p,p);
             content.setTypeface(android.graphics.Typeface.MONOSPACE);
-            content.setText(bundle.context(offset,number));scroll.addView(content);
+            content.setText(match+bundle.context(offset,number));scroll.addView(content);
             android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this)
                     .setTitle(title).setView(scroll).setPositiveButton(android.R.string.ok,null).create();
             dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);

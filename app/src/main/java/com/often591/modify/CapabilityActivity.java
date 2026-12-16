@@ -157,6 +157,7 @@ public final class CapabilityActivity extends Activity {
                     d.dismiss();order=i;sort.setText(orders[i]);limit=12;render();Motion.rows(list);
                 })));
         Desk.secondary(sort);sort.setTag("pa.sort");
+        secondary(Ui.button(root,getString(R.string.power_permissions),v->distribution()));
         status=Ui.text(root,"",13);status.setTag("pa.results");
         run=Ui.button(root,"",v->review());run.setTag("pa.review");
         list=line(this,false);root.addView(list,lp(-1,-2));
@@ -281,6 +282,29 @@ public final class CapabilityActivity extends Activity {
         });
     }
     private void reset(){limit=12;selected.clear();render();}
+    private void distribution(){
+        if(loading||writing||active()||visible.isEmpty()){toast(R.string.pa_empty);return;}
+        int[][] counts=new int[names.length][3];
+        ArrayList<Integer> keys=new ArrayList<>();
+        for(int i=0;i<names.length;i++){
+            for(AccessStore.Pair pair:visible)if(pair.now!=null&&pair.now.has(i)){
+                counts[i][0]++;
+                if(!pair.now.known(i))counts[i][2]++;
+                else if(pair.now.granted(i))counts[i][1]++;
+            }
+            if(counts[i][0]>0)keys.add(i);
+        }
+        if(keys.isEmpty()){toast(R.string.pa_empty);return;}
+        keys.sort((a,b)->Integer.compare(counts[b][1],counts[a][1]));
+        String[] labels=new String[keys.size()];
+        for(int j=0;j<labels.length;j++){
+            int i=keys.get(j);
+            labels[j]=getString(R.string.power_permission_line,names[i],counts[i][1],counts[i][0],counts[i][2]);
+        }
+        show(new AlertDialog.Builder(this).setTitle(R.string.power_permissions).setItems(labels,(d,i)->{
+            filter=keys.get(i);reset();Motion.rows(list);
+        }).setNegativeButton(android.R.string.cancel,null));
+    }
     private void pickFilter(){
         if(sample==null||active()||loading||writing)return;
         String[] labels=new String[names.length+1];labels[0]=getString(R.string.pa_all);

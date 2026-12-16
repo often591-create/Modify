@@ -1,0 +1,4 @@
+<resources>
+    <string name="sample_window">Chart window · %1$d samples</string>
+    <string name="sample_distribution">Median %1$s · P10 %2$s · Zero speed %3$d/%4$d</string>
+</resources>

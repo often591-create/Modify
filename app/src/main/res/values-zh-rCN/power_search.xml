@@ -1,0 +1,15 @@
+<resources>
+    <string name="power_hint">空格组合条件，-beta 排除，双引号搜索短语。可输入 mb>=100 sdk&lt;35 perm>10 或 uid=10001。保存会覆盖该组本地搜索和筛选设置。</string>
+    <string name="view_slot">应用第 %1$d 组</string>
+    <string name="view_save">存入此组</string>
+    <string name="view_clear">清除已存搜索</string>
+    <string name="power_files">名称、-排除、mb>=10</string>
+    <string name="power_history">汇总筛选结果</string>
+    <string name="power_packages">最常出现的包 · 前 10 名</string>
+    <string name="power_permissions">当前结果的授权分布</string>
+    <string name="power_permission_line">%1$s · 授权 %2$d / 声明 %3$d · 未知 %4$d</string>
+    <string name="power_mark">设置参考值</string>
+    <string name="power_mark_clear">清除参考值</string>
+    <string name="power_delta">%1$s · %2$.1f%% → %3$.1f%%（%4$+.1f 个百分点）</string>
+    <string name="power_wait">等待有效读数</string>
+</resources>

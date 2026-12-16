@@ -1,0 +1,17 @@
+<resources>
+    <string name="edit_undo">撤销</string>
+    <string name="edit_redo">重做</string>
+    <string name="edit_presets">我的调色预设</string>
+    <string name="edit_stored">仅保存调整参数</string>
+    <string name="edit_empty">空白</string>
+    <string name="hash_list">比对整份校验清单</string>
+    <string name="hash_list_hint">粘贴最多 500 行 SHA-256 或 SHA-512，文件名前留两个空格。仅比对文件 A 的摘要，请另确认文件名和来源。</string>
+    <string name="hash_list_stats">与 A 相符 %1$d 条 · 有效 %2$d 条 · 无效 %3$d 条</string>
+    <string name="hash_large">超过 500 行或 256 KiB 文本限制</string>
+    <string name="clock_zones">世界时钟</string>
+    <string name="clock_local">仅显示本地时间</string>
+    <string name="bt_compare">与第一次读数比对</string>
+    <string name="bt_before">原先</string>
+    <string name="bt_after">当前</string>
+    <string name="bt_equal">与首次读数相同</string>
+</resources>

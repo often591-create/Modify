@@ -182,6 +182,7 @@ public final class BugReportActivity extends Activity {
     }
     private void clearCache(){
         if(worker!=null)return;
+        getSharedPreferences("marker_counts",0).edit().clear().apply();
         enableInputs(false);
         worker=new Thread(()->{
             boolean ok=true;

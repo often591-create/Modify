@@ -22,7 +22,7 @@ final class LoadedFilter<T> {
             android.content.Context c=v.getContext();
             EditText field=new EditText(c);field.setSingleLine(true);
             field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(120)});
-            field.setHint(R.string.loaded_hint);field.setText(query);
+            field.setHint(R.string.power_files);field.setText(query);
             int[] choice={order};
             new AlertDialog.Builder(c).setTitle(R.string.loaded_title).setView(field)
                     .setSingleChoiceItems(modes,order,(d,i)->choice[0]=i)
@@ -38,11 +38,19 @@ final class LoadedFilter<T> {
     boolean active(){return !query.isEmpty();}
     void update(){
         visible.clear();
-        String term=query.toLowerCase(Locale.ROOT);
-        for(T item:loaded)if(term.isEmpty()||name.apply(item).toLowerCase(Locale.ROOT).contains(term))visible.add(item);
+        SmartQuery term=new SmartQuery(query,false,true);
+        long bytes=0;
+        for(T item:loaded){
+            long amount=size.applyAsLong(item);
+            if(term.matches(name.apply(item),amount,-1,-1,-1)){
+                visible.add(item);
+                if(amount>0&&amount<=Long.MAX_VALUE-bytes)bytes+=amount;
+            }
+        }
         if(order==1)visible.sort(Comparator.comparing(name,String.CASE_INSENSITIVE_ORDER));
         if(order==2)visible.sort(Comparator.comparingLong(size).reversed());
         String label=button.getContext().getString(R.string.loaded_count,modes[order],visible.size(),loaded.size());
+        if(bytes>0)label+=" · "+android.text.format.Formatter.formatShortFileSize(button.getContext(),bytes);
         button.setText(active()?button.getContext().getString(R.string.loaded_term,label,query):label);
         button.setMaxLines(2);
     }

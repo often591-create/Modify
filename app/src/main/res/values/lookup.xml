@@ -1,0 +1,7 @@
+<resources>
+    <string name="lookup_title">Search report text</string>
+    <string name="lookup_tip">Enter at least 2 characters</string>
+    <string name="lookup_stats">%1$d matching lines · first %2$d · %3$d long lines searched in chunks</string>
+    <string name="marker_title">Compare event counts</string>
+    <string name="marker_hint">Stores only counts and save time on this device. A new reference replaces the old one. Compare similar capture periods. Repeated markers may describe one incident.</string>
+</resources>

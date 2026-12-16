@@ -59,6 +59,20 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
         v.startAnimation(set);
     }
 
+    static void enter(View view,int style){
+        int speed=speed(view.getContext());
+        if(speed==0)return;
+        AnimationSet motion=new AnimationSet(true);
+        motion.addAnimation(new AlphaAnimation(.35f,1f));
+        if(style==1)motion.addAnimation(new TranslateAnimation(Animation.RELATIVE_TO_SELF,
+                view.getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?-.12f:.12f,0,0,0,0,0,0));
+        else if(style==2)motion.addAnimation(new ScaleAnimation(.935f,1,.935f,1,
+                Animation.RELATIVE_TO_SELF,.5f,Animation.RELATIVE_TO_SELF,.45f));
+        else if(style==0)motion.addAnimation(new TranslateAnimation(0,0,Ui.dp(view.getContext(),22),0));
+        motion.setDuration(speed==2?145:280);
+        motion.setInterpolator(new android.view.animation.PathInterpolator(.18f,.78f,.22f,1f));
+        view.startAnimation(motion);
+    }
     static void rows(ViewGroup group) {
         int index = 0;
         for (int i=0; i<group.getChildCount() && index<5; i++) {
@@ -76,7 +90,7 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
     @Override public void onActivityStarted(Activity a) {
         if (pending.remove(a) == null || a.isFinishing() || speed(a)==0) return;
         ViewGroup root=a.findViewById(android.R.id.content);
-        if (root!=null && root.getChildCount()>0) reveal(root.getChildAt(0), 14, 0);
+        if (root!=null && root.getChildCount()>0) enter(root.getChildAt(0),prefs(a).getInt("style",0));
         if (Build.VERSION.SDK_INT >= 34)
             a.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, R.anim.mod_return, R.anim.mod_leave);
     }

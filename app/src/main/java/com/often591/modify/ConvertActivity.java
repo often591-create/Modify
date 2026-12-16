@@ -381,6 +381,20 @@ public final class ConvertActivity extends Activity {
         if(!busy)state.setText(resultUri!=null?(resultIsFolder?R.string.cv_done_extract:R.string.cv_done):
                 modes.isEmpty()?R.string.cv_none_ok:R.string.cv_pick_fmt);
         String recent=getSharedPreferences("conversion",0).getString("recent","");
+        if(modes.size()>1)Desk.secondary(Ui.button(choices,getString(R.string.pick_format),v->{
+            List<String> names=new java.util.ArrayList<>();
+            for(ConvertPolicy.Mode mode:modes)names.add(ConvertLabels.mode(this,mode)+"\n"+mode.suffix+" · "+mode.mime);
+            SearchPicker.show(this,R.string.pick_format,names,index->{
+                for(int n=0;n<choices.getChildCount();n++){
+                    View option=choices.getChildAt(n);
+                    if(option instanceof RadioButton&&option.isEnabled()&&option.getTag()==modes.get(index)){
+                        option.performClick();
+                        option.requestRectangleOnScreen(new android.graphics.Rect(0,0,option.getWidth(),option.getHeight()));
+                        break;
+                    }
+                }
+            });
+        }));
         if(modes.size()>1)for(ConvertPolicy.Mode mode:modes)if(mode.name().equals(recent)){
             Desk.secondary(Ui.button(choices,getString(R.string.cv_recent_format,ConvertLabels.mode(this,mode)),v->{
                 for(int n=0;n<choices.getChildCount();n++){

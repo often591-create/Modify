@@ -1,0 +1,5 @@
+<resources>
+    <string name="lookup_head">First 100</string>
+    <string name="lookup_tail">Last 100</string>
+    <string name="lookup_tail_stats">%1$d matches · last %2$d in reverse · %3$d lines split</string>
+</resources>

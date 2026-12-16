@@ -66,6 +66,7 @@ public final class IntegrityActivity extends Activity {
         }});
         box.addView(expected);
         Desk.secondary(Ui.button(box,getString(R.string.hash_line),v->checksum()));
+        Desk.secondary(Ui.button(box,getString(R.string.hash_list),v->manifest()));
         if (saved != null) expected.setText(saved.getString("expected", ""));
         Ui.section(box, getString(R.string.integrity_b));
         selectB = Ui.button(box, getString(R.string.integrity_pick_b), v -> pick(PICK_B));
@@ -94,6 +95,22 @@ public final class IntegrityActivity extends Activity {
             if (hash != null && FileIntegrity.expected(hash) != null) expected.setText(hash);
             begin(PICK_A, getIntent().getData());
         }
+    }
+    private void manifest(){
+        if(a==null){status.setText(R.string.integrity_wait_a);android.widget.Toast.makeText(this,R.string.integrity_wait_a,android.widget.Toast.LENGTH_SHORT).show();return;}
+        EditText text=new EditText(this);text.setMaxLines(6);
+        text.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        text.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.hash_list).setMessage(R.string.hash_list_hint)
+                .setView(text).setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->{
+                    if(a==null)return;
+                    FileIntegrity.Review report=FileIntegrity.review(a,text.getText().toString());
+                    if(report==null){android.widget.Toast.makeText(this,R.string.hash_large,android.widget.Toast.LENGTH_LONG).show();return;}
+                    new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.hash_list_stats,
+                            report.matches.size(),report.valid,report.invalid))
+                            .setMessage(android.text.TextUtils.join("\n",report.matches))
+                            .setPositiveButton(android.R.string.ok,null).show();
+                }).show();
     }
     private void checksum(){
         EditText in=new EditText(this);in.setHint(R.string.hash_hint);

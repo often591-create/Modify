@@ -56,6 +56,24 @@ final class FileIntegrity {
         return s.toLowerCase(Locale.ROOT);
     }
     /** Explicit import only. The ordinary expected-digest field still rejects filenames. */
+    static final class Review {
+        int valid,invalid;
+        final java.util.List<String> matches=new java.util.ArrayList<>();
+    }
+    static Review review(Result a,String text){
+        if(text.length()>262144||text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>262144)return null;
+        Review review=new Review();
+        String[] lines=text.split("\\r?\\n",502);
+        if(lines.length>501||lines.length==501&&!lines[500].isEmpty())return null;
+        for(String line:lines){
+            if(line.trim().isEmpty())continue;
+            String[] entry=checksumLine(line);
+            if(entry==null){review.invalid++;continue;}
+            review.valid++;
+            if(matches(a,entry[0]))review.matches.add("SHA-"+(entry[0].length()*4)+" · "+entry[1]);
+        }
+        return review;
+    }
     static String[] checksumLine(String text){
         if(text==null||text.length()>1024||text.indexOf('\n')>=0||text.indexOf('\r')>=0)return null;
         java.util.regex.Matcher m=java.util.regex.Pattern.compile(

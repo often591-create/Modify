@@ -72,6 +72,20 @@ class MainActivity : Activity() {
         root.addView(text("手機和電視需連線同一個 Wi-Fi", 13f, Ui.SUB).apply { setPadding(0, dp(4), 0, dp(18)) })
 
         root.addView(text("我的電視", 15f, Ui.SUB).apply { setPadding(0, 0, 0, dp(8)) })
+        root.addView(Button(this).apply {
+            setText(com.often591.modify.R.string.pick_remote)
+            setTextColor(Ui.TEXT)
+            background = Ui.rounded(Ui.KEY, dp(12).toFloat())
+            setOnClickListener {
+                val wifi = DeviceStore.all(this@MainActivity)
+                val ir = IrStore.all(this@MainActivity)
+                val names = wifi.map { title(it.id,it.name)+" · "+it.name+" · "+it.host+" · "+typeLabel(it.type) } +
+                    ir.map { title(it.id,it.name)+" · "+it.name+" · IR" }
+                com.often591.modify.SearchPicker.show(this@MainActivity,com.often591.modify.R.string.pick_remote,names) { index ->
+                    if(index<wifi.size) open(wifi[index]) else openIr(ir[index-wifi.size])
+                }
+            }
+        })
         savedList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(savedList)
 

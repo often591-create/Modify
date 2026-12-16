@@ -1,0 +1,13 @@
+<resources>
+    <string name="path_start">任務引導 · 我想做什麼？</string>
+    <string-array name="path_names"><item>排查手機閃退</item><item>安裝前檢查</item><item>檢查應用授權</item><item>整理儲存空間</item><item>排查連線問題</item><item>處理照片</item><item>設定家用裝置</item><item>我的流程</item></string-array>
+    <string name="path_custom">依使用順序點選工具，再點一次可移除。</string>
+    <string name="path_note">完成後請自行勾選。步驟之間不會自動傳送檔案或授權。</string>
+    <string name="path_exit">結束任務</string>
+    <string name="path_edit">編輯流程</string>
+    <string name="path_open">開啟</string>
+    <string name="path_status">%1$s · 已完成 %2$d/%3$d</string>
+    <string-array name="path_styles"><item>向上浮入</item><item>水平滑入</item><item>縮放</item><item>淡入</item></string-array>
+    <string name="path_style">轉場效果 · 點選預覽</string>
+    <string-array name="path_tips"><item>選擇檔案，匯出前先檢查重複項目。</item><item>辨識檔案後選擇輸出格式。</item><item>設定限速並觀察傳輸速度。</item><item>安裝前先看預檢警告。</item><item>長按已安裝的應用檢查診斷基準。</item><item>先看用途，再決定是否變更。</item><item>重現問題時比對 CPU 與記憶體。</item><item>先篩選已載入項目，再複製檔案。</item><item>還原前確認原始位置。</item><item>比對授權與基準的變化。</item><item>比較原圖後另存新圖。</item><item>檢查目前的音訊裝置與變化。</item><item>確認授權連線，用完清除畫面。</item><item>檢查全機流量與訊號趨勢。</item><item>選擇手機原檔，查看異常位置。</item><item>比對可信來源提供的校驗碼。</item><item>長按已儲存裝置設定房間別名。</item><item>選擇顏色和常亮等顯示選項。</item><item>按日期與狀態檢查變更。</item></string-array>
+</resources>

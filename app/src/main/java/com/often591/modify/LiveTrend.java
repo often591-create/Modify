@@ -20,6 +20,8 @@ final class LiveTrend extends View {
     private final TextView[] names=new TextView[2];
     private final String[] captions;
     private TextView stats;
+    private float[] reference;
+    private android.widget.Button mark;
     private final float scale;
     public LiveTrend(Context c){
         super(c);scale=c.getResources().getDisplayMetrics().density;
@@ -39,6 +41,19 @@ final class LiveTrend extends View {
         for(TextView name:chart.names)stats.addView(name,flex());
         gap(card,10);card.addView(chart,lp(-1,dp(c,99)));
         chart.stats=Ui.text(card,"",12);
+        chart.mark=Ui.button(card,c.getString(R.string.power_mark),v->{
+            if(chart.reference==null){
+                float cpu=chart.levels[0][N-1],ram=chart.levels[1][N-1];
+                if(Float.isNaN(cpu)&&Float.isNaN(ram)){
+                    android.widget.Toast.makeText(c,R.string.power_wait,android.widget.Toast.LENGTH_SHORT).show();return;
+                }
+                chart.reference=new float[]{cpu,ram};
+            }else chart.reference=null;
+            ((android.widget.Button)v).setText(chart.reference==null?R.string.power_mark:R.string.power_mark_clear);
+            chart.stats.setText(chart.summary());Motion.reveal(chart.stats,6,0);
+            chart.invalidate();
+        });
+        Desk.secondary(chart.mark);
         return chart;
     }
     String summary(){
@@ -49,10 +64,17 @@ final class LiveTrend extends View {
             if(count==0)continue;
             if(text.length()>0)text.append('\n');
             text.append(getContext().getString(R.string.mon_stats,captions[i],count,min,sum/count,max));
+            if(reference!=null&&!Float.isNaN(reference[i])&&!Float.isNaN(levels[i][N-1]))
+                text.append('\n').append(getContext().getString(R.string.power_delta,captions[i],reference[i],
+                        levels[i][N-1],levels[i][N-1]-reference[i]));
         }
         return text.toString();
     }
-    void reset(){for(float[] row:levels)Arrays.fill(row,Float.NaN);add(0,null);add(1,null);}
+    void reset(){
+        reference=null;
+        if(mark!=null)mark.setText(R.string.power_mark);
+        for(float[] row:levels)Arrays.fill(row,Float.NaN);add(0,null);add(1,null);
+    }
     void add(int idx,Number input){
         float v=input==null?Float.NaN:input.floatValue();
         if(!(v>=0&&v<=100))v=Float.NaN;
@@ -70,6 +92,12 @@ final class LiveTrend extends View {
             stroke.reset();boolean connect=false;
             pen.setColor(colors[j]);pen.setStrokeWidth(scale*2.3f);pen.setStrokeCap(Paint.Cap.ROUND);
             pen.setStrokeJoin(Paint.Join.ROUND);pen.setStyle(Paint.Style.STROKE);
+            if(reference!=null&&!Float.isNaN(reference[j])){
+                float y=top+h*(1-reference[j]/100);
+                pen.setAlpha(150);pen.setStrokeWidth(scale);
+                for(float x=left;x<left+w;x+=8*scale)c.drawLine(x,y,Math.min(x+scale*4,left+w),y,pen);
+                pen.setAlpha(255);pen.setStrokeWidth(scale*2.3f);
+            }
             for(int n=0;n<N;n++){
                 float value=levels[j][n];
                 if(Float.isNaN(value)){connect=false;continue;}

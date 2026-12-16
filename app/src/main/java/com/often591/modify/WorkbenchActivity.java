@@ -221,6 +221,17 @@ public final class WorkbenchActivity extends Activity {
         });
         View.OnClickListener arrange=v->{ordering=true;render();toTop();};
         if(session.items.size()>1){
+            secondary(Ui.button(body,getString(R.string.pick_group),v->
+                new android.app.AlertDialog.Builder(this).setTitle(R.string.pick_group)
+                    .setItems(R.array.pick_filters,(dialog,which)->{
+                        for(BenchSession.Item item:session.items.values()){
+                            boolean select=which==0?!session.picked.contains(item.uri):
+                                which==1?item.type!=null&&item.type.kind==FileDetector.Kind.IMAGE:
+                                which==2?item.packageCandidate:which==3?item.size>=10485760L:item.type==null;
+                            if(select)session.picked.add(item.uri);else session.picked.remove(item.uri);
+                        }
+                        session.reference=null;session.notice=0;render();
+                    }).show()));
             Button order;
             if(complete&&!files.isEmpty()){
                 order=pair(body,R.string.bench_order,arrange,R.string.bench_copy,v->report(files),false);

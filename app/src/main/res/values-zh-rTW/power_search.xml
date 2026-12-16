@@ -1,0 +1,15 @@
+<resources>
+    <string name="power_hint">空格組合條件，-beta 排除，雙引號搜尋片語。可輸入 mb>=100 sdk&lt;35 perm>10 或 uid=10001。儲存會覆寫該組本機搜尋和篩選設定。</string>
+    <string name="view_slot">套用第 %1$d 組</string>
+    <string name="view_save">存入此組</string>
+    <string name="view_clear">清除已存搜尋</string>
+    <string name="power_files">名稱、-排除、mb>=10</string>
+    <string name="power_history">彙整篩選結果</string>
+    <string name="power_packages">最常出現的套件 · 前 10 名</string>
+    <string name="power_permissions">目前結果的授權分布</string>
+    <string name="power_permission_line">%1$s · 授權 %2$d / 宣告 %3$d · 未知 %4$d</string>
+    <string name="power_mark">設定參考值</string>
+    <string name="power_mark_clear">清除參考值</string>
+    <string name="power_delta">%1$s · %2$.1f%% → %3$.1f%%（%4$+.1f 個百分點）</string>
+    <string name="power_wait">等待有效讀數</string>
+</resources>

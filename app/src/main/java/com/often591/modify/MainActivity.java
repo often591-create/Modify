@@ -32,6 +32,7 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private LinearLayout page,grid,access,tools,connection,searchBar;
     private DevicePanel device;
+    private TaskGuide tasks;
     private ScrollView scroll;
     private TextView status,output,guide,accessLabel,mode;
     private Button action,test,openShizuku,getShizuku,download;
@@ -93,6 +94,7 @@ public class MainActivity extends Activity {
         query=new EditText(this);query.setHint(R.string.desk_search);query.setTag("home.query");
         query.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(96)});
         searchBar=searchBox(page,query);
+        tasks=new TaskGuide(this,page,this::launch);
         clear=action(searchBar,R.drawable.desk_clear,getString(R.string.desk_clear),v->{query.setText("");endInput();});
         clear.setVisibility(View.GONE);
         tools=line(this,true);page.addView(tools,lp(-1,-2));gap(page,1);
@@ -167,6 +169,16 @@ public class MainActivity extends Activity {
             if(i==prefs.getInt("motion",1))speeds.check(option.getId());
         }
         content.addView(speeds);
+        TextView sample=Ui.text(content,getString(R.string.path_style),16);
+        android.widget.Spinner style=new android.widget.Spinner(this);
+        style.setAdapter(new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
+                getResources().getStringArray(R.array.path_styles)));
+        style.setSelection(prefs.getInt("style",0));content.addView(style);
+        sample.setOnClickListener(v->Motion.enter(v,style.getSelectedItemPosition()));
+        style.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            public void onItemSelected(android.widget.AdapterView<?> p,View v,int i,long id){Motion.enter(sample,i);}
+            public void onNothingSelected(android.widget.AdapterView<?> p){}
+        });
         android.widget.CheckBox touch=new android.widget.CheckBox(this),dense=new android.widget.CheckBox(this);
         touch.setText(R.string.exp_touch);touch.setChecked(prefs.getBoolean("touchFeedback",false));
         dense.setText(R.string.exp_dense);dense.setChecked(compact);content.addView(touch);content.addView(dense);
@@ -174,7 +186,7 @@ public class MainActivity extends Activity {
         show(new AlertDialog.Builder(this).setTitle(R.string.exp_settings).setView(s)
                 .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->{
                     int choice=speeds.indexOfChild(speeds.findViewById(speeds.getCheckedRadioButtonId()));
-                    prefs.edit().putInt("motion",Math.max(0,choice)).putBoolean("compact",dense.isChecked())
+                    prefs.edit().putInt("style",Math.max(0,style.getSelectedItemPosition())).putInt("motion",Math.max(0,choice)).putBoolean("compact",dense.isChecked())
                             .putBoolean("touchFeedback",touch.isChecked()).apply();
                     recreate();
                 }));
@@ -341,6 +353,7 @@ public class MainActivity extends Activity {
             for(Tool t:ToolCatalog.ALL)if(!t.advanced)visible.add(t);
         }
         categories.setVisibility(!searching&&tab==0?View.VISIBLE:View.GONE);
+        tasks.entry.setVisibility(searching||tab!=0?View.GONE:View.VISIBLE);
         if(!searching&&tab==0){
             if(category!=0)visible.removeIf(t->group(t.module)!=category);
             for(int i=0;i<filters.size();i++){
@@ -497,7 +510,7 @@ public class MainActivity extends Activity {
     @Override protected void onPause(){
         resumed=false;Shell.unlisten(shellChanged);device.stop();download.removeCallbacks(transferTick);super.onPause();
     }
-    @Override protected void onDestroy(){if(popup!=null)popup.dismiss();super.onDestroy();}
+    @Override protected void onDestroy(){if(tasks!=null)tasks.close();if(popup!=null)popup.dismiss();super.onDestroy();}
     @Override protected void onSaveInstanceState(Bundle out){
         super.onSaveInstanceState(out);out.putString("query",query.getText().toString());out.putInt("tab",tab);
         out.putBoolean("expanded",expanded);out.putInt("y",scroll.getScrollY());

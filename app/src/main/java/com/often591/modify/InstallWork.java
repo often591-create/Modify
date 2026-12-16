@@ -31,6 +31,7 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
     volatile State state = State.PREPARING;
     volatile long done, total = -1;
     volatile String stage = "准备读取", preview = "", lastInstalled;
+    volatile String issues="";
     volatile String externalId;
     /** Non-null when the pre-install diagnosis found an item Android would refuse. */
     volatile String blocked;
@@ -198,6 +199,7 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
             StringBuilder summary = new StringBuilder("已识别 " + sets.size() + " 个应用。请核对安装前检查，确认后按顺序安装。\n");
             InstallCheck.Device checkDevice = InstallInspector.device();
             StringBuilder important=new StringBuilder();
+            StringBuilder focus=new StringBuilder();
             int blocks=0,warnings=0,unknown=0;
             long required = 0, written = 0; List<String> refused = new ArrayList<>();
             for (ArchiveReader.InstallSet set : sets) {
@@ -216,6 +218,7 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
                     else if(line.level==InstallCheck.Level.WARN)warnings++;
                     else if(line.level==InstallCheck.Level.UNKNOWN)unknown++;
                     else continue;
+                    focus.append(set.pkg).append(" · ").append(line).append('\n');
                     if(blocks+warnings+unknown<=5)
                         important.append('\n').append(set.pkg).append(" · ").append(line);
                 }
@@ -231,7 +234,8 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
             else if(space.level==InstallCheck.Level.WARN)warnings++;
             else if(space.level==InstallCheck.Level.UNKNOWN)unknown++;
             if(space.level!=InstallCheck.Level.OK&&space.level!=InstallCheck.Level.INFO)
-                important.insert(0,"\n"+space);
+                {important.insert(0,"\n"+space);focus.insert(0,space+"\n");}
+            issues=focus.toString();
             summary.insert(0,S.get(R.string.preflight_totals,blocks,warnings,unknown,InstallCheck.bytes(required))
                     +important+"\n\n");
             summary.append('\n').append(sets.size() > 1 ? "全部项目" : "").append(space).append('\n');

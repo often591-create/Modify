@@ -1,0 +1,13 @@
+<resources>
+    <string name="path_start">Guided tasks · Where do I start?</string>
+    <string-array name="path_names"><item>Investigate crashes</item><item>Review an installation</item><item>Audit app access</item><item>Manage storage</item><item>Check connectivity</item><item>Prepare photos</item><item>Set up home devices</item><item>My sequence</item></string-array>
+    <string name="path_custom">Tap tools in the order you want. Tap again to remove.</string>
+    <string name="path_note">Mark steps yourself. Files and permissions are never passed between steps.</string>
+    <string name="path_exit">End task</string>
+    <string name="path_edit">Edit sequence</string>
+    <string name="path_open">Open</string>
+    <string name="path_status">%1$s · %2$d/%3$d done</string>
+    <string-array name="path_styles"><item>Lift</item><item>Slide</item><item>Zoom</item><item>Fade</item></string-array>
+    <string name="path_style">Transition style · tap to preview</string>
+    <string-array name="path_tips"><item>Select files and check for duplicates before exporting.</item><item>Choose a format after file detection.</item><item>Set the rate limit and watch transfer speed.</item><item>Read the preflight warnings before installing.</item><item>Long press an installed app to inspect its baseline.</item><item>Check app purpose before making changes.</item><item>Compare CPU and memory while reproducing a problem.</item><item>Filter loaded entries before copying files.</item><item>Review original locations before restoring files.</item><item>Compare permission changes with your baseline.</item><item>Compare the original before saving a new image.</item><item>Check the active audio device and recent changes.</item><item>Confirm the authorized connection and clear the display when done.</item><item>Check device traffic and signal trends.</item><item>Choose the original phone report and inspect event locations.</item><item>Compare a checksum from a trusted source.</item><item>Long press saved devices to set a room name.</item><item>Choose the display color and clock behavior.</item><item>Review changes by date and status.</item></string-array>
+</resources>

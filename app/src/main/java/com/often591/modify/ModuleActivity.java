@@ -96,7 +96,7 @@ public class ModuleActivity extends Activity {
     private void manageAll(){
         if(busy)return;
         if(!ready){load();return;}
-        String[] menu={getString(R.string.module_7),getString(R.string.module_2),getString(R.string.module_9)};
+        String[] menu={getString(R.string.module_7),getString(R.string.module_2),getString(R.string.module_9),getString(R.string.power_history)};
         new AlertDialog.Builder(this).setTitle(R.string.hist_options).setItems(menu,(dialog,index)->{
             if(busy)return;
             if(index==0){
@@ -105,8 +105,25 @@ public class ModuleActivity extends Activity {
                 catch (RuntimeException e) { message(S.get(R.string.module_8,e.getMessage())); }
                 return;
             }
+            if(index==3){summarize();return;}
             if(index==1)load();else confirmAll(false);
         }).setNegativeButton(android.R.string.cancel,null).show();
+    }
+    private void summarize(){
+        java.util.Map<String,Integer> counts=new java.util.TreeMap<>();
+        for(int index:indices){
+            JSONObject record=records.optJSONObject(index);
+            if(record==null)continue;
+            String key=record.optString("package");
+            if(!key.isEmpty())counts.put(key,counts.getOrDefault(key,0)+1);
+        }
+        List<String> keys=new ArrayList<>(counts.keySet());
+        keys.sort((a,b)->Integer.compare(counts.get(b),counts.get(a)));
+        if(keys.isEmpty()){message(status.getText().toString());return;}
+        String[] rows=new String[Math.min(10,keys.size())];
+        for(int i=0;i<rows.length;i++)rows[i]=keys.get(i)+"  × "+counts.get(keys.get(i));
+        new AlertDialog.Builder(this).setTitle(R.string.power_packages).setItems(rows,(d,i)->query.setText(keys.get(i)))
+                .setNegativeButton(android.R.string.cancel,null).show();
     }
     private void confirmAll(boolean restore){
         if(busy||!ready)return;
@@ -122,7 +139,7 @@ public class ModuleActivity extends Activity {
         int mode=stateFilter.getSelectedItemPosition(),time=period.getSelectedItemPosition();
         long days=time==1?1:time==2?7:time==3?30:0;
         long now=System.currentTimeMillis();
-        String q=query.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+        SmartQuery q=new SmartQuery(query.getText().toString(),false,false);
         indices.clear();adapter.setNotifyOnChange(false);adapter.clear();
         for(int i=0;i<positions.size();i++){
             int index=positions.get(i);
@@ -134,7 +151,7 @@ public class ModuleActivity extends Activity {
             if(mode==1&&!"applied".equals(s)||mode==2&&(closed||"applied".equals(s)||"restored".equals(s))
                     ||mode==3&&!"restored".equals(s)||mode==4&&!closed||mode==5&&(o==null||!o.optBoolean("irreversible")))continue;
             String label=labels.get(i);
-            if(!q.isEmpty()&&!label.toLowerCase(java.util.Locale.ROOT).contains(q))continue;
+            if(!q.matches(label+" "+s+" "+(o==null?"":o.optString("result"))))continue;
             indices.add(index);adapter.add(label);
         }
         adapter.notifyDataSetChanged();

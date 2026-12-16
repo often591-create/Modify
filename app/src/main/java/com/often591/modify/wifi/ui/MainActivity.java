@@ -40,9 +40,9 @@ public class MainActivity extends BaseActivity {
     private long speedAt, speedRx, speedTx;
     /** Live traffic history (Mbit/s), last two minutes, with session peak and average. */
     private static final int HISTORY = 120;
+    private int visibleSamples=HISTORY;
     private final java.util.ArrayList<Float> downHistory = new java.util.ArrayList<>(), upHistory = new java.util.ArrayList<>();
-    private double downPeak, upPeak, downSum, upSum;
-    private long samples;
+    private double downPeak, upPeak;
     private long received,sent,elapsed;
     private boolean frozen;
     private com.often591.modify.wifi.ui.view.LineChart downChart, upChart;
@@ -91,6 +91,8 @@ public class MainActivity extends BaseActivity {
         speed.setContentDescription(getString(R.string.net_controls));
         speedStats.setOnClickListener(v->speedOptions(charts));
         speedStats.setText(R.string.net_controls);
+        visibleSamples=getSharedPreferences("traffic",0).getInt("samples",HISTORY);
+        downChart.window(visibleSamples);upChart.window(visibleSamples);
         if(getSharedPreferences("traffic",0).getBoolean("compact",false))charts.setVisibility(View.GONE);
         root.addView(charts);
         host = new SwipeHost(this, new SwipeHost.Pager() {
@@ -275,7 +277,8 @@ public class MainActivity extends BaseActivity {
     private void speedOptions(LinearLayout charts){
         boolean compact=charts.getVisibility()!=View.VISIBLE;
         String[] actions={getString(frozen?R.string.mon_resume:R.string.mon_pause),
-                getString(compact?R.string.net_expand:R.string.net_collapse),getString(R.string.net_reset)};
+                getString(compact?R.string.net_expand:R.string.net_collapse),getString(R.string.net_reset),
+                getString(R.string.sample_window,visibleSamples)};
         String summary=getString(R.string.net_totals,elapsed/1000,android.text.format.Formatter.formatFileSize(this,received),
                 android.text.format.Formatter.formatFileSize(this,sent));
         new android.app.AlertDialog.Builder(this).setTitle(summary).setItems(actions,(d,i)->{
@@ -285,9 +288,16 @@ public class MainActivity extends BaseActivity {
             }else if(i==1){
                 charts.setVisibility(compact?View.VISIBLE:View.GONE);
                 getSharedPreferences("traffic",0).edit().putBoolean("compact",!compact).apply();
+            }else if(i==3){
+                new android.app.AlertDialog.Builder(this).setTitle(actions[3])
+                    .setItems(new String[]{"15","30","60","120"},(dialog,index)->{
+                        visibleSamples=15<<index;
+                        getSharedPreferences("traffic",0).edit().putInt("samples",visibleSamples).apply();
+                        fit(downChart,downHistory);fit(upChart,upHistory);
+                    }).show();
             }else{
-                received=sent=elapsed=samples=speedAt=0;
-                downSum=upSum=downPeak=upPeak=0;
+                received=sent=elapsed=speedAt=0;
+                downPeak=upPeak=0;
                 downHistory.clear();upHistory.clear();
                 fit(downChart,downHistory);fit(upChart,upHistory);
                 speedStats.setText(R.string.net_controls);speed();
@@ -319,19 +329,19 @@ public class MainActivity extends BaseActivity {
 
     private void record(double downBytes, double upBytes) {
         double d = downBytes * 8 / 1e6, u = upBytes * 8 / 1e6;
-        samples++;
-        downSum += d; upSum += u;
         downPeak = Math.max(downPeak, d); upPeak = Math.max(upPeak, u);
         downHistory.add((float) d); upHistory.add((float) u);
         while (downHistory.size() > HISTORY) { downHistory.remove(0); upHistory.remove(0); }
         fit(downChart, downHistory);
         fit(upChart, upHistory);
-        speedStats.setText(getString(R.string.wd_speed_stats, Fmt.rate(downPeak * 1e6 / 8), Fmt.rate(downSum / samples * 1e6 / 8),
-                Fmt.rate(upPeak * 1e6 / 8), Fmt.rate(upSum / samples * 1e6 / 8)));
+        speedStats.setText(getString(R.string.wd_speed_stats, Fmt.rate(downPeak * 1e6 / 8), Fmt.rate(received*1000.0/elapsed),
+                Fmt.rate(upPeak * 1e6 / 8), Fmt.rate(sent*1000.0/elapsed)));
     }
 
     /** Scale the vertical axis to the visible maximum in whole Mbit/s so labels stay readable. */
-    private static void fit(com.often591.modify.wifi.ui.view.LineChart chart, java.util.List<Float> values) {
+    private void fit(com.often591.modify.wifi.ui.view.LineChart chart, java.util.List<Float> values) {
+        chart.window(visibleSamples);
+        values=values.subList(Math.max(0,values.size()-visibleSamples),values.size());
         float max = 0;
         for (float v : values) max = Math.max(max, v);
         int top = Math.max(4, (int) Math.ceil(max / 4) * 4);

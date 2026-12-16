@@ -23,7 +23,16 @@ final class TransferGraph extends View {
         double sum=0;peak=0;
         for(double value:values){peak=Math.max(peak,value);sum+=value;}
         invalidate();
-        return values.length==0?"":getContext().getString(R.string.speed_stats,Fmt.rate(peak),Fmt.rate(sum/values.length));
+        if(values.length==0)return "";
+        double[] sorted=values.clone();
+        java.util.Arrays.sort(sorted);
+        int zero=0;
+        while(zero<sorted.length&&sorted[zero]==0)zero++;
+        int mid=sorted.length/2;
+        double median=(sorted[mid]+sorted[(sorted.length-1)/2])/2;
+        return getContext().getString(R.string.speed_stats,Fmt.rate(peak),Fmt.rate(sum/values.length))
+            +"\n"+getContext().getString(R.string.sample_distribution,Fmt.rate(median),
+                Fmt.rate(sorted[(sorted.length-1)/10]),zero,sorted.length);
     }
     @Override protected void onDraw(Canvas canvas){
         super.onDraw(canvas);

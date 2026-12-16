@@ -1,0 +1,8 @@
+<resources>
+    <string name="pick_group">Select by rule</string>
+    <string-array name="pick_filters"><item>Invert selection</item><item>Images</item><item>Package candidates</item><item>At least 10 MiB</item><item>No scan result</item></string-array>
+    <string name="pick_issues">Find installation issues</string>
+    <string name="pick_format">Find compatible output formats</string>
+    <string name="pick_console">Find in current output</string>
+    <string name="pick_remote">Find saved remotes</string>
+</resources>

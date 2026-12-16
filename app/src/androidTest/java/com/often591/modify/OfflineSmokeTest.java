@@ -97,7 +97,13 @@ public final class OfflineSmokeTest {
             main.onActivity(activity->{assertPage(activity);assertTrue(contents(activity.getWindow().getDecorView()).contains("Shizuku 未启动"));
                 assertNull("Removed optimization must not remain on the home screen",button(activity.getWindow().getDecorView(),"优化"));
                 Button test=button(activity.getWindow().getDecorView(),activity.getString(R.string.main_3));assertNotNull(test);assertFalse(test.isEnabled());});
-            main.recreate();main.onActivity(OfflineSmokeTest::assertPage);
+            main.recreate();main.onActivity(a->{
+                assertPage(a);
+                assertEquals(Module.values().length,a.getResources().getStringArray(R.array.path_tips).length);
+                assertEquals(8,a.getResources().getStringArray(R.array.path_names).length);
+                View guide=a.getWindow().getDecorView().findViewWithTag("guide.start");
+                assertNotNull(guide);assertTrue(guide.performClick());
+            });
         }
         for(Module module:Module.values()){
             try(ActivityScenario<Activity> screen=ActivityScenario.launch(intent(module.screen()).putExtra("module",module.name()))){

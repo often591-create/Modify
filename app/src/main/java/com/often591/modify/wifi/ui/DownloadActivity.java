@@ -35,6 +35,7 @@ public class DownloadActivity extends BaseActivity {
     private RadioGroup threads;
     private ProgressBar bar;
     private TransferGraph graph;
+    private int visibleSamples=60;
     private TextView chartLabel;
     private Button cap;
     private TextView status, resultTitle;
@@ -108,6 +109,14 @@ public class DownloadActivity extends BaseActivity {
         graph=new TransferGraph(this);
         box.addView(graph,Ui.match(Ui.dp(this,86)));
         chartLabel=Ui.note(this,"");box.addView(chartLabel);
+        visibleSamples=getSharedPreferences("traffic",0).getInt("download_window",60);
+        chartLabel.setOnClickListener(v->new android.app.AlertDialog.Builder(this)
+            .setTitle(getString(R.string.sample_window,visibleSamples))
+            .setItems(new String[]{"15","30","60"},(dialog,index)->{
+                visibleSamples=15<<index;
+                getSharedPreferences("traffic",0).edit().putInt("download_window",visibleSamples).apply();
+                displaySamples(DownloadService.transferSamples());
+            }).show());
         start = Ui.primary(this, getString(R.string.wd_dl_start), v -> primary());
         box.addView(start);
         cancel = Ui.button(this, getString(R.string.wd_dl_cancel), v -> confirmCancel());
@@ -270,7 +279,7 @@ public class DownloadActivity extends BaseActivity {
         boolean draw=points.length>=2&&(running||available);
         graph.setVisibility(draw?View.VISIBLE:View.GONE);
         chartLabel.setVisibility(draw?View.VISIBLE:View.GONE);
-        if(draw)chartLabel.setText(graph.show(points));
+        if(draw)displaySamples(points);
         bar.setIndeterminate(probing || running && p < 0);
         bar.setProgress(Math.max(0,p),android.animation.ValueAnimator.areAnimatorsEnabled());
         if (!probing) status.setText(!DownloadService.status.isEmpty() ? DownloadService.status
@@ -416,5 +425,9 @@ public class DownloadActivity extends BaseActivity {
                         } catch (RuntimeException e) { DownloadService.status = getString(R.string.wd_dl_refused); }
                     } else DownloadService.discard(this, uri);
                 }));
+    }
+    private void displaySamples(double[] points){
+        double[] window=java.util.Arrays.copyOfRange(points,Math.max(0,points.length-visibleSamples),points.length);
+        chartLabel.setText(graph.show(window)+"\n"+getString(R.string.sample_window,visibleSamples)+" ▾");
     }
 }

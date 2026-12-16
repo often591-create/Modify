@@ -32,6 +32,7 @@ final class VerifiedOutput {
             case AUDIO_WAV:return ascii(data,n,0,"RIFF")&&ascii(data,n,8,"WAVE");
             case AUDIO_M4A:case VIDEO_MP4:case AAC_96:case AAC_128:case AAC_192:case AAC_256:return ascii(data,n,4,"ftyp");
             case FILE_GZIP:return starts(data,n,0,0x1f,0x8b,8);
+            case CSV_HTML:return ascii(data,n,0,"<!doctype");
             case BMP:return ascii(data,n,0,"BM");
             case ICO:return starts(data,n,0,0,0,1,0);
             case TEXT_UTF8:case DOCX_TEXT:case PPTX_TEXT:case JSON_CSV:case XLSX_CSV:return true;

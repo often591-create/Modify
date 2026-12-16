@@ -22,9 +22,9 @@ final class ApkSharePath {
         File base = new File(cache.getCanonicalFile(),"installer");
         File absolute = file.getAbsoluteFile();
         if (!absolute.equals(absolute.getCanonicalFile())) throw new IOException("APK 不能通过符号链接共享");
-        String prefix = base.getAbsolutePath()+"/", full = absolute.getAbsolutePath();
+        String prefix = base.getAbsolutePath()+File.separator, full = absolute.getAbsolutePath();
         if (!full.startsWith(prefix)) throw new IOException("APK 不在本次安装缓存目录内");
-        String path = "/"+full.substring(prefix.length());
+        String path = "/"+full.substring(prefix.length()).replace(File.separatorChar,'/');
         if (!valid(path) || !resolve(cache,path).equals(absolute)) throw new IOException("APK 缓存路径格式不受支持");
         return path;
     }

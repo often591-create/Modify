@@ -55,6 +55,31 @@ final class TextConvert {
     static void csvCell(Writer out,String text)throws IOException{
         out.write('"');for(int i=0;i<text.length();i++){char c=text.charAt(i);if(c=='"')out.write('"');out.write(c);}out.write('"');
     }
+    static void table(String text, Writer out, java.util.function.BooleanSupplier cancelled) throws IOException {
+        List<List<String>> rows = csv(text);
+        out.write("<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
+                +"<title>Modify · CSV</title><style>body{font:16px system-ui;color:#153448}"
+                +"table{border-collapse:collapse}td{border:1px solid #b7cbd3;padding:.5em;white-space:pre-wrap;"
+                +"overflow-wrap:anywhere;max-width:40em}tr:nth-child(even){background:#edf6f8}</style></head><body><table>");
+        for (List<String> row : rows) {
+            if (cancelled.getAsBoolean()) throw new InterruptedIOException();
+            out.write("<tr>");
+            for (String cell : row) {
+                out.write("<td>");
+                for (int i=0; i<cell.length(); i++) {
+                    if ((i & 16383)==0 && cancelled.getAsBoolean()) throw new InterruptedIOException();
+                    char c = cell.charAt(i);
+                    if (c=='&') out.write("&amp;");
+                    else if (c=='<') out.write("&lt;");
+                    else if (c=='>') out.write("&gt;");
+                    else out.write(c);
+                }
+                out.write("</td>");
+            }
+            out.write("</tr>");
+        }
+        out.write("</table></body></html>");
+    }
     static String html(String text){
         return "<!doctype html><html><head><meta charset=\"utf-8\"><title>Modify</title></head><body><pre style=\"white-space:pre-wrap\">"+
             text.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;")+"</pre></body></html>";

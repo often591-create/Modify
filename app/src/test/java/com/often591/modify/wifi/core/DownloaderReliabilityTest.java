@@ -61,6 +61,33 @@ public class DownloaderReliabilityTest {
         }
     }
 
+    @Test public void previewRetriesTransientFailuresOnly() throws Exception {
+        AtomicInteger requests = new AtomicInteger();
+        Downloader.Info result = Downloader.preview(u -> new BytesConnection(u) {
+            final int status = requests.incrementAndGet() == 1 ? 503 : 206;
+            @Override public int getResponseCode() { return status; }
+        }, info().url, new Downloader.Cancellation());
+        assertEquals(2, requests.get());
+        assertEquals(CONTENT.length, result.size);
+        for (int status : new int[]{403,404,429,500,503}) {
+            try {
+                Downloader.probe(u -> new BytesConnection(u) {
+                    @Override public int getResponseCode() { return status; }
+                    @Override public String getHeaderField(String name) { return "12"; }
+                }, info().url);
+                fail();
+            } catch (Downloader.TemporaryStatus retry) {
+                assertTrue(status == 429 || status >= 500);
+                assertEquals(12000L, retry.waitMs);
+            } catch (Downloader.Fatal terminal) {
+                assertTrue(status == 403 || status == 404);
+            }
+        }
+        assertEquals(10000, Downloader.retryDelay("Thu, 01 Jan 1970 00:00:10 GMT", 0));
+        assertEquals(0, Downloader.retryDelay("invalid", 0));
+        assertEquals(86400000L, Downloader.retryDelay("9999999999999999999999", 0));
+    }
+
     @Test public void equalWeakTagsRestartWithoutAnExpectedHash() throws Exception {
         String weak = "W/\"same-json\"";
         assertEquals(Downloader.Resume.RESTART, Downloader.resume(13, 13, weak, weak, false));

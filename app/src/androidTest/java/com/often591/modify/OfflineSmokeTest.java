@@ -67,6 +67,17 @@ public final class OfflineSmokeTest {
         assertTrue(data.componentCount>0);assertTrue(data.exportedCount>=0&&data.exportedCount<=data.componentCount);
         assertFalse(data.certs.isEmpty());assertTrue(data.certs.get(0).matches("[0-9a-f]{64}"));
         assertTrue(data.uidOwners.contains(context.getPackageName()));
+        DiagnosticRecord sample = DiagnosticArchive.capture(context, null, data);
+        assertFalse(sample.opsComplete);
+        assertTrue(sample.values.containsKey("Build/version"));
+        assertTrue(sample.matches(DiagnosticRecord.decode(sample.encode())));
+        try(ActivityScenario<DiagnosticHistoryActivity> history=ActivityScenario.launch(
+                intent(DiagnosticHistoryActivity.class).putExtra("package",context.getPackageName()))){
+            history.onActivity(a->{
+                assertPage(a);
+                assertNotNull(button(a.getWindow().getDecorView(),a.getString(R.string.audit_save)));
+            });
+        }
         try(ActivityScenario<AppDiagnosticsActivity> scenario=ActivityScenario.launch(intent(AppDiagnosticsActivity.class)
                 .putExtra("package",context.getPackageName()))){
             scenario.onActivity(a->{

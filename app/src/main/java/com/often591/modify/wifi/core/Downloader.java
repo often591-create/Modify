@@ -135,12 +135,55 @@ public final class Downloader {
         return probe(o, url, new Cancellation());
     }
 
+    public static final class TemporaryStatus extends IOException {
+        public final long waitMs;
+        TemporaryStatus(int code, String retryAfter) {
+            super(STATUS + code);
+            waitMs = retryDelay(retryAfter, System.currentTimeMillis());
+        }
+    }
+
+    static long retryDelay(String value, long now) {
+        if (value == null) return 0;
+        String v = value.trim();
+        if (v.matches("[0-9]+")) {
+            try { return Math.min(86400, Long.parseLong(v)) * 1000L; }
+            catch (NumberFormatException overflow) { return 86400000L; }
+        }
+        try {
+            long at = java.time.ZonedDateTime.parse(v, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME)
+                    .toInstant().toEpochMilli();
+            return Math.min(86400000L, Math.max(0, at - now));
+        } catch (java.time.DateTimeException | ArithmeticException invalid) { return 0; }
+    }
+
+    // The interactive check has no background service yet. Keep it short and cancellable.
+    public static Info preview(Opener o, String url, Cancellation cancellation) throws IOException {
+        for (int attempt = 0; ; attempt++) {
+            try { return probe(o, url, cancellation); }
+            catch (TemporaryStatus e) {
+                if (attempt >= 2 || e.waitMs > 5000) throw new Fatal(e.getMessage());
+                long until = System.nanoTime() + Math.max(e.waitMs, 1000L << attempt) * 1000000L;
+                while (System.nanoTime() < until) {
+                    cancellation.check();
+                    try { Thread.sleep(100); }
+                    catch (InterruptedException stop) {
+                        Thread.currentThread().interrupt();
+                        throw new InterruptedIOException("probe interrupted");
+                    }
+                }
+            }
+        }
+    }
+
     public static Info probe(Opener o, String url, Cancellation cancellation) throws IOException {
         HttpURLConnection c = connect(o, url, 0, 0, null, cancellation);
         try {
             cancellation.check();
             int code = c.getResponseCode();
             cancellation.check();
+            if (code == 429 || (code >= 500 && code <= 599))
+                throw new TemporaryStatus(code, c.getHeaderField("Retry-After"));
             if (code != 200 && code != 206) throw new Fatal(STATUS + code);
             Info i = new Info();
             i.url = url;
@@ -366,6 +409,10 @@ public final class Downloader {
     }
 
     public void stop() { cancellation.stop(); }
+
+    public boolean expiredRedirect(String failure) {
+        return !expectedSha256 && info.resolvedRequest != null && (STATUS + 403).equals(failure);
+    }
 
     private long blockSize(int b) { return Math.min(BLOCK, info.size - b * BLOCK); }
 

@@ -70,7 +70,7 @@ public class DownloadService extends Service {
     private volatile boolean pauseWanted, cancelWanted;
     private final Object networkLock = new Object();
     private long lastBytes, lastTime, total;
-    private long attemptReceived;
+    private long attemptReceived, serverDelay;
     private double speed;
 
     public static SharedPreferences state(Context c) { return c.getSharedPreferences("download", MODE_PRIVATE); }
@@ -177,14 +177,39 @@ public class DownloadService extends Service {
         String message;
         boolean ok;
         Downloader.Recovery recovery = new Downloader.Recovery(WAIT_LIMIT);
+        int consecutive = 0;
+        boolean refreshed = false;
         while (true) {
+            serverDelay = 0;
             String[] r = download();
             message = r[0];
             ok = "ok".equals(r[1]);
+            if ("expired".equals(r[1]) && !refreshed) {
+                // Re-probe the original URL once. The usual resume checks still apply.
+                refreshed = true;
+                if (!pauseWanted && !cancelWanted) continue;
+            }
             if (!"network".equals(r[1]) || pauseWanted || cancelWanted) break;
             // One recovery budget covers every failed attempt, including failures while a network
             // is already available. Wall-clock changes must not extend the recovery window.
             long retryUntil = recovery.afterFailure(SystemClock.elapsedRealtime(), attemptReceived);
+            if (serverDelay > 0) {
+                long delay = Math.max(serverDelay, 2000L << Math.min(5, consecutive++));
+                if (delay >= retryUntil - SystemClock.elapsedRealtime()) break;
+                waiting = true;
+                status = message;
+                notifyProgress(status, percent);
+                long resumeAt = SystemClock.elapsedRealtime() + delay;
+                try {
+                    synchronized (networkLock) {
+                        while (!pauseWanted && !cancelWanted && SystemClock.elapsedRealtime() < resumeAt)
+                            networkLock.wait(Math.max(1, resumeAt - SystemClock.elapsedRealtime()));
+                    }
+                } catch (InterruptedException stop) {
+                    Thread.currentThread().interrupt();
+                    break;
+                } finally { waiting = false; }
+            } else consecutive = 0;
             if (!waitForNetwork(retryUntil)) {
                 message = getString(pauseWanted || cancelWanted ? R.string.wd_dl_paused : R.string.wd_dl_gave_up);
                 break;
@@ -282,6 +307,9 @@ public class DownloadService extends Service {
             Downloader.Info info;
             try {
                 info = Downloader.probe(opener, s.getString("url", ""), cancellation);
+            } catch (Downloader.TemporaryStatus e) {
+                serverDelay = Math.max(1, e.waitMs);
+                return new String[]{Texts.download(this, e.getMessage()), "network"};
             } catch (Downloader.Fatal e) {
                 throw e;
             } catch (IOException e) {
@@ -372,6 +400,8 @@ public class DownloadService extends Service {
                 return new String[]{getString(R.string.wd_dl_done, s.getString("name", ""), Fmt.size(size)) + check, "ok"};
             }
             if (error == null) return new String[]{getString(R.string.wd_dl_paused), "paused"};
+            if (d.expiredRedirect(error))
+                return new String[]{Texts.download(this, error), "expired"};
             if (d.networkLost) return new String[]{Texts.download(this, error), "network"};
             return new String[]{Texts.download(this, error) + getString(R.string.wd_dl_can_resume), "failed"};
         } catch (Downloader.Fatal e) {

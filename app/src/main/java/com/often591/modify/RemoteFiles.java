@@ -232,6 +232,15 @@ final class RemoteFiles {
                     try (Directory directory = root.child(packageName)) {
                         // The installed app must not observe the final OBB name until bytes are verified.
                         absent(directory,filename);
+                        if (!same(packageIdentity, Os.fstat(directory.descriptor.getFileDescriptor())))
+                            throw new IOException("OBB 目标目录已变化，请刷新后重试");
+                        // Some emulated filesystems do not expose free space. In that case
+                        // keep the existing bounded copy, sync and read-back checks.
+                        long available = -1;
+                        try { available = new android.os.StatFs(directory.anchor).getAvailableBytes(); }
+                        catch (IllegalArgumentException | SecurityException ignored) { }
+                        if (available >= 0 && available < size)
+                            throw new IOException("OBB 空间不足，需要 " + size + " B，可用 " + available + " B");
                         String staged=".modify-obb-"+java.util.UUID.randomUUID()+".tmp";
                         StructStat created = null;
                         try {
@@ -258,9 +267,12 @@ final class RemoteFiles {
                                     ||beforePublish.st_ctime!=verified.st_ctime)
                                 throw new IOException("OBB 暂存文件在验证后发生变化，未发布");
                             // Atomic no-replace: a concurrent new destination remains untouched.
+                            if (!same(packageIdentity,checkedStat(root,packageName)))
+                                throw new IOException("OBB 目标目录在校验期间发生变化，未发布");
                             NativeFiles.renameNoReplace(directory.entry(staged),directory.entry(filename));
                             // Do not delete an already published file if identity is now uncertain.
-                            if (!same(created,checkedStat(directory,filename))) throw new IOException("已执行发布，但目标身份待确认；请刷新检查");
+                            if (!same(packageIdentity,checkedStat(root,packageName)) ||
+                                    !same(created,checkedStat(directory,filename))) throw new IOException("已执行发布，但目标身份待确认；请刷新检查");
                             complete = true;
                         } finally {
                             activeOutput.set(null);

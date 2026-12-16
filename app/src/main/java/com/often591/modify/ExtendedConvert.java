@@ -73,6 +73,12 @@ final class ExtendedConvert {
     static void convert(Context app,List<File> inputs,List<String> names,OutputStream out,ConvertPolicy.Mode mode,AtomicBoolean cancel,ConvertEngine.Progress progress)throws IOException{
         check(cancel);
         switch(mode){
+            case CSV_HTML: {
+                Writer html = new BufferedWriter(new OutputStreamWriter(shield(out), StandardCharsets.UTF_8));
+                TextConvert.table(TextConvert.read(inputs.get(0)), html, cancel::get);
+                html.flush();
+                break;
+            }
             case CSV_JSON: {
                 List<List<String>> rows=TextConvert.csv(TextConvert.read(inputs.get(0)));
                 JsonWriter json=new JsonWriter(new OutputStreamWriter(shield(out),StandardCharsets.UTF_8));

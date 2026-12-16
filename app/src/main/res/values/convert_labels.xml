@@ -43,4 +43,5 @@
     <string name="cvt_13">" / "</string>
     <string name="cvt_14">" ("</string>
     <string name="cvt_15">)</string>
+    <string name="cvm_csv_html">CSV → HTML table</string>
 </resources>

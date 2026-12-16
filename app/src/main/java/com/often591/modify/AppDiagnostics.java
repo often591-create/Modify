@@ -79,7 +79,7 @@ final class AppDiagnostics {
                     gate="read="+safe(provider.readPermission)+"; write="+safe(provider.writePermission)+
                             "; URI grants="+provider.grantUriPermissions+"; path permissions="+(provider.pathPermissions==null?0:provider.pathPermissions.length);
                 }else gate=safe(c instanceof ActivityInfo?((ActivityInfo)c).permission:c instanceof ServiceInfo?((ServiceInfo)c).permission:null);
-                list.add(new Component(kinds[i],AccessPolicy.cleanLabel(c.name),AccessPolicy.cleanLabel(c.processName),
+                list.add(new Component(kinds[i],AccessPolicy.cleanDescription(c.name),AccessPolicy.cleanLabel(c.processName),
                         AccessPolicy.cleanDescription(gate),state,c.exported));
             }
         }

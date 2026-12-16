@@ -1,0 +1,21 @@
+<resources>
+    <string name="audit_title">快照與變更比對</string>
+    <string name="audit_save">儲存目前樣本為基準</string>
+    <string name="audit_clear">刪除比對基準</string>
+    <string name="audit_note">唯讀 · 追蹤 25 項權限。AppOps 需要 Shizuku，UID 規則可能影響其他應用程式。＋／− 代表紀錄增減，Δ 代表值改變，? 代表資料不足。沒有紀錄不代表拒絕存取。</string>
+    <string name="audit_changes">只顯示已確認的變更</string>
+    <string name="audit_search">搜尋名稱、舊值或新值</string>
+    <string name="audit_copy">複製篩選後的報告</string>
+    <string name="audit_remove_note">確定永久刪除此應用程式的本機基準？</string>
+    <string name="audit_replace">將畫面上的樣本存入本機私有空間？這會取代舊基準及其中的 AppOps 資料。</string>
+    <string name="audit_ops">至少一份樣本缺少完整的 AppOps 資料，無法確認其變更。請檢查 Shizuku 後重新讀取。</string>
+    <string name="audit_failed">無法確認安裝身分或讀寫樣本。請檢查儲存空間並重新讀取。</string>
+    <string name="audit_corrupt">基準無法讀取，僅顯示目前資料。</string>
+    <string name="audit_none">尚無基準。先儲存樣本，調整設定後再重新讀取。</string>
+    <string name="audit_baseline">比對基準</string>
+    <string name="audit_mismatch">安裝身分或簽章不同或無法確認，已停止比對。</string>
+    <string name="audit_result">確認變更 %1$d 項 · 無法確認 %2$d 項</string>
+    <string name="audit_partial">元件最多取樣前 512 筆。部分取樣中缺少的項目無法確認。</string>
+    <string name="audit_empty">沒有符合條件的項目</string>
+    <string-array name="audit_groups"><item>全部項目</item><item>權限</item><item>AppOps · UID 與套件</item><item>元件</item><item>版本與安裝</item></string-array>
+</resources>

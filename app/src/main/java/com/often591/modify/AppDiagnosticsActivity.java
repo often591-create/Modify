@@ -34,6 +34,8 @@ public final class AppDiagnosticsActivity extends Activity {
         Desk.top(this,box,getString(R.string.appdiag_title),null);
         status=Ui.text(box,pkg,14);
         refresh=Ui.button(box,getString(R.string.appdiag_refresh),v->load());
+        Ui.button(box,getString(R.string.audit_title),v->startActivity(
+                new Intent(this,DiagnosticHistoryActivity.class).putExtra("package",pkg)));
         probe=Ui.button(box,getString(R.string.appdiag_memory),v->sampleMemory(false));
         liveButton=Ui.button(box,getString(R.string.appdiag_live_start),v->{if(live)stopLive(false);else startLive();});
         liveButton.setTag("appdiag.live");

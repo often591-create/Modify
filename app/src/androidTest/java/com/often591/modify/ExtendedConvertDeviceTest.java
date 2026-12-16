@@ -34,6 +34,9 @@ public final class ExtendedConvertDeviceTest {
         try{
             String csv="\"name\",\"001\"\r\n\"甲,乙\",\"a\"\"b\"\r\n\"new\nline\",\"\"\r\n";
             File input=write(dir,"input.csv",csv.getBytes(StandardCharsets.UTF_8));
+            String table = new String(read(convert(dir,ConvertPolicy.Mode.CSV_HTML,input)), StandardCharsets.UTF_8);
+            assertTrue(table.contains("<td>001</td>"));
+            assertTrue(table.contains("<td>甲,乙</td>"));
             File json=convert(dir,ConvertPolicy.Mode.CSV_JSON,input);
             assertEquals("[[\"name\",\"001\"],[\"甲,乙\",\"a\\\"b\"],[\"new\\nline\",\"\"]]",new String(read(json),StandardCharsets.UTF_8));
             File result=convert(dir,ConvertPolicy.Mode.JSON_CSV,json);

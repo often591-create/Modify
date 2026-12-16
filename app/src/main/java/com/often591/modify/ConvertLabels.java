@@ -39,6 +39,7 @@ final class ConvertLabels {
             case AUDIO_M4A: return context.getString(R.string.cvm_audio_m4a);
             case VIDEO_MP4: return context.getString(R.string.cvm_video_mp4);
             case CSV_JSON: return context.getString(R.string.cvm_csv_json);
+            case CSV_HTML: return context.getString(R.string.cvm_csv_html);
             case JSON_CSV: return context.getString(R.string.cvm_json_csv);
             case TEXT_HTML: return context.getString(R.string.cvm_text_html);
             case TEXT_UTF8: return context.getString(R.string.cvm_text_utf8);

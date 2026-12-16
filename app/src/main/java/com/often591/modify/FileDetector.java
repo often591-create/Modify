@@ -138,7 +138,7 @@ final class FileDetector {
                         add(out,count,ConvertPolicy.Mode.TEXT_HTML,ConvertPolicy.Mode.TEXT_UTF8,ConvertPolicy.Mode.TEXT_UTF16);break;
                     }
                     if(kind==Kind.TEXT){add(out,count,ConvertPolicy.Mode.TEXT_HTML,ConvertPolicy.Mode.TEXT_UTF8,ConvertPolicy.Mode.TEXT_UTF16);break;}
-                    if(!f.csvInvalid)add(out,count,ConvertPolicy.Mode.CSV_JSON);
+                    if(!f.csvInvalid)add(out,count,ConvertPolicy.Mode.CSV_JSON,ConvertPolicy.Mode.CSV_HTML);
                     add(out,count,ConvertPolicy.Mode.TEXT_HTML,ConvertPolicy.Mode.TEXT_UTF8,ConvertPolicy.Mode.TEXT_UTF16);break;
                 case ARCHIVE:
                     if(count==1&&files[0].extract)add(out,count,ConvertPolicy.Mode.ARCHIVE_EXTRACT);
@@ -156,7 +156,7 @@ final class FileDetector {
             case IMAGE_PDF:return "文档";
             case AUDIO_WAV:case AUDIO_M4A:case AAC_96:case AAC_128:case AAC_192:case AAC_256:return "音频";
             case VIDEO_MP4:return "视频";
-            case CSV_JSON:case JSON_CSV:case TEXT_HTML:case TEXT_UTF8:case TEXT_UTF16:case DOCX_TEXT:case PPTX_TEXT:case XLSX_CSV:return "文本／数据";
+            case CSV_HTML:case CSV_JSON:case JSON_CSV:case TEXT_HTML:case TEXT_UTF8:case TEXT_UTF16:case DOCX_TEXT:case PPTX_TEXT:case XLSX_CSV:return "文本／数据";
             default:return "压缩／打包";
         }
     }

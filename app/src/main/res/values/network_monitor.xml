@@ -1,4 +1,5 @@
 <resources>
     <string name="mon_network_title">Network traffic</string>
     <string name="mon_network_desc">Live receive/transmit rates; interface counters via Shizuku when available, otherwise Android device totals.</string>
+    <string name="mon_window">%1$d intervals · %2$.1f s\nMean ↓ %3$.2f ↑ %4$.2f KiB/s\nPeak ↓ %5$.2f ↑ %6$.2f KiB/s</string>
 </resources>

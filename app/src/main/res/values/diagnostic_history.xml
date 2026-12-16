@@ -1,0 +1,21 @@
+<resources>
+    <string name="audit_title">Snapshot comparison</string>
+    <string name="audit_save">Save current sample as baseline</string>
+    <string name="audit_clear">Delete baseline</string>
+    <string name="audit_note">Read-only • 25 tracked permissions. AppOps requires Shizuku. UID rules may affect other apps. + / − indicate listed entries, Δ a changed value and ? insufficient evidence. Missing entries do not prove access is denied.</string>
+    <string name="audit_changes">Show confirmed changes only</string>
+    <string name="audit_search">Search name, old or new value</string>
+    <string name="audit_copy">Copy filtered report</string>
+    <string name="audit_remove_note">Delete this local baseline permanently?</string>
+    <string name="audit_replace">Save the displayed sample privately on this device? This replaces any previous baseline, including AppOps data.</string>
+    <string name="audit_ops">AppOps is incomplete in at least one sample. Check Shizuku and refresh. Incomplete samples cannot confirm AppOps changes.</string>
+    <string name="audit_failed">Could not verify the installation or read/write the sample. Check available storage and refresh.</string>
+    <string name="audit_corrupt">Baseline unreadable. Only current data is shown.</string>
+    <string name="audit_none">No baseline. Save a sample, then refresh after making changes.</string>
+    <string name="audit_baseline">Baseline</string>
+    <string name="audit_mismatch">Installation or signing identity differs or is unavailable. Comparison blocked.</string>
+    <string name="audit_result">%1$d confirmed changes · %2$d uncertain</string>
+    <string name="audit_partial">Only the first 512 components are sampled. Missing rows in a partial sample are uncertain.</string>
+    <string name="audit_empty">No matching entries</string>
+    <string-array name="audit_groups"><item>All entries</item><item>Permissions</item><item>AppOps · UID and package</item><item>Components</item><item>Build and installation</item></string-array>
+</resources>

@@ -286,7 +286,7 @@ public class DownloadActivity extends BaseActivity {
             Downloader.Info info = null;
             String error = null;
             try {
-                info = Downloader.probe(opener, link, cancellation);
+                info = Downloader.preview(opener, link, cancellation);
             } catch (Downloader.Fatal e) {
                 error = Texts.download(this, e.getMessage());
             } catch (Exception e) {

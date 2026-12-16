@@ -30,6 +30,17 @@ final class NetworkTrafficTest{
         check(NetworkTraffic.rate(x,next,"device")==null);
         check(NetworkTraffic.report(x,y).contains("2.00 KiB/s")&&NetworkTraffic.report(x,y).contains("等待可比较采样"));
         check(NetworkTraffic.report(first,next).contains("TrafficStats"));
+        NetworkTraffic.Window w = new NetworkTraffic.Window();
+        w.add(first); w.add(next); w.add(NetworkTraffic.total(1034,2068,5000));
+        double[] metrics = w.metrics("device");
+        check(metrics[0]==2 && metrics[1]==4 && metrics[2]==256 && metrics[3]==512);
+        check(metrics[4]==1024 && metrics[5]==2048);
+        w.add(NetworkTraffic.total(1,2,6000));
+        check(w.metrics("device")==null);
+        for(int i=1;i<=40;i++) w.add(NetworkTraffic.total(i+1,i+2,6000+i*1000));
+        check(w.metrics("device")[0]==30);
+        w.add(null);
+        check(w.metrics("device")==null);
         System.out.println("NetworkTraffic: "+n+" rate, reset, scope and malformed-counter checks passed");
     }
 }

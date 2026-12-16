@@ -56,6 +56,37 @@ final class NetworkTraffic {
         if(before==null||after==null||after.rx<before.rx||after.tx<before.tx)return null;
         return new Rate((after.rx-before.rx)*1000d/elapsed,(after.tx-before.tx)*1000d/elapsed);
     }
+    /** Last 30 contiguous intervals per interface. Weight averages by elapsed time. */
+    static final class Window {
+        private final ArrayDeque<Snapshot> history = new ArrayDeque<>();
+        void reset() { history.clear(); }
+        void add(Snapshot current) {
+            if (current == null) { reset(); return; }
+            if (history.size() == 31) history.removeFirst();
+            history.addLast(current);
+        }
+        double[] metrics(String name) {
+            Iterator<Snapshot> it = history.descendingIterator();
+            if (!it.hasNext()) return null;
+            Snapshot newest = it.next(), right = newest;
+            double peakRx = 0, peakTx = 0;
+            int n = 0;
+            while (it.hasNext()) {
+                Snapshot left = it.next();
+                Rate r = rate(left, right, name);
+                if (r == null) break;
+                peakRx = Math.max(peakRx, r.rx);
+                peakTx = Math.max(peakTx, r.tx);
+                right = left;
+                n++;
+            }
+            if (n == 0) return null;
+            Bytes end = newest.rows.get(name), start = right.rows.get(name);
+            double seconds = (newest.at - right.at) / 1000d;
+            return new double[]{n, seconds, (end.rx-start.rx)/seconds, (end.tx-start.tx)/seconds,
+                    peakRx, peakTx};
+        }
+    }
     static String report(Snapshot previous,Snapshot current){
         StringBuilder text=new StringBuilder(current.shell?
                 "Shizuku · /proc/net/dev 接口计数器\n接口可能包含 VPN 或叠加流量，不直接相加。\n":

@@ -125,7 +125,37 @@ public class DownloadRecoveryTest {
         assertTrue(SystemClock.elapsedRealtime() - start < 1000);
     }
 
+    @Test public void transientProbeDoesNotOpenOrChangeTheDestination() throws Exception {
+        File file = File.createTempFile("retry-probe", ".bin", context.getCacheDir());
+        try (FileServer server = new FileServer()) {
+            Files.write(file.toPath(), FileServer.DATA);
+            state.edit().putString("url", server.url()).putString("uri", Uri.fromFile(file).toString())
+                    .putBoolean("metered", true).commit();
+            for (int code : new int[]{429,503,403}) {
+                server.status = code;
+                assertEquals(code == 403 ? "failed" : "network", attempt(service())[1]);
+                assertArrayEquals(FileServer.DATA, Files.readAllBytes(file.toPath()));
+            }
+        } finally { assertTrue(file.delete()); }
+    }
+
+    @Test public void expiredPinnedLinkCanBeReprobedWithoutMixingBytes() throws Exception {
+        File file = File.createTempFile("expired-download", ".bin", context.getCacheDir());
+        try (FileServer server = new FileServer(true)) {
+            state.edit().putString("url", server.url()).putString("uri", Uri.fromFile(file).toString())
+                    .putString("name","test.bin").putBoolean("metered", true).putInt("threads",1).commit();
+            server.expireFirst = true;
+            DownloadService task = service();
+            assertEquals("expired", attempt(task)[1]);
+            assertEquals("ok", attempt(task)[1]);
+            assertEquals(2, server.redirects.get());
+            assertArrayEquals(FileServer.DATA, Files.readAllBytes(file.toPath()));
+        } finally { assertTrue(file.delete()); }
+    }
+
     private static final class FileServer implements AutoCloseable {
+        volatile int status;
+        volatile boolean expireFirst;
         static final byte[] DATA = "AAAA".getBytes(StandardCharsets.US_ASCII);
         final ServerSocket listener = new ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"));
         final AtomicInteger requests = new AtomicInteger();
@@ -158,6 +188,13 @@ public class DownloadRecoveryTest {
                 for (String line; (line = in.readLine()) != null && !line.isEmpty(); )
                     if (line.regionMatches(true, 0, "Range:", 0, 6)) range = line.substring(6).trim();
                 OutputStream out = client.getOutputStream();
+                int failure = expireFirst && request.startsWith("GET /data?token=1 ") &&
+                        !"bytes=0-0".equals(range) ? 403 : status;
+                if (failure != 0) {
+                    out.write(("HTTP/1.1 "+failure+" Error\r\nRetry-After: 3\r\nContent-Length: 0\r\n"
+                            +"Connection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                    return;
+                }
                 if (rotateTokens && request.startsWith("GET /file.bin ")) {
                     out.write(("HTTP/1.1 302 Found\r\nLocation: /data?token=" + redirects.incrementAndGet()
                             + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));

@@ -49,6 +49,7 @@ public class MonitorActivity extends Activity {
     private MonitorLoop.Topic detailTopic;
     private MonitorData.Cpu previous;
     private NetworkTraffic.Snapshot networkPrevious;
+    private final NetworkTraffic.Window networkWindow = new NetworkTraffic.Window();
     private boolean active;
     private Object lastIdentity;
     private String pendingExport;
@@ -105,7 +106,7 @@ public class MonitorActivity extends Activity {
     }
 
     @Override protected void onPause() {
-        active=false; loop.stop(); previous=null;networkPrevious=null; Shell.unlisten(connection); super.onPause();
+        active=false; loop.stop(); previous=null;networkPrevious=null; networkWindow.reset(); Shell.unlisten(connection); super.onPause();
     }
 
     @Override protected void onDestroy() {
@@ -130,7 +131,7 @@ public class MonitorActivity extends Activity {
     }
 
     private void clearSamples() {
-        previous=null;networkPrevious=null; latest.clear();trend.reset();
+        previous=null;networkPrevious=null; networkWindow.reset(); latest.clear();trend.reset();
         for (MonitorLoop.Topic topic : MonitorLoop.Topic.values()) {
             statuses.get(topic).setText(S.get(R.string.mon_25)); bodies.get(topic).setText(S.get(R.string.mon_9));
         }
@@ -144,7 +145,17 @@ public class MonitorActivity extends Activity {
             sample=MonitorLoop.Sample.failure(S.get(R.string.mon_29, Shell.connectionMessage()));
         String text=sample.text;
         if(topic==MonitorLoop.Topic.NETWORK){
-            if(sample.ok&&sample.network!=null)text=NetworkTraffic.report(networkPrevious,sample.network);
+            networkWindow.add(sample.ok ? sample.network : null);
+            if(sample.ok&&sample.network!=null) {
+                StringBuilder report = new StringBuilder(NetworkTraffic.report(networkPrevious,sample.network));
+                for (String name : sample.network.rows.keySet()) {
+                    double[] a = networkWindow.metrics(name);
+                    if (a != null) report.append("\n").append(name).append(" · ")
+                            .append(getString(R.string.mon_window, (int)a[0], a[1], a[2]/1024, a[3]/1024,
+                                    a[4]/1024, a[5]/1024)).append("\n");
+                }
+                text=report.toString();
+            }
             networkPrevious=sample.ok?sample.network:null;
         }
         if(topic==MonitorLoop.Topic.DEVICE)trend.add(1,sample.memoryPercent);

@@ -29,7 +29,8 @@ final class ConvertPolicy {
         AAC_256("音频 → M4A（AAC 256 kbps，高音质）","audio/mp4",".m4a",false,false),
         DOCX_TEXT("Word 文档 → 纯文本 TXT（只取文字）","text/plain",".txt",false,false),
         PPTX_TEXT("PowerPoint → 纯文本 TXT（每页文字）","text/plain",".txt",false,false),
-        XLSX_CSV("Excel → CSV（第一个工作表）","text/csv",".csv",false,false);
+        XLSX_CSV("Excel → CSV（第一个工作表）","text/csv",".csv",false,false),
+        CSV_HTML("CSV → HTML 表格","text/html",".html",false,false);
         boolean extended(){return ordinal()>=AUDIO_WAV.ordinal() && this!=BMP && this!=ICO && this!=ARCHIVE_EXTRACT;}
         boolean folder(){return this==ARCHIVE_EXTRACT;}
         boolean media(){return this==AUDIO_WAV||this==AUDIO_M4A||this==VIDEO_MP4||aac();}

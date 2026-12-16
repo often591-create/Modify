@@ -1,4 +1,5 @@
 <resources>
     <string name="mon_network_title">网络流量</string>
     <string name="mon_network_desc">实时收发速率；优先读取 Shizuku 接口计数器，否则使用 Android 装置总计。</string>
+    <string name="mon_window">%1$d 区间 · %2$.1f s\n平均 ↓ %3$.2f ↑ %4$.2f KiB/s\n峰值 ↓ %5$.2f ↑ %6$.2f KiB/s</string>
 </resources>

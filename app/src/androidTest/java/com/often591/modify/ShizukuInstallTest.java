@@ -446,6 +446,17 @@ public final class ShizukuInstallTest {
         assertTrue(io(()->PermissionControl.readObservation(FIXTURE,"PLAY_AUDIO")).confirms(mode.inverse()));
     }
 
+    @Test public void test13a_memorySampleUsesExactPackageAndSession() throws Exception {
+        AccessPolicy.Row owner=io(()->AccessStore.read(app,app.getPackageName()));
+        Object session=Shell.connectionIdentity();
+        AppMemoryPolicy.Sample sample=io(()->AppDiagnostics.readMemory(app,owner,session));
+        assertFalse(sample.noProcess);assertTrue(sample.totalKib>0);
+        for(AppMemoryPolicy.Process item:sample.processes)
+            assertTrue(item.name.equals(owner.pkg)||item.name.startsWith(owner.pkg+":"));
+        try{io(()->AppDiagnostics.readMemory(app,owner,new Object()));fail("stale connection accepted");}
+        catch(Exception expected){}
+    }
+
     @Test public void test13b_appOpsScopeAndExactDefaultUndo() throws Exception {
         if(Build.VERSION.SDK_INT<28)return;
         Shell.Result installed=install(new Transfer());assertTrue(installed.output,installed.ok);

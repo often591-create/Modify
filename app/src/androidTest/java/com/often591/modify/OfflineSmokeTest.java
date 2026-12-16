@@ -60,6 +60,19 @@ public final class OfflineSmokeTest {
         assertTrue("Activity did not attach a view",activity.getWindow().getDecorView().isAttachedToWindow());
         assertFalse("Activity rendered no text",contents(activity.getWindow().getDecorView()).trim().isEmpty());
     }
+    @Test public void appDiagnosticsReadsRealInstalledPackageOffline() throws Exception {
+        AppDiagnostics.Snapshot data=AppDiagnostics.read(context,context.getPackageName());
+        assertEquals(context.getPackageName(),data.owner.pkg);
+        assertTrue(data.version>0);assertTrue(data.minSdk>=26);
+        assertTrue(data.componentCount>0);assertTrue(data.exportedCount>=0&&data.exportedCount<=data.componentCount);
+        assertFalse(data.certs.isEmpty());assertTrue(data.certs.get(0).matches("[0-9a-f]{64}"));
+        assertTrue(data.uidOwners.contains(context.getPackageName()));
+        try(ActivityScenario<AppDiagnosticsActivity> scenario=ActivityScenario.launch(intent(AppDiagnosticsActivity.class)
+                .putExtra("package",context.getPackageName()))){
+            scenario.onActivity(a->{assertPage(a);assertFalse(button(a,a.getString(R.string.appdiag_memory)).isEnabled());});
+        }
+    }
+
     @Test public void allModulesLaunchAndRecreateWithoutPrivilegeService()throws Exception {
         String before=ChangeLog.all(context).toString();
         assertBlockedConnectionKeepsMainResponsive();
@@ -684,3 +697,4 @@ public final class OfflineSmokeTest {
         }
     }
 }
+

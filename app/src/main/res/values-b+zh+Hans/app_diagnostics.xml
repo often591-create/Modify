@@ -1,0 +1,21 @@
+<resources>
+    <string name="appdiag_title">应用深度诊断</string>
+    <string name="appdiag_refresh">重新读取安装版本</string>
+    <string name="appdiag_memory">使用 Shizuku 读取进程内存</string>
+    <string name="appdiag_copy">复制报告</string>
+    <string name="appdiag_unavailable">数据无法获取或已过期</string>
+    <string name="appdiag_version">版本</string>
+    <string name="appdiag_uid">可见的共用 UID 软件包</string>
+    <string name="appdiag_installer">安装来源软件包</string>
+    <string name="appdiag_installed">安装时间</string>
+    <string name="appdiag_updated">更新时间</string>
+    <string name="appdiag_components">组件：%1$d · 已导出：%2$d</string>
+    <string name="appdiag_component_note">已导出是 Android 声明，不代表一定可访问或存在漏洞；权限、角色、URI 授权、启用状态和系统检查仍可能限制访问。组件状态为 PackageManager 报告值。</string>
+    <string name="appdiag_omitted">另有 %1$d 项组件明细未列出（上限 512）。</string>
+    <string name="appdiag_no_process">未找到符合软件包名称的进程。</string>
+    <string name="appdiag_pss">符合名称的进程 · PSS 合计：%1$d KiB</string>
+    <string name="appdiag_previous">上一页</string>
+    <string name="appdiag_next">下一页</string>
+    <string name="appdiag_page">明细 %1$d–%2$d / %3$d</string>
+    <string name="appdiag_clipped">报告过长，已截断；请逐页查看。</string>
+</resources>

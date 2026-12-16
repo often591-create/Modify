@@ -1,0 +1,21 @@
+<resources>
+    <string name="appdiag_title">Application diagnostics</string>
+    <string name="appdiag_refresh">Refresh installed build</string>
+    <string name="appdiag_memory">Read process memory with Shizuku</string>
+    <string name="appdiag_copy">Copy report</string>
+    <string name="appdiag_unavailable">Unavailable or stale sample</string>
+    <string name="appdiag_version">Version</string>
+    <string name="appdiag_uid">Visible packages sharing UID</string>
+    <string name="appdiag_installer">Installing package</string>
+    <string name="appdiag_installed">Installed</string>
+    <string name="appdiag_updated">Updated</string>
+    <string name="appdiag_components">Components: %1$d · exported: %2$d</string>
+    <string name="appdiag_component_note">Exported is an Android declaration, not proof of access or a vulnerability. Gates, roles, URI grants, enabled state and OS checks may apply. Component states are PackageManager values.</string>
+    <string name="appdiag_omitted">%1$d additional component detail rows omitted (limit 512).</string>
+    <string name="appdiag_no_process">No process with this package name was found.</string>
+    <string name="appdiag_pss">Matching processes · total PSS: %1$d KiB</string>
+    <string name="appdiag_previous">Previous</string>
+    <string name="appdiag_next">Next</string>
+    <string name="appdiag_page">Details %1$d–%2$d / %3$d</string>
+    <string name="appdiag_clipped">Report length limit reached; use individual pages.</string>
+</resources>

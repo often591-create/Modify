@@ -332,7 +332,7 @@ public final class AppsActivity extends Activity {
     private AlertDialog prompt;
     private void actions(App app) {
         if (busy()) return;
-        String[] items=app.installed ? new String[]{app.enabled?S.get(R.string.apps_30):S.get(R.string.apps_31),S.get(R.string.apps_32),S.get(R.string.apps_33),S.get(R.string.apps_34),S.get(R.string.apps_35),S.get(R.string.apps_36),S.get(R.string.apps_37),S.get(R.string.apps_38),S.get(R.string.apps_39)}
+        String[] items=app.installed ? new String[]{app.enabled?S.get(R.string.apps_30):S.get(R.string.apps_31),S.get(R.string.apps_32),S.get(R.string.apps_33),S.get(R.string.apps_34),S.get(R.string.apps_35),S.get(R.string.apps_36),S.get(R.string.apps_37),S.get(R.string.apps_38),getString(R.string.appdiag_title),S.get(R.string.apps_39)}
                 : new String[]{S.get(R.string.apps_40),S.get(R.string.apps_39)};
         prompt=new AlertDialog.Builder(this).setTitle(app.label).setItems(items,(d,index)-> {
             if(!app.installed){if(index==0)confirm(single(app),AppOperations.Action.RESTORE);else details(app);return;}
@@ -345,6 +345,7 @@ public final class AppsActivity extends Activity {
                 case 5:startActivity(new Intent(this,PermissionsActivity.class).putExtra("package",app.pkg));break;
                 case 6:chooseExport(app);break;
                 case 7:confirm(single(app),AppOperations.Action.CACHE);break;
+                case 8:startActivity(new Intent(this,AppDiagnosticsActivity.class).putExtra("package",app.pkg));break;
                 default:details(app);
             }
         }).show();
@@ -493,3 +494,4 @@ public final class AppsActivity extends Activity {
                 }).show();
     }
 }
+

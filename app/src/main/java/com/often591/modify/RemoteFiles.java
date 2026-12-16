@@ -230,9 +230,12 @@ final class RemoteFiles {
                     StructStat packageIdentity = checkedStat(root,packageName);
                     boolean complete = false;
                     try (Directory directory = root.child(packageName)) {
+                        // The installed app must not observe the final OBB name until bytes are verified.
+                        absent(directory,filename);
+                        String staged=".modify-obb-"+java.util.UUID.randomUUID()+".tmp";
                         StructStat created = null;
                         try {
-                            try (ParcelFileDescriptor output = NativeFiles.createExclusive(directory.entry(filename));
+                            try (ParcelFileDescriptor output = NativeFiles.createExclusive(directory.entry(staged));
                                  OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(output)) {
                                 activeOutput.set(out);
                                 created = Os.fstat(output.getFileDescriptor());
@@ -241,20 +244,30 @@ final class RemoteFiles {
                                 output.getFileDescriptor().sync();
                             }
                             activeOutput.set(null);
-                            try (ParcelFileDescriptor input=NativeFiles.openReadOnly(directory.entry(filename));
+                            StructStat verified;
+                            try (ParcelFileDescriptor input=NativeFiles.openReadOnly(directory.entry(staged));
                                  InputStream readback=new ParcelFileDescriptor.AutoCloseInputStream(input)) {
                                 activeOutput.set(readback);
-                                if (!same(created,Os.fstat(input.getFileDescriptor()))) throw new IOException("OBB 目标身份已改变");
+                                if (!same(created,Os.fstat(input.getFileDescriptor()))) throw new IOException("OBB 暂存文件身份已改变");
                                 ObbDigest.verify(readback,null,size,sha256,timedOut::get,n->{});
+                                verified=Os.fstat(input.getFileDescriptor());
                             }
-                            if (timedOut.get() || !same(created,checkedStat(directory,filename))) throw new IOException("OBB 目标在验证时发生变化");
+                            StructStat beforePublish=checkedStat(directory,staged);
+                            if(timedOut.get()||!same(created,beforePublish)||!same(verified,beforePublish)
+                                    ||beforePublish.st_size!=size||beforePublish.st_mtime!=verified.st_mtime
+                                    ||beforePublish.st_ctime!=verified.st_ctime)
+                                throw new IOException("OBB 暂存文件在验证后发生变化，未发布");
+                            // Atomic no-replace: a concurrent new destination remains untouched.
+                            NativeFiles.renameNoReplace(directory.entry(staged),directory.entry(filename));
+                            // Do not delete an already published file if identity is now uncertain.
+                            if (!same(created,checkedStat(directory,filename))) throw new IOException("已执行发布，但目标身份待确认；请刷新检查");
                             complete = true;
                         } finally {
                             activeOutput.set(null);
                             if (!complete && created != null) {
                                 try {
-                                    if (same(created,Os.lstat(directory.entry(filename)))) Os.remove(directory.entry(filename));
-                                } catch (Exception ignored) { /* Do not remove a replaced or inaccessible inode. */ }
+                                    if (same(created,Os.lstat(directory.entry(staged)))) Os.remove(directory.entry(staged));
+                                } catch (Exception ignored) { /* Never delete a substituted inode or the final path. */ }
                             }
                         }
                     } finally {
@@ -265,7 +278,7 @@ final class RemoteFiles {
                         }
                     }
                 }
-                return "0\nOBB 已写入并读回 SHA-256 验证 " + target;
+                return "0\nOBB 已读回 SHA-256 验证并原子发布 " + target;
             } catch (Exception e) { return "-1\nOBB 导入失败：" + (timedOut.get() ? "传输超过 180 秒，已关闭输入输出流" : reason(e)); }
             finally { watchdog.shutdownNow(); }
         }

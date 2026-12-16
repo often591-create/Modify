@@ -198,6 +198,7 @@ public final class ShizukuInstallTest {
         try {
             Transfer changed=new Transfer();
             changed.firstChunk=()->{
+                assertEquals("Unverified destination must not be visible",-1L,listedSize(parent,name));
                 try(java.io.RandomAccessFile f=new java.io.RandomAccessFile(payload,"rw")){
                     f.seek(f.length()-1);f.write(0);f.getFD().sync();
                 }
@@ -206,14 +207,29 @@ public final class ShizukuInstallTest {
             assertFalse(invalid.output,invalid.ok);
             assertTrue(invalid.output,invalid.output.contains("SHA-256"));
             assertEquals("Corrupted incomplete OBB left behind",-1L,listedSize(parent,name));
+            assertFalse(shellCommand("ls -a "+parent).contains(".modify-obb-"));
             java.nio.file.Files.write(payload.toPath(),original);
             Transfer stopped=new Transfer();stopped.firstChunk=()->stopped.cancel.set(true);
             Shell.Result cancelled=io(()->Shell.importObbNow(obb,stopped));stopped.assertHealthy();
             assertFalse(cancelled.output,cancelled.ok);
             assertEquals("Cancelled incomplete OBB left behind",-1L,listedSize(parent,name));
-            Shell.Result valid=io(()->Shell.importObbNow(obb,new Transfer()));
+            assertFalse(shellCommand("ls -a "+parent).contains(".modify-obb-"));
+            Transfer racing=new Transfer();
+            racing.firstChunk=()->{
+                assertEquals(-1L,listedSize(parent,name));
+                sized(obb.target,17);
+            };
+            Shell.Result collision=io(()->Shell.importObbNow(obb,racing));racing.assertHealthy();
+            assertFalse("Racing destination was overwritten",collision.ok);
+            assertEquals(17L,listedSize(parent,name));
+            assertFalse(shellCommand("ls -a "+parent).contains(".modify-obb-"));
+            shellCommand("rm -f "+obb.target);
+            Transfer publishing=new Transfer();
+            publishing.firstChunk=()->assertEquals("Final path must be hidden until verification",-1L,listedSize(parent,name));
+            Shell.Result valid=io(()->Shell.importObbNow(obb,publishing));publishing.assertHealthy();
             assertTrue(valid.output,valid.ok);
             assertEquals(original.length,listedSize(parent,name));
+            assertFalse(shellCommand("ls -a "+parent).contains(".modify-obb-"));
             assertTrue(shellCommand("sha256sum "+obb.target).startsWith(obb.reviewed.sha256+" "));
             Shell.Result duplicate=io(()->Shell.importObbNow(obb,new Transfer()));
             assertFalse("Existing OBB was overwritten",duplicate.ok);

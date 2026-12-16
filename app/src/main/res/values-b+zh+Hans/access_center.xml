@@ -153,4 +153,7 @@
     <string name="pa_unchecked">已声明 · 策略未查询</string>
     <string name="pa_open">在系统设置中核实</string>
     <string name="pa_stop_read">停止查询 · %1$d / %2$d</string>
+    <string name="pa_core">Modify 与 Shizuku 受关键组件保护，不能在这里修改。</string>
+    <string name="pa_connect">连接</string>
+    <string name="pa_probe">验证身份</string>
 </resources>

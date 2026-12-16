@@ -120,6 +120,24 @@ final class Desk {
         b.setTextColor(new ColorStateList(new int[][]{{-android.R.attr.state_enabled},{}},new int[]{Ui.muted(c),blue(c)}));
         pad(b,10,12);
     }
+    /** Focus the viewport on entry. Only an explicit tap should put focus in the editor. */
+    static android.widget.ScrollView searchViewport(LinearLayout page) {
+        android.widget.ScrollView scroll=(android.widget.ScrollView)page.getParent();
+        scroll.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
+        scroll.setFocusableInTouchMode(true);
+        scroll.requestFocus();
+        return scroll;
+    }
+    static void searchDone(EditText field,android.widget.ScrollView viewport) {
+        field.setOnEditorActionListener((v,action,event)->{
+            if(action!=android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+                    && (event==null||event.getKeyCode()!=android.view.KeyEvent.KEYCODE_ENTER))return false;
+            android.view.inputmethod.InputMethodManager ime=v.getContext().getSystemService(android.view.inputmethod.InputMethodManager.class);
+            if(ime!=null)ime.hideSoftInputFromWindow(v.getWindowToken(),0);
+            viewport.requestFocus();
+            return true;
+        });
+    }
     static void search(EditText t) {
         Context c=t.getContext();
         t.setBackgroundColor(Color.TRANSPARENT);t.setTextSize(15);t.setTextColor(ink(c));

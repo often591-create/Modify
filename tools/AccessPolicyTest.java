@@ -105,6 +105,11 @@ public class AccessPolicyTest {
         }
         check(on26==4&&on30==5&&on35==6);
         check(SpecialPolicy.USAGE.op.equals("GET_USAGE_STATS"));
+        String longText="a".repeat(240);
+        check(cleanDescription(longText).equals(longText));
+        check(cleanLabel(longText).equals("a".repeat(120)+"…"));
+        check(cleanLabel("a".repeat(119)+"\ud83d\udcf1").equals("a".repeat(119)+"…"));
+        check(cleanDescription("a".repeat(1024)+"end").equals("a".repeat(1024)+"…"));
         System.out.println("Access permissions: "+checks+" checks passed");
     }
 }

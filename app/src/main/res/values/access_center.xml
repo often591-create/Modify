@@ -156,4 +156,7 @@
     <string name="pa_unchecked">Declared · Policy not checked</string>
     <string name="pa_open">Review in Android settings</string>
     <string name="pa_stop_read">Stop checking · %1$d / %2$d</string>
+    <string name="pa_core">Modify and Shizuku are protected. Changes are disabled.</string>
+    <string name="pa_connect">Connect</string>
+    <string name="pa_probe">Verify UID</string>
 </resources>

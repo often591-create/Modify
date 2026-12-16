@@ -74,17 +74,17 @@ public final class CapabilityActivity extends Activity {
         names=getResources().getStringArray(R.array.pa_names);
         delta=getResources().getStringArray(R.array.pa_delta);
         if(saved!=null){tab=saved.getInt("tab");filter=saved.getInt("filter",-1);limit=saved.getInt("limit",12);}
-        LinearLayout root=Ui.page(this);scroll=(ScrollView)root.getParent();
-        scroll.setFocusableInTouchMode(true);scroll.requestFocus();
-        top(this,root,getString(R.string.pa_title),v->guide());
-        LinearLayout hero=line(this,false);root.addView(hero,lp(-1,-2));pad(hero,17,16);
+        LinearLayout root=Ui.page(this);scroll=searchViewport(root);
+        root.setPadding(dp(this,16),dp(this,6),dp(this,16),dp(this,20));
+        top(this,root,getString(R.string.pa_title),v->levels());
+        LinearLayout hero=line(this,false);root.addView(hero,lp(-1,-2));pad(hero,17,13);
         GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[]{0xff101f4c,0xff21458a,0xff145f78});
         bg.setCornerRadius(dp(this,22));hero.setBackground(bg);
         LinearLayout top=line(this,true);hero.addView(top,lp(-1,-2));
         top.addView(icon(this,R.drawable.desk_capabilities,0xff91f7e1),lp(dp(this,24),dp(this,24)));gap(top,8);
         state=label(this,getString(R.string.pa_scanning),16,Color.WHITE,true);top.addView(state,flex());
-        gap(hero,15);LinearLayout numbers=line(this,true);hero.addView(numbers,lp(-1,-2));
+        gap(hero,8);LinearLayout numbers=line(this,true);hero.addView(numbers,lp(-1,-2));
         String[] captions=getResources().getStringArray(R.array.pa_stats);
         for(int i=0;i<3;i++){
             LinearLayout col=line(this,false);numbers.addView(col,flex());
@@ -93,28 +93,35 @@ public final class CapabilityActivity extends Activity {
             values[i].setAutoSizeTextTypeUniformWithConfiguration(12,25,1,android.util.TypedValue.COMPLEX_UNIT_SP);
             col.addView(values[i],lp(-1,dp(this,38)));col.addView(label(this,captions[i],12,0xffe0efff,false));
         }
-        gap(hero,10);sub=label(this,getString(R.string.pa_about),12,0xffd8e8ff,false);hero.addView(sub);
-        gap(root,12);
-        LinearLayout authPanel=panel(root);
-        connection=label(this,"",14,ink(this),true);authPanel.addView(connection);gap(authPanel,6);
-        LinearLayout buttons=row(authPanel);
-        auth=button(buttons,R.string.cap_6,v->authorize(),true);
-        button(buttons,R.string.pa_levels,v->levels(),false);
-        gap(root,9);LinearLayout actions=row(root);
+        gap(hero,7);sub=label(this,getString(R.string.pa_about),12,0xffd8e8ff,false);hero.addView(sub);
+        gap(root,9);
+        LinearLayout authPanel=line(this,true);root.addView(authPanel,lp(-1,-2));
+        surface(authPanel,paper(this),16,true);authPanel.setPadding(dp(this,13),dp(this,3),dp(this,5),dp(this,3));
+        connection=label(this,"",14,ink(this),true);authPanel.addView(connection,flex());gap(authPanel,6);
+        auth=Ui.button(authPanel,getString(R.string.pa_connect),v->authorize());
+        auth.setLayoutParams(lp(-2,-2));auth.setMinWidth(dp(this,68));auth.setMinimumHeight(dp(this,46));
+        auth.setTextSize(14);pad(auth,12,9);
+        gap(root,8);LinearLayout actions=row(root);
         audit=button(actions,R.string.pa_audit,v->startActivity(new Intent(this,SpecialAccessActivity.class)),false);
         audit.setTag("pa.audit");
         baseline=button(actions,R.string.pa_baseline,v->manageBaseline(),false);
         save=button(actions,R.string.pa_export,v->export(),false);
-        dates=Ui.text(root,"",12);
+        for(int i=0;i<actions.getChildCount();i++){Button child=(Button)actions.getChildAt(i);child.setTextSize(14);pad(child,4,9);}
+        dates=label(this,"",12,Ui.muted(this),false);pad(dates,2,7);root.addView(dates,lp(-1,-2));
         bar=line(this,false);root.addView(bar,lp(-1,-2));
         LinearLayout filters=row(root);
         picker=button(filters,R.string.pa_all,v->pickFilter(),false);
         picker.setTag("pa.filter");
+        android.graphics.drawable.Drawable choose=getDrawable(R.drawable.desk_chevron);
+        if(choose!=null){
+            choose=choose.mutate();choose.setTint(blue(this));choose.setBounds(0,0,dp(this,17),dp(this,17));
+            picker.setCompoundDrawablesRelative(null,null,choose,null);picker.setCompoundDrawablePadding(dp(this,4));
+        }
         action(filters,R.drawable.desk_history,getString(R.string.pa_history),v->history());
         gap(root,8);
         search=new EditText(this);search.setTag("pa.search");search.setHint(R.string.pa_search);
         search.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(96)});
-        LinearLayout field=searchBox(root,search);
+        LinearLayout field=searchBox(root,search);searchDone(search,scroll);
         action(field,R.drawable.desk_clear,getString(R.string.desk_clear),v->search.setText(""));
         LinearLayout choices=row(root);
         int[] titles={R.string.pa_list,R.string.pa_granted,R.string.pa_diff};
@@ -208,8 +215,9 @@ public final class CapabilityActivity extends Activity {
     }
     private void levels(){
         String[] options={getString(R.string.cap_1),getString(R.string.cap_5),getString(R.string.cap_3),
-                getString(R.string.cap_4),getString(R.string.pa_special),getString(R.string.cap_14),getString(R.string.cap_15)};
+                getString(R.string.cap_4),getString(R.string.pa_special),getString(R.string.cap_14),getString(R.string.cap_15),getString(R.string.cap_12)};
         show(new AlertDialog.Builder(this).setTitle(R.string.pa_levels).setItems(options,(d,w)->{
+            if(w==7){guide();return;}
             if(w==0){note(R.string.cap_1,getString(R.string.cap_2));return;}
             if(w==1){note(R.string.cap_5,getString(R.string.cap_11)+"\n\n"+getString(R.string.cap_13));return;}
             if(w==2){
@@ -230,7 +238,8 @@ public final class CapabilityActivity extends Activity {
         boolean ready=Shell.ready();
         connection.setText(ready?getString(R.string.pa_connected,Shell.rootServer()?"0":"2000"):
                 getString(R.string.cap_16,Shell.connectionMessage()));
-        auth.setText(ready?R.string.cap_8:R.string.cap_6);
+        auth.setText(ready?R.string.pa_probe:R.string.pa_connect);
+        auth.setContentDescription(getString(ready?R.string.cap_8:R.string.cap_6));
         Object session=Shell.connectionIdentity();
         if(priorSession!=session){priorSession=session;selected.clear();render();}
     }

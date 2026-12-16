@@ -153,4 +153,7 @@
     <string name="pa_unchecked">已宣告 · 策略未查詢</string>
     <string name="pa_open">在系統設定中核實</string>
     <string name="pa_stop_read">停止查詢 · %1$d / %2$d</string>
+    <string name="pa_core">Modify 和 Shizuku 受關鍵元件保護，無法在這裡修改。</string>
+    <string name="pa_connect">連線</string>
+    <string name="pa_probe">驗證身分</string>
 </resources>

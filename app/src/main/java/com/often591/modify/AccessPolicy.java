@@ -96,9 +96,15 @@ final class AccessPolicy {
         return row.pkg+","+row.uid+","+row.target+","+(row.system?"system":"user")+","+permission(i)+","+state+","+
                 delta(previous,current,i,tracking).name().toLowerCase(Locale.ROOT)+"\r\n";
     }
-    static String cleanLabel(String s){
+    static String cleanLabel(String s){return clean(s,120);}
+    static String cleanDescription(String s){return clean(s,1024);}
+    private static String clean(String s,int limit){
         if(s==null)return "";
-        return s.substring(0,Math.min(120,s.length())).replaceAll("[\\p{Cntrl}\\p{Cf}\\p{Zl}\\p{Zp}]"," ").trim();
+        boolean cut=s.length()>limit;
+        int end=Math.min(limit,s.length());
+        if(cut&&Character.isHighSurrogate(s.charAt(end-1)))end--;
+        String text=s.substring(0,end).replaceAll("[\\p{Cntrl}\\p{Cf}\\p{Zl}\\p{Zp}]"," ").trim();
+        return cut?text+"…":text;
     }
 
     enum Mode { ALLOW, FOREGROUND, IGNORE, DENY, DEFAULT, UNKNOWN }

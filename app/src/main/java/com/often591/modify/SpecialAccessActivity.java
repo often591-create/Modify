@@ -53,22 +53,25 @@ public final class SpecialAccessActivity extends Activity {
 
     @Override protected void attachBaseContext(Context base){super.attachBaseContext(Appearance.wrap(base));}
     @Override protected void onCreate(Bundle saved){
-        super.onCreate(saved);
+        super.onCreate(saved);requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         names=getResources().getStringArray(R.array.pa_links);
         modes=getResources().getStringArray(R.array.pa_modes);
         LinearLayout root=Ui.page(this);
-        scroll=(ScrollView)root.getParent();scroll.setFocusableInTouchMode(true);scroll.requestFocus();
+        scroll=searchViewport(root);
+        root.setPadding(dp(this,16),dp(this,6),dp(this,16),dp(this,20));
         top(this,root,getString(R.string.pa_audit),v->show(new AlertDialog.Builder(this)
                 .setTitle(R.string.pa_audit).setMessage(R.string.pa_audit_help).setPositiveButton(android.R.string.ok,null)));
         LinearLayout hero=panel(root);
-        hero.addView(label(this,getString(R.string.pa_audit_intro),14,ink(this),true));
+        LinearLayout header=line(this,true);hero.addView(header,lp(-1,-2));
+        header.addView(icon(this,R.drawable.desk_capabilities,blue(this)),lp(dp(this,24),dp(this,24)));gap(header,9);
+        header.addView(label(this,getString(R.string.pa_audit_intro),14,ink(this),true),flex());
         gap(hero,6);
         picker=Ui.button(hero,"",v->choose());picker.setTag("special.picker");secondary(picker);
         caption=Ui.text(hero,"",12);caption.setTextIsSelectable(true);
         gap(root,12);
         search=new EditText(this);search.setTag("special.search");search.setHint(R.string.pa_search);
         search.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(96)});
-        LinearLayout field=searchBox(root,search);
+        LinearLayout field=searchBox(root,search);searchDone(search,scroll);
         action(field,R.drawable.desk_clear,getString(R.string.desk_clear),v->search.setText(""));
         LinearLayout options=line(this,true);root.addView(options,lp(-1,-2));
         system=new CheckBox(this);system.setTag("special.system");system.setText(R.string.pa_system);

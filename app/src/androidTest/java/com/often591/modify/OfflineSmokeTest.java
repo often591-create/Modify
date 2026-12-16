@@ -77,7 +77,18 @@ public final class OfflineSmokeTest {
         }
         try(ActivityScenario<Activity> permissions=ActivityScenario.launch(intent(PermissionsActivity.class).putExtra("package",context.getPackageName()))){
             awaitWorker();permissions.onActivity(activity->{assertPage(activity);assertTrue(contents(activity.getWindow().getDecorView()).contains(activity.getString(R.string.perm_18).trim()));});
-            permissions.recreate();awaitWorker();permissions.onActivity(OfflineSmokeTest::assertPage);
+            permissions.onActivity(activity->{
+                View root=activity.getWindow().getDecorView();
+                ((android.widget.EditText)root.findViewWithTag("perm.search")).setText("location");
+                root.findViewWithTag("perm.granted").performClick();
+            });
+            permissions.recreate();awaitWorker();
+            permissions.onActivity(activity->{
+                assertPage(activity);
+                View root=activity.getWindow().getDecorView();
+                assertEquals("location",((android.widget.EditText)root.findViewWithTag("perm.search")).getText().toString());
+                assertTrue(((android.widget.CheckBox)root.findViewWithTag("perm.granted")).isChecked());
+            });
         }
         assertEquals("Opening pages must not mutate system state",before,ChangeLog.all(context).toString());
     }

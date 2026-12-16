@@ -30,7 +30,7 @@ public final class PermissionsActivity extends Activity {
     }
     private String pkg;
     private LinearLayout list;
-    private TextView status;
+    private TextView status,heading;
     private boolean busy, previouslyReady;
     private int generation, limit = 10;
     private EditText search;
@@ -58,31 +58,38 @@ public final class PermissionsActivity extends Activity {
     };
 
     @Override protected void onCreate(Bundle saved) {
-        super.onCreate(saved);
+        super.onCreate(saved);requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         pkg = getIntent().getStringExtra("package");
         if (pkg == null) pkg = getPackageName();
         if (!Guard.validPackage(pkg)) { finish(); return; }
         setTitle(S.get(R.string.perm_0));
         LinearLayout box = Ui.page(this);
-        android.view.View root=(android.view.View)box.getParent();
-        root.setFocusableInTouchMode(true);root.requestFocus();
+        android.widget.ScrollView viewport=searchViewport(box);
+        box.setPadding(dp(this,16),dp(this,6),dp(this,16),dp(this,20));
         top(this,box,getString(R.string.perm_0),v->notice(R.string.pa_levels,getString(R.string.pa_intro)+"\n\n"+getString(R.string.cap_13)));
         LinearLayout card=panel(box);
-        TextView name=label(this,pkg,16,ink(this),true);name.setTextIsSelectable(true);card.addView(name);
+        heading=label(this,"",17,ink(this),true);heading.setMaxLines(2);card.addView(heading);
+        TextView name=label(this,pkg,13,Ui.muted(this),false);name.setTextIsSelectable(true);card.addView(name);
         status = Ui.text(card, S.get(R.string.perm_2), 14);
         LinearLayout actions=line(this,true);card.addView(actions);
         Button links=Ui.button(actions,getString(R.string.pa_special),v->AccessLinks.show(this,pkg));links.setLayoutParams(flex());
         action(actions,R.drawable.desk_history,getString(R.string.pa_history),v->
                 startActivity(new Intent(this,ModuleActivity.class).putExtra("module",Module.HISTORY.name())));
-        ops=Ui.button(card,getString(R.string.pa_ops),v->inspect());secondary(ops);ops.setEnabled(false);
+        ops=Ui.button(card,getString(R.string.pa_ops),v->inspect());ops.setTag("perm.ops");secondary(ops);ops.setEnabled(false);
         gap(box,12);
-        search=new EditText(this);search.setHint(R.string.pa_find);
+        search=new EditText(this);search.setTag("perm.search");search.setHint(R.string.pa_find);
         search.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(96)});
-        LinearLayout field=searchBox(box,search);
+        LinearLayout field=searchBox(box,search);searchDone(search,viewport);
         action(field,R.drawable.desk_clear,getString(R.string.desk_clear),v->search.setText(""));
         LinearLayout filters=line(this,true);box.addView(filters);
         grantedOnly=toggle(filters,R.string.pa_granted);editableOnly=toggle(filters,R.string.pa_editable);
         list=line(this,false);box.addView(list,lp(-1,-2));
+        grantedOnly.setTag("perm.granted");editableOnly.setTag("perm.editable");
+        if(saved!=null){
+            search.setText(saved.getString("query",""));
+            grantedOnly.setChecked(saved.getBoolean("granted"));editableOnly.setChecked(saved.getBoolean("editable"));
+            limit=saved.getInt("limit",10);
+        }
         search.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int a,int b,int c){}
             public void onTextChanged(CharSequence s,int a,int b,int c){}
@@ -90,6 +97,13 @@ public final class PermissionsActivity extends Activity {
         });
         secondary(Ui.button(box,getString(R.string.perm_4),v->{if(!busy)load();}));
         secondary(Ui.button(box,getString(R.string.perm_3),v->AccessLinks.details(this,pkg)));
+    }
+    @Override protected void onSaveInstanceState(Bundle state){
+        if(search!=null){
+            state.putString("query",search.getText().toString());state.putInt("limit",limit);
+            state.putBoolean("granted",grantedOnly.isChecked());state.putBoolean("editable",editableOnly.isChecked());
+        }
+        super.onSaveInstanceState(state);
     }
     private CheckBox toggle(LinearLayout parent,int title){
         CheckBox b=new CheckBox(this);b.setText(title);b.setTextColor(ink(this));b.setMinHeight(dp(this,48));
@@ -107,6 +121,7 @@ public final class PermissionsActivity extends Activity {
         status.setText(S.get(R.string.perm_6));
         ops.setText(R.string.pa_ops);ops.setEnabled(false);owner=null;session=null;rows=new ArrayList<>();list.removeAllViews();
         final android.content.Context app = getApplicationContext();
+        String[] names=getResources().getStringArray(R.array.pa_names);
         Shell.background(() -> {
             List<Entry> entries = new ArrayList<>();
             String message, gate=null;
@@ -115,9 +130,11 @@ public final class PermissionsActivity extends Activity {
             try {
                 PackageManager pm = app.getPackageManager();
                 PackageInfo info = pm.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS);
-                observed=AccessStore.describe(pm,info,true);
+                observed=AccessStore.describe(pm,info,true,true);
                 if(observed==null)throw new PackageManager.NameNotFoundException(pkg);
                 String protection=PermissionControl.reason(app,observed);
+                if(protection!=null&&(pkg.equals(getPackageName())||pkg.equals("moe.shizuku.privileged.api")))
+                    protection=getString(R.string.pa_core);
                 gate=protection;
                 boolean ready=connection!=null&&ChangeLog.primaryUser();
                 Shell.Result dump = ready ? Shell.runNow("dumpsys", "package", pkg)
@@ -151,7 +168,9 @@ public final class PermissionsActivity extends Activity {
                         }
                     } catch (PackageManager.NameNotFoundException e) { reason = S.get(R.string.perm_14); }
                     catch (RuntimeException e) { reason = e.getMessage() == null ? S.get(R.string.perm_15) : e.getMessage(); }
-                    entries.add(new Entry(name, AccessPolicy.cleanLabel(label), AccessPolicy.cleanLabel(detail), granted, reason, known));
+                    int at=AccessPolicy.index(name);
+                    if(at>=0)label=names[at];
+                    entries.add(new Entry(name,AccessPolicy.cleanLabel(label),AccessPolicy.cleanDescription(detail),granted,reason,known));
                 }
                 entries.sort((a,b) -> {
                     int c = Boolean.compare(a.reason != null, b.reason != null);
@@ -160,7 +179,7 @@ public final class PermissionsActivity extends Activity {
                 message = entries.isEmpty() ? S.get(R.string.perm_16) : S.get(R.string.perm_17, entries.size());
                 if (connection==null) message += S.get(R.string.perm_18);
                 else if (!ready) message += " "+getString(R.string.perm_11);
-                else if(protection!=null)message += "\n"+protection;
+                if(protection!=null)message += "\n"+protection;
             } catch (Exception e) { entries.clear();observed=null;message = S.get(R.string.perm_19, e.getMessage()); }
             final String done = message, blocked=gate;
             final AccessPolicy.Row scanned=observed;
@@ -168,6 +187,8 @@ public final class PermissionsActivity extends Activity {
                 if (isDestroyed() || isFinishing() || token != generation) return;
                 if(connection!=Shell.connectionIdentity()&&resumed){load();return;}
                 owner=scanned;session=connection;rows=entries;locked=blocked;
+                heading.setText(owner==null?pkg:owner.label);
+                heading.setVisibility(owner==null||owner.label.equals(pkg)?android.view.View.GONE:android.view.View.VISIBLE);
                 status.setText(done);ops.setEnabled(owner!=null&&connection!=null&&ChangeLog.primaryUser());render();
             });
         });
@@ -186,8 +207,9 @@ public final class PermissionsActivity extends Activity {
             card.addView(label(this,getString(!entry.known?R.string.pa_unknown:entry.granted?R.string.perm_20:R.string.perm_21),14,blue(this),true));
             TextView id=label(this,entry.name,12,Ui.muted(this),false);id.setTextIsSelectable(true);card.addView(id);
             if(!entry.detail.isEmpty())Ui.text(card,entry.detail,13);
-            if(entry.reason!=null)Ui.text(card,entry.reason,13);
-            else Ui.button(card,getString(entry.granted?R.string.perm_22:R.string.perm_23),v->confirm(entry));
+            if(entry.reason!=null){
+                if(!entry.reason.equals(locked))Ui.text(card,entry.reason,13);
+            }else Ui.button(card,getString(entry.granted?R.string.perm_22:R.string.perm_23),v->confirm(entry));
         }
         if(count==0)Ui.text(list,getString(R.string.pa_empty),15);
         if(count>limit)secondary(Ui.button(list,getString(R.string.pa_more),v->{limit+=10;render();}));

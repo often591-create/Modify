@@ -103,7 +103,27 @@ public class ScreenTourTest {
                             && tile.getWidth()>=Ui.dp(a,110));
                 }
             });
+            if(screen==CapabilityActivity.class||screen==PermissionsActivity.class||screen==SpecialAccessActivity.class){
+                scenario.onActivity(a->{
+                    assertNull("Duplicate title on "+screen,a.getActionBar());
+                    String tag=screen==CapabilityActivity.class?"pa.search":
+                            screen==PermissionsActivity.class?"perm.search":"special.search";
+                    android.widget.EditText search=a.getWindow().getDecorView().findViewWithTag(tag);
+                    assertNotNull(search);
+                    assertFalse("Unexpected editor focus in "+file.getName(),search.hasFocus());
+                });
+            }
             capture(inst,file);
+            if("CapabilityActivity-zh-TW-1.0.png".equals(file.getName())){
+                scenario.onActivity(a->a.getWindow().getDecorView().findViewWithTag("pa.filter").performClick());
+                inst.waitForIdleSync();Thread.sleep(600);
+                capture(inst,new File(file.getParentFile(),"PermissionPicker-zh-TW-1.0.png"));
+            }
+            if("SpecialAccessActivity-zh-TW-1.0.png".equals(file.getName())){
+                scenario.onActivity(a->a.getWindow().getDecorView().findViewWithTag("special.read").performClick());
+                inst.waitForIdleSync();Thread.sleep(2400);
+                capture(inst,new File(file.getParentFile(),"SpecialPolicies-zh-TW-1.0.png"));
+            }
             if("MainActivity-zh-TW-1.0.png".equals(file.getName())){
                 scenario.onActivity(a->a.getWindow().getDecorView().findViewWithTag("home.device").performClick());
                 inst.waitForIdleSync();Thread.sleep(2600);

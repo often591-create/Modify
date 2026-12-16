@@ -146,6 +146,7 @@ public final class BugReportActivity extends Activity {
                 // Provider errors may contain file paths or report contents: do not display or log them.
             }
             final String done = path;
+            final boolean validated=reading!=null&&reading.verified;
             runOnUiThread(() -> {
                 if (isDestroyed() || isFinishing()) return;
                 worker = null;
@@ -163,11 +164,12 @@ public final class BugReportActivity extends Activity {
                             "tooManyEntries".equals(failReason)||"depth".equals(failReason)?R.string.rep_many:
                             "noText".equals(failReason)?R.string.rep_no_text:
                             "nested".equals(failReason)?R.string.rep_inner_failed:
+                            "invalidMain".equals(failReason)?R.string.rep_invalid_main:
                             "loading".equals(failReason)?R.string.rep_loading:R.string.rep_failed;
                     status.setText(getString(R.string.rep_reason,getString(reason),failReason==null?"?":failReason));
                 } else {
                     feedbackCategory = FeedbackPolicy.Category.LOG_SUMMARY_READY;
-                    status.setText(R.string.rep_ready);
+                    status.setText(validated?R.string.rep_ready:R.string.rep_fragment);
                     startActivity(new Intent(this, ReportOverviewActivity.class));
                 }
             });

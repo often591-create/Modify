@@ -1,0 +1,7 @@
+<resources>
+    <string name="rep_invalid_main">Could not verify the system report. The main file is missing, damaged or inconsistent with the index. No attachment was substituted. Select the original report again.</string>
+    <string name="rep_validated">System report identified from content</string>
+    <string name="rep_fragment">No verified system report. Showing log excerpts only. Import the original report for full analysis.</string>
+    <string name="rep_piece">Log excerpt</string>
+    <string name="rep_cleaned">Main file · %1$d null bytes normalized · %2$d lines with decoding issues · %3$d skipped lines</string>
+</resources>

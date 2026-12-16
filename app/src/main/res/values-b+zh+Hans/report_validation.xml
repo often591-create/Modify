@@ -1,0 +1,7 @@
+<resources>
+    <string name="rep_invalid_main">无法验证主报告。主文件缺失、损坏或与索引不符，已停止分析，未改用附件。请重新选择手机生成的原文件。</string>
+    <string name="rep_validated">已根据内容识别系统主报告</string>
+    <string name="rep_fragment">未验证系统主报告，仅显示日志片段。请导入原文件进行完整分析。</string>
+    <string name="rep_piece">日志片段</string>
+    <string name="rep_cleaned">本文件已处理 %1$d 个空字符 · %2$d 行编码异常 · 跳过 %3$d 行</string>
+</resources>

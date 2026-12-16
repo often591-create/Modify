@@ -10,6 +10,47 @@ import org.junit.rules.TemporaryFolder;
 import static org.junit.Assert.*;
 
 public class ReportBundleTest {
+    @Test public void largeVendorPaddingDoesNotChangeOffsetsOrSelectSidecar()throws Exception{
+        Map<String,String> entries=new LinkedHashMap<>();
+        String row=String.join("",Collections.nCopies(100,"a"))+"\u0000\u0000\u0000\u0000\u0000\n";
+        String text=MAIN+String.join("",Collections.nCopies(16000,row))+"ANR in demo.vendor";
+        entries.put("vendor.txt",text);
+        entries.put("main_entry.txt","vendor.txt");
+        entries.put("dumpstate_log.txt","am_low_memory: []");
+        ReportBundle b=zip(entries);
+        assertTrue(b.verified);
+        ReportBundle.Source s=b.sources.get(0);
+        assertEquals("vendor.txt",s.name);assertEquals(80000,s.evidence.padding);
+        assertEquals(utf(text).length,s.bytes);
+        assertTrue(b.context(s.evidence.lastOffset[0],s.evidence.lastLine[0]).contains("demo.vendor"));
+    }
+    @Test public void missingOrInvalidTargetNeverPromotesAnotherSource()throws Exception{
+        for(String bad:new String[]{null,"","ANR in demo.fake","Build fingerprint: example\nsignal 11 (SIGSEGV)","binary\u0000blob"}){
+            Map<String,String> entries=new LinkedHashMap<>();
+            entries.put("main_entry.txt","report.txt");
+            if(bad!=null)entries.put("report.txt",bad);
+            entries.put("another.txt",MAIN);
+            assertThrows(BugReportFiles.Invalid.class,()->zip(entries));
+        }
+        Map<String,String> entries=new LinkedHashMap<>();
+        entries.put("bugreport-phone.txt","broken");entries.put("dumpstate_log.txt","ANR in demo.fake");
+        assertThrows(BugReportFiles.Invalid.class,()->zip(entries));
+    }
+    @Test public void unrelatedArchiveRejectedAndStandaloneLogMarkedPartial()throws Exception{
+        assertThrows(BugReportFiles.Invalid.class,()->zip(Collections.singletonMap("readme.txt","placeholder")));
+        assertFalse(zip(Collections.singletonMap("events.log","ANR in demo.fake")).verified);
+        ReportBundle b=new ReportBundle(tmp.newFolder(),65536);
+        b.input(new ByteArrayInputStream(pack(Collections.singletonMap("events.log","ANR in demo.fake"))),"bugreport-phone.zip");
+        assertThrows(BugReportFiles.Invalid.class,b::finish);
+    }
+    @Test public void malformedUtf8KeepsOtherEvidenceOnLine()throws Exception{
+        ReportBundle b=new ReportBundle(tmp.newFolder(),65536);
+        ByteArrayOutputStream out=new ByteArrayOutputStream();
+        out.write(utf(MAIN+"FATAL EXCEPTION: bad "));out.write(255);
+        b.input(new ByteArrayInputStream(out.toByteArray()),"dumpstate.txt");b.finish();
+        assertTrue(b.verified);assertEquals(1,b.sources.get(0).evidence.damaged);
+        assertEquals(2,b.sources.get(0).evidence.counts[2]);
+    }
     private static byte[] wrapper(String name,byte[] content)throws IOException{
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();
         try(ZipOutputStream out=new ZipOutputStream(bytes)){
@@ -147,6 +188,8 @@ public class ReportBundleTest {
         Map<String,String> files=new LinkedHashMap<>();
         files.put("../other.txt","bad");files.put("main_entry.txt","../other.txt");
         files.put("raw.log","binary\u0000content");files.put("safe.txt",MAIN);
+        assertThrows(BugReportFiles.Invalid.class,()->zip(files));
+        files.remove("main_entry.txt");
         ReportBundle b=zip(files);
         assertEquals("safe.txt",b.sources.get(0).name);
         assertFalse(new File(b.dir.getParent(),"other.txt").exists());

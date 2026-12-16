@@ -400,6 +400,7 @@ public final class OfflineSmokeTest {
         assertEquals("FOLDER",sample.kind);
         assertTrue(new java.io.File(temp,"FS/data/anr/anr_01").isFile());
         assertEquals("dumpstate.txt",sample.sources.get(0).name);
+        assertTrue(sample.verified);
         int denied=0,invalid=0,anr=0;
         for(ReportBundle.Source item:sample.sources){
             if(item.state==ReportBundle.UNREADABLE)denied++;
@@ -427,6 +428,8 @@ public final class OfflineSmokeTest {
                             if(root.findViewWithTag("reports.coverage")==null)return;
                             String text=contents(root);
                             assertTrue(text.contains("FixtureDevice"));assertTrue(text.contains("com.example.fixture"));
+                            assertTrue(text.contains(a.getString(R.string.rep_fragment)));
+                            assertFalse(root.findViewWithTag("reports.deep").isEnabled());
                             assertNotNull(button(root,a.getString(R.string.rep_context)));
                             ready.set(true);
                         });

@@ -24,6 +24,13 @@ final class ReportBundle {
     private long remaining;
     private final byte[] block=new byte[65536];
     private final Map<String,String> pointers=new HashMap<>();
+    private boolean expected;
+    boolean verified;
+    private static boolean namedMain(String path){
+        String name=leaf(path).toLowerCase(Locale.ROOT);
+        return name.equals("dumpstate.txt")||name.equals("bugreport.txt")||
+                (name.startsWith("bugreport-")||name.startsWith("bugreport_"))&&name.endsWith(".txt");
+    }
     private int visited, textCount;
     int omitted;
     String kind="FILE";
@@ -46,6 +53,7 @@ final class ReportBundle {
         if(leaf.endsWith(".pb")||leaf.endsWith(".zip")||leaf.endsWith(".gz")||leaf.endsWith(".bin")
                 ||leaf.endsWith(".png")||leaf.endsWith(".jpg")||leaf.endsWith(".mp4"))return false;
         return leaf.endsWith(".txt")||leaf.endsWith(".log")||leaf.endsWith(".trace")||leaf.endsWith(".traces")
+                ||leaf.endsWith(".dump")||leaf.endsWith(".report")||leaf.equals("report")||leaf.equals("system_log")
                 ||leaf.endsWith(".out")||leaf.endsWith(".prop")||leaf.startsWith("logcat")
                 ||leaf.matches(".+\\.(log|txt)\\.\\d{1,4}")||leaf.equals("kernel")
                 ||leaf.equals("meminfo")||leaf.equals("kmsg")||leaf.startsWith("console-ramoops")
@@ -65,6 +73,8 @@ final class ReportBundle {
         if(++visited>MAX_FILES)throw new BugReportFiles.Invalid("tooManyEntries");
     }
     void skip(String name,int state)throws IOException{
+        if(state==UNREADABLE&&(namedMain(name)||reportZip(name)||leaf(name).equalsIgnoreCase("main_entry.txt")))
+            throw new BugReportFiles.Invalid("invalidMain");
         account();
         if(sources.size()<MAX_SOURCES&&nameBytes<1024*1024){
             String label=valid(name)?name:"—";
@@ -79,8 +89,12 @@ final class ReportBundle {
         in.reset();
         if(a=='P'&&b=='K'&&(c==3&&d==4||c==5&&d==6)){
             kind="ZIP";
+            expected=name!=null&&reportZip(name);
             archive(in,"",0);
-        }else file(valid(name)?name:"report.txt",in,true);
+        }else{
+            if(name!=null&&name.toLowerCase(Locale.ROOT).endsWith(".zip"))throw new BugReportFiles.Invalid("invalidMain");
+            file(valid(name)?name:"report.txt",in,true);
+        }
     }
     private void archive(InputStream input,String prefix,int depth)throws IOException{
         // A nested inflater owns only its view of this entry, never the parent archive.
@@ -120,7 +134,7 @@ final class ReportBundle {
         boolean found=false;
         for(int i=before;i<sources.size();i++){
             Source item=sources.get(i);
-            if(item.state==TEXT&&rank(item)>=4){found=true;break;}
+            if(item.state==TEXT&&item.evidence.dump){found=true;break;}
         }
         if(!found)throw new BugReportFiles.Invalid("nested");
         phase="";
@@ -140,6 +154,7 @@ final class ReportBundle {
         return bytes;
     }
     void file(String name,InputStream in,boolean single)throws IOException{
+        if(valid(name)&&(namedMain(name)||leaf(name).equalsIgnoreCase("main_entry.txt")))expected=true;
         if(!single&&valid(name)&&reportZip(name)){nested(name,in,1);return;}
         if(!valid(name)||!single&&!candidate(name)){
             skip(name,valid(name)?OTHER:UNSAFE);
@@ -168,6 +183,8 @@ final class ReportBundle {
             }
         }
         scan.finish();
+        if(!single&&leaf(name).equalsIgnoreCase("main_entry.txt")&&(scan.binary||src.bytes>4096||scan.damaged!=0))
+            throw new BugReportFiles.Invalid("invalidMain");
         if(src.bytes==0||scan.binary||scan.lines==scan.skipped&&scan.lines>0){
             src.state=src.bytes==0?EMPTY:BINARY;
             if(!stage.delete())throw new IOException();
@@ -178,7 +195,8 @@ final class ReportBundle {
                     String line=r.readLine();
                     if(line!=null){
                         line=line.replace("\ufeff","").trim();
-                        if(valid(line))pointers.put(parent(name),parent(name)+line);
+                        if(!valid(line)||pointers.put(parent(name),parent(name)+line)!=null)
+                            throw new BugReportFiles.Invalid("invalidMain");
                     }
                 }
             }
@@ -215,25 +233,38 @@ final class ReportBundle {
         return written;
     }
     private int rank(Source s){
-        String name=leaf(s.name).toLowerCase(Locale.ROOT);
+        if(!s.evidence.dump){
+            for(long count:s.evidence.counts)if(count>0)return 2;
+            return 1;
+        }
         if(pointers.containsValue(s.name))return 6;
-        if(name.startsWith("bugreport-")&&name.endsWith(".txt")||name.equals("dumpstate.txt"))return 5;
-        if(s.evidence.dump)return 4;
-        if(name.startsWith("bugreport")||name.startsWith("dumpstate"))return 3;
-        if(s.name.startsWith("FS/")||s.name.contains("/FS/"))return 1;
-        return 2;
+        if(namedMain(s.name))return 5;
+        return 4;
     }
     File finish()throws IOException{
         check();
         Source main=null;
+        Set<String> targets=new HashSet<>(pointers.values());
+        Set<String> matched=new HashSet<>();
+        boolean named=false;
+        for(Source s:sources){
+            if(namedMain(s.name))named=true;
+            if(targets.contains(s.name)&&(s.evidence==null||!s.evidence.dump||!matched.add(s.name)))
+                throw new BugReportFiles.Invalid("invalidMain");
+        }
+        if(!matched.equals(targets))throw new BugReportFiles.Invalid("invalidMain");
         int best=0;
         for(Source s:sources)if(s.state==TEXT){
+            if(!targets.isEmpty()&&!targets.contains(s.name))continue;
+            if(targets.isEmpty()&&named&&!namedMain(s.name))continue;
             int score=rank(s);
             if(nested>0&&score>=4&&s.name.contains("!/"))score+=10;
             if(main==null||score>best||score==best&&(s.bytes>main.bytes||
                     s.bytes==main.bytes&&s.name.compareTo(main.name)<0)){best=score;main=s;}
         }
-        if(nested>0&&best<4)throw new BugReportFiles.Invalid("nested");
+        verified=best>=4;
+        if(!verified&&(expected||nested>0||named))throw new BugReportFiles.Invalid("invalidMain");
+        if(!verified&&!"FILE".equals(kind)&&best<2)throw new BugReportFiles.Invalid("noText");
         if(main==null)throw new BugReportFiles.Invalid("noText");
         main.primary=true;
         // Only a fixed local path goes to the native reader. Never pass an archive-supplied path.
@@ -259,6 +290,7 @@ final class ReportBundle {
         sources.sort((x,y)->x.primary!=y.primary?(x.primary?-1:1):x.state!=y.state?
                 Integer.compare(x.state,y.state):x.name.compareTo(y.name));
         save();
+        if(target.length()!=main.bytes)throw new BugReportFiles.Invalid("invalidMain");
         return target;
     }
     private static void move(File from,File to)throws IOException{
@@ -266,13 +298,14 @@ final class ReportBundle {
     }
     private void save()throws IOException{
         try(DataOutputStream out=new DataOutputStream(new BufferedOutputStream(new FileOutputStream(new File(dir,INDEX_FILE))))){
-            out.writeInt(0x4d525033);out.writeUTF(sample);out.writeUTF(kind);out.writeInt(omitted);out.writeInt(sources.size());
+            out.writeInt(0x4d525034);out.writeUTF(sample);out.writeUTF(kind);out.writeInt(omitted);out.writeInt(sources.size());
             for(Source s:sources){
                 check();
                 out.writeUTF(s.name);out.writeLong(s.bytes);out.writeInt(s.state);out.writeBoolean(s.primary);
                 if(s.state!=TEXT)continue;
                 ReportEvidence e=s.evidence;
                 out.writeLong(e.lines);out.writeLong(e.skipped);out.writeBoolean(e.dump);
+                out.writeLong(e.padding);out.writeLong(e.damaged);
                 for(int i=0;i<ReportEvidence.KINDS;i++){
                     out.writeLong(e.counts[i]);out.writeLong(e.firstLine[i]);
                     out.writeLong(e.firstOffset[i]);out.writeLong(e.lastOffset[i]);
@@ -292,7 +325,8 @@ final class ReportBundle {
         if(f.length()>32L*1024*1024)throw new IOException();
         ReportBundle bundle=new ReportBundle(dir,0);
         try(DataInputStream in=new DataInputStream(new BufferedInputStream(new FileInputStream(f)))){
-            if(in.readInt()!=0x4d525033)throw new IOException();
+            int version=in.readInt();
+            if(version!=0x4d525033&&version!=0x4d525034)throw new IOException();
             bundle.sample=in.readUTF();
             bundle.kind=in.readUTF();bundle.omitted=in.readInt();
             int n=in.readInt();
@@ -306,6 +340,10 @@ final class ReportBundle {
                 if(s.state!=TEXT)continue;
                 ReportEvidence e=new ReportEvidence();s.evidence=e;
                 e.lines=in.readLong();e.skipped=in.readLong();e.dump=in.readBoolean();
+                if(version==0x4d525034){
+                    e.padding=in.readLong();e.damaged=in.readLong();
+                    if(s.primary)bundle.verified=e.dump;
+                }
                 for(int i=0;i<ReportEvidence.KINDS;i++){
                     e.counts[i]=in.readLong();e.firstLine[i]=in.readLong();
                     e.firstOffset[i]=in.readLong();e.lastOffset[i]=in.readLong();
@@ -324,7 +362,8 @@ final class ReportBundle {
 
     boolean current(){
         try(DataInputStream in=new DataInputStream(new FileInputStream(new File(dir,INDEX_FILE)))){
-            return in.readInt()==0x4d525033&&sample.equals(in.readUTF());
+            int version=in.readInt();
+            return (version==0x4d525033||version==0x4d525034)&&sample.equals(in.readUTF());
         }catch(IOException missing){return false;}
     }
     // Two lines on either side, bounded even if adjacent records are extremely long.

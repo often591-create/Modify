@@ -77,14 +77,20 @@ public final class ReportOverviewActivity extends Activity {
         Ui.text(hero,label,18);
         Ui.text(hero,coverage,15).setTag("reports.coverage");
         if(main.name.contains("!/"))Ui.text(hero,getString(R.string.rep_inner_ready),15);
-        Ui.text(hero,getString(R.string.rep_main)+" · "+main.name,13);
+        Ui.text(hero,getString(bundle.verified?R.string.rep_validated:R.string.rep_fragment),15);
+        Ui.text(hero,getString(bundle.verified?R.string.rep_main:R.string.rep_piece)+" · "+main.name,13);
+        if(main.evidence.padding>0||main.evidence.damaged>0||main.evidence.skipped>0)
+            Ui.text(hero,getString(R.string.rep_cleaned,main.evidence.padding,main.evidence.damaged,main.evidence.skipped),13);
         Button full=Ui.button(hero,getString(R.string.rep_more),v->{
             File input=new File(bundle.dir,"report.txt");
-            if(!input.isFile()||!bundle.current()){Toast.makeText(this,R.string.rep_failed,Toast.LENGTH_SHORT).show();return;}
+            if(!bundle.verified||!input.isFile()||input.length()!=main.bytes||!bundle.current()){
+                Toast.makeText(this,R.string.rep_failed,Toast.LENGTH_SHORT).show();return;
+            }
             startActivity(new Intent(this,LogReportActivity.class).putExtra("path",input.getPath()));
         });
         full.setTag("reports.deep");
-        Ui.text(hero,getString(R.string.rep_deep_hint),13);
+        full.setEnabled(bundle.verified);
+        if(bundle.verified)Ui.text(hero,getString(R.string.rep_deep_hint),13);
         Desk.secondary(Ui.button(hero,getString(R.string.rep_jump),v->
                 ((ScrollView)box.getParent()).smoothScrollTo(0,scope.getTop())));
         if(!main.evidence.facts.isEmpty()){
@@ -94,7 +100,8 @@ public final class ReportOverviewActivity extends Activity {
             Ui.text(facts,getString(R.string.rep_first),12);
         }
         Ui.section(box,getString(R.string.rep_events));
-        StringBuilder report=new StringBuilder(label).append('\n').append(coverage);
+        StringBuilder report=new StringBuilder(label).append('\n')
+                .append(getString(bundle.verified?R.string.rep_validated:R.string.rep_fragment)).append('\n').append(coverage);
         List<Integer> order=new ArrayList<>();
         for(int i=0;i<hits.length;i++)if(hits[i]>0)order.add(i);
         order.sort((a,b)->Long.compare(hits[b],hits[a]));
@@ -211,7 +218,7 @@ public final class ReportOverviewActivity extends Activity {
         for(int i=start;i<end;i++){
             ReportBundle.Source s=found.get(i);
             LinearLayout card=Desk.panel(rows);
-            String title=s.primary?getString(R.string.rep_main)+" · "+s.name:s.name;
+            String title=s.primary?getString(bundle.verified?R.string.rep_main:R.string.rep_piece)+" · "+s.name:s.name;
             Ui.text(card,title,16).setTextIsSelectable(true);
             StringBuilder text=new StringBuilder(states[s.state]);
             if(s.bytes>0)text.append(" · ").append(BugReportActivity.sizeText(s.bytes));

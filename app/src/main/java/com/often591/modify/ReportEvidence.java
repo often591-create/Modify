@@ -49,7 +49,11 @@ final class ReportEvidence {
     }
 
     private void parse(String s){
-        if(s.startsWith("== dumpstate:")||s.startsWith("Build fingerprint:")||s.startsWith("DUMP OF SERVICE "))dump=true;
+        if(s.startsWith("== dumpstate:"))markers|=1;
+        if(s.startsWith("Build fingerprint:")||s.startsWith("Build: "))markers|=2;
+        if(s.startsWith("DUMP OF SERVICE "))markers|=4;
+        if(s.startsWith("------ SYSTEM LOG")||s.startsWith("------ EVENT LOG")||
+                s.startsWith("------ SYSTEM PROPERTIES")||s.startsWith("------ DUMPSYS"))markers|=8;
         if(s.startsWith("== dumpstate:")){
             Matcher m=CAPTURE.matcher(s);
             if(m.find())facts.putIfAbsent("captured",m.group(1));
@@ -113,22 +117,34 @@ final class ReportEvidence {
         if(length>0&&line[length-1]=='\r')length--;
         if(length==0)return;
         String value=new String(line,0,length,StandardCharsets.UTF_8);
-        if(value.indexOf('\ufffd')>=0){skipped++;return;}
+        if(value.indexOf('\ufffd')>=0){
+            damaged++;
+            int bad=0;
+            for(int i=0;i<value.length();i++)if(value.charAt(i)=='\ufffd')bad++;
+            if(bad*5>value.length()){skipped++;return;}
+            value=value.replace('\ufffd',' ');
+        }
         if(lines==1&&value.startsWith("\ufeff"))value=value.substring(1);
+        if(value.trim().isEmpty())return;
+        readable++;
+        if(lines<=32&&value.startsWith(" "))value=value.trim();
         parse(value);
     }
     private byte[] line;
     private int used;
     private boolean overlong;
-    private int padding;
+    long padding,damaged;
+    private long readable,controls;
+    private int markers;
     void read(byte[] data,int length){
         if(binary)return;
         if(line==null)line=new byte[MAX_LINE];
         for(int i=0;i<length;i++){
             byte b=data[i];
-            if(b==0){
-                // Vendor dumps sometimes contain padded fields. Preserve offsets for the native reader.
-                if(!dump||++padding>65536){binary=true;return;}
+            if(b>=0&&b<32&&b!='\r'&&b!='\n'&&b!='\t'){
+                // Normalize the cache copy only, without shifting event offsets.
+                if(b==0)padding++;
+                else controls++;
                 data[i]=b=' ';
             }
             if(b=='\n'){
@@ -140,5 +156,15 @@ final class ReportEvidence {
         }
         cursor+=length;
     }
-    void finish(){if(!binary&&(used!=0||overlong))accept(line,used,overlong);line=null;}
+    void finish(){
+        if(used!=0||overlong)accept(line,used,overlong);
+        line=null;
+        int signals=Integer.bitCount(markers);
+        if(facts.size()>(facts.containsKey("captured")?1:0))signals++;
+        dump=markers!=0&&signals>=2&&readable>=2&&readable>=skipped;
+        // A standalone fingerprint in a tombstone does not identify a bug report.
+        if((markers&~2)==0&&!(facts.containsKey("MemTotal")&&facts.containsKey("ro.product.model")))dump=false;
+        binary=readable==0||controls*10>cursor||padding>0&&(!dump||padding*4>cursor);
+        if(binary)dump=false;
+    }
 }

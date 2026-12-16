@@ -9,7 +9,7 @@ final class MonitorLoop {
     enum Topic {
         DEVICE(1000,3000), CPU(1000,3000), FREQUENCY(1000,4000),
         THERMAL(2000,5000), PROCESSES(2000,5000), TOP(2000,5000),
-        LOGS(1000,4000), POWER(5000,8000);
+        LOGS(1000,4000), POWER(5000,8000), NETWORK(1000,4000);
         final long intervalMillis, timeoutMillis;
         Topic(long interval,long timeout) { intervalMillis=interval; timeoutMillis=timeout; }
     }
@@ -19,18 +19,23 @@ final class MonitorLoop {
         final String text, secondary;
         final MonitorData.Cpu cpu;
         final Double memoryPercent,systemCpuPercent;
+        final NetworkTraffic.Snapshot network;
         Sample(boolean ok,String text,String secondary,MonitorData.Cpu cpu) { this(ok,text,secondary,cpu,null); }
         Sample(boolean ok,String text,String secondary,MonitorData.Cpu cpu,Double ram) {
             this(ok,text,secondary,cpu,ram,null);
         }
         private Sample(boolean ok,String text,String secondary,MonitorData.Cpu cpu,Double ram,Double systemCpu) {
-            memoryPercent=ram;systemCpuPercent=systemCpu;
+            this(ok,text,secondary,cpu,ram,systemCpu,null);
+        }
+        private Sample(boolean ok,String text,String secondary,MonitorData.Cpu cpu,Double ram,Double systemCpu,NetworkTraffic.Snapshot network) {
+            memoryPercent=ram;systemCpuPercent=systemCpu;this.network=network;
             this.ok=ok; this.text=text == null ? "系统没有返回数据。" : text;
             this.secondary=secondary; this.cpu=cpu;
         }
         static Sample systemCpu(String text,Double percent) {
             return new Sample(true,text,null,null,null,percent);
         }
+        static Sample network(NetworkTraffic.Snapshot snapshot){return new Sample(true,"",null,null,null,null,snapshot);}
         static Sample text(String text) { return new Sample(true,text,null,null); }
         static Sample failure(String reason) { return new Sample(false,reason,null,null); }
     }
@@ -169,3 +174,4 @@ final class MonitorLoop {
         sink.update(reading.topic,sample,reading.wallTime==0 ? clock.wallTime() : reading.wallTime);
     }
 }
+

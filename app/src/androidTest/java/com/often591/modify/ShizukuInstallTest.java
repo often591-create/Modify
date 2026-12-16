@@ -733,9 +733,13 @@ public final class ShizukuInstallTest {
             assertTrue("Missing authorization was not explained: "+refused.output,refused.output.contains("Shizuku"));
             MonitorUiTestSupport.awaitAutomaticUpdates(screen,2,false,18);
             screen.onActivity(activity->{
-                for(MonitorLoop.Topic topic:MonitorLoop.Topic.values())if(topic!=MonitorLoop.Topic.DEVICE)
+                for(MonitorLoop.Topic topic:MonitorLoop.Topic.values())if(topic!=MonitorLoop.Topic.DEVICE&&topic!=MonitorLoop.Topic.NETWORK)
                     assertTrue("Old privileged data was not replaced by a disconnect reason for "+topic,
                             MonitorUiTestSupport.text(activity,topic,"body").contains("Shizuku"));
+                String network=MonitorUiTestSupport.text(activity,MonitorLoop.Topic.NETWORK,"body");
+                assertFalse("Old privileged network counters were retained",network.contains("/proc/net/dev"));
+                if(android.net.TrafficStats.getTotalRxBytes()>=0&&android.net.TrafficStats.getTotalTxBytes()>=0)
+                    assertTrue("Public counter fallback missing: "+network,network.contains("TrafficStats"));
             });
             // Shizuku 13.6's child may outlive its server: run 25 logged the
             // child's parent-Binder death recipient being released by GC before

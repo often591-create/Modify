@@ -48,6 +48,7 @@ public class MonitorActivity extends Activity {
     private AlertDialog detailDialog;
     private MonitorLoop.Topic detailTopic;
     private MonitorData.Cpu previous;
+    private NetworkTraffic.Snapshot networkPrevious;
     private boolean active;
     private Object lastIdentity;
     private String pendingExport;
@@ -72,6 +73,7 @@ public class MonitorActivity extends Activity {
         LinearLayout ram=Desk.panel(box);
         Ui.text(ram,S.get(R.string.mon_8),18); memory=Ui.text(ram,S.get(R.string.mon_9),15);Desk.gap(box,12);
         memory.setTag("monitor.DEVICE.secondary");
+        addCard(box,MonitorLoop.Topic.NETWORK,S.get(R.string.mon_network_title),1,S.get(R.string.mon_network_desc));
         addCard(box,MonitorLoop.Topic.CPU,S.get(R.string.mon_10),1,S.get(R.string.mon_11));
         addCard(box,MonitorLoop.Topic.FREQUENCY,S.get(R.string.mon_12),1,S.get(R.string.mon_13));
         addCard(box,MonitorLoop.Topic.THERMAL,S.get(R.string.mon_14),2,S.get(R.string.mon_15));
@@ -103,7 +105,7 @@ public class MonitorActivity extends Activity {
     }
 
     @Override protected void onPause() {
-        active=false; loop.stop(); previous=null; Shell.unlisten(connection); super.onPause();
+        active=false; loop.stop(); previous=null;networkPrevious=null; Shell.unlisten(connection); super.onPause();
     }
 
     @Override protected void onDestroy() {
@@ -128,7 +130,7 @@ public class MonitorActivity extends Activity {
     }
 
     private void clearSamples() {
-        previous=null; latest.clear();trend.reset();
+        previous=null;networkPrevious=null; latest.clear();trend.reset();
         for (MonitorLoop.Topic topic : MonitorLoop.Topic.values()) {
             statuses.get(topic).setText(S.get(R.string.mon_25)); bodies.get(topic).setText(S.get(R.string.mon_9));
         }
@@ -138,9 +140,13 @@ public class MonitorActivity extends Activity {
     private void sampled(MonitorLoop.Topic topic,MonitorLoop.Sample sample,long sampledAt) {
         if (!active || isDestroyed() || isFinishing()) return;
         if (lastIdentity!=Shell.connectionIdentity()) { connectionChanged(); return; }
-        if (topic!=MonitorLoop.Topic.DEVICE && !Shell.ready())
+        if (topic!=MonitorLoop.Topic.DEVICE && topic!=MonitorLoop.Topic.NETWORK && !Shell.ready())
             sample=MonitorLoop.Sample.failure(S.get(R.string.mon_29, Shell.connectionMessage()));
         String text=sample.text;
+        if(topic==MonitorLoop.Topic.NETWORK){
+            if(sample.ok&&sample.network!=null)text=NetworkTraffic.report(networkPrevious,sample.network);
+            networkPrevious=sample.ok?sample.network:null;
+        }
         if(topic==MonitorLoop.Topic.DEVICE)trend.add(1,sample.memoryPercent);
         if (topic==MonitorLoop.Topic.CPU) {
             Double point=sample.ok?sample.systemCpuPercent:null;
@@ -224,6 +230,7 @@ public class MonitorActivity extends Activity {
     private static String title(MonitorLoop.Topic topic) {
         switch (topic) {
             case DEVICE: return S.get(R.string.mon_44);
+            case NETWORK: return S.get(R.string.mon_network_title);
             case CPU: return S.get(R.string.mon_10);
             case FREQUENCY: return S.get(R.string.mon_12);
             case THERMAL: return S.get(R.string.mon_14);
@@ -274,3 +281,4 @@ public class MonitorActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton(S.get(R.string.mon_57),null).show();
     }
 }
+

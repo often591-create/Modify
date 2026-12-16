@@ -476,7 +476,7 @@ public final class OfflineSmokeTest {
         try(ActivityScenario<MonitorActivity> screen=ActivityScenario.launch(intent(MonitorActivity.class))){
             MonitorUiTestSupport.awaitAutomaticUpdates(screen,2,false,14);
             screen.onActivity(activity->{
-                for(MonitorLoop.Topic topic:MonitorLoop.Topic.values())if(topic!=MonitorLoop.Topic.DEVICE)
+                for(MonitorLoop.Topic topic:MonitorLoop.Topic.values())if(topic!=MonitorLoop.Topic.DEVICE&&topic!=MonitorLoop.Topic.NETWORK)
                     assertTrue("Missing privilege must be explained for "+topic,
                             MonitorUiTestSupport.text(activity,topic,"body").contains("Shizuku"));
             });
@@ -703,4 +703,5 @@ public final class OfflineSmokeTest {
         }
     }
 }
+
 

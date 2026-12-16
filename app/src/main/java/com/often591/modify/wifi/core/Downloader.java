@@ -43,7 +43,7 @@ public final class Downloader {
 
         public void stop() {
             stopped = true;
-            for (HttpURLConnection c : active) c.disconnect();
+            for (HttpURLConnection c : active) disconnectQuietly(c);
         }
 
         private void check() throws InterruptedIOException {
@@ -60,7 +60,17 @@ public final class Downloader {
 
         private void close(HttpURLConnection c) {
             active.remove(c);
-            c.disconnect();
+            disconnectQuietly(c);
+        }
+
+        private static void disconnectQuietly(HttpURLConnection c) {
+            // JDK/vendor HttpURLConnection can throw during concurrent disconnect/headers.
+            // The cancellation flag remains authoritative; cleanup must not mask the result.
+            try { c.disconnect(); } catch(RuntimeException ignored) { }
+        }
+
+        private void cancellationFailure(Throwable cause) throws InterruptedIOException {
+            if(stopped){InterruptedIOException stoppedError=new InterruptedIOException("download stopped");stoppedError.initCause(cause);throw stoppedError;}
         }
     }
 
@@ -89,7 +99,8 @@ public final class Downloader {
             URL target = new URL(url);
             if (!"http".equalsIgnoreCase(target.getProtocol()) && !"https".equalsIgnoreCase(target.getProtocol()))
                 throw new Fatal(BAD_REDIRECT);
-            HttpURLConnection c = o.open(target);
+            HttpURLConnection c;
+            try { c=o.open(target); } catch(IOException | RuntimeException e) { cancellation.cancellationFailure(e);throw e; }
             boolean returned = false;
             try {
                 // Track before getResponseCode(), which can block before any response headers arrive.
@@ -111,6 +122,8 @@ public final class Downloader {
                 String next = c.getHeaderField("Location");
                 if (next == null) throw new Fatal(BAD_REDIRECT);
                 url = new URL(new URL(url), next).toString();
+            } catch(IOException | RuntimeException e) {
+                cancellation.cancellationFailure(e);throw e;
             } finally {
                 if (!returned) cancellation.close(c);
             }
@@ -125,7 +138,9 @@ public final class Downloader {
     public static Info probe(Opener o, String url, Cancellation cancellation) throws IOException {
         HttpURLConnection c = connect(o, url, 0, 0, null, cancellation);
         try {
+            cancellation.check();
             int code = c.getResponseCode();
+            cancellation.check();
             if (code != 200 && code != 206) throw new Fatal(STATUS + code);
             Info i = new Info();
             i.url = url;
@@ -147,7 +162,9 @@ public final class Downloader {
             if (tag == null) tag = c.getHeaderField("Last-Modified");
             if (tag != null) i.tag = tag;
             i.name = name(c.getHeaderField("Content-Disposition"), c.getURL().getPath());
-            return i;
+            cancellation.check();return i;
+        } catch(IOException | RuntimeException e) {
+            cancellation.cancellationFailure(e);throw e;
         } finally {
             cancellation.close(c);
         }
@@ -396,6 +413,7 @@ public final class Downloader {
                     else if (++failures >= 8) { networkLost = true; error = NETWORK + e.getClass().getSimpleName(); }
                     else pause(Math.min(failures * 1500, 8000));
                 } catch (RuntimeException e) {
+                    if(cancellation.isStopped())break;
                     error = INTERNAL + e.getClass().getSimpleName();
                 }
             }
@@ -417,7 +435,9 @@ public final class Downloader {
         String request = !expectedSha256 && info.resolvedRequest != null ? info.resolvedRequest : info.url;
         HttpURLConnection c = connect(opener, request, start, end, ranged ? info.tag : null, cancellation);
         try {
+            cancellation.check();
             int code = c.getResponseCode();
+            cancellation.check();
             if (code >= 500 || code == 429) throw new IOException("server " + code);
             if (ranged && code == 200) throw new Fatal(CHANGED);
             if (code != (ranged ? 206 : 200)) throw new Fatal(STATUS + code);
@@ -457,10 +477,14 @@ public final class Downloader {
                 done.addAndGet(b, n);
                 received.addAndGet(n);
             }
-            if (!cancellation.isStopped() && error == null && (ranged ? left > 0 : info.size >= 0 && received.get() < info.size))
+            cancellation.check();
+            if (error == null && (ranged ? left > 0 : info.size >= 0 && received.get() < info.size))
                 throw new IOException("connection closed early");
+        } catch(IOException | RuntimeException e) {
+            cancellation.cancellationFailure(e);throw e;
         } finally {
             cancellation.close(c);
         }
     }
 }
+

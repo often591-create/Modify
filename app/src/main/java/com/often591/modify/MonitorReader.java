@@ -16,6 +16,7 @@ final class MonitorReader implements MonitorLoop.Source {
 
     @Override public MonitorLoop.Sample read(MonitorLoop.Topic topic,AtomicBoolean cancelled) {
         if (cancelled.get()) return MonitorLoop.Sample.failure("已停止采样。");
+        if(topic==MonitorLoop.Topic.NETWORK)return readNetwork(cancelled);
         if (topic==MonitorLoop.Topic.DEVICE) {
             String battery=readBattery(context);
             if (cancelled.get()) return MonitorLoop.Sample.failure("已停止采样。");
@@ -40,6 +41,20 @@ final class MonitorReader implements MonitorLoop.Source {
         }
         if (identity!=Shell.connectionIdentity()) return MonitorLoop.Sample.failure("Shizuku 连接发生变化，已丢弃旧连接的数据；稍后自动重新采样。");
         return sample;
+    }
+
+    private static MonitorLoop.Sample readNetwork(AtomicBoolean cancelled){
+        Object session=Shell.connectionIdentity();
+        if(session!=null){
+            Shell.Result raw=command(cancelled,"cat","/proc/net/dev");
+            if(cancelled.get()||session!=Shell.connectionIdentity())return MonitorLoop.Sample.failure("采样已取消或 Shizuku 连接发生变化。");
+            NetworkTraffic.Snapshot value=raw.ok?NetworkTraffic.interfaces(raw.output,session,android.os.SystemClock.elapsedRealtime()):null;
+            if(value!=null)return MonitorLoop.Sample.network(value);
+        }
+        if(cancelled.get())return MonitorLoop.Sample.failure("已停止采样。");
+        NetworkTraffic.Snapshot total=NetworkTraffic.total(android.net.TrafficStats.getTotalRxBytes(),
+                android.net.TrafficStats.getTotalTxBytes(),android.os.SystemClock.elapsedRealtime());
+        return total==null?MonitorLoop.Sample.failure("系统无法提供网络字节计数器；未显示虚假零值。"):MonitorLoop.Sample.network(total);
     }
 
     private static Shell.Result command(AtomicBoolean cancelled,String... command) {
@@ -162,3 +177,4 @@ final class MonitorReader implements MonitorLoop.Source {
         } catch (RuntimeException e) { return "内存信息不可用："+e.getMessage(); }
     }
 }
+

@@ -1,0 +1,4 @@
+<resources>
+    <string name="mon_network_title">网络流量</string>
+    <string name="mon_network_desc">实时收发速率；优先读取 Shizuku 接口计数器，否则使用 Android 装置总计。</string>
+</resources>

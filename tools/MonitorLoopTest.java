@@ -67,13 +67,13 @@ public final class MonitorLoopTest {
                 return MonitorLoop.Sample.text("sample-"+reads.incrementAndGet(topic.ordinal()));
             },(topic,sample,stamp)->events.add(new Event(topic,sample,stamp)));
             loop.start();
-            ui.await(()->events.size()==8,"all eight topics start without a tap");
+            ui.await(()->events.size()==MonitorLoop.Topic.values().length,"all topics start without a tap");
             check(wrongThread.get()==0,"no read executes on UI thread");
             for (Event e : events) check(e.stamp==ui.wallTime(),"per-topic completion time is preserved");
             ui.advance(750);
-            check(events.size()==8,"no poll before its completion-based interval");
+            check(events.size()==MonitorLoop.Topic.values().length,"no poll before its completion-based interval");
             ui.advance(250);
-            ui.await(()->success(events,MonitorLoop.Topic.DEVICE)==2 && success(events,MonitorLoop.Topic.LOGS)==2,
+            ui.await(()->success(events,MonitorLoop.Topic.DEVICE)==2 && success(events,MonitorLoop.Topic.LOGS)==2 && success(events,MonitorLoop.Topic.NETWORK)==2,
                     "1-second ordinary and log topics repeat automatically");
             check(reads.get(MonitorLoop.Topic.POWER.ordinal())==1,"power read stays on slower cadence");
             ui.advance(1000);
@@ -86,13 +86,13 @@ public final class MonitorLoopTest {
                 for (MonitorLoop.Topic topic : MonitorLoop.Topic.values()) if (workers.get(topic).busy()) return false;
                 return true;
             },"already-started reads settle after pause without publishing");
-            int completed=events.size(); int[] counts=new int[8];
-            for (int i=0;i<8;i++) counts[i]=reads.get(i);
+            int completed=events.size(); int[] counts=new int[MonitorLoop.Topic.values().length];
+            for (int i=0;i<counts.length;i++) counts[i]=reads.get(i);
             ui.advance(20000); ui.run();
             check(events.size()==completed,"paused screen receives no delayed publications");
-            for (int i=0;i<8;i++) check(reads.get(i)==counts[i],"paused screen dispatches no new topic "+i);
+            for (int i=0;i<counts.length;i++) check(reads.get(i)==counts[i],"paused screen dispatches no new topic "+i);
             loop.start();
-            ui.await(()->events.size()>=completed+8,"resume samples every topic immediately");
+            ui.await(()->events.size()>=completed+MonitorLoop.Topic.values().length,"resume samples every topic immediately");
             loop.stop();
         }
     }
@@ -109,7 +109,7 @@ public final class MonitorLoopTest {
                 return MonitorLoop.Sample.text("normal");
             },(topic,sample,stamp)->firstEvents.add(new Event(topic,sample,stamp)));
             first.start(); check(entered.await(2,TimeUnit.SECONDS),"blocked read entered its worker");
-            ui.await(()->firstEvents.size()==7,"blocked log read cannot block the other seven topics");
+            ui.await(()->firstEvents.size()==MonitorLoop.Topic.values().length-1,"blocked log read cannot block the other topics");
             ui.advance(4000);
             ui.await(()->firstEvents.stream().anyMatch(e->e.topic==MonitorLoop.Topic.LOGS && !e.sample.ok && e.sample.text.contains("超时")),
                     "visible timeout invalidates old data");
@@ -122,7 +122,7 @@ public final class MonitorLoopTest {
                 return MonitorLoop.Sample.text("new session");
             },(topic,sample,stamp)->nextEvents.add(new Event(topic,sample,stamp)));
             replacement.start();
-            ui.await(()->nextEvents.size()==8,"new Activity shows the occupied category and updates remaining categories");
+            ui.await(()->nextEvents.size()==MonitorLoop.Topic.values().length,"new Activity shows the occupied category and updates remaining categories");
             for (int i=0;i<20;i++) { replacement.refresh(); ui.advance(250); }
             check(blockedReads.get()==1 && replacementReads.get()==0,"rotation and refresh cannot spawn replacement blocked reads");
             release.countDown(); ui.await(()->!workers.get(MonitorLoop.Topic.LOGS).busy(),"real completion frees occupied worker");
@@ -146,7 +146,7 @@ public final class MonitorLoopTest {
                 return MonitorLoop.Sample.text("late");
             },(topic,sample,stamp)->events.add(new Event(topic,sample,stamp)));
             loop.start(); check(entered.await(2,TimeUnit.SECONDS),"CPU entered in-flight read before pause");
-            ui.await(()->events.size()==7,"unblocked topics completed before pause");
+            ui.await(()->events.size()==MonitorLoop.Topic.values().length-1,"unblocked topics completed before pause");
             loop.stop(); int count=events.size(); release.countDown();
             ui.await(()->!workers.get(MonitorLoop.Topic.CPU).busy(),"paused read eventually returns");
             check(observedCancellation.get()==1,"source sees lifecycle cancellation before any following sub-read");
@@ -165,7 +165,7 @@ public final class MonitorLoopTest {
                 return MonitorLoop.Sample.text("finished");
             },(topic,sample,stamp)->events.add(new Event(topic,sample,stamp)));
             loop.start(); check(entered.await(2,TimeUnit.SECONDS),"CPU is pending while UI dispatcher is delayed");
-            ui.await(()->events.size()==7,"other categories finish including a handled failure");
+            ui.await(()->events.size()==MonitorLoop.Topic.values().length-1,"other categories finish including a handled failure");
             check(events.stream().anyMatch(e->e.topic==MonitorLoop.Topic.FREQUENCY && !e.sample.ok && e.sample.text.contains("driver unavailable")),
                     "source failure is a readable category error");
             // Move time without dispatching the deadline, like a delayed main loop.
@@ -209,3 +209,4 @@ public final class MonitorLoopTest {
         } finally { release.countDown(); }
     }
 }
+

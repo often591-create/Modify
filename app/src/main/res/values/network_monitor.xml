@@ -1,0 +1,4 @@
+<resources>
+    <string name="mon_network_title">Network traffic</string>
+    <string name="mon_network_desc">Live receive/transmit rates; interface counters via Shizuku when available, otherwise Android device totals.</string>
+</resources>

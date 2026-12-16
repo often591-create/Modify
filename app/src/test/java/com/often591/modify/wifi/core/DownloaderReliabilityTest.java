@@ -234,6 +234,28 @@ public class DownloaderReliabilityTest {
         assertEquals(0, opened.get());
     }
 
+    @Test(timeout = 10000) public void disconnectRaceIsReportedAsCancellationNotRuntimeFailure() throws Exception {
+        Downloader.Cancellation cancel=new Downloader.Cancellation();
+        CountDownLatch entered=new CountDownLatch(1), disconnected=new CountDownLatch(1);
+        AtomicReference<Throwable> failure=new AtomicReference<>();
+        Thread worker=new Thread(()->{
+            try{Downloader.probe(url->new BytesConnection(url){
+                @Override public int getResponseCode(){
+                    entered.countDown();
+                    try{if(!disconnected.await(3,TimeUnit.SECONDS))throw new AssertionError("disconnect missing");}
+                    catch(InterruptedException e){throw new IllegalStateException(e);}
+                    throw new NullPointerException("simulated platform disconnect race");
+                }
+                @Override public void disconnect(){disconnected.countDown();}
+            },"http://controlled.test/file",cancel);}
+            catch(Throwable e){failure.set(e);}
+        });
+        worker.start();assertTrue(entered.await(3,TimeUnit.SECONDS));cancel.stop();worker.join(2000);
+        assertFalse("probe still running",worker.isAlive());
+        assertTrue(String.valueOf(failure.get()),failure.get() instanceof InterruptedIOException);
+        assertTrue(failure.get().getCause() instanceof NullPointerException);
+    }
+
     @Test(timeout = 10000) public void initialProbeCanStopBeforeResponseHeaders() throws Exception {
         probeCancellation(false);
     }
@@ -343,3 +365,4 @@ public class DownloaderReliabilityTest {
         }
     }
 }
+

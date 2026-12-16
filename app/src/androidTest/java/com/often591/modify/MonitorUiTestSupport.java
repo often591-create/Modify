@@ -40,6 +40,10 @@ final class MonitorUiTestSupport {
         String memory=text(activity,MonitorLoop.Topic.DEVICE,"secondary");
         assertTrue("Battery level was not read: "+battery,battery.contains("电量")&&battery.contains("%"));
         assertTrue("Memory was not read: "+memory,memory.contains("总计")&&memory.contains("GiB"));
+        String network=text(activity,MonitorLoop.Topic.NETWORK,"body");
+        if(android.net.TrafficStats.getTotalRxBytes()>=0&&android.net.TrafficStats.getTotalTxBytes()>=0)
+            assertTrue("Available network counters were not rendered: "+network,network.contains("累计")&&(network.contains("TrafficStats")||network.contains("/proc/net/dev")));
+        else assertFalse("Unknown counter must not be blank",network.trim().isEmpty());
     }
 
     static void awaitAutomaticUpdates(ActivityScenario<MonitorActivity> screen,int minimum,
@@ -74,3 +78,4 @@ final class MonitorUiTestSupport {
         screen.onActivity(MonitorUiTestSupport::assertOrdinaryMetrics);
     }
 }
+

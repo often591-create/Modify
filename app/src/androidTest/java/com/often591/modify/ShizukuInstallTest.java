@@ -379,15 +379,25 @@ public final class ShizukuInstallTest {
         if (Build.VERSION.SDK_INT < 28) return; // RUN_ANY_IN_BACKGROUND has no user-facing restriction before Android 9.
         Shell.Result installed = install(new Transfer()); assertTrue(installed.output, installed.ok);
         for (AppOperations.Action action : new AppOperations.Action[]{AppOperations.Action.RESTRICT, AppOperations.Action.UNRESTRICT}) {
+            if(action==AppOperations.Action.UNRESTRICT)
+                shellCommand("cmd appops set --user 0 "+FIXTURE+" "+BackgroundPolicy.OP+" ignore");
+            AppOpPolicy.Observation before=io(()->AppOperations.readBackground(FIXTURE));
+            String inverse=BackgroundPolicy.inverse(before);
+            assertNotNull("Unrecognized original background policy",inverse);
+            if(action==AppOperations.Action.UNRESTRICT)assertEquals("ignore",inverse);
+            String desired=action==AppOperations.Action.RESTRICT?"ignore":"allow";
+            assertTrue(BackgroundPolicy.canChange(before,desired));
             Shell.Result changed = await(cb -> ChangeLog.apply(app, "后台限制测试（" + FIXTURE + "）", FIXTURE,
                     () -> AppOperations.plan(app, FIXTURE, action), cb));
             assertTrue(action + ": " + changed.output, changed.ok);
+            assertTrue(BackgroundPolicy.effective(io(()->AppOperations.readBackground(FIXTURE)),desired));
             JSONArray records = ChangeLog.all(app); int index = records.length() - 1;
-            String expected = records.getJSONObject(index).toString();
-            Shell.Result restored = io(() -> ChangeLog.restoreOne(app, index, expected));
+            JSONObject record=records.getJSONObject(index);
+            assertEquals(inverse,record.getJSONArray("undoSteps").getJSONArray(0).getString(7));
+            Shell.Result restored = io(() -> ChangeLog.restoreOne(app, index, record.toString()));
             assertTrue(action + " undo: " + restored.output, restored.ok);
-            assertEquals("allow", AppCommandPolicy.backgroundMode(
-                    shellCommand("cmd appops get --user 0 " + FIXTURE + " RUN_ANY_IN_BACKGROUND")));
+            assertTrue("Exact original package policy must be restored",
+                    BackgroundPolicy.exact(io(()->AppOperations.readBackground(FIXTURE)),inverse));
         }
     }
 

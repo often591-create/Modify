@@ -29,6 +29,7 @@ final class Shell {
             this.ok = ok; this.output = output == null ? "" : output; this.unchanged = unchanged;
         }
     }
+    static Result refused(String reason){return new Result(false,reason,true);}
     interface Callback { void done(Result r); }
 
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();

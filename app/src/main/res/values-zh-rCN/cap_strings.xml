@@ -2,7 +2,7 @@
 <resources>
     <string name="cap_0">权限与能力</string>
     <string name="cap_1">普通应用权限</string>
-    <string name="cap_2">无需 Shizuku：读取机型与电池信息、查看可见应用、选择本地文件、解压与检查安装包、请求 Android 系统安装完整单 APK、导出允许读取的 APK。文件访问由系统选择器按次授权，不申请无关的联系人或定位权限；网络权限只用于“ADB 主机”连接你手动输入的局域网地址。</string>
+    <string name="cap_2">可查看设备信息、可见应用和权限变化，也可选择本地文件进行检查、转换和安装准备。下载、网络诊断、局域网遥控和 ADB 主机连接会使用网络。权限扫描在本机完成。</string>
     <string name="cap_3">通知权限（安装／录屏进度）</string>
     <string name="cap_4">本应用的系统权限设置</string>
     <string name="cap_5">Shizuku / ADB 级权限</string>
@@ -11,9 +11,9 @@
     <string name="cap_8">检测实际身份与权限</string>
     <string name="cap_9">指令服务返回：\n%s</string>
     <string name="cap_10">未能执行：%s</string>
-    <string name="cap_11">已接入：静默与批量安装、分包会话、应用停用／卸载、可更改的运行时权限、后台限制、受系统允许的 Android/data 与 obb 访问、进程／日志、截图／录屏／输入。每项操作仍由系统做最终权限检查。</string>
+    <string name="cap_11">授权后可管理应用、调整允许修改的运行时权限并查看 AppOps。选择相机、麦克风、读取联系人、读取日历、通知或身体活动后，一次可核对并收回最多 20 个用户应用的同一权限。特殊权限需在系统设置中确认。</string>
     <string name="cap_12">权限边界</string>
-    <string name="cap_13">ADB / Shell 不等于 Root 或系统签名。不能任意授予 signature 权限、绕过设备管理策略、修改只读系统分区或解密其他应用的私有资料。厂商拒绝或能力缺失时会显示具体原因。关键组件保护在执行和还原时都会重新检查。\n\n修改仅支持主用户；模拟点击和滑动还会核对当前前台用户，避免误改工作资料或其他使用者。</string>
+    <string name="cap_13">ADB Shell 不提供 Root 或系统签名权限。修改限主用户，仍受系统、设备管理和厂商策略约束。执行和还原前会重新检查关键组件保护。</string>
     <string name="cap_14">管理其他应用的权限</string>
     <string name="cap_15">系统应用与特殊权限设置</string>
     <string name="cap_16">%s\n可用能力仍受设备系统限制。</string>

@@ -60,6 +60,9 @@ final class UndoPolicy {
         if (a.length == 6 && a[0].equals("pm") && a[1].equals("uninstall") && a[2].equals("-k")
                 && user(a, 3) && scope.equals(a[5])) return a.clone();
         if (a[0].equals("cmd") && a[1].equals("appops") && a[2].equals("set")) {
+            // New media restrictions only ever restore the observed allow mode on the same package.
+            if(a.length==8&&user(a,3)&&scope.equals(a[5])&&("VIBRATE".equals(a[6])||"PLAY_AUDIO".equals(a[6]))
+                    &&"allow".equals(a[7]))return a.clone();
             int i = a.length == 6 ? 3 : a.length == 8 && user(a, 3) ? 5 : -1;
             if (i >= 0 && scope.equals(a[i]) && a[i+1].equals("RUN_ANY_IN_BACKGROUND")
                     && Arrays.asList("allow", "ignore", "deny", "default", "foreground").contains(a[i+2]))

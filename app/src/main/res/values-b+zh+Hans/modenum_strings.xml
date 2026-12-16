@@ -14,8 +14,8 @@
     <string name="mod_files_d">Android/data、obb、复制、重命名、删除</string>
     <string name="mod_recycle_t">回收桶</string>
     <string name="mod_recycle_d">经 Modify 删除的文件：还原或永久删除</string>
-    <string name="mod_capabilities_t">权限与能力</string>
-    <string name="mod_capabilities_d">普通应用权限与 Shizuku / ADB 权限</string>
+    <string name="mod_capabilities_t">权限中心</string>
+    <string name="mod_capabilities_d">权限变动与 Shizuku 管控</string>
     <string name="mod_history_t">改动记录</string>
     <string name="mod_history_d">查看和一键还原</string>
     <string name="mod_st_restored">已还原</string>

@@ -6,14 +6,14 @@ import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.PermissionInfo;
-import android.net.Uri;
+import static com.often591.modify.Desk.*;
+import android.widget.EditText;
+import android.widget.CheckBox;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /** Declared permission inventory plus reversible primary-user runtime grants. */
@@ -22,65 +22,111 @@ public final class PermissionsActivity extends Activity {
 
     private static final class Entry {
         final String name, label, detail, reason;
-        final boolean granted;
-        Entry(String name, String label, String detail, boolean granted, String reason) {
+        final boolean granted,known;
+        Entry(String name, String label, String detail, boolean granted, String reason,boolean known) {
             this.name = name; this.label = label; this.detail = detail;
-            this.granted = granted; this.reason = reason;
+            this.granted = granted; this.reason = reason;this.known=known;
         }
     }
     private String pkg;
     private LinearLayout list;
     private TextView status;
     private boolean busy, previouslyReady;
-    private int generation;
+    private int generation, limit = 10;
+    private EditText search;
+    private CheckBox grantedOnly, editableOnly;
+    private Button ops;
+    private List<Entry> rows = new ArrayList<>();
+    private AccessPolicy.Row owner;
+    private String locked;
+    private Object session;
+    private boolean resumed;
+    private AlertDialog dialog;
+    private void show(AlertDialog.Builder builder) {
+        if (!resumed || isDestroyed() || isFinishing()) return;
+        if (dialog != null) dialog.dismiss();
+        dialog = builder.show();
+    }
+    private void notice(int title,String message){
+        show(new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton(android.R.string.ok,null));
+    }
     private final Runnable shellChanged = () -> {
         Shell.connect();
         if (isDestroyed() || isFinishing()) return;
         boolean now = Shell.ready();
-        if (now != previouslyReady) { previouslyReady = now; if (!busy) load(); }
+        if (now != previouslyReady || now && session!=null && session!=Shell.connectionIdentity()) { previouslyReady = now; if (!busy) load(); }
     };
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         pkg = getIntent().getStringExtra("package");
+        if (pkg == null) pkg = getPackageName();
         if (!Guard.validPackage(pkg)) { finish(); return; }
         setTitle(S.get(R.string.perm_0));
         LinearLayout box = Ui.page(this);
-        Ui.text(box, S.get(R.string.perm_0), 22);
-        Ui.text(box, S.get(R.string.perm_1, pkg), 14);
-        status = Ui.text(box, S.get(R.string.perm_2), 14);
-        Ui.button(box, S.get(R.string.perm_3), v -> openSettings());
-        Ui.button(box, S.get(R.string.perm_4), v -> { if (!busy) load(); });
-        list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL); box.addView(list);
+        android.view.View root=(android.view.View)box.getParent();
+        root.setFocusableInTouchMode(true);root.requestFocus();
+        top(this,box,getString(R.string.perm_0),v->notice(R.string.pa_levels,getString(R.string.pa_intro)+"\n\n"+getString(R.string.cap_13)));
+        LinearLayout card=panel(box);
+        TextView name=label(this,pkg,16,ink(this),true);name.setTextIsSelectable(true);card.addView(name);
+        status = Ui.text(card, S.get(R.string.perm_2), 14);
+        LinearLayout actions=line(this,true);card.addView(actions);
+        Button links=Ui.button(actions,getString(R.string.pa_special),v->AccessLinks.show(this,pkg));links.setLayoutParams(flex());
+        action(actions,R.drawable.desk_history,getString(R.string.pa_history),v->
+                startActivity(new Intent(this,ModuleActivity.class).putExtra("module",Module.HISTORY.name())));
+        ops=Ui.button(card,getString(R.string.pa_ops),v->inspect());secondary(ops);ops.setEnabled(false);
+        gap(box,12);
+        search=new EditText(this);search.setHint(R.string.pa_find);
+        search.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(96)});
+        LinearLayout field=searchBox(box,search);
+        action(field,R.drawable.desk_clear,getString(R.string.desk_clear),v->search.setText(""));
+        LinearLayout filters=line(this,true);box.addView(filters);
+        grantedOnly=toggle(filters,R.string.pa_granted);editableOnly=toggle(filters,R.string.pa_editable);
+        list=line(this,false);box.addView(list,lp(-1,-2));
+        search.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int a,int b,int c){}
+            public void onTextChanged(CharSequence s,int a,int b,int c){}
+            public void afterTextChanged(android.text.Editable s){limit=10;render();}
+        });
+        secondary(Ui.button(box,getString(R.string.perm_4),v->{if(!busy)load();}));
+        secondary(Ui.button(box,getString(R.string.perm_3),v->AccessLinks.details(this,pkg)));
+    }
+    private CheckBox toggle(LinearLayout parent,int title){
+        CheckBox b=new CheckBox(this);b.setText(title);b.setTextColor(ink(this));b.setMinHeight(dp(this,48));
+        b.setOnCheckedChangeListener((v,value)->{limit=10;render();});parent.addView(b,flex());return b;
     }
     @Override protected void onResume() {
-        super.onResume(); Shell.listen(shellChanged); Shell.connect();
+        super.onResume(); resumed=true;Shell.listen(shellChanged); Shell.connect();
         previouslyReady = Shell.ready(); if (!busy) load();
     }
-    @Override protected void onPause() { Shell.unlisten(shellChanged); super.onPause(); }
-    @Override protected void onDestroy() { generation++; super.onDestroy(); }
+    @Override protected void onPause() { resumed=false;Shell.unlisten(shellChanged); super.onPause(); }
+    @Override protected void onDestroy() { generation++;if(dialog!=null)dialog.dismiss();super.onDestroy(); }
 
-    private void openSettings() {
-        try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg))); }
-        catch (RuntimeException e) { status.setText(S.get(R.string.perm_5, e.getMessage())); }
-    }
     private void load() {
         final int token = ++generation;
         status.setText(S.get(R.string.perm_6));
+        ops.setText(R.string.pa_ops);ops.setEnabled(false);owner=null;session=null;rows=new ArrayList<>();list.removeAllViews();
         final android.content.Context app = getApplicationContext();
         Shell.background(() -> {
             List<Entry> entries = new ArrayList<>();
-            String message;
+            String message, gate=null;
+            AccessPolicy.Row observed=null;
+            Object connection=Shell.connectionIdentity();
             try {
                 PackageManager pm = app.getPackageManager();
                 PackageInfo info = pm.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS);
-                String protection = Guard.protectionReason(app, pkg);
-                boolean ready = Shell.ready();
+                observed=AccessStore.describe(pm,info,true);
+                if(observed==null)throw new PackageManager.NameNotFoundException(pkg);
+                String protection=PermissionControl.reason(app,observed);
+                gate=protection;
+                boolean ready=connection!=null&&ChangeLog.primaryUser();
                 Shell.Result dump = ready ? Shell.runNow("dumpsys", "package", pkg)
                         : new Shell.Result(false, S.get(R.string.perm_7));
                 if (info.requestedPermissions != null) for (int i = 0; i < info.requestedPermissions.length; i++) {
                     String name = info.requestedPermissions[i];
-                    boolean granted = info.requestedPermissionsFlags != null && i < info.requestedPermissionsFlags.length
+                    if(name==null)continue;
+                    boolean known=info.requestedPermissionsFlags != null && i < info.requestedPermissionsFlags.length;
+                    boolean granted = known
                             && (info.requestedPermissionsFlags[i] & PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0;
                     String label = name, detail = "", reason = null;
                     try {
@@ -89,7 +135,8 @@ public final class PermissionsActivity extends Activity {
                         if (title != null) label = title.toString();
                         if (description != null) detail = description.toString();
                         int type = permission.protectionLevel & PermissionInfo.PROTECTION_MASK_BASE;
-                        if (type != PermissionInfo.PROTECTION_DANGEROUS)
+                        if (!known) reason=getString(R.string.pa_unknown);
+                        else if (type != PermissionInfo.PROTECTION_DANGEROUS)
                             reason = type == PermissionInfo.PROTECTION_NORMAL ? S.get(R.string.perm_8)
                                     : S.get(R.string.perm_9);
                         else if (info.applicationInfo == null || info.applicationInfo.targetSdkVersion < 23)
@@ -104,80 +151,118 @@ public final class PermissionsActivity extends Activity {
                         }
                     } catch (PackageManager.NameNotFoundException e) { reason = S.get(R.string.perm_14); }
                     catch (RuntimeException e) { reason = e.getMessage() == null ? S.get(R.string.perm_15) : e.getMessage(); }
-                    entries.add(new Entry(name, label, detail, granted, reason));
+                    entries.add(new Entry(name, AccessPolicy.cleanLabel(label), AccessPolicy.cleanLabel(detail), granted, reason, known));
                 }
                 entries.sort((a,b) -> {
                     int c = Boolean.compare(a.reason != null, b.reason != null);
                     return c != 0 ? c : a.name.compareTo(b.name);
                 });
                 message = entries.isEmpty() ? S.get(R.string.perm_16) : S.get(R.string.perm_17, entries.size());
-                if (!ready) message += S.get(R.string.perm_18);
-            } catch (Exception e) { message = S.get(R.string.perm_19, e.getMessage()); }
-            final String done = message;
+                if (connection==null) message += S.get(R.string.perm_18);
+                else if (!ready) message += " "+getString(R.string.perm_11);
+                else if(protection!=null)message += "\n"+protection;
+            } catch (Exception e) { entries.clear();observed=null;message = S.get(R.string.perm_19, e.getMessage()); }
+            final String done = message, blocked=gate;
+            final AccessPolicy.Row scanned=observed;
             Shell.ui(() -> {
                 if (isDestroyed() || isFinishing() || token != generation) return;
-                status.setText(done); list.removeAllViews();
-                for (Entry entry : entries) {
-                    Ui.text(list, entry.label + " · " + (entry.granted ? S.get(R.string.perm_20) : S.get(R.string.perm_21)) + "\n" + entry.name, 16);
-                    if (!entry.detail.isEmpty()) Ui.text(list, entry.detail, 13);
-                    if (entry.reason != null) Ui.text(list, entry.reason, 13);
-                    else Ui.button(list, entry.granted ? S.get(R.string.perm_22) : S.get(R.string.perm_23), v -> confirm(entry));
-                }
+                if(connection!=Shell.connectionIdentity()&&resumed){load();return;}
+                owner=scanned;session=connection;rows=entries;locked=blocked;
+                status.setText(done);ops.setEnabled(owner!=null&&connection!=null&&ChangeLog.primaryUser());render();
             });
         });
     }
-    private void confirm(Entry entry) {
-        if (busy) return;
-        if (!Shell.ready()) { status.setText(S.get(R.string.perm_24)); return; }
-        new AlertDialog.Builder(this).setTitle(entry.granted ? S.get(R.string.perm_25) : S.get(R.string.perm_26))
-                .setMessage(entry.label + "\n" + entry.name + "\n" + (entry.granted
-                        ? S.get(R.string.perm_27)
-                        : S.get(R.string.perm_28)))
-                .setNegativeButton(S.get(R.string.perm_29), null)
-                .setPositiveButton(S.get(R.string.perm_30), (d,w) -> apply(entry)).show();
+    private void render(){
+        list.removeAllViews();if(owner==null)return;
+        String query=ToolSearch.key(search.getText().toString());
+        int count=0;
+        for(Entry entry:rows){
+            if(grantedOnly.isChecked()&&!entry.granted || editableOnly.isChecked()&&entry.reason!=null)continue;
+            if(!query.isEmpty()&&!ToolSearch.key(entry.label+" "+entry.name).contains(query))continue;
+            if(++count>limit)break;
+            LinearLayout card=panel(list);gap(list,10);
+            card.addView(label(this,entry.label,16,ink(this),true));
+            gap(card,4);
+            card.addView(label(this,getString(!entry.known?R.string.pa_unknown:entry.granted?R.string.perm_20:R.string.perm_21),14,blue(this),true));
+            TextView id=label(this,entry.name,12,Ui.muted(this),false);id.setTextIsSelectable(true);card.addView(id);
+            if(!entry.detail.isEmpty())Ui.text(card,entry.detail,13);
+            if(entry.reason!=null)Ui.text(card,entry.reason,13);
+            else Ui.button(card,getString(entry.granted?R.string.perm_22:R.string.perm_23),v->confirm(entry));
+        }
+        if(count==0)Ui.text(list,getString(R.string.pa_empty),15);
+        if(count>limit)secondary(Ui.button(list,getString(R.string.pa_more),v->{limit+=10;render();}));
     }
-    private void apply(Entry entry) {
-        if (busy) return;
-        busy = true; list.setEnabled(false);
-        status.setText(S.get(R.string.perm_31, (entry.granted ? S.get(R.string.perm_32) : S.get(R.string.perm_33))));
-        final android.content.Context app = getApplicationContext();
-        final boolean desired = !entry.granted;
-        ChangeLog.apply(app, (desired ? S.get(R.string.perm_34) : S.get(R.string.perm_35)) + entry.name, pkg, () -> {
-            PackageManager pm = app.getPackageManager();
-            PackageInfo info = pm.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS);
-            PermissionInfo permission = pm.getPermissionInfo(entry.name, 0);
-            if (!AppCommandPolicy.validPermission(entry.name)
-                    || info.requestedPermissions == null || !Arrays.asList(info.requestedPermissions).contains(entry.name)
-                    || (permission.protectionLevel & PermissionInfo.PROTECTION_MASK_BASE) != PermissionInfo.PROTECTION_DANGEROUS
-                    || info.applicationInfo == null || info.applicationInfo.targetSdkVersion < 23)
-                throw new IllegalStateException(S.get(R.string.perm_36));
-            String[] peers = pm.getPackagesForUid(info.applicationInfo.uid);
-            if (peers == null || peers.length == 0 || peers.length > 8 || !Arrays.asList(peers).contains(pkg))
-                throw new IllegalStateException(S.get(R.string.perm_37));
-            for (String peer : peers) if (!Guard.validPackage(peer))
-                throw new IllegalStateException(S.get(R.string.perm_38));
-            boolean current = pm.checkPermission(entry.name, pkg) == PackageManager.PERMISSION_GRANTED;
-            if (current != entry.granted) throw new IllegalStateException(S.get(R.string.perm_39));
-            Shell.Result dump = Shell.runNow("dumpsys", "package", pkg);
-            if (!dump.ok) throw new IllegalStateException(S.get(R.string.perm_40, dump.output));
-            AppPermissionPolicy.State state = AppPermissionPolicy.parse(dump.output, pkg, entry.name);
-            if (state.granted != current) throw new IllegalStateException(S.get(R.string.perm_41));
-            String blocked = state.blockedReason();
-            if (blocked != null) throw new IllegalStateException(blocked);
-            return new ChangeLog.Plan(() -> {
-                Shell.Result result = Shell.runNow("pm", desired ? "grant" : "revoke", "--user", "0", pkg, entry.name);
-                if (!result.ok) return new Shell.Result(false, AppCommandPolicy.permissionFailure(result.output));
-                boolean actual = pm.checkPermission(entry.name, pkg) == PackageManager.PERMISSION_GRANTED;
-                return actual == desired ? new Shell.Result(true, desired ? S.get(R.string.perm_42) : S.get(R.string.perm_43))
-                        : new Shell.Result(false, S.get(R.string.perm_44, result.output));
-            }, new String[]{"pm", current ? "grant" : "revoke", "--user", "0", pkg, entry.name}).withTargets(peers);
-        }, result -> {
-            busy = false;
-            if (isDestroyed() || isFinishing()) return;
-            list.setEnabled(true);
-            new AlertDialog.Builder(this).setTitle(result.ok ? S.get(R.string.perm_45) : S.get(R.string.perm_46))
-                    .setMessage(result.output).setPositiveButton(S.get(R.string.perm_47), null).show();
-            load();
+    private void confirm(Entry entry) {
+        if(busy||owner==null||!rows.contains(entry))return;
+        final AccessPolicy.Row observed=owner;
+        final Object bound=session;
+        if(bound==null || bound!=Shell.connectionIdentity()){load();return;}
+        show(new AlertDialog.Builder(this).setTitle(entry.granted?R.string.perm_25:R.string.perm_26)
+                .setMessage(pkg+"\n"+entry.label+"\n"+entry.name+"\n\n"+getString(entry.granted?R.string.perm_27:R.string.perm_28))
+                .setNegativeButton(R.string.perm_29,null)
+                .setPositiveButton(R.string.perm_30,(d,w)->{
+                    if(busy||!resumed||owner!=observed||session!=bound)return;
+                    busy=true;ops.setEnabled(false);
+                    status.setText(getString(R.string.perm_31,getString(entry.granted?R.string.perm_32:R.string.perm_33)));
+                    PermissionControl.change(this,observed,entry.name,entry.granted,false,bound,this::done);
+                }));
+    }
+    private void done(Shell.Result result){
+        busy=false;
+        if(isDestroyed()||isFinishing()||!resumed)return;
+        notice(result.ok?R.string.perm_45:R.string.perm_46,result.output);load();
+    }
+    private static final String[] MODES={"CAMERA","RECORD_AUDIO","COARSE_LOCATION","FINE_LOCATION","READ_CONTACTS",
+            "READ_CALENDAR","READ_SMS","READ_PHONE_STATE","POST_NOTIFICATION","SYSTEM_ALERT_WINDOW","GET_USAGE_STATS",
+            "WRITE_SETTINGS","MANAGE_EXTERNAL_STORAGE","REQUEST_INSTALL_PACKAGES","RUN_ANY_IN_BACKGROUND"};
+    private static final String[] LIMITED={"VIBRATE","PLAY_AUDIO"};
+    private void inspect(){
+        if(busy||owner==null||session==null||!resumed)return;
+        final int index=generation;final Object bound=session;final AccessPolicy.Row observed=owner;
+        ops.setEnabled(false);ops.setText(R.string.perm_6);
+        String[] labels=getResources().getStringArray(R.array.pa_modes);
+        Shell.background(()->{
+            StringBuilder summary=new StringBuilder();
+            String[] old=new String[LIMITED.length];
+            try{
+                Shell.Result r=Shell.runNow("cmd","appops","get","--user","0",pkg);
+                if(r.ok)for(String op:MODES){
+                    AccessPolicy.Mode m=AccessPolicy.mode(r.output,op);
+                    if(m!=AccessPolicy.Mode.UNKNOWN)summary.append("\n").append(op).append(" · ").append(labels[m.ordinal()]);
+                }
+                for(int j=0;j<LIMITED.length;j++)old[j]=PermissionControl.readOp(pkg,LIMITED[j]);
+            }catch(RuntimeException unavailable){summary.setLength(0);java.util.Arrays.fill(old,null);}
+            Shell.ui(()->{
+                if(isDestroyed()||isFinishing()||index!=generation)return;
+                ops.setText(R.string.pa_ops);ops.setEnabled(!busy&&bound==Shell.connectionIdentity());
+                if(!resumed||busy||bound!=Shell.connectionIdentity())return;
+                android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+                LinearLayout view=line(this,false);pad(view,22,8);scroll.addView(view);
+                Ui.text(view,pkg+"\n"+getString(R.string.pa_policy),14);
+                if(locked!=null||observed.system)Ui.text(view,locked!=null?locked:getString(R.string.pa_system_read),13);
+                for(int j=0;j<LIMITED.length;j++){
+                    String op=LIMITED[j],mode=old[j],name=getString(j==0?R.string.pa_vibrate:R.string.pa_audio);
+                    String value=getString(R.string.pa_unknown);
+                    if(mode!=null)for(AccessPolicy.Mode m:AccessPolicy.Mode.values())
+                        if(m.name().equalsIgnoreCase(mode))value=labels[m.ordinal()];
+                    Ui.text(view,name+" · "+value,15);
+                    if(locked==null&&!observed.system&&"allow".equals(mode))
+                        secondary(Ui.button(view,getString(R.string.pa_restrict,name),v->{
+                            if(busy||!resumed||index!=generation)return;
+                            show(new AlertDialog.Builder(this).setTitle(getString(R.string.pa_restrict,name))
+                                    .setMessage(pkg+"\n"+op+"\n\n"+getString(R.string.pa_effect))
+                                    .setNegativeButton(android.R.string.cancel,null)
+                                    .setPositiveButton(R.string.perm_30,(d,w)->{
+                                        if(busy||!resumed||index!=generation)return;
+                                        busy=true;ops.setEnabled(false);status.setText(R.string.pa_running);
+                                        PermissionControl.restrict(this,observed,op,mode,bound,this::done);
+                                    }));
+                        }));
+                }
+                TextView text=Ui.text(view,summary.length()>0?summary.toString():getString(R.string.pa_nodata),13);
+                text.setTextIsSelectable(true);
+                show(new AlertDialog.Builder(this).setTitle(R.string.pa_ops).setView(scroll).setPositiveButton(android.R.string.ok,null));
+            });
         });
     }
 }

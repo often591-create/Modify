@@ -81,6 +81,42 @@ public final class OfflineSmokeTest {
         }
         assertEquals("Opening pages must not mutate system state",before,ChangeLog.all(context).toString());
     }
+    @Test public void permissionCenterWorksWithoutAServiceAndSurvivesRotation() throws Exception {
+        int count=ChangeLog.all(context).length();
+        AccessStore.Sample scan=AccessStore.scan(context);
+        AccessPolicy.Row self=scan.current.get(context.getPackageName());
+        assertNotNull(self);
+        assertTrue(self.has(AccessPolicy.index("android.permission.ACCESS_FINE_LOCATION")));
+        assertFalse(self.eligible(0,context.getPackageName()));
+        assertTrue(self.sameBuild(AccessStore.read(context,context.getPackageName())));
+        assertFalse(AccessStore.pairs(scan).isEmpty());
+        for(String tag:new String[]{"en","zh-TW","zh-CN"}){
+            android.content.res.Configuration cfg=new android.content.res.Configuration(context.getResources().getConfiguration());
+            cfg.setLocale(java.util.Locale.forLanguageTag(tag));
+            android.content.res.Resources res=context.createConfigurationContext(cfg).getResources();
+            assertEquals(AccessPolicy.NAMES.length,res.getStringArray(R.array.pa_names).length);
+            assertEquals(AccessPolicy.Delta.values().length,res.getStringArray(R.array.pa_delta).length);
+            assertEquals(AccessPolicy.Mode.values().length,res.getStringArray(R.array.pa_modes).length);
+            assertEquals(11,res.getStringArray(R.array.pa_links).length);
+        }
+        try(ActivityScenario<CapabilityActivity> center=ActivityScenario.launch(intent(CapabilityActivity.class))){
+            center.onActivity(a->{
+                android.view.View root=a.getWindow().getDecorView();
+                assertNotNull(root.findViewWithTag("pa.filter"));
+                ((android.widget.EditText)root.findViewWithTag("pa.search")).setText(context.getPackageName());
+                root.findViewWithTag("pa.tab.1").performClick();
+            });
+            center.recreate();
+            center.onActivity(a->{
+                android.view.View root=a.getWindow().getDecorView();
+                assertEquals(context.getPackageName(),((android.widget.EditText)root.findViewWithTag("pa.search")).getText().toString());
+                assertTrue(root.findViewWithTag("pa.tab.1").isSelected());
+                assertFalse(root.findViewWithTag("pa.review").isShown());
+            });
+        }
+        assertEquals(count,ChangeLog.all(context).length());
+    }
+
     @Test public void homeSearchFavoritesAndModeSurviveRecreation() {
         android.content.SharedPreferences prefs=context.getSharedPreferences("home",Context.MODE_PRIVATE);
         boolean pro=prefs.getBoolean("pro",false);

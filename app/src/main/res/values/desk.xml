@@ -41,8 +41,8 @@
     <string name="desk_files_d">Android/data, OBB</string>
     <string name="desk_recycle">Recycle bin</string>
     <string name="desk_recycle_d">Restore local files</string>
-    <string name="desk_capabilities">Permissions</string>
-    <string name="desk_capabilities_d">Access levels</string>
+    <string name="desk_capabilities">Permission center</string>
+    <string name="desk_capabilities_d">Compare grants and AppOps</string>
     <string name="desk_photo_grade">Photo lab</string>
     <string name="desk_photo_grade_d">Looks and presets</string>
     <string name="desk_bluetooth">Bluetooth</string>

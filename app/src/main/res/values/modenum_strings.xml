@@ -14,8 +14,8 @@
     <string name="mod_files_d">Android/data, obb, copy, rename, delete</string>
     <string name="mod_recycle_t">Recycle bin</string>
     <string name="mod_recycle_d">Files deleted through Modify: restore or delete permanently</string>
-    <string name="mod_capabilities_t">Permissions and capabilities</string>
-    <string name="mod_capabilities_d">Normal app permissions and Shizuku / ADB permissions</string>
+    <string name="mod_capabilities_t">Permission center</string>
+    <string name="mod_capabilities_d">Review permissions and Shizuku controls</string>
     <string name="mod_history_t">Change log</string>
     <string name="mod_history_d">View and restore changes in one tap</string>
     <string name="mod_st_restored">Restored</string>

@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pa_title">Permission center</string>
+    <string name="pa_intro">Review grants for visible apps. Select one permission to review withdrawals. Editing requires a live Shizuku session and the main Android user. Special access stays under system control.</string>
+    <string name="pa_about">25 permissions · Grant status only. Actual use can differ.</string>
+    <string name="pa_levels">Access levels</string>
+    <string name="pa_special">System access settings</string>
+    <string name="pa_scanning">Checking permissions…</string>
+    <string name="pa_connected">Shizuku connected · UID %1$s</string>
+    <string name="pa_baseline">Baseline</string>
+    <string name="pa_export">Export CSV</string>
+    <string name="pa_history">Changes and undo</string>
+    <string name="pa_all">All 25 permissions</string>
+    <string name="pa_search">Search app or package</string>
+    <string name="pa_list">All</string>
+    <string name="pa_granted">Granted</string>
+    <string name="pa_diff">Changed</string>
+    <string name="pa_system">Include system apps</string>
+    <string name="pa_refresh">Rescan</string>
+    <string name="pa_failed">Could not complete this action. Refresh and check access or storage.</string>
+    <string name="pa_count">%1$s   %2$d / %3$d</string>
+    <string name="pa_choose">Permission · Granted / Declared</string>
+    <string name="pa_storage">Save this scan of all visible apps, including system apps. Package names, install identifiers and permission states stay in private storage. Replacing the baseline discards the old comparison. This does not change any permissions.</string>
+    <string name="pa_save">Save baseline</string>
+    <string name="pa_replace">Replace</string>
+    <string name="pa_clear">Delete baseline</string>
+    <string name="pa_confirm_clear">Delete the local comparison? Grants and undo history will remain intact.</string>
+    <string name="pa_saved">Baseline updated</string>
+    <string name="pa_export_note">The CSV includes all matching apps, including rows further down. It lists package, UID, target SDK, app type, permission, grant and change. Save only to a location you trust.</string>
+    <string name="pa_exported">CSV saved</string>
+    <string name="pa_running">Applying reviewed changes…</string>
+    <string name="pa_everyone">All visible apps</string>
+    <string name="pa_user">User apps</string>
+    <string name="pa_skipped">%1$d entries unavailable. Cannot save a partial baseline.</string>
+    <string name="pa_corrupt">Baseline unreadable. Replace or delete it.</string>
+    <string name="pa_no_baseline">Save a baseline to track new grants.</string>
+    <string name="pa_date">Compared with %1$s</string>
+    <string name="pa_select">Select apps to review revocation. Protected apps are checked again.</string>
+    <string name="pa_view">Read only. Connect Shizuku as the main user to edit.</string>
+    <string name="pa_tip">Tap an app to inspect permissions.</string>
+    <string name="pa_results">%1$d matches · %2$s</string>
+    <string name="pa_empty">No matches. Try another filter or include system apps.</string>
+    <string name="pa_more">Show more</string>
+    <string name="pa_limit">Review up to 20 apps at a time.</string>
+    <string name="pa_item">%1$s · %2$s</string>
+    <string name="pa_removed">No longer declared</string>
+    <string name="pa_unknown">Unknown</string>
+    <string name="pa_review">Review %1$d apps</string>
+    <string name="pa_warning">Revoke %1$s from the apps below? They may restart or lose features. Android can adjust linked grants. Each change is logged separately. Leaving stops the queue after the current app.</string>
+    <string name="pa_review_title">Permission changes</string>
+    <string name="pa_revoke">Revoke selected</string>
+    <string name="pa_complete">Verified %1$d · Failed or unconfirmed %2$d · Skipped %3$d</string>
+    <string name="pa_progress">Reviewed %1$d / %2$d</string>
+    <string name="pa_stop">Stop after this app</string>
+    <string name="pa_session">Connection or user changed. Rescan and review again.</string>
+    <string name="pa_identity">Cannot confirm the original installation. Refresh to check the package and user.</string>
+    <string name="pa_shared">Shared or unverified UID. Use system settings.</string>
+    <string name="pa_cannot">Mode changed or unavailable. Refresh before retrying.</string>
+    <string name="pa_restrict">Restrict %1$s</string>
+    <string name="pa_verified">Verified %1$s is now ignored. Use history to restore.</string>
+    <string name="pa_unclear">Unable to confirm the final state. Review system settings and history.</string>
+    <string name="pa_find">Search permission or identifier</string>
+    <string name="pa_editable">Editable</string>
+    <string name="pa_ops">Shizuku · AppOps</string>
+    <string name="pa_policy">Policies reported by Android. These do not show access history. Only unambiguous, supported modes can be changed.</string>
+    <string name="pa_system_read">System app. These controls are read only.</string>
+    <string name="pa_vibrate">Vibration</string>
+    <string name="pa_audio">Audio playback</string>
+    <string name="pa_effect">Change allow to ignore for this app. Alerts may be affected. Some devices ignore this policy. To undo, open change history.</string>
+    <string name="pa_nodata">No other confirmed modes.</string>
+    <string-array name="pa_names">
+        <item>Camera</item>
+        <item>Microphone</item>
+        <item>Precise location</item>
+        <item>Approximate location</item>
+        <item>Background location</item>
+        <item>Read contacts</item>
+        <item>Write contacts</item>
+        <item>Read calendar</item>
+        <item>Write calendar</item>
+        <item>Notifications</item>
+        <item>Phone state</item>
+        <item>Make calls</item>
+        <item>Read SMS</item>
+        <item>Send SMS</item>
+        <item>Call history</item>
+        <item>Bluetooth connect</item>
+        <item>Bluetooth scan</item>
+        <item>Nearby Wi-Fi</item>
+        <item>Photos</item>
+        <item>Videos</item>
+        <item>Music and audio</item>
+        <item>Shared storage</item>
+        <item>Body sensors</item>
+        <item>Physical activity</item>
+        <item>Selected photos and videos</item>
+    </string-array>
+    <string-array name="pa_stats">
+        <item>Declared</item>
+        <item>Granted</item>
+        <item>Changed</item>
+    </string-array>
+    <string-array name="pa_delta">
+        <item>Unchanged</item>
+        <item>Newly visible</item>
+        <item>Installation changed</item>
+        <item>No longer visible</item>
+        <item>New declaration</item>
+        <item>Declaration removed</item>
+        <item>Newly granted</item>
+        <item>Revoked</item>
+        <item>Visibility of state changed</item>
+    </string-array>
+    <string-array name="pa_links">
+        <item>App details</item>
+        <item>Notifications</item>
+        <item>Display over other apps</item>
+        <item>Modify system settings</item>
+        <item>Install unknown apps</item>
+        <item>Usage access</item>
+        <item>Notification access</item>
+        <item>Accessibility</item>
+        <item>Battery optimization</item>
+        <item>All files access</item>
+        <item>Alarms and reminders</item>
+    </string-array>
+    <string-array name="pa_modes">
+        <item>Allowed</item>
+        <item>Foreground</item>
+        <item>Ignored</item>
+        <item>Denied</item>
+        <item>Default</item>
+        <item>Unknown</item>
+    </string-array>
+</resources>

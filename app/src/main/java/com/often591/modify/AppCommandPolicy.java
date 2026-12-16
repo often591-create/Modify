@@ -20,6 +20,12 @@ final class AppCommandPolicy {
     private static boolean shellSwitchable(int state) { return state == 0 || state == 1 || state == 3; }
 
     static String backgroundMode(String output) {
+        return operationMode(output,"RUN_ANY_IN_BACKGROUND");
+    }
+    static String operationMode(String output,String operation) {
+        boolean background="RUN_ANY_IN_BACKGROUND".equals(operation);
+        if(!background&&!"PLAY_AUDIO".equals(operation)&&!"VIBRATE".equals(operation))
+            throw new IllegalArgumentException("Unrecognized AppOp");
         if (output == null) throw new IllegalArgumentException("系统没有返回后台模式");
         if (!BoundedCommandOutput.isComplete(output))
             throw new IllegalArgumentException("后台模式输出不完整，已阻止改动");
@@ -28,20 +34,25 @@ final class AppCommandPolicy {
         // That named mode is what the app runs with, so it is also what an undo must set back.
         Matcher unset = Pattern.compile("No operations\\.?(?:\\s*\\n\\s*Default mode:\\s*(allow|ignore|deny|default|foreground))?")
                 .matcher(text);
-        if (unset.matches()) return unset.group(1) == null ? "default" : unset.group(1);
-        Matcher matcher = Pattern.compile("(?m)^[ \\t]*RUN_ANY_IN_BACKGROUND:[ \\t]*(allow|ignore|deny|default|foreground)(?:[ \\t]*;[^\\r\\n]*|[ \\t]*)$")
+        if(unset.matches()){
+            if(!background&&unset.group(1)==null)throw new IllegalArgumentException("Unknown default AppOp");
+            return unset.group(1)==null?"default":unset.group(1);
+        }
+        Matcher matcher = Pattern.compile("(?m)^[ \\t]*"+Pattern.quote(operation)+":[ \\t]*(allow|ignore|deny|default|foreground)(?:[ \\t]*;[^\\r\\n]*|[ \\t]*)$")
                 .matcher(text);
         // Count every declaration, including unknown values and UID-level overrides.
         // Never accept a valid-looking line when the remaining response contradicts it.
         int declarations = 0;
         for (String line : text.split("\\r\\n|\\r|\\n")) {
             String lower = line.trim().toLowerCase(Locale.ROOT);
+            if(!background&&!lower.isEmpty()&&!lower.startsWith(operation.toLowerCase(Locale.ROOT)+":"))
+                throw new IllegalArgumentException("Ambiguous AppOp");
             if (lower.startsWith("no operations") || lower.startsWith("default mode:")
                     || lower.startsWith("failure") || lower.startsWith("failed")
                     || lower.startsWith("error:") || lower.startsWith("exception")
                     || lower.contains("securityexception") || lower.startsWith("permission denial"))
                 throw new IllegalArgumentException("后台模式输出包含冲突或错误，已阻止改动");
-            String op = "run_any_in_background";
+            String op = operation.toLowerCase(Locale.ROOT);
             for (int at = lower.indexOf(op); at >= 0; at = lower.indexOf(op, at + op.length()))
                 declarations++;
         }

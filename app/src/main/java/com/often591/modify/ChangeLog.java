@@ -20,6 +20,8 @@ final class ChangeLog {
         final String[][] undo;
         private String displayToken;
         private String[] targets;
+        private AccessPolicy.Row owner;
+        Plan withOwner(AccessPolicy.Row row){owner=row;return this;}
         private boolean leavesNoState;
         Plan(String[] cmd, String[] undo) { this(() -> Shell.runNow(cmd), undo); }
         Plan(Operation operation, String[] undo) { this(operation, undo == null ? null : new String[][]{undo}, true); }
@@ -200,6 +202,10 @@ final class ChangeLog {
                         .put("title", title).put("package", pkg).put("state", "pending")
                         .put("time", System.currentTimeMillis());
                 if (install && plan.undo != null) throw new IllegalStateException("安装不得携带其他修改指令");
+                if(plan.owner!=null){
+                    if(!pkg.equals(plan.owner.pkg)||plan.owner.first<=0||plan.undo==null)throw new IllegalStateException("Invalid permission target");
+                    item.put("accessUid",plan.owner.uid).put("accessInstalled",plan.owner.first);
+                }
                 if (plan.undo != null) {
                     if (plan.undo.length == 0 || plan.undo.length > 16) throw new IllegalStateException("还原步骤数量无效");
                     JSONArray commands = new JSONArray();
@@ -227,7 +233,7 @@ final class ChangeLog {
                     String targetProtection = protectionReason(app, key);
                     if (blocked == null) blocked = targetProtection;
                 }
-                if (blocked != null) result = fail("执行前保护检查阻止操作：" + blocked);
+                if (blocked != null) result = Shell.refused("执行前保护检查阻止操作：" + blocked);
                 else result = plan.operation.run();
                 // "unchanged": refused with nothing modified, so there is nothing to undo or protect.
                 item.put("state", result.ok ? "applied" : result.unchanged ? "unchanged" : "uncertain");
@@ -282,6 +288,18 @@ final class ChangeLog {
             }
             commands[i] = UndoPolicy.normalize(key, a);
             if (commands[i] == null) return null;
+            boolean permission="pm".equals(a[0])&&("grant".equals(a[1])||"revoke".equals(a[1]));
+            boolean mediaOp="cmd".equals(a[0])&&"appops".equals(a[1])&&PermissionControl.supportedOp(commands[i][6]);
+            if(permission||mediaOp){
+                try{
+                    AccessPolicy.Row now=AccessStore.read(c,key);
+                    if(!PermissionControl.singleOwner(c.getPackageManager(),now)||now.first<=0)return null;
+                    if(item.has("accessUid")||item.has("accessInstalled")){
+                        if(item.optInt("accessUid",-1)!=now.uid||item.optLong("accessInstalled",-1)!=now.first)return null;
+                    }else if(mediaOp||item.optLong("time",0)<now.first)return null;
+                    if(mediaOp&&now.system)return null;
+                }catch(Exception e){return null;}
+            }
             if (a[0].equals("modify-file") && (!FilePolicy.validFileUndo(a[1], a[2], a[3]) || protectedScope(c, "@file:" + a[2]))) return null;
             // A stored inverse uninstall must never remove a user's installed app.
             if (a[0].equals("pm") && a[1].equals("uninstall")) {
@@ -412,7 +430,19 @@ final class ChangeLog {
                 Shell.Result user = Shell.runNow("am", "get-current-user");
                 if (!user.ok || !user.output.trim().equals("0")) { r = fail("当前前台用户不是主用户，已阻止显示还原"); break; }
             }
+            if(item.has("accessInstalled")){
+                Shell.Result user=Shell.runNow("am","get-current-user");
+                if(!user.ok||!"0".equals(user.output.trim())||validatedUndoSteps(c,item)==null){
+                    r=fail(c.getString(R.string.pa_identity));break;
+                }
+                if("cmd".equals(cmd[0])&&"appops".equals(cmd[1])&&PermissionControl.supportedOp(cmd[6])){
+                    String mode=PermissionControl.readOp(cmd[5],cmd[6]);
+                    if(!"ignore".equals(mode)&&!cmd[7].equals(mode)){r=fail(c.getString(R.string.pa_cannot));break;}
+                }
+            }
             r = UndoVerifier.run(c, cmd);
+            if(r.ok&&item.has("accessInstalled")&&validatedUndoSteps(c,item)==null)
+                r=fail(c.getString(R.string.pa_identity));
             if (!r.ok) break;
             item.put("restoreStep", i + 1); save(c, list);
         }

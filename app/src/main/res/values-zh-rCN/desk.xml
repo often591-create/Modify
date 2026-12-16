@@ -41,8 +41,8 @@
     <string name="desk_files_d">Android/data、OBB</string>
     <string name="desk_recycle">回收站</string>
     <string name="desk_recycle_d">找回已移除的文件</string>
-    <string name="desk_capabilities">权限与能力</string>
-    <string name="desk_capabilities_d">授权范围与状态</string>
+    <string name="desk_capabilities">权限中心</string>
+    <string name="desk_capabilities_d">授权对比与管控</string>
     <string name="desk_photo_grade">照片调色</string>
     <string name="desk_photo_grade_d">调色预设与预览</string>
     <string name="desk_bluetooth">蓝牙音频</string>

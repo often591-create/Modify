@@ -61,10 +61,10 @@ final class UndoVerifier {
             }
             if (cmd[0].equals("cmd") && cmd[1].equals("appops")) {
                 Shell.Result after = Shell.runNow("cmd", "appops", "get", "--user", "0", cmd[5], cmd[6]);
-                if (!after.ok) return unreadable("后台模式", after.output);
-                String actual = AppCommandPolicy.backgroundMode(after.output);
-                if (!cmd[7].equals(actual)) return mismatch("后台模式", cmd[7], actual);
-                return success("已核对 " + cmd[5] + " 的后台模式：" + actual);
+                if (!after.ok) return unreadable(cmd[6], after.output);
+                String actual = AppCommandPolicy.operationMode(after.output,cmd[6]);
+                if (!cmd[7].equals(actual)) return mismatch(cmd[6], cmd[7], actual);
+                return success("已核对 " + cmd[5] + " · " + cmd[6] + " · " + actual);
             }
             if (cmd[0].equals("settings")) {
                 Shell.Result after = Shell.runNow("settings", "--user", "0", "get", cmd[4], cmd[5]);

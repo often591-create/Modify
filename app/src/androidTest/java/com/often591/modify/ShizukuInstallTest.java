@@ -420,6 +420,54 @@ public final class ShizukuInstallTest {
         }
     }
 
+    private void undoAccessChange(AccessPolicy.Row target) throws Exception {
+        JSONArray records=ChangeLog.all(app);
+        int index=records.length()-1;
+        JSONObject row=records.getJSONObject(index);
+        assertEquals(target.uid,row.getInt("accessUid"));
+        assertEquals(target.first,row.getLong("accessInstalled"));
+        String expected=row.toString();
+        Shell.Result undone=io(()->ChangeLog.restoreOne(app,index,expected));
+        assertTrue(undone.output,undone.ok);
+    }
+
+    @Test public void test13_mediaPolicyAndUndoAreReadBackFromAndroid() throws Exception {
+        if(Build.VERSION.SDK_INT<28)return;
+        Shell.Result installed=install(new Transfer());assertTrue(installed.output,installed.ok);
+        assertInstalledFixture();
+        AccessPolicy.Row target=io(()->AccessStore.read(app,FIXTURE));
+        Object session=Shell.connectionIdentity();
+        String mode=io(()->PermissionControl.readOp(FIXTURE,"PLAY_AUDIO"));
+        assertEquals("allow",mode);
+        Shell.Result action=await(cb->PermissionControl.restrict(app,target,"PLAY_AUDIO",mode,session,cb));
+        assertTrue(action.output,action.ok);
+        assertEquals("ignore",io(()->PermissionControl.readOp(FIXTURE,"PLAY_AUDIO")));
+        undoAccessChange(target);
+        assertEquals("allow",io(()->PermissionControl.readOp(FIXTURE,"PLAY_AUDIO")));
+    }
+
+    @Test public void test14_withdrawCameraAndUndoOnCodeFreeFixture() throws Exception {
+        if(Build.VERSION.SDK_INT<33)return;
+        Shell.Result installed=install(new Transfer());assertTrue(installed.output,installed.ok);
+        assertInstalledFixture();
+        String name="android.permission.CAMERA";
+        shellCommand("pm grant --user 0 "+FIXTURE+" "+name);
+        shellCommand("pm set-permission-flags --user 0 "+FIXTURE+" "+name+" user-set");
+        AccessPolicy.Row target=io(()->AccessStore.read(app,FIXTURE));
+        assertTrue(target.granted(AccessPolicy.index(name)));
+        int previous=ChangeLog.all(app).length();
+        Shell.Result refused=await(cb->PermissionControl.change(app,target,name,true,true,new Object(),cb));
+        assertFalse(refused.ok);
+        assertEquals(previous,ChangeLog.all(app).length());
+        assertEquals(PackageManager.PERMISSION_GRANTED,app.getPackageManager().checkPermission(name,FIXTURE));
+        Object session=Shell.connectionIdentity();
+        Shell.Result result=await(cb->PermissionControl.change(app,target,name,true,true,session,cb));
+        assertTrue(result.output,result.ok);
+        assertEquals(PackageManager.PERMISSION_DENIED,app.getPackageManager().checkPermission(name,FIXTURE));
+        undoAccessChange(target);
+        assertEquals(PackageManager.PERMISSION_GRANTED,app.getPackageManager().checkPermission(name,FIXTURE));
+    }
+
     @Test public void test03_failedPackageCommandNeverReportsSuccess() throws Exception {
         assertFalse(isInstalled());
         Shell.Result result = io(() -> Shell.runNow("/system/bin/pm", "path", FIXTURE));
@@ -590,7 +638,7 @@ public final class ShizukuInstallTest {
         assertEquals(FIXTURE, info.packageName);
         assertEquals(1L, Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode & 0xffffffffL);
         assertNotNull(info.applicationInfo); assertEquals(0, info.applicationInfo.flags & ApplicationInfo.FLAG_HAS_CODE);
-        assertTrue(info.requestedPermissions == null || info.requestedPermissions.length == 0);
+        assertArrayEquals(new String[]{"android.permission.CAMERA"},info.requestedPermissions);
         assertTrue(info.activities == null || info.activities.length == 0); assertTrue(info.services == null || info.services.length == 0);
         assertTrue(info.receivers == null || info.receivers.length == 0); assertTrue(info.providers == null || info.providers.length == 0);
     }

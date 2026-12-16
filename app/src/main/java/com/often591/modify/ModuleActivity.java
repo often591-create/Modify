@@ -28,7 +28,7 @@ public class ModuleActivity extends Activity {
     private ArrayAdapter<String> adapter;
     private JSONArray records = new JSONArray();
     private final List<Integer> indices = new ArrayList<>();
-    private Button manage;
+    private Button manage,restoreAll;
     private android.widget.EditText query;
     private android.widget.Spinner stateFilter, period;
     private List<String> labels=new ArrayList<>();
@@ -58,8 +58,8 @@ public class ModuleActivity extends Activity {
         LinearLayout filters=Desk.line(this,true);box.addView(filters);
         stateFilter=spinner(filters,R.array.hist_states);period=spinner(filters,R.array.hist_dates);
         LinearLayout actions=Desk.line(this,true);box.addView(actions);
-        Button reload=Ui.button(actions,getString(R.string.module_2),v->load());
-        reload.setLayoutParams(Desk.flex());Desk.gap(actions,8);
+        restoreAll=Ui.button(actions,getString(R.string.module_3),v->confirmAll(true));
+        restoreAll.setLayoutParams(Desk.flex());Desk.secondary(restoreAll);Desk.gap(actions,8);
         manage=Ui.button(actions,getString(R.string.hist_options),v->manageAll());
         manage.setLayoutParams(Desk.flex());Desk.secondary(manage);
         status=Ui.text(box,getString(R.string.module_1),13);
@@ -94,8 +94,9 @@ public class ModuleActivity extends Activity {
         return s;
     }
     private void manageAll(){
-        if(busy||!ready)return;
-        String[] menu={getString(R.string.module_7),getString(R.string.module_3),getString(R.string.module_9)};
+        if(busy)return;
+        if(!ready){load();return;}
+        String[] menu={getString(R.string.module_7),getString(R.string.module_2),getString(R.string.module_9)};
         new AlertDialog.Builder(this).setTitle(R.string.hist_options).setItems(menu,(dialog,index)->{
             if(busy)return;
             if(index==0){
@@ -104,13 +105,17 @@ public class ModuleActivity extends Activity {
                 catch (RuntimeException e) { message(S.get(R.string.module_8,e.getMessage())); }
                 return;
             }
-            boolean restore=index==1;
-            new AlertDialog.Builder(this).setTitle(menu[index]).setMessage(getString(R.string.hist_warning)+"\n\n"+
-                    getString(restore?R.string.module_4:R.string.module_10))
-                    .setPositiveButton(restore?R.string.module_5:R.string.module_11,(d,w)->execute(()->restore?
-                            ChangeLog.restoreAll(getApplicationContext()):ChangeLog.clearRestored(getApplicationContext())))
-                    .setNegativeButton(android.R.string.cancel,null).show();
+            if(index==1)load();else confirmAll(false);
         }).setNegativeButton(android.R.string.cancel,null).show();
+    }
+    private void confirmAll(boolean restore){
+        if(busy||!ready)return;
+        new AlertDialog.Builder(this).setTitle(restore?R.string.module_3:R.string.module_9)
+                .setMessage(getString(R.string.hist_warning)+"\n\n"+getString(restore?R.string.module_4:R.string.module_10))
+                .setPositiveButton(restore?R.string.module_5:R.string.module_11,(d,w)->{
+                    if(ready&&!busy)execute(()->restore?ChangeLog.restoreAll(getApplicationContext()):
+                            ChangeLog.clearRestored(getApplicationContext()));
+                }).setNegativeButton(android.R.string.cancel,null).show();
     }
     private void filter(){
         if(!ready||busy||adapter==null)return;
@@ -177,7 +182,13 @@ public class ModuleActivity extends Activity {
         if (ChangeLog.canRestore(records,index)) dialog.setPositiveButton(S.get(R.string.module_24),(d,w) -> execute(() -> ChangeLog.restoreOne(getApplicationContext(),index,expected)));
         dialog.show();
     }
-    private void buttons() { if(manage!=null)manage.setEnabled(ready&&!busy); }
+    private void buttons() {
+        if(manage!=null){
+            manage.setEnabled(!busy);
+            manage.setText(!busy&&!ready?R.string.module_2:R.string.hist_options);
+        }
+        if(restoreAll!=null)restoreAll.setEnabled(ready&&!busy&&records.length()>0);
+    }
     private void execute(ChangeLog.Operation operation) {
         if (busy) return; busy=true; buttons(); status.setText(S.get(R.string.module_25));
         Shell.background(() -> {

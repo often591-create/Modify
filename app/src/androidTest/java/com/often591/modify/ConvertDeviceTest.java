@@ -94,4 +94,23 @@ public final class ConvertDeviceTest {
             }
         }finally{clean(dir);}
     }
+    @Test public void selectedDocumentIsReadBackAndCorruptionIsRejected()throws Exception{
+        AtomicBoolean written=new AtomicBoolean();
+        ConvertEngine.run(app(),Collections.singletonList(ConvertOutputProvider.INPUT),ConvertOutputProvider.GOOD,
+                ConvertPolicy.Mode.TEXT_UTF8,new AtomicBoolean(),(d,t,step)->{},written);
+        assertTrue(written.get());
+        try(InputStream in=app().getContentResolver().openInputStream(ConvertOutputProvider.GOOD)){
+            assertNotNull(in);ByteArrayOutputStream result=new ByteArrayOutputStream();
+            byte[] buffer=new byte[128];for(int count;(count=in.read(buffer))!=-1;)result.write(buffer,0,count);
+            assertArrayEquals(ConvertOutputProvider.SOURCE,result.toByteArray());
+        }
+        written.set(false);
+        try{
+            ConvertEngine.run(app(),Collections.singletonList(ConvertOutputProvider.INPUT),ConvertOutputProvider.BAD,
+                    ConvertPolicy.Mode.TEXT_UTF8,new AtomicBoolean(),(d,t,step)->{},written);
+            fail("Corrupted provider output was reported successful");
+        }catch(IOException expected){assertTrue(expected.toString(),expected.getMessage().contains("SHA-256"));}
+        assertTrue("Unsafe result must be disclosed after writing",written.get());
+    }
 }
+

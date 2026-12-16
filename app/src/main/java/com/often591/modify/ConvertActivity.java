@@ -234,7 +234,7 @@ public final class ConvertActivity extends Activity {
                 }
                 else ConvertEngine.run(getApplicationContext(),input,target,mode,token,report,written);
             }catch(Exception e){error=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
-            final String failure=error;
+            final String failure=error==null?null:error+(!mode.folder()&&written.get()?"；保存位置可能保留未核实或不完整的文件，请勿当作转换成功":"");
             final boolean discard=ConvertPolicy.cancelledFailure(deleteOnCancel,token.get(),failure!=null);
             final Uri partial=createdOutput;
             final boolean removable=ConvertPolicy.discardable(mode.folder(),discard,partial!=null);
@@ -432,3 +432,4 @@ public final class ConvertActivity extends Activity {
         super.onDestroy();
     }
 }
+

@@ -4,5 +4,9 @@
         <provider android:name="com.often591.modify.SmokeApkProvider"
             android:authorities="com.often591.modify.smokeprovider"
             android:exported="true" />
+        <provider android:name="com.often591.modify.ConvertOutputProvider"
+            android:authorities="com.often591.modify.convertfixture"
+            android:exported="true" />
     </application>
 </manifest>
+

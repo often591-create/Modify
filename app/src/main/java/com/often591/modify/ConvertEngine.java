@@ -104,20 +104,28 @@ final class ConvertEngine {
             check();out.flush();
         }
         check();
-        notifyProgress(0,1,"保存转换结果");
+        VerifiedOutput.validate(stage,mode);
+        final long size=stage.length();
+        notifyProgress(0,1000,"保存转换结果");
         check();
-        written.set(true); // From here on the target may be truncated or partly written.
+        written.set(true); // The selected document may now be truncated.
+        VerifiedOutput saved;
         try(InputStream in=new FileInputStream(stage);
             OutputStream out=app.getContentResolver().openOutputStream(output,"wt")){
-            if(out==null)throw new IOException("无法写入所选保存位置");
-            byte[] buffer=new byte[65536];long done=0;
-            for(int n;(n=in.read(buffer))!=-1;){
-                check();out.write(buffer,0,n);done+=n;
-                notifyProgress((int)Math.min(1000,done*1000/Math.max(1,stage.length())),1000,"保存转换结果");
-            }
+            saved=VerifiedOutput.write(in,out,size,cancelled::get,n->
+                    notifyProgress((int)Math.min(1000,n*1000/Math.max(1,size)),1000,"保存转换结果"));
             out.flush();check();
         }
-        notifyProgress(1,1,"转换并保存完成");
+        check();
+        notifyProgress(0,1000,"读取并核对已保存文件");
+        try(InputStream in=app.getContentResolver().openInputStream(output)){
+            saved.verify(in,cancelled::get,n->
+                    notifyProgress((int)Math.min(1000,n*1000/Math.max(1,size)),1000,"读取并核对已保存文件"));
+        }catch(Exception failure){
+            throw new IOException("保存文件未通过 SHA-256／长度回读验证："+failure.getMessage(),failure);
+        }
+        check();
+        notifyProgress(1,1,"转换、保存及回读验证完成");
     }
     private List<File> preparePdf(List<File> files,ConvertPolicy.Mode mode)throws IOException {
         if(!mode.pdfInput)return files;
@@ -309,3 +317,4 @@ final class ConvertEngine {
     }
     private void cleanup(){for(File f:temporary)if(f!=null)f.delete();}
 }
+

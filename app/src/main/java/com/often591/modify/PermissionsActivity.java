@@ -235,57 +235,88 @@ public final class PermissionsActivity extends Activity {
         if(isDestroyed()||isFinishing()||!resumed)return;
         notice(result.ok?R.string.perm_45:R.string.perm_46,result.output);load();
     }
-    private static final String[] MODES={"CAMERA","RECORD_AUDIO","COARSE_LOCATION","FINE_LOCATION","READ_CONTACTS",
-            "READ_CALENDAR","READ_SMS","READ_PHONE_STATE","POST_NOTIFICATION","SYSTEM_ALERT_WINDOW","GET_USAGE_STATS",
-            "WRITE_SETTINGS","MANAGE_EXTERNAL_STORAGE","REQUEST_INSTALL_PACKAGES","RUN_ANY_IN_BACKGROUND"};
-    private static final String[] LIMITED={"VIBRATE","PLAY_AUDIO"};
+    private String modeLabel(String value,String[] labels){
+        if(value!=null)for(AccessPolicy.Mode mode:AccessPolicy.Mode.values())
+            if(mode.name().equalsIgnoreCase(value))return labels[mode.ordinal()];
+        return getString(R.string.pa_unknown);
+    }
+    private boolean current(int token,Object bound,AccessPolicy.Row observed){
+        return resumed&&!isDestroyed()&&!isFinishing()&&token==generation&&owner==observed
+                &&bound!=null&&bound==session&&bound==Shell.connectionIdentity();
+    }
     private void inspect(){
         if(busy||owner==null||session==null||!resumed)return;
         final int index=generation;final Object bound=session;final AccessPolicy.Row observed=owner;
+        final android.content.Context app=getApplicationContext();
         ops.setEnabled(false);ops.setText(R.string.perm_6);
         String[] labels=getResources().getStringArray(R.array.pa_modes);
         Shell.background(()->{
-            StringBuilder summary=new StringBuilder();
-            String[] old=new String[LIMITED.length];
-            try{
-                Shell.Result r=Shell.runNow("cmd","appops","get","--user","0",pkg);
-                if(r.ok)for(String op:MODES){
-                    AccessPolicy.Mode m=AccessPolicy.mode(r.output,op);
-                    if(m!=AccessPolicy.Mode.UNKNOWN)summary.append("\n").append(op).append(" · ").append(labels[m.ordinal()]);
-                }
-                for(int j=0;j<LIMITED.length;j++)old[j]=PermissionControl.readOp(pkg,LIMITED[j]);
-            }catch(RuntimeException unavailable){summary.setLength(0);java.util.Arrays.fill(old,null);}
+            AppOpPolicy.Inventory inventory=null;
+            String error=null;
+            try{inventory=PermissionControl.audit(app,observed,bound);}
+            catch(Exception unavailable){error=AccessPolicy.cleanDescription(unavailable.getMessage());}
+            final AppOpPolicy.Inventory result=inventory;final String problem=error;
             Shell.ui(()->{
                 if(isDestroyed()||isFinishing()||index!=generation)return;
                 ops.setText(R.string.pa_ops);ops.setEnabled(!busy&&bound==Shell.connectionIdentity());
-                if(!resumed||busy||bound!=Shell.connectionIdentity())return;
+                if(busy||!current(index,bound,observed))return;
                 android.widget.ScrollView scroll=new android.widget.ScrollView(this);
                 LinearLayout view=line(this,false);pad(view,22,8);scroll.addView(view);
                 Ui.text(view,pkg+"\n"+getString(R.string.pa_policy),14);
-                if(locked!=null||observed.system)Ui.text(view,locked!=null?locked:getString(R.string.pa_system_read),13);
-                for(int j=0;j<LIMITED.length;j++){
-                    String op=LIMITED[j],mode=old[j],name=getString(j==0?R.string.pa_vibrate:R.string.pa_audio);
-                    String value=getString(R.string.pa_unknown);
-                    if(mode!=null)for(AccessPolicy.Mode m:AccessPolicy.Mode.values())
-                        if(m.name().equalsIgnoreCase(mode))value=labels[m.ordinal()];
-                    Ui.text(view,name+" · "+value,15);
-                    if(locked==null&&!observed.system&&"allow".equals(mode))
-                        secondary(Ui.button(view,getString(R.string.pa_restrict,name),v->{
-                            if(busy||!resumed||index!=generation)return;
-                            show(new AlertDialog.Builder(this).setTitle(getString(R.string.pa_restrict,name))
-                                    .setMessage(pkg+"\n"+op+"\n\n"+getString(R.string.pa_effect))
-                                    .setNegativeButton(android.R.string.cancel,null)
-                                    .setPositiveButton(R.string.perm_30,(d,w)->{
-                                        if(busy||!resumed)return;
-                                        if(index!=generation){notice(R.string.perm_46,getString(R.string.pa_session));return;}
-                                        busy=true;ops.setEnabled(false);status.setText(R.string.pa_running);
-                                        PermissionControl.restrict(this,observed,op,mode,bound,this::done);
-                                    }));
-                        }));
+                if(result==null){
+                    Ui.text(view,getString(R.string.pa_unclear)+"\n"+(problem==null?"":problem),14);
+                }else{
+                    if(!result.complete)Ui.text(view,getString(R.string.ops_partial),14);
+                    Ui.text(view,getString(R.string.ops_count,result.entries.size()),16);
+                    for(AppOpPolicy.Entry item:result.entries.values()){
+                        String text=item.name;
+                        if(item.pkg!=null)text+="\n"+getString(R.string.ops_package)+": "+modeLabel(item.pkg,labels);
+                        if(item.uid!=null)text+="\n"+getString(R.string.ops_uid)+": "+modeLabel(item.uid,labels);
+                        TextView row=Ui.text(view,text,13);row.setTextIsSelectable(true);
+                    }
+                    if(result.entries.isEmpty())Ui.text(view,getString(R.string.pa_nodata),13);
                 }
-                TextView text=Ui.text(view,summary.length()>0?summary.toString():getString(R.string.pa_nodata),13);
-                text.setTextIsSelectable(true);
+                if(locked!=null||observed.system)Ui.text(view,locked!=null?locked:getString(R.string.pa_system_read),13);
+                else{
+                    Ui.text(view,getString(R.string.ops_controls),16);
+                    // Each control obtains a fresh single-op observation. Bulk inventory is never a write authorization.
+                    for(String op:AppOpPolicy.RESTRICTABLE){
+                        if(!AppOpPolicy.available(op,android.os.Build.VERSION.SDK_INT))continue;
+                        secondary(Ui.button(view,getString(R.string.ops_check,op),v->queryOp(index,bound,observed,op,labels)));
+                    }
+                }
                 show(new AlertDialog.Builder(this).setTitle(R.string.pa_ops).setView(scroll).setPositiveButton(R.string.perm_47,null));
+            });
+        });
+    }
+    private void queryOp(int index,Object bound,AccessPolicy.Row observed,String op,String[] labels){
+        if(busy||!current(index,bound,observed))return;
+        if(dialog!=null)dialog.dismiss();
+        busy=true;ops.setEnabled(false);status.setText(R.string.perm_6);
+        final android.content.Context app=getApplicationContext();
+        Shell.background(()->{
+            AppOpPolicy.Observation state;
+            try{state=PermissionControl.inspect(app,observed,op,bound);}
+            catch(Exception unavailable){state=AppOpPolicy.UNKNOWN;}
+            final AppOpPolicy.Observation old=state;
+            Shell.ui(()->{
+                busy=false;
+                if(isDestroyed()||isFinishing())return;
+                if(!current(index,bound,observed)){if(resumed)load();return;}
+                ops.setEnabled(true);status.setText(R.string.pa_ops);
+                String source=old.source==AppOpPolicy.Source.DEFAULT?getString(R.string.ops_default):
+                        old.source==AppOpPolicy.Source.PACKAGE?getString(R.string.ops_package):getString(R.string.pa_unknown);
+                String text=pkg+"\n"+op+"\n"+source+": "+modeLabel(old.mode,labels);
+                if(!old.canRestrict()){notice(R.string.pa_ops,text+"\n\n"+getString(R.string.pa_cannot));return;}
+                show(new AlertDialog.Builder(this).setTitle(getString(R.string.pa_restrict,op))
+                        .setMessage(text+"\n\n"+getString(R.string.ops_effect)+"\n"+
+                                getString(R.string.ops_restore,old.inverse()))
+                        .setNegativeButton(android.R.string.cancel,null)
+                        .setPositiveButton(R.string.perm_30,(d,w)->{
+                            if(busy||!current(index,bound,observed))return;
+                            busy=true;ops.setEnabled(false);status.setText(R.string.pa_running);
+                            PermissionControl.restrict(this,observed,op,old,bound,this::done);
+                        }));
             });
         });
     }

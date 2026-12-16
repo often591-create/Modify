@@ -437,13 +437,35 @@ public final class ShizukuInstallTest {
         assertInstalledFixture();
         AccessPolicy.Row target=io(()->AccessStore.read(app,FIXTURE));
         Object session=Shell.connectionIdentity();
-        String mode=io(()->PermissionControl.readOp(FIXTURE,"PLAY_AUDIO"));
-        assertEquals("allow",mode);
+        AppOpPolicy.Observation mode=io(()->PermissionControl.readObservation(FIXTURE,"PLAY_AUDIO"));
+        assertTrue(mode.canRestrict());
         Shell.Result action=await(cb->PermissionControl.restrict(app,target,"PLAY_AUDIO",mode,session,cb));
         assertTrue(action.output,action.ok);
         assertEquals("ignore",io(()->PermissionControl.readOp(FIXTURE,"PLAY_AUDIO")));
         undoAccessChange(target);
-        assertEquals("allow",io(()->PermissionControl.readOp(FIXTURE,"PLAY_AUDIO")));
+        assertTrue(io(()->PermissionControl.readObservation(FIXTURE,"PLAY_AUDIO")).confirms(mode.inverse()));
+    }
+
+    @Test public void test13b_appOpsScopeAndExactDefaultUndo() throws Exception {
+        if(Build.VERSION.SDK_INT<28)return;
+        Shell.Result installed=install(new Transfer());assertTrue(installed.output,installed.ok);
+        assertInstalledFixture();
+        AccessPolicy.Row target=io(()->AccessStore.read(app,FIXTURE));
+        Object session=Shell.connectionIdentity();
+        final String op="WAKE_LOCK";
+        shellCommand("cmd appops set --user 0 "+FIXTURE+" "+op+" default");
+        AppOpPolicy.Observation prior=io(()->PermissionControl.readObservation(FIXTURE,op));
+        assertTrue(prior.canRestrict());
+        AppOpPolicy.Inventory audit=io(()->PermissionControl.audit(app,target,session));
+        assertNotNull(audit);
+        Shell.Result stale=await(cb->PermissionControl.restrict(app,target,op,prior,new Object(),cb));
+        assertFalse(stale.ok);
+        assertTrue(prior.same(io(()->PermissionControl.readObservation(FIXTURE,op))));
+        Shell.Result applied=await(cb->PermissionControl.restrict(app,target,op,prior,session,cb));
+        assertTrue(applied.output,applied.ok);
+        assertTrue(io(()->PermissionControl.readObservation(FIXTURE,op)).confirms("ignore"));
+        undoAccessChange(target);
+        assertTrue(io(()->PermissionControl.readObservation(FIXTURE,op)).confirms(prior.inverse()));
     }
 
     @Test public void test14_withdrawCameraAndUndoOnCodeFreeFixture() throws Exception {
@@ -890,3 +912,4 @@ public final class ShizukuInstallTest {
         finally { poller.shutdownNow(); }
     }
 }
+

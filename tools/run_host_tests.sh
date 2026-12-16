@@ -3,11 +3,11 @@ set -euo pipefail
 classes="$(mktemp -d)"
 trap 'rm -rf "$classes"' EXIT
 sources=()
-for name in SpecialPolicy AccessPolicy FileIntegrity PcmMix TextConvert ConvertPolicy FileDetector AppCommandPolicy AppPermissionPolicy ApkFacts ApkManifest ArchivePolicy ArchiveFormat ArchivePreflight Rar5Integrity ArchiveDecoder ArchiveReader BoundedCommandOutput BundleToc CapturePolicy ConnectionWorker DisplayWatchdog FilePolicy InstallCheck InstallResult InstallSessionPolicy MonitorData MonitorLoop BluetoothAudioPolicy OfficeText AdbHostPolicy AdbTransport AdbKey AdbClient AdbSocketTransport BluetoothCodecInfo BluetoothReadWorker FeedbackPolicy PhotoGradePolicy BugReportPolicy BugReportFiles BugReportZipInput TuningValues UndoPolicy ApkSharePath ZipSafety ZipNames; do
+for name in AppOpPolicy SpecialPolicy AccessPolicy FileIntegrity PcmMix TextConvert ConvertPolicy FileDetector AppCommandPolicy AppPermissionPolicy ApkFacts ApkManifest ArchivePolicy ArchiveFormat ArchivePreflight Rar5Integrity ArchiveDecoder ArchiveReader BoundedCommandOutput BundleToc CapturePolicy ConnectionWorker DisplayWatchdog FilePolicy InstallCheck InstallResult InstallSessionPolicy MonitorData MonitorLoop BluetoothAudioPolicy OfficeText AdbHostPolicy AdbTransport AdbKey AdbClient AdbSocketTransport BluetoothCodecInfo BluetoothReadWorker FeedbackPolicy PhotoGradePolicy BugReportPolicy BugReportFiles BugReportZipInput TuningValues UndoPolicy ApkSharePath ZipSafety ZipNames; do
   sources+=("app/src/main/java/com/often591/modify/$name.java")
 done
 java com.sun.tools.javac.Main -encoding UTF-8 -d "$classes" "${sources[@]}" tools/*Test.java
-for test in AccessPolicyTest FileIntegrityTest TextConvertTest ConvertPolicyTest FileDetectorTest InstallerResultTest AppCommandPolicyTest AppPermissionPolicyTest ConnectionWorkerTest MonitorLoopTest BluetoothAudioPolicyTest AdbClientTest AdbHostPolicyTest OfficeTextTest BluetoothCodecInfoTest BluetoothReadWorkerTest FeedbackPolicyTest PhotoGradePolicyTest BugReportPolicyTest BugReportFilesTest BugReportZipInputTest BoundedCommandOutputTest TuningValuesTest DisplayWatchdogTest FileMonitorTest CapturePolicyTest BundleTocTest ArchiveSecurityTest ArchiveFormatTest ArchivePreflightTest Rar5IntegrityTest ApkSharePathTest ZipSafetyTest UndoPolicyTest RecyclePolicyTest PcmMixTest; do
+for test in AppOpPolicyTest AccessPolicyTest FileIntegrityTest TextConvertTest ConvertPolicyTest FileDetectorTest InstallerResultTest AppCommandPolicyTest AppPermissionPolicyTest ConnectionWorkerTest MonitorLoopTest BluetoothAudioPolicyTest AdbClientTest AdbHostPolicyTest OfficeTextTest BluetoothCodecInfoTest BluetoothReadWorkerTest FeedbackPolicyTest PhotoGradePolicyTest BugReportPolicyTest BugReportFilesTest BugReportZipInputTest BoundedCommandOutputTest TuningValuesTest DisplayWatchdogTest FileMonitorTest CapturePolicyTest BundleTocTest ArchiveSecurityTest ArchiveFormatTest ArchivePreflightTest Rar5IntegrityTest ApkSharePathTest ZipSafetyTest UndoPolicyTest RecyclePolicyTest PcmMixTest; do
   java -Xmx64m -cp "$classes" "com.often591.modify.$test"
 done
 java -Xmx64m -cp "$classes" com.often591.modify.InstallCheckTest
@@ -16,3 +16,4 @@ java -Xmx128m -cp "$classes" com.often591.modify.ArchiveInstallTest "${1:-app/bu
 python3 tools/check_preinstalled.py
 python3 tools/native_rename_test.py
 bash tools/undo_verifier_tests/run.sh
+

@@ -13,9 +13,18 @@ final class AppPermissionPolicy {
         final boolean granted;
         final String flags;
         State(boolean granted, String flags) { this.granted = granted; this.flags = flags; }
+        private Set<String> flagSet() {
+            Set<String> set=new HashSet<>();
+            for(String flag:flags.split("[|, ]+"))if(!flag.isEmpty())set.add(flag);
+            return set;
+        }
+        boolean sameFlags(State other){return other!=null&&flagSet().equals(other.flagSet());}
+        boolean same(State other){return other!=null&&granted==other.granted&&sameFlags(other);}
         String blockedReason() {
             if (flags.contains("SYSTEM_FIXED") || flags.contains("POLICY_FIXED"))
                 return "此权限被系统或设备策略固定，不能修改";
+            if (flags.contains("GRANTED_BY_ROLE") || flags.contains("GRANTED_BY_DEFAULT"))
+                return "此权限由系统默认或角色授予，请使用系统设置调整";
             // These grants have lifecycle semantics that a simple grant/revoke cannot restore.
             if (flags.contains("ONE_TIME") || flags.contains("AUTO_REVOKED")
                     || flags.contains("REVOKE_WHEN_REQUESTED") || flags.contains("REVIEW_REQUIRED"))
@@ -98,3 +107,4 @@ final class AppPermissionPolicy {
         return found;
     }
 }
+

@@ -23,6 +23,7 @@ sources=(
   "$project_root/app/src/main/java/com/often591/modify/UndoPolicy.java"
   "$project_root/app/src/main/java/com/often591/modify/BoundedCommandOutput.java"
   "$project_root/app/src/main/java/com/often591/modify/AppCommandPolicy.java"
+  "$project_root/app/src/main/java/com/often591/modify/AppOpPolicy.java"
   "$project_root/app/src/main/java/com/often591/modify/UndoVerifier.java"
 )
 
@@ -32,3 +33,4 @@ else
   java com.sun.tools.javac.Main -encoding UTF-8 -d "$test_out" "${sources[@]}"
 fi
 java -Xmx64m -cp "$test_out" com.often591.modify.UndoVerifierHarness
+

@@ -13,11 +13,11 @@ final class PermissionControl {
         String[] owners=pm.getPackagesForUid(app.uid);
         return owners!=null&&owners.length==1&&app.pkg.equals(owners[0]);
     }
-    private static void requireSession(Context app,Object session){
+    static void requireSession(Context app,Object session){
         if(session==null||session!=Shell.connectionIdentity()||!ChangeLog.primaryUser())
             throw new IllegalStateException(app.getString(R.string.pa_session));
     }
-    private static void foreground(Context app){
+    static void foreground(Context app){
         Shell.Result user=Shell.runNow("am","get-current-user");
         if(!user.ok||!"0".equals(user.output.trim()))throw new IllegalStateException(app.getString(R.string.perm_11));
     }
@@ -68,13 +68,22 @@ final class PermissionControl {
                     foreground(app);checked(app,observed,connection);
                     if(pm.checkPermission(permission,pkg)!=(current?PackageManager.PERMISSION_GRANTED:PackageManager.PERMISSION_DENIED))
                         return Shell.refused(app.getString(R.string.perm_39));
+                    Shell.Result freshDump=Shell.runNow("dumpsys","package",pkg);
+                    if(!freshDump.ok||!state.same(AppPermissionPolicy.parse(freshDump.output,pkg,permission)))
+                        return Shell.refused(app.getString(R.string.perm_39));
+                    requireSession(app,connection);
+                    checked(app,observed,connection);
                 }catch(Exception stopped){return Shell.refused(String.valueOf(stopped.getMessage()));}
                 Shell.Result result=Shell.runNow("pm",current?"revoke":"grant","--user","0",pkg,permission);
                 if(!result.ok)return new Shell.Result(false,AppCommandPolicy.permissionFailure(result.output));
                 try{
                     requireSession(app,connection);
                     int expected=current?PackageManager.PERMISSION_DENIED:PackageManager.PERMISSION_GRANTED;
-                    if(observed.sameBuild(AccessStore.read(app,pkg))&&pm.checkPermission(permission,pkg)==expected)
+                    Shell.Result verified=Shell.runNow("dumpsys","package",pkg);
+                    AppPermissionPolicy.State after=verified.ok?AppPermissionPolicy.parse(verified.output,pkg,permission):null;
+                    if(observed.sameBuild(AccessStore.read(app,pkg))&&pm.checkPermission(permission,pkg)==expected
+                            &&after!=null&&after.granted==!current&&state.sameFlags(after)
+                            &&connection==Shell.connectionIdentity())
                         return new Shell.Result(true,app.getString(current?R.string.perm_43:R.string.perm_42));
                 }catch(Exception ignored){}
                 return new Shell.Result(false,app.getString(R.string.perm_44,result.output));
@@ -82,38 +91,60 @@ final class PermissionControl {
         },callback);
     }
 
-    static boolean supportedOp(String op){return "VIBRATE".equals(op)||"PLAY_AUDIO".equals(op);}
-    static String readOp(String pkg,String op){
-        if(!supportedOp(op)||!Guard.validPackage(pkg))return null;
+    static boolean supportedOp(String op){return AppOpPolicy.supported(op);}
+    static AppOpPolicy.Observation readObservation(String pkg,String op){
+        if(!AppOpPolicy.available(op,android.os.Build.VERSION.SDK_INT)||!Guard.validPackage(pkg))
+            return AppOpPolicy.UNKNOWN;
         Shell.Result r=Shell.runNow("cmd","appops","get","--user","0",pkg,op);
-        if(!r.ok)return null;
-        try{return AppCommandPolicy.operationMode(r.output,op);}
-        catch(IllegalArgumentException denied){return null;}
+        return r.ok?AppOpPolicy.single(r.output,op):AppOpPolicy.UNKNOWN;
     }
-    /** No allow switch. The journal can restore only a verified original mode for this installation. */
-    static void restrict(Context context,AccessPolicy.Row observed,String op,String old,Object session,Shell.Callback cb){
+    static String readOp(String pkg,String op){return readObservation(pkg,op).mode;}
+    static AppOpPolicy.Inventory audit(Context app,AccessPolicy.Row observed,Object session)throws Exception{
+        requireSession(app,session);foreground(app);
+        if(!observed.sameBuild(AccessStore.read(app,observed.pkg)))throw new IllegalStateException(app.getString(R.string.pa_identity));
+        Shell.Result r=Shell.runNow("cmd","appops","get","--user","0",observed.pkg);
+        requireSession(app,session);foreground(app);
+        if(!observed.sameBuild(AccessStore.read(app,observed.pkg)))throw new IllegalStateException(app.getString(R.string.pa_identity));
+        requireSession(app,session);
+        if(!r.ok)throw new IllegalStateException(r.output);
+        return AppOpPolicy.inventory(r.output);
+    }
+    static AppOpPolicy.Observation inspect(Context app,AccessPolicy.Row observed,String op,Object session)throws Exception{
+        requireSession(app,session);foreground(app);
+        AccessPolicy.Row now=checked(app,observed,session);
+        if(now.system)return AppOpPolicy.UNKNOWN;
+        AppOpPolicy.Observation value=readObservation(now.pkg,op);
+        foreground(app);checked(app,observed,session);requireSession(app,session);
+        return value;
+    }
+    /** No arbitrary allow switch. Restore the exact package policy or reset to the original platform default. */
+    static void restrict(Context context,AccessPolicy.Row observed,String op,AppOpPolicy.Observation old,Object session,Shell.Callback cb){
         Context app=context.getApplicationContext();
-        if(!supportedOp(op)||!"allow".equals(old)||observed==null||observed.system){
+        if(!AppOpPolicy.available(op,android.os.Build.VERSION.SDK_INT)||old==null||!old.canRestrict()
+                ||observed==null||observed.system){
             cb.done(new Shell.Result(false,app.getString(R.string.pa_cannot)));return;
         }
         String pkg=observed.pkg;
         ChangeLog.apply(app,app.getString(R.string.pa_restrict,op),pkg,()->{
-            AccessPolicy.Row checked=checked(app,observed,session);
-            if(checked.system||!old.equals(readOp(pkg,op)))throw new IllegalStateException(app.getString(R.string.pa_cannot));
+            AccessPolicy.Row initial=checked(app,observed,session);
+            foreground(app);
+            if(initial.system||!old.same(readObservation(pkg,op)))throw new IllegalStateException(app.getString(R.string.pa_cannot));
             return new ChangeLog.Plan(()->{
                 try{
                     foreground(app);checked(app,observed,session);
-                    if(!old.equals(readOp(pkg,op)))return Shell.refused(app.getString(R.string.pa_cannot));
-                    requireSession(app,session);
+                    if(!old.same(readObservation(pkg,op)))return Shell.refused(app.getString(R.string.pa_cannot));
+                    checked(app,observed,session);requireSession(app,session);
                 }catch(Exception stopped){return Shell.refused(String.valueOf(stopped.getMessage()));}
                 Shell.Result result=Shell.runNow("cmd","appops","set","--user","0",pkg,op,"ignore");
                 if(!result.ok)return result;
                 try{
-                    if("ignore".equals(readOp(pkg,op))&&observed.sameBuild(AccessStore.read(app,pkg))
-                            &&session==Shell.connectionIdentity())return new Shell.Result(true,app.getString(R.string.pa_verified,op));
+                    foreground(app);
+                    if(readObservation(pkg,op).confirms("ignore")&&observed.sameBuild(AccessStore.read(app,pkg))
+                            &&singleOwner(app.getPackageManager(),observed)&&session==Shell.connectionIdentity())
+                        return new Shell.Result(true,app.getString(R.string.pa_verified,op));
                 }catch(Exception ignored){}
                 return new Shell.Result(false,app.getString(R.string.pa_unclear));
-            },new String[]{"cmd","appops","set","--user","0",pkg,op,old}).withOwner(checked);
+            },new String[]{"cmd","appops","set","--user","0",pkg,op,old.inverse()}).withOwner(initial);
         },cb);
     }
 }

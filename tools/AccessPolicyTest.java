@@ -81,6 +81,7 @@ public class AccessPolicyTest {
             check(UndoPolicy.normalize(self,undo)==null);
             undo[4]="10";check(UndoPolicy.normalize(pkg,undo)==null);
             undo[4]="0";undo[7]="ignore";check(UndoPolicy.normalize(pkg,undo)==null);
+            undo[7]="default";check(UndoPolicy.normalize(pkg,undo)!=null);
             undo[7]="allow";undo[6]="CAMERA";check(UndoPolicy.normalize(pkg,undo)==null);
         }
         refuse(()->AppCommandPolicy.operationMode("CAMERA: allow","CAMERA"));
@@ -113,3 +114,4 @@ public class AccessPolicyTest {
         System.out.println("Access permissions: "+checks+" checks passed");
     }
 }
+

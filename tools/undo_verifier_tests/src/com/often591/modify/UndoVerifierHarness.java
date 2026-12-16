@@ -46,6 +46,10 @@ public class UndoVerifierHarness {
   reset();response("10");test(false,"wm","density","reset");if(Shell.calls!=1)throw new AssertionError("Secondary user mutated");
   reset();Guard.blocked=true;test(false,"pm","disable-user","--user","0",p);if(Shell.calls!=0)throw new AssertionError("Protected package mutated");
   reset();test(false,"sh","-c","reboot");if(Shell.calls!=0)throw new AssertionError("Unknown command executed");
+  reset();response("");response("No operations.\nDefault mode: allow");test(true,"cmd","appops","set","--user","0",p,"WAKE_LOCK","default");
+  reset();response("");response("WAKE_LOCK: allow");test(false,"cmd","appops","set","--user","0",p,"WAKE_LOCK","default");
+  reset();response("");response("WAKE_LOCK: default");test(true,"cmd","appops","set","--user","0",p,"WAKE_LOCK","default");
+  reset();response("");response("Uid mode: WAKE_LOCK: allow");test(false,"cmd","appops","set","--user","0",p,"WAKE_LOCK","allow");
   reset();android.os.Looper.main=true;test(false,"pm","enable","--user","0",p);if(Shell.calls!=0)throw new AssertionError("Main thread executed");
   System.out.println("UndoVerifierHarness: "+checks+" fake-backend readback scenarios passed");
  }

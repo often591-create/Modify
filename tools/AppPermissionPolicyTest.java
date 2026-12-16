@@ -15,6 +15,12 @@ public final class AppPermissionPolicyTest {
         check(AppPermissionPolicy.parse(PREFIX + "        android.permission.CAMERA: granted=true, flags=[ SYSTEM_FIXED ]\n", PKG, PERMISSION).blockedReason() != null, "fixed protection");
         check(AppPermissionPolicy.parse(PREFIX + "        android.permission.CAMERA: granted=true, flags=[ ONE_TIME ]\n", PKG, PERMISSION).blockedReason() != null, "one-time state");
         check(AppPermissionPolicy.parse(PREFIX + "        android.permission.CAMERA: granted=true, flags=[ OEM_FLAG ]\n", PKG, PERMISSION).blockedReason() != null, "unknown OEM flags");
+        AppPermissionPolicy.State a=new AppPermissionPolicy.State(false,"USER_SET|USER_FIXED");
+        check(a.same(new AppPermissionPolicy.State(false,"USER_FIXED, USER_SET")), "order independent flag comparison");
+        check(!a.same(new AppPermissionPolicy.State(true,"USER_SET|USER_FIXED")), "grant changed");
+        check(!a.same(new AppPermissionPolicy.State(false,"USER_SET")), "flags changed");
+        check(new AppPermissionPolicy.State(true,"GRANTED_BY_ROLE").blockedReason()!=null, "role grant protected");
+        check(new AppPermissionPolicy.State(true,"GRANTED_BY_DEFAULT").blockedReason()!=null, "default grant protected");
         rejects(PREFIX + "        android.permission.CAMERA: granted=true, flags=[ ]\n        android.permission.CAMERA: granted=false, flags=[ ]\n");
         rejects(PREFIX.replace("User 0:", "User 10:") + "        android.permission.CAMERA: granted=true, flags=[ ]\n");
         rejects(PREFIX.replace("[com.example.test]", "[com.example.other]") + "        android.permission.CAMERA: granted=true, flags=[ ]\n");
@@ -42,3 +48,4 @@ public final class AppPermissionPolicyTest {
         System.out.println("AppPermissionPolicy: 27 regression checks passed");
     }
 }
+

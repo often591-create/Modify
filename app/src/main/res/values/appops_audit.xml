@@ -1,0 +1,12 @@
+<resources>
+    <string name="ops_partial">Some lines could not be identified. Do not infer missing policies.</string>
+    <string name="ops_count">Reported operations: %1$d</string>
+    <string name="ops_package">Package policy</string>
+    <string name="ops_uid">UID policy</string>
+    <string name="ops_controls">Verified restriction controls</string>
+    <string name="ops_check">Check and restrict %1$s</string>
+    <string name="ops_default">Platform default (reported effective mode)</string>
+    <string name="ops_effect">Set this operation to ignore for this app. This can interrupt features such as overlay, audio, storage, alarms or installation. Only a verified package-level policy or default can be changed.</string>
+    <string name="ops_restore">Undo mode: %1$s (change history)</string>
+    <string name="ops_restored">Verified original policy for %1$s.</string>
+</resources>

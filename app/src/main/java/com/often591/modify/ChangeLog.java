@@ -204,7 +204,7 @@ final class ChangeLog {
                 if (install && plan.undo != null) throw new IllegalStateException("安装不得携带其他修改指令");
                 if(plan.owner!=null){
                     if(!pkg.equals(plan.owner.pkg)||plan.owner.first<=0||plan.undo==null)throw new IllegalStateException("Invalid permission target");
-                    item.put("accessUid",plan.owner.uid).put("accessInstalled",plan.owner.first);
+                    item.put("accessUid",plan.owner.uid).put("accessInstalled",plan.owner.first).put("accessUpdated",plan.owner.updated);
                 }
                 if (plan.undo != null) {
                     if (plan.undo.length == 0 || plan.undo.length > 16) throw new IllegalStateException("还原步骤数量无效");
@@ -296,6 +296,7 @@ final class ChangeLog {
                     if(!PermissionControl.singleOwner(c.getPackageManager(),now)||now.first<=0)return null;
                     if(item.has("accessUid")||item.has("accessInstalled")){
                         if(item.optInt("accessUid",-1)!=now.uid||item.optLong("accessInstalled",-1)!=now.first)return null;
+                        if(item.has("accessUpdated")&&item.optLong("accessUpdated",-1)!=now.updated)return null;
                     }else if(mediaOp||item.optLong("time",0)<now.first)return null;
                     if(mediaOp&&now.system)return null;
                 }catch(Exception e){return null;}
@@ -436,11 +437,21 @@ final class ChangeLog {
                     r=fail(c.getString(R.string.pa_identity));break;
                 }
                 if("cmd".equals(cmd[0])&&"appops".equals(cmd[1])&&PermissionControl.supportedOp(cmd[6])){
-                    String mode=PermissionControl.readOp(cmd[5],cmd[6]);
-                    if(!"ignore".equals(mode)&&!cmd[7].equals(mode)){r=fail(c.getString(R.string.pa_cannot));break;}
+                    AppOpPolicy.Observation mode=PermissionControl.readObservation(cmd[5],cmd[6]);
+                    // Old allow inverses may have been produced from a platform default.
+                    boolean already=mode.confirms(cmd[7])||!item.has("accessUpdated")
+                            &&"allow".equals(cmd[7])&&mode.source==AppOpPolicy.Source.DEFAULT&&"allow".equals(mode.mode);
+                    if(already){
+                        if(validatedUndoSteps(c,item)==null){r=fail(c.getString(R.string.pa_identity));break;}
+                        item.put("restoreStep",i+1);save(c,list);r=new Shell.Result(true,c.getString(R.string.ops_restored,cmd[6]));continue;
+                    }
+                    if(!mode.confirms("ignore")){r=fail(c.getString(R.string.pa_cannot));break;}
                 }
             }
             r = UndoVerifier.run(c, cmd);
+            if(r.ok&&item.has("accessUpdated")&&"cmd".equals(cmd[0])&&"appops".equals(cmd[1])
+                    &&PermissionControl.supportedOp(cmd[6])&&!PermissionControl.readObservation(cmd[5],cmd[6]).confirms(cmd[7]))
+                r=fail(c.getString(R.string.pa_unclear));
             if(r.ok&&item.has("accessInstalled")&&validatedUndoSteps(c,item)==null)
                 r=fail(c.getString(R.string.pa_identity));
             if (!r.ok) break;
@@ -511,3 +522,4 @@ final class ChangeLog {
         } catch (Exception e) { return fail("记录未清除：" + e.getMessage()); }
     }
 }
+

@@ -62,8 +62,16 @@ final class UndoVerifier {
             if (cmd[0].equals("cmd") && cmd[1].equals("appops")) {
                 Shell.Result after = Shell.runNow("cmd", "appops", "get", "--user", "0", cmd[5], cmd[6]);
                 if (!after.ok) return unreadable(cmd[6], after.output);
-                String actual = AppCommandPolicy.operationMode(after.output,cmd[6]);
-                if (!cmd[7].equals(actual)) return mismatch(cmd[6], cmd[7], actual);
+                String actual;
+                if(AppOpPolicy.supported(cmd[6])){
+                    AppOpPolicy.Observation observed=AppOpPolicy.single(after.output,cmd[6]);
+                    if(!observed.confirms(cmd[7])&&!("allow".equals(cmd[7])&&observed.source==AppOpPolicy.Source.DEFAULT&&"allow".equals(observed.mode)))
+                        return mismatch(cmd[6],cmd[7],String.valueOf(observed.mode));
+                    actual=cmd[7];
+                }else{
+                    actual=AppCommandPolicy.operationMode(after.output,cmd[6]);
+                    if(!cmd[7].equals(actual))return mismatch(cmd[6],cmd[7],actual);
+                }
                 return success("已核对 " + cmd[5] + " · " + cmd[6] + " · " + actual);
             }
             if (cmd[0].equals("settings")) {
@@ -170,3 +178,4 @@ final class UndoVerifier {
         return fail("还原指令已返回，但" + field + "回读不符；预期 " + expected + "，实际 " + actual + "。可能被系统或厂商策略覆盖。");
     }
 }
+

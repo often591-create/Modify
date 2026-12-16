@@ -38,6 +38,13 @@ public final class UndoPolicyTest {
         String[] bg={"cmd","appops","set","--user","0",PKG,"RUN_ANY_IN_BACKGROUND","foreground"};accepted(PKG,bg,bg);
         denied(PKG,"cmd","appops","set","--user","0",PKG,"CAMERA","allow");
         denied(PKG,"cmd","appops","reset",PKG);
+        for(String op:AppOpPolicy.RESTRICTABLE){
+            String[] restore={"cmd","appops","set","--user","0",PKG,op,"default"};
+            accepted(PKG,restore,restore);
+            restore[7]="allow";accepted(PKG,restore,restore);
+            denied(PKG,"cmd","appops","set","--user","0",PKG,op,"ignore");
+            denied(PKG,"cmd","appops","set","--user","10",PKG,op,"allow");
+        }
         denied("@system:display","wm","density","420;reboot");
         denied("@system:display","wm","overscan","0,0,100,0");
         String[] density={"wm","density","420"};accepted("@system:display",density,density);
@@ -78,3 +85,4 @@ public final class UndoPolicyTest {
         System.out.println("UndoPolicyTest: "+checks+" command-scope and exact-restore checks passed");
     }
 }
+

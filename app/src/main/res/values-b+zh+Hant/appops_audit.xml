@@ -1,0 +1,12 @@
+<resources>
+    <string name="ops_partial">部分回覆無法辨識，不能推斷未列出的策略。</string>
+    <string name="ops_count">系統回報的操作：%1$d 項</string>
+    <string name="ops_package">套件策略</string>
+    <string name="ops_uid">UID 策略</string>
+    <string name="ops_controls">可核對的限制操作</string>
+    <string name="ops_check">核對並限制 %1$s</string>
+    <string name="ops_default">系統預設（回報的生效模式）</string>
+    <string name="ops_effect">將此應用程式的操作設為忽略，可能影響懸浮窗、音訊、儲存、鬧鐘或安裝等功能。僅修改能核對原值的套件策略或系統預設。</string>
+    <string name="ops_restore">還原模式：%1$s（變更紀錄）</string>
+    <string name="ops_restored">已核對 %1$s 的原始策略。</string>
+</resources>

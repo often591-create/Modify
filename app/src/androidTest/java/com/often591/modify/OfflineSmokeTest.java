@@ -69,7 +69,11 @@ public final class OfflineSmokeTest {
         assertTrue(data.uidOwners.contains(context.getPackageName()));
         try(ActivityScenario<AppDiagnosticsActivity> scenario=ActivityScenario.launch(intent(AppDiagnosticsActivity.class)
                 .putExtra("package",context.getPackageName()))){
-            scenario.onActivity(a->{assertPage(a);assertFalse(button(a,a.getString(R.string.appdiag_memory)).isEnabled());});
+            scenario.onActivity(a->{
+                assertPage(a);
+                Button memory=button(a.getWindow().getDecorView(),a.getString(R.string.appdiag_memory));
+                assertNotNull(memory);assertFalse(memory.isEnabled());
+            });
         }
     }
 

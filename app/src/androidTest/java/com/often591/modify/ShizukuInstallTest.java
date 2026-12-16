@@ -464,9 +464,18 @@ public final class ShizukuInstallTest {
         AccessPolicy.Row target=io(()->AccessStore.read(app,FIXTURE));
         Object session=Shell.connectionIdentity();
         final String op="WAKE_LOCK";
+        // "default" is a mode, not proof of effective allow. Never force a restriction
+        // based on that response. Give the disposable fixture an explicit allow before testing.
         shellCommand("cmd appops set --user 0 "+FIXTURE+" "+op+" default");
+        AppOpPolicy.Observation defaultState=io(()->PermissionControl.readObservation(FIXTURE,op));
+        if(!defaultState.canRestrict()){
+            Shell.Result blocked=await(cb->PermissionControl.restrict(app,target,op,defaultState,session,cb));
+            assertFalse(blocked.ok);
+        }
+        shellCommand("cmd appops set --user 0 "+FIXTURE+" "+op+" allow");
         AppOpPolicy.Observation prior=io(()->PermissionControl.readObservation(FIXTURE,op));
-        assertTrue(prior.canRestrict());
+        Shell.Result raw=io(()->Shell.runNow("cmd","appops","get","--user","0",FIXTURE,op));
+        assertTrue(raw.output,prior.canRestrict());
         AppOpPolicy.Inventory audit=io(()->PermissionControl.audit(app,target,session));
         assertNotNull(audit);
         Shell.Result stale=await(cb->PermissionControl.restrict(app,target,op,prior,new Object(),cb));

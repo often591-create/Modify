@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Test-only grant bit. This payload has no code or Android components. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <application android:hasCode="false" android:allowBackup="false" android:label="Modify CI fixture" />
 </manifest>
+

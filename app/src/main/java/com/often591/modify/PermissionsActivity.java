@@ -48,7 +48,7 @@ public final class PermissionsActivity extends Activity {
         dialog = builder.show();
     }
     private void notice(int title,String message){
-        show(new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton(android.R.string.ok,null));
+        show(new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton(R.string.perm_47,null));
     }
     private final Runnable shellChanged = () -> {
         Shell.connect();
@@ -196,12 +196,13 @@ public final class PermissionsActivity extends Activity {
         if(busy||owner==null||!rows.contains(entry))return;
         final AccessPolicy.Row observed=owner;
         final Object bound=session;
-        if(bound==null || bound!=Shell.connectionIdentity()){load();return;}
+        if(bound==null || bound!=Shell.connectionIdentity()){notice(R.string.perm_46,getString(R.string.perm_24));load();return;}
         show(new AlertDialog.Builder(this).setTitle(entry.granted?R.string.perm_25:R.string.perm_26)
                 .setMessage(pkg+"\n"+entry.label+"\n"+entry.name+"\n\n"+getString(entry.granted?R.string.perm_27:R.string.perm_28))
                 .setNegativeButton(R.string.perm_29,null)
                 .setPositiveButton(R.string.perm_30,(d,w)->{
-                    if(busy||!resumed||owner!=observed||session!=bound)return;
+                    if(busy||!resumed)return;
+                    if(owner!=observed||session!=bound){notice(R.string.perm_46,getString(R.string.pa_session));return;}
                     busy=true;ops.setEnabled(false);
                     status.setText(getString(R.string.perm_31,getString(entry.granted?R.string.perm_32:R.string.perm_33)));
                     PermissionControl.change(this,observed,entry.name,entry.granted,false,bound,this::done);
@@ -253,7 +254,8 @@ public final class PermissionsActivity extends Activity {
                                     .setMessage(pkg+"\n"+op+"\n\n"+getString(R.string.pa_effect))
                                     .setNegativeButton(android.R.string.cancel,null)
                                     .setPositiveButton(R.string.perm_30,(d,w)->{
-                                        if(busy||!resumed||index!=generation)return;
+                                        if(busy||!resumed)return;
+                                        if(index!=generation){notice(R.string.perm_46,getString(R.string.pa_session));return;}
                                         busy=true;ops.setEnabled(false);status.setText(R.string.pa_running);
                                         PermissionControl.restrict(this,observed,op,mode,bound,this::done);
                                     }));
@@ -261,7 +263,7 @@ public final class PermissionsActivity extends Activity {
                 }
                 TextView text=Ui.text(view,summary.length()>0?summary.toString():getString(R.string.pa_nodata),13);
                 text.setTextIsSelectable(true);
-                show(new AlertDialog.Builder(this).setTitle(R.string.pa_ops).setView(scroll).setPositiveButton(android.R.string.ok,null));
+                show(new AlertDialog.Builder(this).setTitle(R.string.pa_ops).setView(scroll).setPositiveButton(R.string.perm_47,null));
             });
         });
     }

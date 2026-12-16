@@ -31,21 +31,30 @@
     <string name="pa_running">Applying reviewed changes…</string>
     <string name="pa_everyone">All visible apps</string>
     <string name="pa_user">User apps</string>
-    <string name="pa_skipped">%1$d entries unavailable. Cannot save a partial baseline.</string>
+    <plurals name="pa_skipped">
+        <item quantity="one">%1$d entry unavailable. Cannot save a partial baseline.</item>
+        <item quantity="other">%1$d entries unavailable. Cannot save a partial baseline.</item>
+    </plurals>
     <string name="pa_corrupt">Baseline unreadable. Replace or delete it.</string>
     <string name="pa_no_baseline">Save a baseline to track new grants.</string>
     <string name="pa_date">Compared with %1$s</string>
     <string name="pa_select">Select apps to review revocation. Protected apps are checked again.</string>
     <string name="pa_view">Read only. Connect Shizuku as the main user to edit.</string>
     <string name="pa_tip">Tap an app to inspect permissions.</string>
-    <string name="pa_results">%1$d matches · %2$s</string>
+    <plurals name="pa_results">
+        <item quantity="one">%1$d match · %2$s</item>
+        <item quantity="other">%1$d matches · %2$s</item>
+    </plurals>
     <string name="pa_empty">No matches. Try another filter or include system apps.</string>
     <string name="pa_more">Show more</string>
     <string name="pa_limit">Review up to 20 apps at a time.</string>
     <string name="pa_item">%1$s · %2$s</string>
     <string name="pa_removed">No longer declared</string>
     <string name="pa_unknown">Unknown</string>
-    <string name="pa_review">Review %1$d apps</string>
+    <plurals name="pa_review">
+        <item quantity="one">Review %1$d app</item>
+        <item quantity="other">Review %1$d apps</item>
+    </plurals>
     <string name="pa_warning">Revoke %1$s from the apps below? They may restart or lose features. Android can adjust linked grants. Each change is logged separately. Leaving stops the queue after the current app.</string>
     <string name="pa_review_title">Permission changes</string>
     <string name="pa_revoke">Revoke selected</string>
@@ -132,4 +141,19 @@
         <item>Default</item>
         <item>Unknown</item>
     </string-array>
+    <string name="pa_audit">Special access</string>
+    <string name="pa_audit_intro">Select a special access type. The list shows app declarations, not grants.</string>
+    <string name="pa_audit_help">The list covers apps visible to the current Android user. Select a type to inspect its declaration. On the main user, connect Shizuku and check up to eight AppOps policies at a time. Default means Android applies its own rules. Shared UIDs and inconsistent replies are marked unknown. These policies alone cannot confirm actual access. Review changes in Android settings.</string>
+    <string name="pa_read">Read policies on this page</string>
+    <string name="pa_prev">Previous</string>
+    <string name="pa_next">Next</string>
+    <string name="pa_group">%1$s · %2$d</string>
+    <string name="pa_audit_choose">Special access · Declared</string>
+    <string name="pa_range">Showing %1$d–%2$d of %3$d</string>
+    <string name="pa_incomplete">Unreadable records · %1$d</string>
+    <string name="pa_offline">Connect Shizuku as the main user to check AppOps.</string>
+    <string name="pa_audit_empty">No matching declaration. Try a different type or include system apps.</string>
+    <string name="pa_unchecked">Declared · Policy not checked</string>
+    <string name="pa_open">Review in Android settings</string>
+    <string name="pa_stop_read">Stop checking · %1$d / %2$d</string>
 </resources>

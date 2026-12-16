@@ -461,11 +461,30 @@ public final class ShizukuInstallTest {
         assertEquals(previous,ChangeLog.all(app).length());
         assertEquals(PackageManager.PERMISSION_GRANTED,app.getPackageManager().checkPermission(name,FIXTURE));
         Object session=Shell.connectionIdentity();
+        AccessPolicy.Row stale=new AccessPolicy.Row(target.pkg,target.label,target.uid,target.target,target.system,
+                target.first+1,target.updated,target.declared,target.known,target.granted);
+        Shell.Result differentInstall=await(cb->PermissionControl.change(app,stale,name,true,true,session,cb));
+        assertFalse(differentInstall.ok);
+        assertEquals(previous,ChangeLog.all(app).length());
+        assertEquals(PackageManager.PERMISSION_GRANTED,app.getPackageManager().checkPermission(name,FIXTURE));
         Shell.Result result=await(cb->PermissionControl.change(app,target,name,true,true,session,cb));
         assertTrue(result.output,result.ok);
         assertEquals(PackageManager.PERMISSION_DENIED,app.getPackageManager().checkPermission(name,FIXTURE));
         undoAccessChange(target);
         assertEquals(PackageManager.PERMISSION_GRANTED,app.getPackageManager().checkPermission(name,FIXTURE));
+    }
+
+    @Test public void test15_specialAccessQueriesAreReadOnly() throws Exception {
+        AccessPolicy.Row self=io(()->AccessStore.read(app,app.getPackageName()));
+        int count=ChangeLog.all(app).length();
+        Object session=Shell.connectionIdentity();
+        assertNotNull(session);
+        AccessPolicy.Mode state=io(()->SpecialAccess.read(app,session,SpecialPolicy.INSTALL,self));
+        Shell.Result raw=io(()->Shell.runNow("cmd","appops","get","--user","0",self.pkg,SpecialPolicy.INSTALL.op));
+        assertEquals(raw.ok?SpecialPolicy.INSTALL.parse(raw.output):AccessPolicy.Mode.UNKNOWN,state);
+        assertEquals(AccessPolicy.Mode.UNKNOWN,io(()->SpecialAccess.read(app,new Object(),SpecialPolicy.INSTALL,self)));
+        assertEquals(AccessPolicy.Mode.UNKNOWN,io(()->SpecialAccess.read(app,session,SpecialPolicy.STORAGE,self)));
+        assertEquals(count,ChangeLog.all(app).length());
     }
 
     @Test public void test03_failedPackageCommandNeverReportsSuccess() throws Exception {

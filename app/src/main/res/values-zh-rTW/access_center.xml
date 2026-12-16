@@ -31,21 +31,27 @@
     <string name="pa_running">正在執行已確認的變更…</string>
     <string name="pa_everyone">全部可見應用程式</string>
     <string name="pa_user">使用者應用程式</string>
-    <string name="pa_skipped">有 %1$d 筆紀錄無法讀取，暫時無法儲存基準。</string>
+    <plurals name="pa_skipped">
+        <item quantity="other">有 %1$d 筆紀錄無法讀取，暫時無法儲存基準。</item>
+    </plurals>
     <string name="pa_corrupt">基準無法讀取，請重新儲存或刪除。</string>
     <string name="pa_no_baseline">儲存基準後，可比對新增授權。</string>
     <string name="pa_date">比對基準 · %1$s</string>
     <string name="pa_select">勾選要收回權限的應用程式，執行前會再檢查保護狀態。</string>
     <string name="pa_view">目前唯讀。請使用主要使用者連線 Shizuku 後修改。</string>
     <string name="pa_tip">點選應用程式查看權限詳情。</string>
-    <string name="pa_results">%1$d 筆結果 · %2$s</string>
+    <plurals name="pa_results">
+        <item quantity="other">%1$d 筆結果 · %2$s</item>
+    </plurals>
     <string name="pa_empty">沒有相符項目，請調整篩選條件。</string>
     <string name="pa_more">顯示更多</string>
     <string name="pa_limit">每次最多選擇 20 個應用程式。</string>
     <string name="pa_item">%1$s · %2$s</string>
     <string name="pa_removed">已不再宣告</string>
     <string name="pa_unknown">狀態未知</string>
-    <string name="pa_review">核對已選的 %1$d 個應用程式</string>
+    <plurals name="pa_review">
+        <item quantity="other">核對已選的 %1$d 個應用程式</item>
+    </plurals>
     <string name="pa_warning">從以下應用程式收回「%1$s」？應用程式可能重新啟動或部分功能失效，系統也可能調整關聯授權。每項單獨記錄，可在變更紀錄中檢查並嘗試還原。離開頁面將在目前項目後停止。</string>
     <string name="pa_review_title">收回權限</string>
     <string name="pa_revoke">確認收回</string>
@@ -132,4 +138,19 @@
         <item>預設</item>
         <item>未知</item>
     </string-array>
+    <string name="pa_audit">特殊存取</string>
+    <string name="pa_audit_intro">選擇特殊存取類型。清單僅表示應用程式曾宣告此權限。</string>
+    <string name="pa_audit_help">此處列出目前使用者可見且宣告過該權限的應用程式。主要使用者連線 Shizuku 後，每次可查詢目前頁面最多 8 個應用程式的 AppOps 策略。預設表示交由系統判斷。共用 UID 或回覆不明確時顯示未知。單看策略無法確認實際可用性。請在系統設定中查看及變更授權。</string>
+    <string name="pa_read">讀取本頁策略</string>
+    <string name="pa_prev">上一頁</string>
+    <string name="pa_next">下一頁</string>
+    <string name="pa_group">%1$s · %2$d</string>
+    <string name="pa_audit_choose">特殊存取 · 宣告數</string>
+    <string name="pa_range">第 %1$d–%2$d 項，共 %3$d 項</string>
+    <string name="pa_incomplete">無法讀取的紀錄 · %1$d</string>
+    <string name="pa_offline">主要使用者連線 Shizuku 後可讀取 AppOps 策略。</string>
+    <string name="pa_audit_empty">沒有相符的權限宣告。可切換類型或包含系統應用程式。</string>
+    <string name="pa_unchecked">已宣告 · 策略未查詢</string>
+    <string name="pa_open">在系統設定中核實</string>
+    <string name="pa_stop_read">停止查詢 · %1$d / %2$d</string>
 </resources>

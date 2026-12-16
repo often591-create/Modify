@@ -3,7 +3,7 @@ set -euo pipefail
 classes="$(mktemp -d)"
 trap 'rm -rf "$classes"' EXIT
 sources=()
-for name in AccessPolicy FileIntegrity PcmMix TextConvert ConvertPolicy FileDetector AppCommandPolicy AppPermissionPolicy ApkFacts ApkManifest ArchivePolicy ArchiveFormat ArchivePreflight Rar5Integrity ArchiveDecoder ArchiveReader BoundedCommandOutput BundleToc CapturePolicy ConnectionWorker DisplayWatchdog FilePolicy InstallCheck InstallResult InstallSessionPolicy MonitorData MonitorLoop BluetoothAudioPolicy OfficeText AdbHostPolicy AdbTransport AdbKey AdbClient AdbSocketTransport BluetoothCodecInfo BluetoothReadWorker FeedbackPolicy PhotoGradePolicy BugReportPolicy BugReportFiles BugReportZipInput TuningValues UndoPolicy ApkSharePath ZipSafety ZipNames; do
+for name in SpecialPolicy AccessPolicy FileIntegrity PcmMix TextConvert ConvertPolicy FileDetector AppCommandPolicy AppPermissionPolicy ApkFacts ApkManifest ArchivePolicy ArchiveFormat ArchivePreflight Rar5Integrity ArchiveDecoder ArchiveReader BoundedCommandOutput BundleToc CapturePolicy ConnectionWorker DisplayWatchdog FilePolicy InstallCheck InstallResult InstallSessionPolicy MonitorData MonitorLoop BluetoothAudioPolicy OfficeText AdbHostPolicy AdbTransport AdbKey AdbClient AdbSocketTransport BluetoothCodecInfo BluetoothReadWorker FeedbackPolicy PhotoGradePolicy BugReportPolicy BugReportFiles BugReportZipInput TuningValues UndoPolicy ApkSharePath ZipSafety ZipNames; do
   sources+=("app/src/main/java/com/often591/modify/$name.java")
 done
 java com.sun.tools.javac.Main -encoding UTF-8 -d "$classes" "${sources[@]}" tools/*Test.java

@@ -28,7 +28,7 @@ final class ToolCatalog {
         new Tool(Module.BUG_REPORT, R.drawable.desk_bug_report, R.string.desk_bug_report, R.string.desk_bug_report_d, 0xffffb047,0xffe66836,0xffb73329, false, "logcat zip bugreport anr crash 日志 報告 記錄 故障"),
         new Tool(Module.TV_REMOTE, R.drawable.desk_tv_remote, R.string.desk_tv_remote, R.string.desk_tv_remote_d, 0xffa477ff,0xff7551db,0xff3823a2, false, "apple google tv 红外 紅外 遥控 遙控 空调 冷氣"),
         new Tool(Module.CLOCK, R.drawable.desk_clock, R.string.desk_clock, R.string.desk_clock_d, 0xff57d5a1,0xff0a9d79,0xff00625f, false, "时钟 時鐘 横屏 橫屏 time"),
-        new Tool(Module.CAPABILITIES, R.drawable.desk_capabilities, R.string.desk_capabilities, R.string.desk_capabilities_d, 0xff3dbeee,0xff167acc,0xff193f9e, true, "权限 權限 adb shizuku permission 相机 相機 定位 通知 麦克风 麥克風 访问 存取 收回 appops privacy audit camera microphone"),
+        new Tool(Module.CAPABILITIES, R.drawable.desk_capabilities, R.string.desk_capabilities, R.string.desk_capabilities_d, 0xff3dbeee,0xff167acc,0xff193f9e, true, "权限 權限 adb shizuku permission 相机 相機 定位 通知 麦克风 麥克風 访问 存取 收回 appops privacy audit camera microphone overlay 悬浮窗 懸浮窗 使用情况 使用情形 特殊权限 特殊權限"),
         new Tool(Module.APPS, R.drawable.desk_apps, R.string.desk_apps, R.string.desk_apps_d, 0xff5fb7ff,0xff366ffe,0xff3034bd, true, "app 包名 管理 卸载 解除安裝 停用 权限 權限 冻结 凍結 shizuku"),
         new Tool(Module.MONITOR, R.drawable.desk_monitor, R.string.desk_monitor, R.string.desk_monitor_d, 0xff4ce4ac,0xff069f8f,0xff00617a, true, "监测 監測 监控 cpu 温度 溫度 内存 記憶體 battery 电池 電池 ram"),
         new Tool(Module.FILES, R.drawable.desk_files, R.string.desk_files, R.string.desk_files_d, 0xffffc646,0xfff39722,0xffb95c09, true, "文件 檔案 obb data 目录 目錄"),

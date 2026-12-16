@@ -117,6 +117,35 @@ public final class OfflineSmokeTest {
         assertEquals(count,ChangeLog.all(context).length());
     }
 
+    @Test public void specialAccessShowsDeclarationsWithoutReadingPoliciesOffline(){
+        SpecialAccess audit=SpecialAccess.scan(context);
+        int expected=android.os.Build.VERSION.SDK_INT>=31?6:android.os.Build.VERSION.SDK_INT>=30?5:4;
+        assertEquals(expected,audit.groups.size());
+        boolean found=false;
+        for(AccessPolicy.Row target:audit.groups.get(SpecialPolicy.INSTALL)){
+            if(target.pkg.equals(context.getPackageName())){
+                found=true;
+                assertEquals(AccessPolicy.Mode.UNKNOWN,SpecialAccess.read(context,null,SpecialPolicy.INSTALL,target));
+            }
+        }
+        assertTrue(found);
+        try(ActivityScenario<SpecialAccessActivity> screen=ActivityScenario.launch(intent(SpecialAccessActivity.class))){
+            screen.onActivity(a->{
+                View root=a.getWindow().getDecorView();
+                assertFalse(root.findViewWithTag("special.read").isEnabled());
+                ((android.widget.EditText)root.findViewWithTag("special.search")).setText(context.getPackageName());
+                root.findViewWithTag("special.system").performClick();
+            });
+            screen.recreate();
+            screen.onActivity(a->{
+                View root=a.getWindow().getDecorView();
+                assertEquals(context.getPackageName(),((android.widget.EditText)root.findViewWithTag("special.search")).getText().toString());
+                assertTrue(((android.widget.CheckBox)root.findViewWithTag("special.system")).isChecked());
+                assertFalse(root.findViewWithTag("special.read").isEnabled());
+            });
+        }
+    }
+
     @Test public void homeSearchFavoritesAndModeSurviveRecreation() {
         android.content.SharedPreferences prefs=context.getSharedPreferences("home",Context.MODE_PRIVATE);
         boolean pro=prefs.getBoolean("pro",false);

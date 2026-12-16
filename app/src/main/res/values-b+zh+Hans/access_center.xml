@@ -31,21 +31,27 @@
     <string name="pa_running">正在执行已确认的改动…</string>
     <string name="pa_everyone">全部可见应用</string>
     <string name="pa_user">用户应用</string>
-    <string name="pa_skipped">有 %1$d 条记录无法读取，暂不能保存基准。</string>
+    <plurals name="pa_skipped">
+        <item quantity="other">有 %1$d 条记录无法读取，暂不能保存基准。</item>
+    </plurals>
     <string name="pa_corrupt">基准不可读，请重新保存或删除。</string>
     <string name="pa_no_baseline">保存基准后，可对比新增授权。</string>
     <string name="pa_date">对比基准 · %1$s</string>
     <string name="pa_select">勾选要收回权限的应用，执行前会再检查保护状态。</string>
     <string name="pa_view">当前只读。请用主用户连接 Shizuku 后修改。</string>
     <string name="pa_tip">点应用查看权限详情。</string>
-    <string name="pa_results">%1$d 个结果 · %2$s</string>
+    <plurals name="pa_results">
+        <item quantity="other">%1$d 个结果 · %2$s</item>
+    </plurals>
     <string name="pa_empty">没有匹配项，请调整筛选条件。</string>
     <string name="pa_more">显示更多</string>
     <string name="pa_limit">每次最多选择 20 个应用。</string>
     <string name="pa_item">%1$s · %2$s</string>
     <string name="pa_removed">已不再声明</string>
     <string name="pa_unknown">状态未知</string>
-    <string name="pa_review">核对已选的 %1$d 个应用</string>
+    <plurals name="pa_review">
+        <item quantity="other">核对已选的 %1$d 个应用</item>
+    </plurals>
     <string name="pa_warning">从以下应用收回「%1$s」？应用可能重启或部分功能失效，系统也可能调整关联授权。每项单独记录，可在改动记录中检查并尝试还原。离开页面将在当前项后停止。</string>
     <string name="pa_review_title">收回权限</string>
     <string name="pa_revoke">确认收回</string>
@@ -132,4 +138,19 @@
         <item>默认</item>
         <item>未知</item>
     </string-array>
+    <string name="pa_audit">特殊访问</string>
+    <string name="pa_audit_intro">选择特殊访问类型。列表只表示应用声明过此权限。</string>
+    <string name="pa_audit_help">这里列出当前用户可见且声明过该权限的应用。主用户连接 Shizuku 后，每次可查询当前页最多 8 个应用的 AppOps 策略。默认表示交由系统判断。共享 UID 或回复不明确时显示未知。单看策略无法确认实际可用性。请在系统设置中查看和更改授权。</string>
+    <string name="pa_read">读取本页策略</string>
+    <string name="pa_prev">上一页</string>
+    <string name="pa_next">下一页</string>
+    <string name="pa_group">%1$s · %2$d</string>
+    <string name="pa_audit_choose">特殊访问 · 声明数</string>
+    <string name="pa_range">第 %1$d–%2$d 项，共 %3$d 项</string>
+    <string name="pa_incomplete">未能读取的记录 · %1$d</string>
+    <string name="pa_offline">主用户连接 Shizuku 后可读取 AppOps 策略。</string>
+    <string name="pa_audit_empty">没有匹配的权限声明。可以切换类型或包括系统应用。</string>
+    <string name="pa_unchecked">已声明 · 策略未查询</string>
+    <string name="pa_open">在系统设置中核实</string>
+    <string name="pa_stop_read">停止查询 · %1$d / %2$d</string>
 </resources>

@@ -28,6 +28,16 @@ public class UndoVerifierHarness {
   reset();response("");response("RUN_ANY_IN_BACKGROUND: allow");test(false,"cmd","appops","set","--user","0",p,"RUN_ANY_IN_BACKGROUND","ignore");
   reset();response("");response("No operations.");test(true,"cmd","appops","set","--user","0",p,"RUN_ANY_IN_BACKGROUND","default");
   reset();response("");response("unrecognized OEM text");test(false,"cmd","appops","set","--user","0",p,"RUN_ANY_IN_BACKGROUND","default");
+  for(String op:new String[]{"PLAY_AUDIO","VIBRATE"}){
+   reset();response("");response(op+": allow");test(true,"cmd","appops","set","--user","0",p,op,"allow");
+   reset();response("");response("No operations.\nDefault mode: allow");test(true,"cmd","appops","set","--user","0",p,op,"allow");
+   reset();response("");response(op+": ignore");test(false,"cmd","appops","set","--user","0",p,op,"allow");
+   reset();response("");response("No operations.");test(false,"cmd","appops","set","--user","0",p,op,"allow");
+   reset();response("");response(op+": allow\nUid mode: "+op+": deny");test(false,"cmd","appops","set","--user","0",p,op,"allow");
+   reset();response("");refuse("permission denied");test(false,"cmd","appops","set","--user","0",p,op,"allow");
+   reset();Guard.blocked=true;test(false,"cmd","appops","set","--user","0",p,op,"allow");
+   if(Shell.calls!=0)throw new AssertionError("Protected AppOps changed");
+  }
   reset();response("");response("1.0");test(false,"settings","--user","0","delete","global","window_animation_scale");
   reset();response("");response("null");test(true,"settings","--user","0","delete","global","window_animation_scale");
   reset();response("");response("1.00e-1");test(true,"settings","--user","0","put","global","window_animation_scale","1.00e-1");

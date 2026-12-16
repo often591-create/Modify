@@ -14,14 +14,11 @@ final class AccessLinks {
     private AccessLinks(){}
     static void details(Activity a,String pkg){
         try{a.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.fromParts("package",pkg,null)));}
-        catch(RuntimeException e){Toast.makeText(a,R.string.desk_unavailable,Toast.LENGTH_SHORT).show();}
+        catch(RuntimeException e){Toast.makeText(a,a.getString(R.string.cap_17,pkg),Toast.LENGTH_SHORT).show();}
     }
-    static void show(Activity a,String pkg){
-        if(!Guard.validPackage(pkg))return;
+    private static ArrayList<Intent> pages(String pkg){
         Uri target=Uri.fromParts("package",pkg,null);
-        String[] names=a.getResources().getStringArray(R.array.pa_links);
         ArrayList<Intent> intents=new ArrayList<>();
-        ArrayList<String> labels=new ArrayList<>();
         intents.add(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,target));
         intents.add(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,pkg));
         intents.add(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,target));
@@ -33,11 +30,22 @@ final class AccessLinks {
         intents.add(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
         if(Build.VERSION.SDK_INT>=30)intents.add(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,target));
         if(Build.VERSION.SDK_INT>=31)intents.add(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,target));
-        for(int i=0;i<intents.size();i++)labels.add(names[i]);
+        return intents;
+    }
+    static void open(Activity a,String pkg,int page){
+        if(!Guard.validPackage(pkg))return;
+        ArrayList<Intent> options=pages(pkg);
+        if(page<0||page>=options.size()){details(a,pkg);return;}
+        try{a.startActivity(options.get(page));}
+        catch(RuntimeException unavailable){details(a,pkg);}
+    }
+    static void show(Activity a,String pkg){
+        if(!Guard.validPackage(pkg))return;
+        String[] names=a.getResources().getStringArray(R.array.pa_links);
+        ArrayList<String> labels=new ArrayList<>();
+        int count=pages(pkg).size();
+        for(int i=0;i<count;i++)labels.add(names[i]);
         new AlertDialog.Builder(a).setTitle(a.getString(R.string.pa_special)+"\n"+pkg)
-                .setItems(labels.toArray(new String[0]),(d,w)->{
-                    try{a.startActivity(intents.get(w));}
-                    catch(RuntimeException unavailable){details(a,pkg);}
-                }).setNegativeButton(android.R.string.cancel,null).show();
+                .setItems(labels.toArray(new String[0]),(d,w)->open(a,pkg,w)).setNegativeButton(android.R.string.cancel,null).show();
     }
 }

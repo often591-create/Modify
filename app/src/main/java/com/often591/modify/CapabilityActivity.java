@@ -56,7 +56,7 @@ public final class CapabilityActivity extends Activity {
     private final LinkedHashMap<String,AccessPolicy.Row> selected=new LinkedHashMap<>();
     private TextView state,sub,dates,status,connection;
     private final TextView[] values=new TextView[3],tabs=new TextView[3];
-    private Button picker,save,baseline,run,auth;
+    private Button picker,save,baseline,run,auth,audit;
     private CheckBox system;
     private LinearLayout list,bar;
     private EditText search;
@@ -101,6 +101,8 @@ public final class CapabilityActivity extends Activity {
         auth=button(buttons,R.string.cap_6,v->authorize(),true);
         button(buttons,R.string.pa_levels,v->levels(),false);
         gap(root,9);LinearLayout actions=row(root);
+        audit=button(actions,R.string.pa_audit,v->startActivity(new Intent(this,SpecialAccessActivity.class)),false);
+        audit.setTag("pa.audit");
         baseline=button(actions,R.string.pa_baseline,v->manageBaseline(),false);
         save=button(actions,R.string.pa_export,v->export(),false);
         dates=Ui.text(root,"",12);
@@ -186,9 +188,9 @@ public final class CapabilityActivity extends Activity {
         dialog=builder.show();
     }
     private void note(int title,String message){
-        show(new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton(android.R.string.ok,null));
+        show(new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton(R.string.cap_18,null));
     }
-    private void guide(){note(R.string.pa_title,getString(R.string.pa_intro)+"\n\n"+getString(R.string.pa_about)+"\n\n"+getString(R.string.cap_13));}
+    private void guide(){note(R.string.cap_12,getString(R.string.pa_intro)+"\n\n"+getString(R.string.pa_about)+"\n\n"+getString(R.string.cap_13));}
     private void history(){startActivity(new Intent(this,ModuleActivity.class).putExtra("module",Module.HISTORY.name()));}
     private void authorize(){
         try{
@@ -222,14 +224,15 @@ public final class CapabilityActivity extends Activity {
                 catch(RuntimeException e){toast(R.string.desk_unavailable);}
         }).setNegativeButton(android.R.string.cancel,null));
     }
-    private boolean wasReady;
+    private Object priorSession;
     private void refreshIdentity(){
         if(!alive()||connection==null)return;
         boolean ready=Shell.ready();
         connection.setText(ready?getString(R.string.pa_connected,Shell.rootServer()?"0":"2000"):
                 getString(R.string.cap_16,Shell.connectionMessage()));
         auth.setText(ready?R.string.cap_8:R.string.cap_6);
-        if(wasReady!=ready){wasReady=ready;selected.clear();render();}
+        Object session=Shell.connectionIdentity();
+        if(priorSession!=session){priorSession=session;selected.clear();render();}
     }
     private void load(){
         if(writing||active())return;
@@ -260,7 +263,7 @@ public final class CapabilityActivity extends Activity {
     }
     private void reset(){limit=12;selected.clear();render();}
     private void pickFilter(){
-        if(sample==null||active())return;
+        if(sample==null||active()||loading||writing)return;
         String[] labels=new String[names.length+1];labels[0]=getString(R.string.pa_all);
         for(int i=0;i<names.length;i++){
             int granted=0,total=0;
@@ -327,7 +330,7 @@ public final class CapabilityActivity extends Activity {
         list.removeAllViews();visible.clear();
         picker.setText(filter<0?getString(R.string.pa_all):names[filter]);
         boolean enabled=!loading&&!writing&&!active()&&sample!=null;
-        picker.setEnabled(enabled);baseline.setEnabled(enabled);system.setEnabled(!active());
+        picker.setEnabled(enabled);baseline.setEnabled(enabled);audit.setEnabled(!active());system.setEnabled(!active());
         for(int i=0;i<3;i++){
             boolean on=i==tab;
             tabs[i].setSelected(on);tabs[i].setTextColor(on?blue(this):Ui.muted(this));
@@ -354,12 +357,12 @@ public final class CapabilityActivity extends Activity {
         state.setText(system.isChecked()?R.string.pa_everyone:R.string.pa_user);
         values[0].setText(String.valueOf(apps));values[1].setText(String.valueOf(grants));
         values[2].setText(sample.time==0?"—":String.valueOf(diffs));
-        sub.setText(sample.skipped>0?getString(R.string.pa_skipped,sample.skipped):getString(R.string.pa_about));
+        sub.setText(sample.skipped>0?getResources().getQuantityString(R.plurals.pa_skipped,sample.skipped,sample.skipped):getString(R.string.pa_about));
         dates.setText(sample.broken?getString(R.string.pa_corrupt):sample.time==0?getString(R.string.pa_no_baseline):
                 getString(R.string.pa_date,DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(new Date(sample.time))));
         boolean queue=filter>=0&&AccessPolicy.batch(AccessPolicy.permission(filter))&&tab!=2;
         String hint=queue?(canWrite()?getString(R.string.pa_select):getString(R.string.pa_view)):getString(R.string.pa_tip);
-        status.setText(getString(R.string.pa_results,visible.size(),hint));
+        status.setText(getResources().getQuantityString(R.plurals.pa_results,visible.size(),visible.size(),hint));
         save.setEnabled(enabled&&!visible.isEmpty());
         if(visible.isEmpty())Ui.text(list,getString(R.string.pa_empty),15);
         for(int i=0;i<Math.min(limit,visible.size());i++)addRow(visible.get(i),queue&&canWrite());
@@ -413,7 +416,7 @@ public final class CapabilityActivity extends Activity {
     }
     private void updateRun(){
         run.setVisibility(selected.isEmpty()?View.GONE:View.VISIBLE);run.setEnabled(canWrite());
-        if(!selected.isEmpty())run.setText(getString(R.string.pa_review,selected.size()));
+        if(!selected.isEmpty())run.setText(getResources().getQuantityString(R.plurals.pa_review,selected.size(),selected.size()));
     }
     private void review(){
         if(!canWrite()||selected.isEmpty()||filter<0)return;

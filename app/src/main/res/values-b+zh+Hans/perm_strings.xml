@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="perm_0">应用权限</string>
-    <string name="perm_1">%s\n一般权限由系统管理；可修改的运行时权限通过 Shizuku 执行，并记录原始授权状态。</string>
     <string name="perm_2">读取中…</string>
     <string name="perm_3">系统权限设置</string>
     <string name="perm_4">刷新权限</string>
-    <string name="perm_5">当前系统没有提供应用详情页面：%s</string>
     <string name="perm_6">正在读取声明权限和主用户状态…</string>
     <string name="perm_7">Shizuku 未连接</string>
     <string name="perm_8">普通权限由系统在安装时管理</string>
@@ -37,8 +35,6 @@
     <string name="perm_34">"授予权限 "</string>
     <string name="perm_35">"收回权限 "</string>
     <string name="perm_36">权限定义或应用状态已变化，请刷新</string>
-    <string name="perm_37">无法完整核实共享 UID 的关联应用，已阻止权限修改</string>
-    <string name="perm_38">共享 UID 中存在无法识别的应用，已阻止权限修改</string>
     <string name="perm_39">权限已被其他操作改变，请刷新</string>
     <string name="perm_40">无法检查权限策略：%s</string>
     <string name="perm_41">系统权限状态不一致，请刷新</string>

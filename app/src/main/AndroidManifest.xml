@@ -89,6 +89,7 @@
         <activity android:name=".BugReportActivity" android:label="@string/bug_title" android:exported="false"/>
         <activity android:name=".LogReportActivity" android:label="@string/lr_title" android:exported="false" android:process=":logreport"/>
         <activity android:name=".MonitorActivity" android:label="@string/act_monitor" android:exported="false"/>
+        <activity android:name=".SpecialAccessActivity" android:label="@string/pa_audit" android:exported="false"/>
         <activity android:name=".CapabilityActivity" android:label="@string/act_capability" android:exported="false"/>
         <activity android:name="com.often591.modify.wifi.ui.MainActivity" android:exported="false" android:launchMode="singleTop" android:theme="@style/wd_AppTheme"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"/>

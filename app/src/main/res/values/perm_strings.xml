@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="perm_0">App permissions</string>
-    <string name="perm_1">%s\nOrdinary permissions are managed by the system; changeable runtime permissions run through Shizuku and their original grant state is recorded.</string>
     <string name="perm_2">Reading…</string>
     <string name="perm_3">System permission settings</string>
     <string name="perm_4">Refresh permissions</string>
-    <string name="perm_5">This system has no app details page: %s</string>
     <string name="perm_6">Reading declared permissions and primary-user state…</string>
     <string name="perm_7">Shizuku not connected</string>
     <string name="perm_8">Ordinary permissions are managed by the system at install time</string>
@@ -37,8 +35,6 @@
     <string name="perm_34">"Grant permission "</string>
     <string name="perm_35">"Revoke permission "</string>
     <string name="perm_36">The permission definition or app state changed; refresh</string>
-    <string name="perm_37">Linked apps of the shared UID cannot be fully verified; the change was blocked</string>
-    <string name="perm_38">An unrecognized app exists in the shared UID; the change was blocked</string>
     <string name="perm_39">The permission was changed by another action; refresh</string>
     <string name="perm_40">Cannot check the permission policy: %s</string>
     <string name="perm_41">The system permission state is inconsistent; refresh</string>

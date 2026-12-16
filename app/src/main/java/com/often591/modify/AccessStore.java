@@ -28,6 +28,9 @@ final class AccessStore {
     }
     private AccessStore(){}
     static AccessPolicy.Row describe(PackageManager pm,PackageInfo p,boolean loadName){
+        return describe(pm,p,loadName,false);
+    }
+    static AccessPolicy.Row describe(PackageManager pm,PackageInfo p,boolean loadName,boolean special){
         ApplicationInfo app=p.applicationInfo;
         if(app==null||(app.flags&ApplicationInfo.FLAG_INSTALLED)==0||!AccessPolicy.validPackage(p.packageName))return null;
         String label=p.packageName;
@@ -42,7 +45,7 @@ final class AccessStore {
             known|=bit;
             if((p.requestedPermissionsFlags[i]&PackageInfo.REQUESTED_PERMISSION_GRANTED)!=0)granted|=bit;
         }
-        if(loadName&&declared!=0)try{
+        if(loadName&&(special||declared!=0))try{
             String safe=AccessPolicy.cleanLabel(app.loadLabel(pm).toString());
             if(!safe.isEmpty())label=safe;
         }catch(RuntimeException ignored){}

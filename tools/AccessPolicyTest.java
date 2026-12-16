@@ -84,6 +84,27 @@ public class AccessPolicyTest {
             undo[7]="allow";undo[6]="CAMERA";check(UndoPolicy.normalize(pkg,undo)==null);
         }
         refuse(()->AppCommandPolicy.operationMode("CAMERA: allow","CAMERA"));
+        int on26=0,on30=0,on35=0;
+        for(SpecialPolicy policy:SpecialPolicy.values()){
+            if(policy.available(26))on26++;
+            if(policy.available(30))on30++;
+            if(policy.available(35))on35++;
+            check(policy.declared(new String[]{null,policy.permission}));
+            check(!policy.declared(new String[]{policy.permission+"_other"}));
+            check(!policy.declared(null));
+            check(policy.parse(policy.op+": allow")==Mode.ALLOW);
+            check(policy.parse("Uid mode: "+policy.op+": ignore")==Mode.IGNORE);
+            check(policy.parse("No operations.\nDefault mode: allow")==Mode.DEFAULT);
+            check(policy.parse("No operations.\\nDefault mode: allow")==Mode.UNKNOWN);
+            check(policy.parse("No operations.\r\nDefault mode: default")==Mode.DEFAULT);
+            check(policy.parse("No operations.")==Mode.UNKNOWN);
+            check(policy.parse(policy.op+": allow\nUid mode: "+policy.op+": ignore")==Mode.UNKNOWN);
+            check(policy.parse(policy.op+": allow\n[输出已截断]")==Mode.UNKNOWN);
+            check(policy.parse(policy.op+": allow\nOther response")==Mode.UNKNOWN);
+            check(policy.parse("CAMERA: allow")==Mode.UNKNOWN);
+        }
+        check(on26==4&&on30==5&&on35==6);
+        check(SpecialPolicy.USAGE.op.equals("GET_USAGE_STATS"));
         System.out.println("Access permissions: "+checks+" checks passed");
     }
 }

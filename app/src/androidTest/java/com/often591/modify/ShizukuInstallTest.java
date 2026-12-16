@@ -183,6 +183,15 @@ public final class ShizukuInstallTest {
         }
     }
 
+    // Transfer callbacks already occupy the production IO queue. Observe the fixture
+    // independently so the callback never waits for work queued behind itself.
+    private static void assertObbHidden(String parent, String name) throws Exception {
+        String listing = shellCommand("ls -1a " + parent);
+        java.util.List<String> names = java.util.Arrays.asList(listing.split("\\r?\\n"));
+        assertTrue("Cannot inspect OBB directory: " + listing, names.contains(".."));
+        assertFalse("Unverified OBB visible: " + listing, names.contains(name));
+    }
+
     @Test public void test02b_obbChangedBytesAreRemovedAndValidBytesReadBackWithoutOverwrite() throws Exception {
         assertTrue("Fixture install failed",install(new Transfer()).ok);
         String name="main.1."+FIXTURE+".obb", parent=FilePolicy.OBB+"/"+FIXTURE;
@@ -198,7 +207,7 @@ public final class ShizukuInstallTest {
         try {
             Transfer changed=new Transfer();
             changed.firstChunk=()->{
-                assertEquals("Unverified destination must not be visible",-1L,listedSize(parent,name));
+                assertObbHidden(parent,name);
                 try(java.io.RandomAccessFile f=new java.io.RandomAccessFile(payload,"rw")){
                     f.seek(f.length()-1);f.write(0);f.getFD().sync();
                 }
@@ -216,7 +225,7 @@ public final class ShizukuInstallTest {
             assertFalse(shellCommand("ls -a "+parent).contains(".modify-obb-"));
             Transfer racing=new Transfer();
             racing.firstChunk=()->{
-                assertEquals(-1L,listedSize(parent,name));
+                assertObbHidden(parent,name);
                 sized(obb.target,17);
             };
             Shell.Result collision=io(()->Shell.importObbNow(obb,racing));racing.assertHealthy();
@@ -225,7 +234,7 @@ public final class ShizukuInstallTest {
             assertFalse(shellCommand("ls -a "+parent).contains(".modify-obb-"));
             shellCommand("rm -f "+obb.target);
             Transfer publishing=new Transfer();
-            publishing.firstChunk=()->assertEquals("Final path must be hidden until verification",-1L,listedSize(parent,name));
+            publishing.firstChunk=()->assertObbHidden(parent,name);
             Shell.Result valid=io(()->Shell.importObbNow(obb,publishing));publishing.assertHealthy();
             assertTrue(valid.output,valid.ok);
             assertEquals(original.length,listedSize(parent,name));

@@ -23,4 +23,5 @@
 - 網路工具點按網速可查看全機取樣流量、暫停、重置或收合圖表。下載器的執行緒共用速率上限，並顯示近期傳輸曲線。
 - 遙控器長按已儲存裝置可設別名或置頂。時鐘增加五種顏色、日期、常亮與數字微移。
 
-安裝時請下載 Modify-v1.3.1.apk。涉及 Shizuku、硬體或系統授權的功能依裝置支援程度而定。
+安裝時請下載 Modify-v1.3.2.apk。涉及 Shizuku、硬體或系統授權的功能依裝置支援程度而定。
+v1.3.2: bug reports whose real bugreport-….zip is wrapped inside an outer ZIP (Xiaomi / HyperOS) are opened one level deep and analysed. Covered by tools/ReportBundleNestedTest.java.

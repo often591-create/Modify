@@ -73,15 +73,27 @@ final class ReportBundle {
         if(a=='P'&&b=='K'&&(c==3&&d==4||c==5&&d==6)){
             kind="ZIP";
             try(ZipInputStream zip=new ZipInputStream(in)){
-                ZipEntry entry;
-                while((entry=zip.getNextEntry())!=null){
-                    check();
-                    if(entry.isDirectory()){account();drain(zip,null,null);}
-                    else file(entry.getName(),zip,false);
-                    zip.closeEntry();
-                }
+                readZip(zip,0);
             }
         }else file(valid(name)?name:"report.txt",in,true);
+    }
+    /** Phones such as Xiaomi wrap the real bugreport-….zip inside an outer ZIP: open one level of that wrapper. */
+    private void readZip(ZipInputStream zip,int depth)throws IOException{
+        ZipEntry entry;
+        while((entry=zip.getNextEntry())!=null){
+            check();
+            String entryName=entry.getName();
+            if(entry.isDirectory()){account();drain(zip,null,null);}
+            else if(depth==0&&valid(entryName)&&leaf(entryName).toLowerCase(Locale.ROOT).startsWith("bugreport")
+                    &&leaf(entryName).toLowerCase(Locale.ROOT).endsWith(".zip")){
+                account();
+                // the inner stream must not close the outer one
+                ZipInputStream inner=new ZipInputStream(new FilterInputStream(zip){@Override public void close(){}});
+                readZip(inner,1);
+            }
+            else file(entryName,zip,false);
+            zip.closeEntry();
+        }
     }
     private long drain(InputStream in,OutputStream out,ReportEvidence scan)throws IOException{
         long bytes=0;

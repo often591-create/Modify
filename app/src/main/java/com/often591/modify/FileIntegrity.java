@@ -55,6 +55,14 @@ final class FileIntegrity {
         }
         return s.toLowerCase(Locale.ROOT);
     }
+    /** Explicit import only. The ordinary expected-digest field still rejects filenames. */
+    static String[] checksumLine(String text){
+        if(text==null||text.length()>1024||text.indexOf('\n')>=0||text.indexOf('\r')>=0)return null;
+        java.util.regex.Matcher m=java.util.regex.Pattern.compile(
+                "^([0-9a-fA-F]{64}|[0-9a-fA-F]{128}) [ *]([^\\p{C}\\p{Zl}\\p{Zp}]{1,512})$").matcher(text);
+        if(!m.matches()||m.group(2).trim().isEmpty())return null;
+        return new String[]{expected(m.group(1)),m.group(2)};
+    }
     static boolean matches(Result result, String raw) {
         String s = expected(raw);
         return result != null && s != null && (s.length() == 64 ? result.sha256 : result.sha512).equals(s);

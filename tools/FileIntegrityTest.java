@@ -34,6 +34,10 @@ public final class FileIntegrityTest {
         check(!FileIntegrity.matches(null, abc.sha256), "No result is never verified");
         check(FileIntegrity.expected(null) == null && FileIntegrity.expected("") == null, "Empty expected invalid");
         check(FileIntegrity.expected(abc.sha256 + " file.apk") == null, "No ambiguous filename suffix");
+        check(FileIntegrity.checksumLine(abc.sha256+"  Modify.apk")[0].equals(abc.sha256),"sha256sum text");
+        check(FileIntegrity.checksumLine(abc.sha512+" *a b.apk")[1].equals("a b.apk"),"sha512sum binary");
+        check(FileIntegrity.checksumLine(abc.sha256+"  file\nextra")==null,"no ambiguous list");
+        check(FileIntegrity.checksumLine(abc.sha256+"  file\u202eabc")==null,"no directional marks");
         check(FileIntegrity.expected(abc.sha256.substring(0, 63) + "\uFF21") == null, "Reject Unicode lookalike");
         check(abc.sameContent(hash(new byte[]{97, 98, 99})), "Same file");
         check(!abc.sameContent(hash(new byte[]{97, 98, 100})), "Different file same size");

@@ -1,0 +1,11 @@
+<resources>
+    <string-array name="cap_orders"><item>Sort · Default</item><item>Most permissions granted</item><item>Most permissions declared</item><item>Most baseline differences</item><item>Most unknown permissions</item></string-array>
+    <string name="net_controls">Tap speed for traffic and chart settings</string>
+    <string name="net_totals">Device traffic · %1$d s sampled\n↓ %2$s  ↑ %3$s</string>
+    <string name="net_collapse">Collapse charts</string>
+    <string name="net_expand">Show charts</string>
+    <string name="net_reset">Reset session totals and charts</string>
+    <string name="net_paused">Paused · tap to resume</string>
+    <string name="console_clear">Clear inputs and output</string>
+    <string name="console_cleared">Cleared this screen. Connection state unchanged.</string>
+</resources>

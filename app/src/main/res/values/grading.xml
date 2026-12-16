@@ -1,0 +1,8 @@
+<resources>
+    <string name="grade_strength">Preset strength</string>
+    <string name="grade_light">Brightness</string>
+    <string name="grade_contrast">Contrast</string>
+    <string name="grade_compare">Show original · uncheck to resume editing</string>
+    <string name="grade_reset">Reset adjustments</string>
+    <string name="grade_settings">Strength %1$d%% · Light %2$+d · Contrast %3$d%%</string>
+</resources>

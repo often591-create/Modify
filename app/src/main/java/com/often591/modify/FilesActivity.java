@@ -45,6 +45,7 @@ public class FilesActivity extends Activity {
     private ListView list;
     private ArrayAdapter<Entry> adapter;
     private final List<Entry> shown = new ArrayList<>();
+    private LoadedFilter<Entry> filter;
     private final Runnable connection = () -> {
         if (isFinishing() || isDestroyed()) return;
         updateButtons();
@@ -83,7 +84,10 @@ public class FilesActivity extends Activity {
         progress.setIndeterminate(true); progress.setVisibility(View.GONE); box.addView(progress);
         status = Ui.text(box,"",13);
         list = new ListView(this);
-        adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, shown);
+        filter=new LoadedFilter<>(box,shown,e->e.name,e->e.size,()->{
+            filter.update();adapter.notifyDataSetChanged();list.setSelection(0);
+        });
+        adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, filter.visible);
         list.setAdapter(adapter);
         list.setOnItemClickListener((parent,v,position,id) -> {
             if (busy || loading) return;
@@ -121,6 +125,9 @@ public class FilesActivity extends Activity {
     }
     private void navigate(String path) {
         if (busy || loading || !FilePolicy.allowed(path,true)) return;
+        if(!path.equals(current)){
+            shown.clear();filter.reset();filter.update();adapter.notifyDataSetChanged();nextOffset=-1;updateButtons();
+        }
         current = path; location.setText(path); copied = copied != null && FilePolicy.allowed(copied,false) ? copied : null;
         load(false);
     }
@@ -162,11 +169,11 @@ public class FilesActivity extends Activity {
                 if (isDestroyed() || isFinishing() || token != loadGeneration) return;
                 loading = false;
                 if (failure != null) {
-                    if (!append) { shown.clear(); adapter.notifyDataSetChanged(); }
+                    if (!append) { shown.clear(); filter.update();adapter.notifyDataSetChanged(); }
                     nextOffset = -1; status.setText(failure);
                 } else {
                     if (!append) shown.clear();
-                    shown.addAll(entries); adapter.notifyDataSetChanged(); nextOffset = nextPage;
+                    shown.addAll(entries);filter.update();adapter.notifyDataSetChanged(); nextOffset = nextPage;
                     status.setText(S.get(R.string.files_16, shown.size(), count, (hidden > 0 ? S.get(R.string.files_17, hidden) : ""), (copied != null ? S.get(R.string.files_18, FilePolicy.name(copied)) : "")));
                 }
                 updateButtons();

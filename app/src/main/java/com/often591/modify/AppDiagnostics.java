@@ -89,7 +89,7 @@ final class AppDiagnostics {
                 certs,owners,count,exported,list);
     }
     private static String safe(String s){return s==null||s.isEmpty()?"—":AccessPolicy.cleanLabel(s);}
-    private static long apkBytes(String base,String[] split){
+    static long apkBytes(String base,String[] split){
         if(base==null)return -1;
         List<String> files=new ArrayList<>();files.add(base);if(split!=null)files.addAll(Arrays.asList(split));
         long total=0;try{for(String path:files){if(path==null)return -1;File file=new File(path);

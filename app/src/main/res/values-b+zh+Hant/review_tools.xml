@@ -1,0 +1,22 @@
+<resources>
+    <string name="rep_process">常見程序 · 各檔取前 32 個可辨識名稱，顯示前 10 名</string>
+    <string name="rep_end">最後出現於第 %1$d 行</string>
+    <string name="hist_search">搜尋套件、動作或日期</string>
+    <string-array name="hist_states"><item>全部紀錄</item><item>已套用</item><item>待確認</item><item>已還原</item><item>已取消或未改變</item><item>不可還原</item></string-array>
+    <string-array name="hist_dates"><item>不限時間</item><item>近 24 小時</item><item>近 7 天</item><item>近 30 天</item></string-array>
+    <string name="hist_count">符合 %1$d 項 · 共 %2$d 項 · 新到舊</string>
+    <string name="hist_options">管理全部紀錄</string>
+    <string name="hist_warning">此處的操作適用於所有紀錄，包括篩選後隱藏的項目。</string>
+    <string name="hist_latest">僅篩選最近 1,000 筆。匯出可取得完整紀錄。</string>
+    <string name="mon_pause">暫停</string>
+    <string name="mon_resume">繼續</string>
+    <string name="mon_hold">已暫停 · 顯示停止前的取樣</string>
+    <string name="mon_speed">取樣間隔</string>
+    <string-array name="mon_speeds"><item>標準</item><item>間隔延長為 2 倍</item><item>間隔延長為 5 倍</item></string-array>
+    <string name="mon_stats">%1$s · %2$d 筆 · 最低 %3$.1f%% · 平均 %4$.1f%% · 峰值 %5$.1f%%</string>
+    <string name="mon_roll">各指標最近 60 次有效取樣</string>
+    <string name="clock_palette">時鐘顏色</string>
+    <string-array name="clock_colors"><item>白色</item><item>冰藍</item><item>薄荷綠</item><item>琥珀</item><item>暗紅</item></string-array>
+    <string-array name="clock_opts"><item>24 小時制</item><item>秒數</item><item>日期</item><item>保持螢幕開啟</item><item>緩慢移動數字</item></string-array>
+    <string name="clock_help">點數字切換 12／24 小時制，長按切換秒數。更多選項請點設定圖示。</string>
+</resources>

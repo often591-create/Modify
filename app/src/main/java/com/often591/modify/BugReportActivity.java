@@ -26,6 +26,10 @@ public final class BugReportActivity extends Activity {
     @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Appearance.wrap(base)); }
 
     private static final int PICK_REPORT = 73;
+    private static final int PICK_TREE = 74;
+    private Button folder,last,clear;
+    private android.os.CancellationSignal signal;
+    private boolean treeMode;
     /** Upper bound for everything unpacked from one report. */
     private static final long MAX_UNPACKED = 3L << 30;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -41,10 +45,10 @@ public final class BugReportActivity extends Activity {
         @Override public void run() {
             if (worker == null) return;
             double mb = 1024d * 1024d;
-            bar.setProgress(total > 0 ? (int) Math.min(1000, counted * 1000 / total) : 0);
+            bar.setProgress(total > 0 ? (int) Math.min(1000, counted * 1000 / total) : 0,Motion.speed(BugReportActivity.this)>0);
             status.setText(total > 0
-                    ? getString(R.string.bug_progress, counted / mb, total / mb)
-                    : getString(R.string.bug_progress_unknown, counted / mb));
+                    ? getString(R.string.rep_progress, counted / mb, total / mb)
+                    : getString(R.string.rep_folder_progress, counted / mb));
             handler.postDelayed(this, 200);
         }
     };
@@ -53,24 +57,32 @@ public final class BugReportActivity extends Activity {
         super.onCreate(saved);
         setTitle(R.string.bug_title);
         LinearLayout box = Ui.page(this);
-        Ui.text(box, getString(R.string.bug_title), 24);
+        Desk.top(this,box,getString(R.string.bug_title),null);
         Ui.text(box, getString(R.string.bug_privacy), 14);
-        Ui.text(box, getString(R.string.bug_limit), 14);
+        Ui.text(box, getString(R.string.rep_hint), 14);
+        Ui.text(box, getString(R.string.rep_encoding), 13);
         pick = Ui.button(box, getString(R.string.bug_pick), v -> {
             if (worker != null) return;
             try {
                 startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                        .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                        .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"text/plain", "application/zip", "application/x-zip-compressed", "application/octet-stream"}), PICK_REPORT);
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK_REPORT);
             } catch (RuntimeException unavailable) {
                 feedbackCategory = FeedbackPolicy.Category.LOG_OPEN_FAILED;
                 status.setText(R.string.bug_failed);
             }
         });
+        folder=Ui.button(box,getString(R.string.rep_folder),v->{
+            if(worker!=null)return;
+            try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),PICK_TREE);}
+            catch(RuntimeException error){status.setText(R.string.rep_failed);}
+        });
+        folder.setTag("reports.folder");
         cancel = Ui.button(box, getString(R.string.bug_cancel), v -> {
             if (worker == null) return;
             cancelled = true;
             worker.interrupt();
+            if(signal!=null)signal.cancel();
             cancel.setEnabled(false);
             status.setText(R.string.bug_cancelling);
         });
@@ -81,7 +93,17 @@ public final class BugReportActivity extends Activity {
         box.addView(bar);
         Ui.section(box, getString(R.string.bug_summary));
         status = Ui.text(box, getString(R.string.bug_empty), 15);
-        Ui.button(box, getString(R.string.bug_last), v -> startActivity(new Intent(this, LogReportActivity.class).putExtra("reopen", true)));
+        last=Ui.button(box,getString(R.string.bug_last),v->{
+            if(worker!=null)return;
+            if(new File(getCacheDir(),"report-current/"+ReportBundle.INDEX_FILE).isFile())
+                startActivity(new Intent(this,ReportOverviewActivity.class));
+            else startActivity(new Intent(this, LogReportActivity.class).putExtra("reopen", true));
+        });
+        Desk.secondary(last);
+        clear=Ui.button(box,getString(R.string.rep_clear),v->new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.rep_clear).setMessage(R.string.rep_clear_note)
+                .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->clearCache()).show());
+        Desk.secondary(clear);
         Ui.text(box, getString(R.string.bug_explanation), 14);
         Ui.section(box, getString(R.string.bug_howto_title));
         Ui.text(box, getString(R.string.bug_howto), 14);
@@ -90,7 +112,7 @@ public final class BugReportActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != PICK_REPORT || result != RESULT_OK || data == null || worker != null) return;
+        if ((request != PICK_REPORT && request != PICK_TREE) || result != RESULT_OK || data == null || worker != null) return;
         final Uri uri = data.getData();
         if (uri == null || !"content".equals(uri.getScheme())) {
             feedbackCategory = FeedbackPolicy.Category.LOG_OPEN_FAILED;
@@ -99,9 +121,11 @@ public final class BugReportActivity extends Activity {
         }
         feedbackCategory = FeedbackPolicy.Category.GENERAL;
         cancelled = false;
+        treeMode=request==PICK_TREE;
+        signal=new android.os.CancellationSignal();
         counted = 0;
         total = 0;
-        pick.setEnabled(false);
+        enableInputs(false);
         cancel.setEnabled(true);
         bar.setProgress(0);
         bar.setVisibility(android.view.View.VISIBLE);
@@ -110,7 +134,7 @@ public final class BugReportActivity extends Activity {
         worker = new Thread(() -> {
             String path = null;
             try {
-                total = size(uri);
+                total = treeMode?0:size(uri);
                 if (!cancelled && !Thread.currentThread().isInterrupted()) path = unpack(uri);
             } catch (BugReportFiles.Invalid invalid) {
                 failReason = invalid.getMessage();
@@ -124,24 +148,51 @@ public final class BugReportActivity extends Activity {
                 worker = null;
                 handler.removeCallbacks(ticker);
                 bar.setVisibility(android.view.View.GONE);
-                pick.setEnabled(true);
+                enableInputs(true);
                 cancel.setEnabled(false);
                 if (cancelled) {
                     feedbackCategory = FeedbackPolicy.Category.LOG_CANCELLED;
                     status.setText(R.string.bug_cancelled);
                 } else if (done == null) {
                     feedbackCategory = FeedbackPolicy.Category.LOG_READ_FAILED;
-                    status.setText(getString(R.string.bug_failed) + "\n(" + (failReason == null ? "?" : failReason) + ")");
+                    int reason="tooLarge".equals(failReason)?R.string.rep_large:
+                            "tooManyEntries".equals(failReason)||"depth".equals(failReason)?R.string.rep_many:
+                            "noText".equals(failReason)?R.string.rep_no_text:
+                            "loading".equals(failReason)?R.string.rep_loading:R.string.rep_failed;
+                    status.setText(getString(R.string.rep_reason,getString(reason),failReason==null?"?":failReason));
                 } else {
                     feedbackCategory = FeedbackPolicy.Category.LOG_SUMMARY_READY;
-                    status.setText(R.string.bug_opening);
-                    startActivity(new Intent(this, LogReportActivity.class).putExtra("path", done));
+                    status.setText(R.string.rep_ready);
+                    startActivity(new Intent(this, ReportOverviewActivity.class));
                 }
             });
         }, "modify-report-reader");
         worker.start();
     }
 
+    private void enableInputs(boolean enabled){
+        for(Button b:new Button[]{pick,folder,last,clear})b.setEnabled(enabled);
+    }
+    private void clearCache(){
+        if(worker!=null)return;
+        enableInputs(false);
+        worker=new Thread(()->{
+            boolean ok=true;
+            synchronized(BugReportFiles.class){
+                for(String name:new String[]{"report-current","report-new","report-old","work","out"}){
+                    File dir=new File(getCacheDir(),name);
+                    deleteTree(dir);ok&=!dir.exists();
+                }
+            }
+            final boolean success=ok;
+            runOnUiThread(()->{
+                if(isDestroyed()||isFinishing())return;
+                worker=null;enableInputs(true);
+                status.setText(success?R.string.rep_cleared:R.string.rep_failed);
+            });
+        },"report-cleanup");
+        worker.start();
+    }
     private long size(Uri uri) {
         try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.SIZE}, null, null, null)) {
             if (c != null && c.moveToFirst()) {
@@ -174,19 +225,36 @@ public final class BugReportActivity extends Activity {
         // A destroyed screen may still be unwinding a provider read. Do not share its partial files.
         synchronized (BugReportFiles.class) {
             if (cancelled || Thread.currentThread().isInterrupted()) return null;
-            File work = new File(getCacheDir(), "work");
+            File work = new File(getCacheDir(), "report-new");
             deleteTree(work);
             if (!work.mkdirs()) { failReason = "workdir"; return null; }
             boolean success = false;
             try {
-                String path;
-                try (InputStream raw = getContentResolver().openInputStream(uri)) {
-                    if (raw == null) { failReason = "noStream"; return null; }
-                    path = BugReportFiles.read(new Counting(raw), work, MAX_UNPACKED);
+                ReportBundle bundle=new ReportBundle(work,MAX_UNPACKED);
+                if(treeMode){
+                    new ReportTree(getContentResolver(),uri,bundle,Counting::new,signal).read();
+                }else{
+                    String label="report.txt";
+                    try(Cursor c=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null,signal)){
+                        if(c!=null&&c.moveToFirst()&&!c.isNull(0))label=c.getString(0);
+                    }catch(RuntimeException ignored){}
+                    try(InputStream raw=getContentResolver().openInputStream(uri)){
+                        if(raw==null){failReason="noStream";return null;}
+                        bundle.input(new Counting(raw),label);
+                    }
                 }
+                bundle.finish();
                 if (cancelled || Thread.currentThread().isInterrupted()) return null;
+                File current=new File(getCacheDir(),"report-current"),previous=new File(getCacheDir(),"report-old");
+                deleteTree(previous);
+                if(current.exists()&&!current.renameTo(previous))throw new IOException();
+                if(!work.renameTo(current)){
+                    if(previous.exists()&&!previous.renameTo(current))throw new BugReportFiles.Invalid("restore");
+                    throw new IOException();
+                }
                 success = true;
-                return path;
+                deleteTree(previous);
+                return current.getPath();
             } finally {
                 if (!success) deleteTree(work);
             }
@@ -197,6 +265,7 @@ public final class BugReportActivity extends Activity {
         handler.removeCallbacks(ticker);
         cancelled = true;
         if (worker != null) worker.interrupt();
+        if(signal!=null)signal.cancel();
         super.onDestroy();
     }
 

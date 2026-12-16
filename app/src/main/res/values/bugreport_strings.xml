@@ -4,7 +4,7 @@
     <string name="bug_description">Analyse a bug report: battery, temperature, app crashes, hardware</string>
     <string name="bug_privacy">Choose a report yourself. Analysis happens on this phone only and nothing is uploaded. No Shizuku needed.</string>
     <string name="bug_limit">Pick the bugreport-….zip your phone produced (hundreds of MB are fine, no need to unzip) or the biggest bugreport-….txt inside it. The analysis text is in Traditional Chinese.</string>
-    <string name="bug_pick">Choose report (ZIP or TXT)</string>
+    <string name="bug_pick">Choose ZIP, TXT or LOG</string>
     <string name="bug_cancel">Cancel</string>
     <string name="bug_cancelling">Cancelling…</string>
     <string name="bug_summary">Progress</string>

@@ -1,0 +1,14 @@
+<resources>
+    <string name="exp_settings">Motion and layout</string>
+    <string name="exp_speed">Page motion</string>
+    <string-array name="exp_choices"><item>Off</item><item>Standard</item><item>Quick</item></string-array>
+    <string name="exp_touch">Haptics for tool buttons</string>
+    <string name="exp_dense">Compact home cards</string>
+    <string name="exp_follow">System animation and vibration settings take priority.</string>
+    <string-array name="exp_groups"><item>All tools</item><item>System</item><item>Files</item><item>Network</item><item>Media</item><item>Utilities</item></string-array>
+    <string name="exp_up">Long press a star to move it to the top</string>
+    <string name="exp_front">Pinned first · %1$s</string>
+    <string name="exp_results">%1$d matches</string>
+    <string name="exp_none">No tools in this mode. Switch to professional mode to see system tools.</string>
+    <string name="exp_in">Tools · %1$d</string>
+</resources>

@@ -43,6 +43,9 @@ public class PreinstalledActivity extends Activity {
     private Button editionButton, installedButton;
     private ArrayAdapter<Row> adapter; private ListView view;
     private final List<Row> rows = new ArrayList<>();
+    private String keyword="";
+    private int stateFilter;
+    private Button search;
     private AlertDialog dialog;
     private final Runnable connection = () -> { if (!isFinishing() && !isDestroyed()) status.setText(statusText()); };
 
@@ -82,6 +85,8 @@ public class PreinstalledActivity extends Activity {
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setIndeterminate(true); progress.setVisibility(View.GONE); box.addView(progress);
         status = Ui.text(box, "", 13);
+        if(saved!=null){keyword=saved.getString("keyword","");stateFilter=saved.getInt("stateFilter");}
+        search=Ui.button(box,"",v->pickFilter());Desk.secondary(search);filterLabel();
         view = new ListView(this);
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, rows);
         view.setAdapter(adapter);
@@ -94,6 +99,7 @@ public class PreinstalledActivity extends Activity {
     @Override protected void onDestroy() { ++generation; if (dialog != null) { dialog.dismiss(); dialog = null; } super.onDestroy(); }
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putInt("brand", brand); state.putInt("edition", edition); state.putBoolean("onlyInstalled", onlyInstalled);
+        state.putString("keyword",keyword);state.putInt("stateFilter",stateFilter);
         super.onSaveInstanceState(state);
     }
 
@@ -111,6 +117,23 @@ public class PreinstalledActivity extends Activity {
         return base + (Shell.ready() ? "" : S.get(R.string.pre_15));
     }
 
+    private void filterLabel(){
+        String name=getResources().getStringArray(R.array.pre_states)[stateFilter];
+        search.setText(getString(R.string.pre_filter_title,name,keyword));
+    }
+    private void pickFilter(){
+        android.widget.EditText input=new android.widget.EditText(this);
+        input.setSingleLine(true);input.setHint(R.string.loaded_hint);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(100)});
+        input.setText(keyword);
+        int[] value={stateFilter};
+        show(new AlertDialog.Builder(this).setView(input)
+                .setSingleChoiceItems(R.array.pre_states,stateFilter,(d,i)->value[0]=i)
+                .setPositiveButton(android.R.string.ok,(d,i)->{
+                    keyword=input.getText().toString().trim();stateFilter=value[0];filterLabel();refresh();
+                }).setNeutralButton(R.string.loaded_reset,(d,i)->{keyword="";stateFilter=0;filterLabel();refresh();})
+                .setNegativeButton(android.R.string.cancel,null));
+    }
     private void refresh() {
         if (list == null || isFinishing() || isDestroyed()) return;
         for (int i = 0; i < brandButtons.size(); i++)
@@ -118,12 +141,15 @@ public class PreinstalledActivity extends Activity {
         editionButton.setText(S.get(R.string.pre_16, EDITIONS[edition]));
         installedButton.setText(onlyInstalled ? S.get(R.string.pre_17) : S.get(R.string.pre_18));
         final PreinstalledList.Brand selected = list.brands.get(brand);
+        final int choice=stateFilter;
+        final String query=keyword.toLowerCase(java.util.Locale.ROOT);
         final int filter = edition; final boolean installedOnly = onlyInstalled; final int token = ++generation;
         busy = true; progress.setVisibility(View.VISIBLE); status.setText(statusText());
         Shell.background(() -> {
             List<Row> next = new ArrayList<>();
             PackageManager pm = getApplicationContext().getPackageManager();
             for (PreinstalledList.App app : selected.apps) {
+                if(!query.isEmpty()&&!(app.pkg+" "+app.name+" "+app.purpose).toLowerCase(java.util.Locale.ROOT).contains(query))continue;
                 if (filter == 1 && "global".equals(app.edition)) continue;
                 if (filter == 2 && "cn".equals(app.edition)) continue;
                 boolean installed = false, disabled = false; String protection = null;
@@ -138,6 +164,7 @@ public class PreinstalledActivity extends Activity {
                 } catch (PackageManager.NameNotFoundException absent) { /* not on this device */ }
                 catch (RuntimeException e) { protection = S.get(R.string.pre_19, e.getClass().getSimpleName()); }
                 if (installedOnly && !installed) continue;
+                if(choice==1&&(!installed||disabled)||choice==2&&(!installed||!disabled)||choice==3&&protection==null)continue;
                 next.add(new Row(app, installed, disabled, protection));
             }
             Shell.ui(() -> {

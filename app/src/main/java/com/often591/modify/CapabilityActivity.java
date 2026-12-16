@@ -57,6 +57,8 @@ public final class CapabilityActivity extends Activity {
     private TextView state,sub,dates,status,connection;
     private final TextView[] values=new TextView[3],tabs=new TextView[3];
     private Button picker,save,baseline,run,auth,audit;
+    private int order;
+    private Button sort;
     private CheckBox system;
     private LinearLayout list,bar;
     private EditText search;
@@ -148,6 +150,13 @@ public final class CapabilityActivity extends Activity {
             public void onTextChanged(CharSequence s,int a,int b,int c){}
             public void afterTextChanged(Editable s){reset();}
         });
+        if(saved!=null)order=saved.getInt("order");
+        String[] orders=getResources().getStringArray(R.array.cap_orders);
+        sort=Ui.button(root,orders[order],v->show(new AlertDialog.Builder(this)
+                .setSingleChoiceItems(orders,order,(d,i)->{
+                    d.dismiss();order=i;sort.setText(orders[i]);limit=12;render();Motion.rows(list);
+                })));
+        Desk.secondary(sort);sort.setTag("pa.sort");
         status=Ui.text(root,"",13);status.setTag("pa.results");
         run=Ui.button(root,"",v->review());run.setTag("pa.review");
         list=line(this,false);root.addView(list,lp(-1,-2));
@@ -179,6 +188,7 @@ public final class CapabilityActivity extends Activity {
     }
     @Override public Object onRetainNonConfigurationInstance(){return retained;}
     @Override protected void onSaveInstanceState(Bundle state){
+        state.putInt("order",order);
         state.putInt("tab",tab);state.putInt("filter",filter);state.putInt("limit",limit);
         state.putString("query",search.getText().toString());state.putBoolean("system",system.isChecked());
         super.onSaveInstanceState(state);
@@ -339,6 +349,7 @@ public final class CapabilityActivity extends Activity {
         list.removeAllViews();visible.clear();
         picker.setText(filter<0?getString(R.string.pa_all):names[filter]);
         boolean enabled=!loading&&!writing&&!active()&&sample!=null;
+        sort.setEnabled(enabled);
         picker.setEnabled(enabled);baseline.setEnabled(enabled);audit.setEnabled(!active());system.setEnabled(!active());
         for(int i=0;i<3;i++){
             boolean on=i==tab;
@@ -363,6 +374,7 @@ public final class CapabilityActivity extends Activity {
             if(!q.isEmpty()&&!ToolSearch.key(row.label+" "+row.pkg).contains(q))continue;
             visible.add(pair);
         }
+        if(order>0)visible.sort((a,b)->Integer.compare(score(b),score(a)));
         state.setText(system.isChecked()?R.string.pa_everyone:R.string.pa_user);
         values[0].setText(String.valueOf(apps));values[1].setText(String.valueOf(grants));
         values[2].setText(sample.time==0?"—":String.valueOf(diffs));
@@ -377,6 +389,14 @@ public final class CapabilityActivity extends Activity {
         for(int i=0;i<Math.min(limit,visible.size());i++)addRow(visible.get(i),queue&&canWrite());
         if(limit<visible.size())secondary(Ui.button(list,getString(R.string.pa_more),v->{limit+=12;render();}));
         updateRun();
+    }
+    private int score(AccessStore.Pair pair){
+        if(order==3)return pair.changes.size();
+        if(pair.now==null)return -1;
+        AccessPolicy.Row row=pair.row;
+        if(order==1)return Long.bitCount(row.granted);
+        if(order==2)return Long.bitCount(row.declared);
+        return Long.bitCount(row.declared&~row.known);
     }
     private void addRow(AccessStore.Pair pair,boolean queue){
         AccessPolicy.Row row=pair.row;

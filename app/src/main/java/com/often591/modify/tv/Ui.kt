@@ -46,6 +46,7 @@ object Ui {
             setOnClickListener { onClick() }
             onLongClick?.let { cb -> setOnLongClickListener { cb(); true } }
         }
+        com.often591.modify.Motion.press(box)
         box.addView(text(title, 17f, bold = true))
         box.addView(text(subtitle, 13f, SUB))
         box.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)

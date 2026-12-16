@@ -84,6 +84,11 @@ public final class AdbHostActivity extends Activity {
         tcpip = Ui.button(page, getString(R.string.ad_tcpip), v -> enableTcpip());
         disconnect = Ui.button(page, getString(R.string.ad_disconnect), v -> { closeClient(); status.setText(R.string.ad_disconnected); refresh(); });
         output = Ui.text(page, "", 13); output.setTextIsSelectable(true);
+        Desk.secondary(Ui.button(page,getString(R.string.console_clear),v->{
+            if(busy)return;
+            command.setText("");output.setText("");hostInput.setText("");portInput.setText("");
+            status.setText(R.string.console_cleared);
+        }));
         showKey();
         refresh();
     }

@@ -81,8 +81,8 @@ final class Ui {
         states.addState(new int[]{}, round(Desk.bright(c), 14, c));
         b.setBackground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(0x40FFFFFF), states, round(Color.WHITE, 14, c)));
-        b.setStateListAnimator(null);
-        b.setOnClickListener(l);
+        Motion.press(b);
+        b.setOnClickListener(l==null ? null : v->{ Motion.tap(v); l.onClick(v); });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, dp(c, 6), 0, dp(c, 6));
@@ -131,7 +131,7 @@ final class Ui {
             d.setPadding(0, dp(c, 4), 0, 0);
             card.addView(d);
         }
-        if (l != null) { card.setClickable(true); card.setOnClickListener(l); }
+        if (l != null) { card.setClickable(true); Motion.press(card); card.setOnClickListener(v->{Motion.tap(v);l.onClick(v);}); }
         box.addView(card);
         return card;
     }

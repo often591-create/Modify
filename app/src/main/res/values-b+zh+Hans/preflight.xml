@@ -1,0 +1,3 @@
+<resources>
+    <string name="preflight_totals">安装预检 · %1$d 项阻止 · %2$d 项警告 · %3$d 项待确认\n预计空间 %4$s · 优先列出前五项包问题</string>
+</resources>

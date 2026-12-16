@@ -27,6 +27,7 @@ public final class IntegrityActivity extends Activity {
     private EditText expected;
     private TextView status, resultA, resultB, verdict;
     private ProgressBar progress;
+    private Button reset;
     private FileIntegrity.Result a, b;
     private Job active;
     private int pendingPicker;
@@ -40,7 +41,7 @@ public final class IntegrityActivity extends Activity {
             pendingPicker = saved.getInt("picker");
         }
         LinearLayout box = Ui.page(this);
-        Ui.text(box, getString(R.string.integrity_title), 24).setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        Desk.top(this,box,getString(R.string.integrity_title),null);
         Ui.text(box, getString(R.string.integrity_intro), 14).setTextColor(Ui.muted(this));
         Ui.section(box, getString(R.string.integrity_a));
         selectA = Ui.button(box, getString(R.string.integrity_pick_a), v -> pick(PICK_A));
@@ -64,6 +65,7 @@ public final class IntegrityActivity extends Activity {
             return source.subSequence(start, start + remaining - 1).toString() + "…";
         }});
         box.addView(expected);
+        Desk.secondary(Ui.button(box,getString(R.string.hash_line),v->checksum()));
         if (saved != null) expected.setText(saved.getString("expected", ""));
         Ui.section(box, getString(R.string.integrity_b));
         selectB = Ui.button(box, getString(R.string.integrity_pick_b), v -> pick(PICK_B));
@@ -75,6 +77,12 @@ public final class IntegrityActivity extends Activity {
         box.addView(progress, new LinearLayout.LayoutParams(-1, -2));
         status = Ui.text(box, getString(R.string.integrity_ready), 14);
         cancel = Ui.button(box, getString(R.string.integrity_cancel), v -> cancelActive());
+        reset=Ui.button(box,getString(R.string.hash_reset),v->{
+            if(active==null&&pendingPicker==0){
+                a=b=null;expected.setText("");progress.setProgress(0);status.setText(R.string.integrity_ready);render();
+            }
+        });
+        Desk.secondary(reset);
         expected.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             public void onTextChanged(CharSequence s, int start, int before, int count) { render(); }
@@ -86,6 +94,25 @@ public final class IntegrityActivity extends Activity {
             if (hash != null && FileIntegrity.expected(hash) != null) expected.setText(hash);
             begin(PICK_A, getIntent().getData());
         }
+    }
+    private void checksum(){
+        EditText in=new EditText(this);in.setHint(R.string.hash_hint);
+        in.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        in.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        in.setMaxLines(6);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(R.string.hash_line)
+                .setMessage(R.string.hash_hint).setView(in).setPositiveButton(android.R.string.ok,null)
+                .setNegativeButton(android.R.string.cancel,null).create();
+        dialog.setOnShowListener(ignore->dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            String[] parsed=FileIntegrity.checksumLine(in.getText().toString().replaceFirst("\\r?\\n\\z",""));
+            if(parsed==null){in.setError(getString(R.string.integrity_invalid));return;}
+            dialog.dismiss();
+            new android.app.AlertDialog.Builder(this).setTitle(R.string.hash_accept)
+                    .setMessage(parsed[1]+"\n\nSHA-"+(parsed[0].length()*4)+"\n"+parsed[0])
+                    .setPositiveButton(android.R.string.ok,(d,w)->expected.setText(parsed[0]))
+                    .setNegativeButton(android.R.string.cancel,null).show();
+        }));
+        dialog.show();
     }
     private void pick(int request) {
         if (active != null || pendingPicker != 0) return;
@@ -143,7 +170,7 @@ public final class IntegrityActivity extends Activity {
     private void updateProgress(Job job, long done, long total) {
         if (active != job || job.cancelled.get() || isDestroyed() || isFinishing()) return;
         progress.setIndeterminate(total <= 0);
-        if (total > 0) progress.setProgress((int)Math.min(99, 100.0 * done / total));
+        if (total > 0) progress.setProgress((int)Math.min(99, 100.0 * done / total),Motion.speed(this)>0);
         status.setText(total > 0 ? getString(R.string.integrity_read_total, done, total)
                 : getString(R.string.integrity_read_bytes, done));
     }
@@ -170,6 +197,7 @@ public final class IntegrityActivity extends Activity {
     }
     private void render() {
         boolean idle = active == null && pendingPicker == 0;
+        reset.setEnabled(idle&&(a!=null||b!=null||expected.length()!=0));
         selectA.setEnabled(idle); selectB.setEnabled(idle && a != null);
         cancel.setEnabled(active != null && !active.cancelled.get());
         copy256.setEnabled(a != null); copy512.setEnabled(a != null);

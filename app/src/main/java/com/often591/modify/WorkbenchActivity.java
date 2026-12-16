@@ -276,6 +276,17 @@ public final class WorkbenchActivity extends Activity {
     private void orderList(LinearLayout card){
         card.addView(label(this,getString(R.string.bench_order),19,ink(this),true));
         Ui.text(card,getString(R.string.bench_order_tip),14);
+        secondary(Ui.button(card,getString(R.string.bench_sort_title),v->
+                new android.app.AlertDialog.Builder(this).setItems(R.array.bench_sort_set,(d,i)->{
+                    if(session.busy())return;
+                    ArrayList<BenchSession.Item> ordered=new ArrayList<>(session.items.values());
+                    if(i==0)ordered.sort((a,b)->name(a).compareToIgnoreCase(name(b)));
+                    if(i==1)ordered.sort((a,b)->Long.compare(b.size,a.size));
+                    if(i==2)java.util.Collections.reverse(ordered);
+                    session.items.clear();
+                    for(BenchSession.Item item:ordered)session.items.put(item.uri,item);
+                    session.notice=0;render();Motion.rows(body);
+                }).show()));
         Ui.button(card,getString(R.string.bench_done),v->{ordering=false;render();toTop();}).setTag("bench.done");
         int pos=0;
         for(BenchSession.Item i:session.items.values()){

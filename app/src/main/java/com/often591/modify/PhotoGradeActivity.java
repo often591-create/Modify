@@ -30,7 +30,9 @@ public final class PhotoGradeActivity extends Activity {
     private ImageView preview;
     private Bitmap edited;
     private Uri source;
-    private int selected;
+    private android.widget.SeekBar strength,light,contrast;
+    private android.widget.CheckBox compare;
+    private TextView settings;
     private boolean busy;
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -50,21 +52,62 @@ public final class PhotoGradeActivity extends Activity {
         preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
         preview.setContentDescription(getString(R.string.photo_preview));
         box.addView(preview, new LinearLayout.LayoutParams(-1, Ui.dp(this, 280)));
+        settings=Ui.text(box,"",14);
+        strength=slider(box,100,100,R.string.grade_strength);
+        light=slider(box,160,80,R.string.grade_light);
+        contrast=slider(box,120,60,R.string.grade_contrast);
+        compare=new android.widget.CheckBox(this);
+        compare.setText(R.string.grade_compare);box.addView(compare);
+        compare.setOnCheckedChangeListener((v,on)->refresh());
+        Desk.secondary(Ui.button(box,getString(R.string.grade_reset),v->{
+            if(busy)return;
+            presets.setSelection(0);strength.setProgress(100);light.setProgress(80);contrast.setProgress(60);
+            compare.setChecked(false);refresh();
+        }));
+        presets.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            public void onNothingSelected(android.widget.AdapterView<?> a){}
+            public void onItemSelected(android.widget.AdapterView<?> a,android.view.View v,int i,long id){refresh();}
+        });
         status = Ui.text(box, getString(R.string.photo_initial), 14);
         save = Ui.button(box, getString(R.string.photo_save), v -> save());
+        refresh();
+    }
+    private android.widget.SeekBar slider(LinearLayout box,int max,int value,int title){
+        Ui.text(box,getString(title),13);
+        android.widget.SeekBar bar=new android.widget.SeekBar(this);
+        bar.setContentDescription(getString(title));bar.setMax(max);bar.setProgress(value);
+        box.addView(bar,new LinearLayout.LayoutParams(-1,Ui.dp(this,44)));
+        bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(android.widget.SeekBar b,int n,boolean fromUser){refresh();}
+            public void onStartTrackingTouch(android.widget.SeekBar b){}
+            public void onStopTrackingTouch(android.widget.SeekBar b){}
+        });
+        return bar;
+    }
+    private android.graphics.ColorMatrixColorFilter filter(){
+        return PhotoGrade.filter(PhotoGrade.Preset.values()[Math.max(0,presets.getSelectedItemPosition())],
+                strength.getProgress(),light.getProgress()-80,contrast.getProgress()+40);
+    }
+    private void refresh(){
+        if(save==null)return;
+        settings.setText(getString(R.string.grade_settings,strength.getProgress(),light.getProgress()-80,contrast.getProgress()+40));
+        if(compare.isChecked())preview.clearColorFilter();else preview.setColorFilter(filter());
+        if(edited!=null)status.setText(getString(R.string.photo_ready,getString(presetLabels[compare.isChecked()?0:
+                Math.max(0,presets.getSelectedItemPosition())]),edited.getWidth(),edited.getHeight()));
         updateButtons();
     }
     private void updateButtons() {
         choose.setEnabled(!busy);
         presets.setEnabled(!busy);
-        save.setEnabled(!busy && edited != null);
+        compare.setEnabled(!busy && edited!=null);
+        strength.setEnabled(!busy&&!compare.isChecked());light.setEnabled(strength.isEnabled());
+        contrast.setEnabled(strength.isEnabled());presets.setEnabled(strength.isEnabled());
+        save.setEnabled(!busy && edited != null&&!compare.isChecked());
     }
     private void setBusy(boolean value) { busy=value; updateButtons(); }
     private boolean alive() { return !isDestroyed() && !isFinishing(); }
     private void pick() {
         if (busy) return;
-        selected=presets.getSelectedItemPosition();
-        if (selected<0 || selected>=presetLabels.length) return;
         setBusy(true);
         try {
             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
@@ -93,12 +136,12 @@ public final class PhotoGradeActivity extends Activity {
             // A restored activity has no in-flight selection; require a fresh explicit pick.
             if (!busy) { status.setText(R.string.photo_initial); return; }
             edited=null; source=null; preview.setImageDrawable(null); setBusy(true);
-            final int chosen=selected;
+            compare.setChecked(false);
             status.setText(R.string.photo_working);
             worker.execute(() -> {
                 Bitmap output=null;
                 try (InputStream input=getContentResolver().openInputStream(uri)) {
-                    output=PhotoGrade.edit(PhotoGrade.read(input),PhotoGrade.Preset.values()[chosen]);
+                    output=PhotoGrade.edit(PhotoGrade.read(input),PhotoGrade.Preset.values()[0]);
                 } catch (Exception | OutOfMemoryError failure) {
                     if (output!=null) output.recycle();
                     output=null;
@@ -110,7 +153,7 @@ public final class PhotoGradeActivity extends Activity {
                     if (done==null) status.setText(R.string.photo_failed);
                     else {
                         source=uri; preview.setImageBitmap(done);
-                        status.setText(getString(R.string.photo_ready,getString(presetLabels[chosen]),done.getWidth(),done.getHeight()));
+                        refresh();
                     }
                     setBusy(false);
                 });
@@ -120,19 +163,26 @@ public final class PhotoGradeActivity extends Activity {
                 setBusy(false); status.setText(R.string.photo_save_failed); return;
             }
             final Bitmap image=edited;
+            final android.graphics.ColorMatrixColorFilter effect=filter();
             status.setText(R.string.photo_working);
             worker.execute(() -> {
                 boolean ok=false;
+                Bitmap rendered=null;
                 try {
                     PhotoGrade.checkInterrupted();
+                    rendered=Bitmap.createBitmap(image.getWidth(),image.getHeight(),Bitmap.Config.ARGB_8888);
+                    android.graphics.Paint paint=new android.graphics.Paint();
+                    paint.setColorFilter(effect);
+                    new android.graphics.Canvas(rendered).drawBitmap(image,0f,0f,paint);
                     try (OutputStream output=getContentResolver().openOutputStream(uri,"wt")) {
-                        if (output==null || !image.compress(Bitmap.CompressFormat.PNG,100,output))
+                        if (output==null || !rendered.compress(Bitmap.CompressFormat.PNG,100,output))
                             throw new java.io.IOException("PNG write failed");
                         output.flush();
                     }
                     PhotoGrade.checkInterrupted();
                     ok=true;
                 } catch (Exception | OutOfMemoryError failure) { /* no sensitive path in UI */ }
+                finally{if(rendered!=null)rendered.recycle();}
                 final boolean success=ok;
                 runOnUiThread(() -> {
                     if (alive()) { status.setText(success?R.string.photo_saved:R.string.photo_save_failed); setBusy(false); }

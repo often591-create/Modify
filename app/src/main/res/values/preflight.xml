@@ -1,0 +1,3 @@
+<resources>
+    <string name="preflight_totals">Preflight · %1$d blocked checks · %2$d warnings · %3$d unknown\nEstimated space %4$s · Up to five package findings shown first</string>
+</resources>

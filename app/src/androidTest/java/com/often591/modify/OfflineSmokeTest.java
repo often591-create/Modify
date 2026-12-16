@@ -198,6 +198,11 @@ public final class OfflineSmokeTest {
                 View root=page.getWindow().getDecorView();
                 assertNotNull(root.findViewWithTag("tool.DOWNLOAD"));
                 assertNull(root.findViewWithTag("tool.APPS"));
+                root.findViewWithTag("home.category.3").performClick();
+                assertNotNull(root.findViewWithTag("tool.DOWNLOAD"));
+                assertNull(root.findViewWithTag("tool.CLOCK"));
+                root.findViewWithTag("home.category.0").performClick();
+                assertNotNull(root.findViewWithTag("tool.CLOCK"));
                 android.widget.EditText q=root.findViewWithTag("home.query");
                 q.setText("ＳＨＡ-５１２");
                 assertNotNull(root.findViewWithTag("tool.INTEGRITY"));
@@ -368,6 +373,74 @@ public final class OfflineSmokeTest {
         }
     }
 
+    @Test public void batchReviewWithNoBaselineDoesNotCreateOne()throws Exception{
+        String pkg="com.example.modify.no_baseline_fixture";
+        String before=ChangeLog.all(context).toString();
+        assertNull(DiagnosticArchive.read(context,pkg));
+        Intent open=intent(BatchAuditActivity.class).putStringArrayListExtra("packages",new java.util.ArrayList<>(Arrays.asList(pkg)));
+        try(ActivityScenario<BatchAuditActivity> screen=ActivityScenario.launch(open)){
+            AtomicBoolean ready=new AtomicBoolean();
+            for(int i=0;i<100&&!ready.get();i++){
+                screen.onActivity(a->ready.set(contents(a.getWindow().getDecorView()).contains(a.getString(R.string.pi_missing))));
+                if(!ready.get())Thread.sleep(100);
+            }
+            assertTrue(ready.get());
+        }
+        assertNull(DiagnosticArchive.read(context,pkg));
+        assertEquals(before,ChangeLog.all(context).toString());
+    }
+
+    @Test public void reportTreeReadsNestedFilesAndReportsUnavailableEntries()throws Exception{
+        java.io.File temp=java.nio.file.Files.createTempDirectory(context.getCacheDir().toPath(),"report-tree-test-").toFile();
+        Uri tree=android.provider.DocumentsContract.buildTreeDocumentUri("com.often591.modify.reporttreefixture","root");
+        ReportBundle scan=new ReportBundle(temp,65536);
+        new ReportTree(context.getContentResolver(),tree,scan,in->in,new android.os.CancellationSignal()).read();
+        scan.finish();
+        ReportBundle sample=ReportBundle.load(temp);
+        assertEquals("FOLDER",sample.kind);
+        assertTrue(new java.io.File(temp,"FS/data/anr/anr_01").isFile());
+        assertEquals("dumpstate.txt",sample.sources.get(0).name);
+        int denied=0,invalid=0,anr=0;
+        for(ReportBundle.Source item:sample.sources){
+            if(item.state==ReportBundle.UNREADABLE)denied++;
+            if(item.state==ReportBundle.UNSAFE)invalid++;
+            if(item.evidence!=null)anr+=item.evidence.counts[0];
+        }
+        assertEquals(1,denied);assertEquals(2,invalid);assertEquals(1,anr);
+    }
+
+    @Test public void reportOverviewKeepsIndexedEvidenceAfterRotation()throws Exception{
+        java.io.File dir=new java.io.File(context.getCacheDir(),"report-current");
+        org.junit.Assume.assumeTrue("Do not replace an existing cache",dir.mkdir());
+        try{
+            ReportBundle scan=new ReportBundle(dir,65536);
+            String body="[ro.product.model]: [FixtureDevice]\nANR in com.example.fixture\n";
+            scan.input(new java.io.ByteArrayInputStream(body.getBytes(java.nio.charset.StandardCharsets.UTF_8)),"demo.log");
+            scan.finish();
+            try(ActivityScenario<ReportOverviewActivity> screen=ActivityScenario.launch(intent(ReportOverviewActivity.class))){
+                for(int pass=0;pass<2;pass++){
+                    if(pass==1)screen.recreate();
+                    AtomicBoolean ready=new AtomicBoolean();
+                    for(int i=0;i<100&&!ready.get();i++){
+                        screen.onActivity(a->{
+                            View root=a.getWindow().getDecorView();
+                            if(root.findViewWithTag("reports.coverage")==null)return;
+                            String text=contents(root);
+                            assertTrue(text.contains("FixtureDevice"));assertTrue(text.contains("com.example.fixture"));
+                            assertNotNull(button(root,a.getString(R.string.rep_context)));
+                            ready.set(true);
+                        });
+                        if(!ready.get())Thread.sleep(100);
+                    }
+                    assertTrue(ready.get());
+                }
+            }
+        }finally{
+            new java.io.File(dir,ReportBundle.INDEX_FILE).delete();
+            new java.io.File(dir,"report.txt").delete();dir.delete();
+        }
+    }
+
     @Test public void bugReportPageIsPrivateAndReadOnly() {
         String before = ChangeLog.all(context).toString();
         try (ActivityScenario<Activity> screen = ActivityScenario.launch(intent(BugReportActivity.class))) {
@@ -377,6 +450,7 @@ public final class OfflineSmokeTest {
                 assertTrue(contents(root).contains(activity.getString(R.string.bug_privacy)));
                 assertTrue(contents(root).contains(activity.getString(R.string.bug_explanation)));
                 Button pick = button(root, activity.getString(R.string.bug_pick));
+                assertNotNull(root.findViewWithTag("reports.folder"));
                 Button cancel = button(root, activity.getString(R.string.bug_cancel));
                 assertNotNull(pick); assertTrue(pick.isEnabled());
                 assertNotNull(cancel); assertFalse(cancel.isEnabled());

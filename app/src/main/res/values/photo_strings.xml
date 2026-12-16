@@ -2,7 +2,7 @@
 <resources>
     <string name="photo_title">Photo grading</string>
     <string name="photo_description">Local color presets and PNG preview/export</string>
-    <string name="photo_info">Choose a preset, then a JPEG or PNG (up to 8 MiB). Large images are downsampled to at most 2 megapixels and 2048 pixels per edge. JPEG orientation is applied; PNG metadata is not interpreted. Output is a new PNG without source metadata. The selected document provider may retrieve a cloud file; Modify does not upload photos.</string>
+    <string name="photo_info">Select a JPEG or PNG (up to 8 MiB). Large images are downsampled to at most 2 megapixels and 2048 pixels per edge. JPEG orientation is applied; PNG metadata is not interpreted. Output is a new PNG without source metadata. The selected document provider may retrieve a cloud file; Modify does not upload photos.</string>
     <string name="photo_original">Original colors</string>
     <string name="photo_warm">Warm</string>
     <string name="photo_cool">Cool</string>

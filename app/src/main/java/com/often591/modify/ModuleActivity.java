@@ -28,7 +28,12 @@ public class ModuleActivity extends Activity {
     private ArrayAdapter<String> adapter;
     private JSONArray records = new JSONArray();
     private final List<Integer> indices = new ArrayList<>();
-    private Button all, clear;
+    private Button manage;
+    private android.widget.EditText query;
+    private android.widget.Spinner stateFilter, period;
+    private List<String> labels=new ArrayList<>();
+    private List<Integer> positions=new ArrayList<>();
+    private boolean ready;
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         Module module;
@@ -44,33 +49,96 @@ public class ModuleActivity extends Activity {
                 v.setPadding(padding+i.left,padding+i.top,padding+i.right,padding+i.bottom);
             } return in;
         });
-        status = Ui.text(box,S.get(R.string.module_1),14);
-        Ui.button(box,S.get(R.string.module_2),v -> load());
-        all = Ui.button(box,S.get(R.string.module_3),v -> {
-            if (busy) return;
-            new AlertDialog.Builder(this).setMessage(S.get(R.string.module_4))
-                    .setPositiveButton(S.get(R.string.module_5),(d,w) -> execute(() -> ChangeLog.restoreAll(getApplicationContext())))
-                    .setNegativeButton(S.get(R.string.module_6),null).show();
-        });
-        Ui.button(box,S.get(R.string.module_7),v -> {
-            try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("application/json").putExtra(Intent.EXTRA_TITLE,"Modify-changes.json"),60); }
-            catch (RuntimeException e) { message(S.get(R.string.module_8, e.getMessage())); }
-        });
-        clear = Ui.button(box,S.get(R.string.module_9),v -> {
-            if (busy) return;
-            new AlertDialog.Builder(this).setMessage(S.get(R.string.module_10))
-                    .setPositiveButton(S.get(R.string.module_11),(d,w) -> execute(() -> ChangeLog.clearRestored(getApplicationContext())))
-                    .setNegativeButton(S.get(R.string.module_6),null).show();
-        });
+        box.setBackgroundColor(Desk.canvas(this));box.setFocusableInTouchMode(true);box.requestFocus();
+        Desk.top(this,box,getString(R.string.module_0),null);
+        query=new android.widget.EditText(this);query.setSingleLine(true);query.setHint(R.string.hist_search);
+        query.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(120)});
+        LinearLayout search=Desk.searchBox(box,query);
+        Desk.action(search,R.drawable.desk_clear,getString(R.string.desk_clear),v->query.setText(""));
+        LinearLayout filters=Desk.line(this,true);box.addView(filters);
+        stateFilter=spinner(filters,R.array.hist_states);period=spinner(filters,R.array.hist_dates);
+        LinearLayout actions=Desk.line(this,true);box.addView(actions);
+        Button reload=Ui.button(actions,getString(R.string.module_2),v->load());
+        reload.setLayoutParams(Desk.flex());Desk.gap(actions,8);
+        manage=Ui.button(actions,getString(R.string.hist_options),v->manageAll());
+        manage.setLayoutParams(Desk.flex());Desk.secondary(manage);
+        status=Ui.text(box,getString(R.string.module_1),13);
         ListView list = new ListView(this);
         adapter = new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,new ArrayList<>());
+        if(saved!=null){
+            query.setText(saved.getString("q",""));
+            stateFilter.setSelection(saved.getInt("state"));period.setSelection(saved.getInt("time"));
+        }
+        query.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int a,int b,int c){}
+            public void onTextChanged(CharSequence s,int a,int b,int c){}
+            public void afterTextChanged(android.text.Editable e){filter();}
+        });
+        Desk.surface(list,Desk.paper(this),16,true);list.setClipToOutline(true);
         list.setAdapter(adapter); list.setOnItemClickListener((parent,view,index,id) -> inspect(index));
         box.addView(list,new LinearLayout.LayoutParams(-1,0,1)); setContentView(box);
     }
+    @Override protected void onSaveInstanceState(Bundle out){
+        super.onSaveInstanceState(out);
+        if(query!=null){out.putString("q",query.getText().toString());out.putInt("state",stateFilter.getSelectedItemPosition());
+            out.putInt("time",period.getSelectedItemPosition());}
+    }
+    private android.widget.Spinner spinner(LinearLayout parent,int values){
+        android.widget.Spinner s=new android.widget.Spinner(this);
+        s.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,getResources().getStringArray(values)));
+        parent.addView(s,Desk.flex());
+        s.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            public void onItemSelected(android.widget.AdapterView<?> p,android.view.View v,int pos,long id){filter();}
+            public void onNothingSelected(android.widget.AdapterView<?> p){}
+        });
+        return s;
+    }
+    private void manageAll(){
+        if(busy||!ready)return;
+        String[] menu={getString(R.string.module_7),getString(R.string.module_3),getString(R.string.module_9)};
+        new AlertDialog.Builder(this).setTitle(R.string.hist_options).setItems(menu,(dialog,index)->{
+            if(busy)return;
+            if(index==0){
+                try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("application/json").putExtra(Intent.EXTRA_TITLE,"Modify-changes.json"),60); }
+                catch (RuntimeException e) { message(S.get(R.string.module_8,e.getMessage())); }
+                return;
+            }
+            boolean restore=index==1;
+            new AlertDialog.Builder(this).setTitle(menu[index]).setMessage(getString(R.string.hist_warning)+"\n\n"+
+                    getString(restore?R.string.module_4:R.string.module_10))
+                    .setPositiveButton(restore?R.string.module_5:R.string.module_11,(d,w)->execute(()->restore?
+                            ChangeLog.restoreAll(getApplicationContext()):ChangeLog.clearRestored(getApplicationContext())))
+                    .setNegativeButton(android.R.string.cancel,null).show();
+        }).setNegativeButton(android.R.string.cancel,null).show();
+    }
+    private void filter(){
+        if(!ready||busy||adapter==null)return;
+        int mode=stateFilter.getSelectedItemPosition(),time=period.getSelectedItemPosition();
+        long days=time==1?1:time==2?7:time==3?30:0;
+        long now=System.currentTimeMillis();
+        String q=query.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+        indices.clear();adapter.setNotifyOnChange(false);adapter.clear();
+        for(int i=0;i<positions.size();i++){
+            int index=positions.get(i);
+            JSONObject o=records.optJSONObject(index);
+            long stamp=o==null?0:o.optLong("time");
+            if(days>0&&(stamp<now-days*86400000L||stamp>now))continue;
+            String s=o==null?"unknown":o.optString("state","legacy");
+            boolean closed="unchanged".equals(s)||"cancelled".equals(s);
+            if(mode==1&&!"applied".equals(s)||mode==2&&(closed||"applied".equals(s)||"restored".equals(s))
+                    ||mode==3&&!"restored".equals(s)||mode==4&&!closed||mode==5&&(o==null||!o.optBoolean("irreversible")))continue;
+            String label=labels.get(i);
+            if(!q.isEmpty()&&!label.toLowerCase(java.util.Locale.ROOT).contains(q))continue;
+            indices.add(index);adapter.add(label);
+        }
+        adapter.notifyDataSetChanged();
+        status.setText(getString(R.string.hist_count,indices.size(),records.length())+
+                (records.length()>1000?"\n"+getString(R.string.hist_latest):""));
+    }
     @Override protected void onResume() { super.onResume(); Shell.connect(); if (status != null) load(); }
     private void load() {
-        if (busy) return; busy=true; buttons(); status.setText(S.get(R.string.module_12));
+        if (busy) return; busy=true;ready=false; buttons(); status.setText(S.get(R.string.module_12));
         Shell.background(() -> {
             try {
                 ChangeLog.reconcileDisplay(getApplicationContext());
@@ -80,12 +148,12 @@ public class ModuleActivity extends Activity {
                 for (int i=list.length()-1;i>=Math.max(0,list.length()-1000);i--) {
                     JSONObject item=list.optJSONObject(i); positions.add(i);
                     if (item==null) rows.add(S.get(R.string.module_13, i));
-                    else rows.add(item.optString("title")+"\n"+state(item)+" · "+date.format(new Date(item.optLong("time"))));
+                    else rows.add(item.optString("title")+"\n"+(item.optString("package").isEmpty()?"":item.optString("package")+"\n")
+                            +state(item)+" · "+date.format(new Date(item.optLong("time"))));
                 }
                 Shell.ui(() -> {
                     if (isDestroyed()||isFinishing()) return;
-                    busy=false; records=list; indices.clear(); indices.addAll(positions); adapter.clear(); adapter.addAll(rows); buttons();
-                    status.setText(S.get(R.string.module_14, list.length(), rows.size()));
+                    busy=false;ready=true;records=list;this.positions=positions;labels=rows;filter();buttons();
                 });
             } catch (Exception e) { Shell.ui(() -> { if (!isDestroyed()&&!isFinishing()) { busy=false; buttons(); status.setText(S.get(R.string.module_15, e.getMessage())); } }); }
         });
@@ -99,7 +167,7 @@ public class ModuleActivity extends Activity {
         return item.optBoolean("irreversible")?S.get(R.string.module_18):S.get(R.string.module_19);
     }
     private void inspect(int row) {
-        if (busy||row<0||row>=indices.size()) return;
+        if (!ready||busy||row<0||row>=indices.size()) return;
         int index=indices.get(row); JSONObject item=records.optJSONObject(index);
         if (item==null) { message(S.get(R.string.module_20)); return; }
         String expected=item.toString();
@@ -109,7 +177,7 @@ public class ModuleActivity extends Activity {
         if (ChangeLog.canRestore(records,index)) dialog.setPositiveButton(S.get(R.string.module_24),(d,w) -> execute(() -> ChangeLog.restoreOne(getApplicationContext(),index,expected)));
         dialog.show();
     }
-    private void buttons() { if (all!=null) { all.setEnabled(!busy); clear.setEnabled(!busy); } }
+    private void buttons() { if(manage!=null)manage.setEnabled(ready&&!busy); }
     private void execute(ChangeLog.Operation operation) {
         if (busy) return; busy=true; buttons(); status.setText(S.get(R.string.module_25));
         Shell.background(() -> {

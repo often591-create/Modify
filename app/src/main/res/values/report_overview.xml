@@ -1,0 +1,35 @@
+<resources>
+    <string name="rep_title">Diagnostic overview</string>
+    <string name="rep_hint">Choose an original Android ZIP, a TXT or LOG file, or its extracted folder. Select the folder containing the main report and FS together. Files are read locally. The last sample stays in the app cache until cleared, replaced or evicted.</string>
+    <string name="rep_folder">Choose extracted report folder</string>
+    <string name="rep_progress">Reading %1$.1f / %2$.1f MiB</string>
+    <string name="rep_folder_progress">Read %1$.1f MiB</string>
+    <string name="rep_failed">Unable to read or save the report. Check permissions, storage space and file integrity.</string>
+    <string name="rep_large">Over 3 GiB of input after extraction. Select only the folder for one report.</string>
+    <string name="rep_many">Too many entries, long paths or nested folders. Select a smaller report folder.</string>
+    <string name="rep_no_text">No readable text report found. Try a bugreport ZIP, dumpstate.txt or a folder with text logs.</string>
+    <string name="rep_loading">Folder is still loading. Wait for the file provider to finish and retry.</string>
+    <string name="rep_ready">Imported. Reopen the last result to inspect it again.</string>
+    <string name="rep_clear">Clear local diagnostic cache</string>
+    <string name="rep_clear_note">Remove cached copies, the index and the last analysis? Your original files stay in place.</string>
+    <string name="rep_cleared">Local diagnostic cache cleared.</string>
+    <string-array name="rep_types"><item>Single file</item><item>ZIP archive</item><item>Extracted folder</item></string-array>
+    <string name="rep_coverage">%1$d text sources · %2$d lines · %3$s\n%4$d other entries · %5$d lines not parsed</string>
+    <string name="rep_main">Primary report</string>
+    <string name="rep_more">Open full system analysis</string>
+    <string name="rep_deep_hint">The full report uses the primary file and matching FS attachments on 64-bit devices. A partial log may lack system details. This overview counts markers across every indexed text file, including duplicate records.</string>
+    <string name="rep_facts">System and battery · primary report</string>
+    <string name="rep_events">Event markers · tap to trace sources</string>
+    <string name="rep_clean">No matching markers in the readable lines. Issues may still exist.</string>
+    <string-array name="rep_event_types"><item>ANR</item><item>App crash</item><item>Fatal Java exception</item><item>Low memory</item><item>Process killed</item><item>Native crash signal</item><item>System watchdog timeout</item><item>Out of memory</item><item>Storage full</item><item>Storage I/O error</item><item>Critical temperature</item><item>Kernel panic</item><item>DNS failure</item><item>Input timeout</item></string-array>
+    <string-array name="rep_guidance"><item>Check the ANR trace and main thread near this time.</item><item>Check the process name and the exception stack.</item><item>Look for Caused by in the crash stack.</item><item>Compare free memory with active processes.</item><item>A system policy can also stop a process. Check the reason first.</item><item>Look for matching tombstone and signal details.</item><item>Check the system server and blocked threads.</item><item>Compare the heap limit with allocation failures.</item><item>Check available storage on the affected volume.</item><item>Review surrounding storage and filesystem records.</item><item>Compare temperature, cooling and charging records.</item><item>Check the previous boot reason and last kernel logs.</item><item>Check network and DNS availability at that time.</item><item>Compare the input delay with nearby ANR traces.</item></string-array>
+    <string-array name="rep_states"><item>Indexed</item><item>Unsupported or unrelated</item><item>Binary or unsupported encoding</item><item>Empty</item><item>Access denied or unavailable</item><item>Invalid path or duplicate</item><item>Main file index</item></string-array>
+    <string name="rep_sources">Sources and skipped entries</string>
+    <string name="rep_find">Search filename, event or process</string>
+    <string-array name="rep_show"><item>All sources</item><item>With event markers</item><item>Indexed text</item><item>Not analyzed</item></string-array>
+    <string name="rep_line">First match at line %1$d</string>
+    <string name="rep_omitted">%1$d additional skipped entries omitted from this list.</string>
+    <string name="rep_copy">Copy counts only</string>
+    <string name="rep_rows">%1$d lines · %2$d skipped</string>
+    <string name="rep_first">First observed values. Memory values refer to the time of collection.</string>
+</resources>

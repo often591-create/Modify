@@ -54,7 +54,7 @@ public final class LogReportActivity extends Activity {
     private static final int RED = 0xFFD93025, GREEN = 0xFF188038;
     private static boolean loaded;
     private static String loadError;
-    private static boolean done;
+    private static volatile boolean done, analyzing, analysisFailed;
     private static int mode;      // 0 not chosen, 1 general, 2 professional
     private static int curTab;
 
@@ -133,7 +133,7 @@ public final class LogReportActivity extends Activity {
         out = new File(getCacheDir(), "out");
         if (mode == 0) mode = prefs().getInt("mode", 0);
         if (getIntent().getBooleanExtra("reopen", false)) {
-            if (new File(out, "menu.txt").exists()) done = true;
+            if (new File(out, "menu.txt").exists() && !analyzing) done = true;
             else { message(R.string.lr_no_last); return; }
         }
         if (done) { if (mode == 0) askMode(); else buildAll(); return; }
@@ -159,6 +159,9 @@ public final class LogReportActivity extends Activity {
         final long start = System.currentTimeMillis();
         final Runnable ticker = new Runnable() {
             @Override public void run() {
+                if(isDestroyed()||isFinishing())return;
+                if(done){afterAnalyze();return;}
+                if(analysisFailed){message(R.string.lr_failed);return;}
                 double read = doneBytes(), total = totalBytes(), mb = 1048576d;
                 bar.setProgress(total > 0 ? (int) Math.max(0, Math.min(1000, read * 1000 / total)) : 0);
                 if (total <= 0) msg.setText(R.string.lr_preparing);
@@ -175,19 +178,23 @@ public final class LogReportActivity extends Activity {
             }
         };
         handler.post(ticker);
+        // This process has one native parser with shared global state. Reattach the
+        // progress UI on rotation instead of launching a competing analysis.
+        if(analyzing||analysisFailed||done)return;
+        analyzing=true;
         // The engine uses a lot of stack: give its thread 64 MB.
         new Thread(null, () -> {
-            deleteTree(out);
-            out.mkdirs();
-            LogData.prepare(getApplicationContext());
-            final boolean ok = analyze(path, out.getPath()) == 1;
-            done = ok;
-            runOnUiThread(() -> {
-                handler.removeCallbacks(ticker);
-                if (isDestroyed()) return;
-                if (!ok) { box.removeAllViews(); box.addView(text(getString(R.string.lr_failed) + "\n\n" + read("log.txt"), 14, 0, false)); }
-                else afterAnalyze();
-            });
+            try {
+                deleteTree(out);
+                if(!out.mkdirs()&&!out.isDirectory())return;
+                LogData.prepare(getApplicationContext());
+                done = analyze(path, out.getPath()) == 1;
+            } catch(RuntimeException | LinkageError error) {
+                done=false;
+            } finally {
+                analysisFailed=!done;
+                analyzing=false;
+            }
         }, "analyze", 64L * 1024 * 1024).start();
     }
 
@@ -384,6 +391,7 @@ public final class LogReportActivity extends Activity {
         box.removeAllViews();
         if (page.getParent() != null) ((ViewGroup) page.getParent()).removeView(page);
         box.addView(page);
+        Motion.reveal(page,8,0);
         final View target = jump == null ? null : cardCache.get(i).get(jump);
         final LinearLayout shown = page;
         scroll.post(() -> scroll.scrollTo(0, target == null ? 0 : Math.max(0, shown.getTop() + target.getTop() - dp(8))));

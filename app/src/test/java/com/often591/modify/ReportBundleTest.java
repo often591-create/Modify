@@ -1,0 +1,134 @@
+package com.often591.modify;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.*;
+import java.util.zip.*;
+import org.junit.*;
+import org.junit.rules.TemporaryFolder;
+import static org.junit.Assert.*;
+
+public class ReportBundleTest {
+    @Test public void contextUsesNormalizedBytePositionsNotCharacterIndexes()throws Exception{
+        String data="名字\n"+String.join("",Collections.nCopies(70000,"z"))+"\n前\nANR in app.one\r\n後\nline\nhidden\nANR in app.two";
+        ReportBundle b=zip(Collections.singletonMap("one.txt",data));
+        ReportEvidence e=b.sources.get(0).evidence;
+        String excerpt=b.context(e.firstOffset[0],e.firstLine[0]);
+        assertTrue(excerpt.contains("▶ 4  ANR in app.one"));assertTrue(excerpt.contains("3  前"));
+        assertFalse(excerpt.contains("hidden"));
+        assertTrue(b.context(e.lastOffset[0],e.lastLine[0]).contains("▶ 8  ANR in app.two"));
+        assertTrue(new File(b.dir,ReportBundle.INDEX_FILE).delete());
+        assertThrows(IOException.class,()->b.context(0,1));
+    }
+    @Test public void rotatedUtf16LogsPreserveUnicodeAndCrashOwner()throws Exception{
+        String content="== dumpstate: 2026-12-16 12:00:00\nro.product.model=測試機\nFATAL EXCEPTION: main\nAndroidRuntime: Process: demo.crash, PID: 9\n";
+        for(java.nio.charset.Charset codec:Arrays.asList(StandardCharsets.UTF_16BE,StandardCharsets.UTF_16LE)){
+            ReportBundle b=new ReportBundle(tmp.newFolder(),1<<20);
+            b.file("events.log.1",new ByteArrayInputStream(("\ufeff"+content).getBytes(codec)),false);
+            assertArrayEquals(utf(content),Files.readAllBytes(b.finish().toPath()));
+            ReportEvidence e=ReportBundle.load(b.dir).sources.get(0).evidence;
+            assertEquals("測試機",e.facts.get("ro.product.model"));
+            assertEquals("2026-12-16 12:00:00",e.facts.get("captured"));
+            assertEquals("demo.crash",e.owners[2]);
+        }
+    }
+    @Test public void streamingLargeFileIncludesFinalUnterminatedLine()throws Exception{
+        byte[] chunk=utf(String.join("",Collections.nCopies(1024,"12-16 00:00:01 I PackageManager: loading application resources\n")));
+        ReportEvidence e=new ReportEvidence();
+        for(int i=0;i<600;i++)e.read(chunk,chunk.length);
+        byte[] last=utf("ANR in demo.hang");
+        e.read(last,last.length);e.finish();
+        assertEquals(614401,e.lines);assertEquals(e.lines,e.firstLine[0]);assertEquals(0,e.skipped);
+    }
+    @Rule public TemporaryFolder tmp = new TemporaryFolder();
+    private static final String MAIN = "== dumpstate: 2026-12-16\n[ro.product.model]: [Demo]\n"+
+            "MemTotal:    123456 kB\nCurrent Battery Service state:\n  temperature: 374\n"+
+            "12-16 10:00:00.000  100  100 I am_anr: [0,123,com.example.demo,1,Hang]\n"+
+            "12-16 10:00:01.200 123 123 E AndroidRuntime: FATAL EXCEPTION: main\n";
+    static byte[] utf(String s){return s.getBytes(StandardCharsets.UTF_8);}
+    static byte[] pack(Map<String,String> files)throws Exception{
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+        try(ZipOutputStream out=new ZipOutputStream(bytes)){
+            for(Map.Entry<String,String> e:files.entrySet()){
+                out.putNextEntry(new ZipEntry(e.getKey()));out.write(utf(e.getValue()));out.closeEntry();
+            }
+        }
+        return bytes.toByteArray();
+    }
+    private ReportBundle zip(Map<String,String> files)throws Exception{
+        ReportBundle b=new ReportBundle(tmp.newFolder(),1L<<24);
+        b.input(new ByteArrayInputStream(pack(files)),"wrong.extension");
+        b.finish();return ReportBundle.load(b.dir);
+    }
+    @Test public void extractedAndCompressedGiveIdenticalEvidence()throws Exception{
+        Map<String,String> files=new LinkedHashMap<>();
+        files.put("nested/main_entry.txt","dumpstate.txt\r\n");
+        files.put("nested/bugreport-decoy.txt",MAIN+MAIN);
+        files.put("nested/dumpstate.txt",MAIN);
+        files.put("nested/FS/data/anr/anr_01","Subject: Input dispatching timed out\n");
+        files.put("nested/FS/data/tombstones/tombstone_00","signal 11 (SIGSEGV), code 1\n");
+        files.put("nested/FS/data/tombstones/tombstone_01","signal 35 (unrelated)\n");
+        files.put("nested/FS/data/tombstones/tombstone_02.pb","native data");
+        files.put("nested/extra.LOG","java.lang.OutOfMemoryError\n");
+        files.put("nested/other/extra.LOG","WATCHDOG KILLING SYSTEM PROCESS");
+        files.put("nested/kernel.log","Kernel panic\n");
+        ReportBundle a=zip(files), b=new ReportBundle(tmp.newFolder(),1L<<24);
+        for(Map.Entry<String,String> f:files.entrySet())b.file(f.getKey(),new ByteArrayInputStream(utf(f.getValue())),false);
+        b.finish();b=ReportBundle.load(b.dir);
+        for(ReportBundle x:Arrays.asList(a,b)){
+            assertArrayEquals(utf(MAIN),Files.readAllBytes(new File(x.dir,"report.txt").toPath()));
+            assertTrue(new File(x.dir,"FS/data/anr/anr_01").isFile());
+            assertTrue(new File(x.dir,"FS/data/tombstones/tombstone_00").isFile());
+            assertFalse(new File(x.dir,"FS/data/tombstones/tombstone_02.pb").exists());
+            assertEquals(files.size(),x.sources.size());
+            ReportEvidence e=x.sources.get(0).evidence;
+            assertEquals("Demo",e.facts.get("ro.product.model"));assertEquals("374",e.facts.get("battery.temperature"));
+            assertEquals(1,e.counts[0]);assertEquals(6,e.firstLine[0]);assertEquals("com.example.demo",e.owners[0]);
+            assertEquals("12-16 10:00:00.000",e.stamps[0]);assertEquals(1,e.counts[2]);
+            long[] hits=new long[14];
+            for(ReportBundle.Source s:x.sources)if(s.evidence!=null)
+                for(int i=0;i<14;i++)hits[i]+=s.evidence.counts[i];
+            for(int index:new int[]{5,6,7,11,13})assertEquals(1,hits[index]);
+        }
+    }
+    @Test public void txtAndLogAreDetectedByContent()throws Exception{
+        for(String name:new String[]{"report.txt","events.LOG","capture"}){
+            ReportBundle b=new ReportBundle(tmp.newFolder(),utf(MAIN).length);
+            b.input(new ByteArrayInputStream(utf(MAIN)),name);b.finish();
+            assertTrue(b.sources.get(0).evidence.dump);
+            assertEquals(7,b.sources.get(0).evidence.lines);
+        }
+    }
+    @Test public void invalidPathsAndBinaryAreNeverPassedToReader()throws Exception{
+        Map<String,String> files=new LinkedHashMap<>();
+        files.put("../other.txt","bad");files.put("main_entry.txt","../other.txt");
+        files.put("raw.log","binary\u0000content");files.put("safe.txt",MAIN);
+        ReportBundle b=zip(files);
+        assertEquals("safe.txt",b.sources.get(0).name);
+        assertFalse(new File(b.dir.getParent(),"other.txt").exists());
+        assertEquals(1,b.sources.stream().filter(s->s.state==ReportBundle.BINARY).count());
+        assertEquals(1,b.sources.stream().filter(s->s.state==ReportBundle.UNSAFE).count());
+    }
+    @Test public void boundedEvenForIgnoredZipData()throws Exception{
+        ReportBundle b=new ReportBundle(tmp.newFolder(),2);
+        byte[] zipped=pack(Collections.singletonMap("other.bin","123"));
+        assertThrows(BugReportFiles.Invalid.class,()->b.input(new ByteArrayInputStream(zipped),"a"));
+        assertThrows(BugReportFiles.Invalid.class,b::finish);
+        Thread.currentThread().interrupt();
+        try{assertThrows(InterruptedIOException.class,b::finish);}finally{Thread.interrupted();}
+    }
+    @Test public void eventWindowKeepsTimestampsAndMultipleProcesses()throws Exception{
+        String text="12-01 00:00:01 ANR in demo.app\n12-01 00:00:03 ANR in demo.two\n12-01 00:00:04 ANR in demo.app\n";
+        ReportEvidence e=zip(Collections.singletonMap("events.log",text)).sources.get(0).evidence;
+        assertEquals(3,e.counts[0]);assertEquals(3,e.lastLine[0]);assertEquals("12-01 00:00:04",e.lastStamp[0]);
+        assertEquals(2,e.affected.get("demo.app").intValue());assertEquals(1,e.affected.get("demo.two").intValue());
+    }
+    @Test public void skipLongLineWithoutMixingEvidence()throws Exception{
+        String text=String.join("",Collections.nCopies(20000,"x"))+"FATAL EXCEPTION: secret\nANR in com.demo.one\n";
+        ReportBundle b=zip(Collections.singletonMap("a.log",text));
+        ReportEvidence e=b.sources.get(0).evidence;
+        assertEquals(1,e.skipped);assertEquals(1,e.counts[0]);assertEquals(0,e.counts[2]);
+        assertEquals(2,e.firstLine[0]);
+    }
+}

@@ -1,0 +1,14 @@
+<resources>
+    <string name="speed_limit">Transfer speed limit</string>
+    <string name="speed_off">Unlimited</string>
+    <string name="speed_stats">Recent transfer samples · peak %1$s · mean %2$s</string>
+    <string name="speed_hint">Shared by all download threads. Short bursts are possible due to buffering. The setting also applies to later downloads.</string>
+    <string name="hash_reset">Reset comparison</string>
+    <string name="hash_line">Read one SHA checksum line</string>
+    <string name="hash_hint">Paste a single SHA-256 or SHA-512 line, including the file name. Verify that it refers to file A.</string>
+    <string name="hash_accept">Use this digest</string>
+    <string name="bt_history">Changes during this session</string>
+    <string name="bt_no_change">No changes observed yet. First successful read is the baseline.</string>
+    <string name="bt_log_tip">This log retains the latest 10 distinct readings while this page is open. Device names may be included.</string>
+    <string name="bt_clear_log">Clear session history</string>
+</resources>

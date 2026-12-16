@@ -120,7 +120,7 @@ public final class Ui {
         shape.setCornerRadius(dp(c, 12));
         RippleDrawable ripple = new RippleDrawable(ColorStateList.valueOf(0x33808080), shape, null);
         b.setBackground(new InsetDrawable(ripple, dp(c, 3)));
-        b.setStateListAnimator(null);
+        com.often591.modify.Motion.press(b);
         return b;
     }
 

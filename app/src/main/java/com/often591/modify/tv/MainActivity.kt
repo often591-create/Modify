@@ -26,6 +26,40 @@ class MainActivity : Activity() {
     private val found = LinkedHashMap<String, Found>()
     private var discovery: Discovery? = null
     private var progress: ProgressDialog? = null
+    private val labels by lazy { getSharedPreferences("remote_labels", MODE_PRIVATE) }
+
+    private fun title(id: String, name: String): String {
+        val prefix = if (labels.getBoolean("pin_$id", false)) "★ " else ""
+        return prefix + labels.getString("alias_$id", name)
+    }
+
+    private fun manage(id: String, name: String, remove: () -> Unit) {
+        val pinned = labels.getBoolean("pin_$id", false)
+        val choices = arrayOf("設定房間或別名", if (pinned) "取消置頂" else "置頂", "管理或刪除裝置")
+        AlertDialog.Builder(this).setTitle(title(id, name)).setItems(choices) { _, which ->
+            when (which) {
+                0 -> {
+                    val field = android.widget.EditText(this).apply {
+                        setSingleLine(true)
+                        filters = arrayOf(android.text.InputFilter.LengthFilter(36))
+                        hint = name
+                        setText(labels.getString("alias_$id", ""))
+                    }
+                    AlertDialog.Builder(this).setTitle("僅變更本機名稱，留白還原").setView(field)
+                        .setPositiveButton("儲存") { _, _ ->
+                            val alias = field.text.toString().trim().ifEmpty { null }
+                            labels.edit().putString("alias_$id", alias).apply()
+                            refresh()
+                        }.setNegativeButton("取消", null).show()
+                }
+                1 -> { labels.edit().putBoolean("pin_$id", !pinned).apply(); refresh() }
+                else -> remove()
+            }
+        }.show()
+    }
+    private fun forgetLabel(id: String) {
+        labels.edit().remove("alias_$id").remove("pin_$id").apply()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -100,9 +134,10 @@ class MainActivity : Activity() {
         savedList.removeAllViews()
         val devices = DeviceStore.all(this)
         if (devices.isEmpty()) savedList.addView(text("還沒有新增電視", 14f, Ui.SUB))
-        for (d in devices) {
+        if (devices.isNotEmpty()) savedList.addView(text("長按可設定別名、置頂或管理裝置", 13f, Ui.SUB))
+        for (d in devices.sortedByDescending { labels.getBoolean("pin_${it.id}", false) }) {
             val sub = typeLabel(d.type) + " · " + d.host + if (d.paired) "" else " · 未配對"
-            savedList.addView(card(d.name, sub, { open(d) }, { confirmDelete(d) }))
+            savedList.addView(card(title(d.id, d.name), sub, { open(d) }, { manage(d.id, d.name) { confirmDelete(d) } }))
         }
         foundList.removeAllViews()
         val names = devices.map { "${it.type}/${it.name}" }.toSet()
@@ -122,9 +157,10 @@ class MainActivity : Activity() {
         irList.removeAllViews()
         val list = IrStore.all(this)
         if (list.isEmpty()) irList.addView(text("還沒有新增紅外裝置", 14f, Ui.SUB))
-        for (d in list) {
+        if (list.isNotEmpty()) irList.addView(text("長按可設定別名、置頂或管理裝置", 13f, Ui.SUB))
+        for (d in list.sortedByDescending { labels.getBoolean("pin_${it.id}", false) }) {
             val sub = if (d.kind == IrKind.HITACHI_AC) "冷氣 · ${d.variant?.label?.substringBefore('（') ?: ""}" else "紅外遙控"
-            irList.addView(card(d.name, sub, { openIr(d) }, { confirmDeleteIr(d) }))
+            irList.addView(card(title(d.id, d.name), sub, { openIr(d) }, { manage(d.id, d.name) { confirmDeleteIr(d) } }))
         }
     }
 
@@ -136,7 +172,7 @@ class MainActivity : Activity() {
     private fun confirmDeleteIr(d: IrDevice) {
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("刪除「${d.name}」？")
-            .setPositiveButton("刪除") { _, _ -> IrStore.delete(this, d.id); refreshIr() }
+            .setPositiveButton("刪除") { _, _ -> IrStore.delete(this, d.id); forgetLabel(d.id); refreshIr() }
             .setNegativeButton("取消", null)
             .show()
     }
@@ -201,7 +237,7 @@ class MainActivity : Activity() {
         val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("刪除「${d.name}」？")
             .setMessage("刪除後需要重新配對。")
-            .setPositiveButton("刪除") { _, _ -> DeviceStore.delete(this, d.id); refresh() }
+            .setPositiveButton("刪除") { _, _ -> DeviceStore.delete(this, d.id); forgetLabel(d.id); refresh() }
             .setNegativeButton("取消", null)
         if (d.type == TvType.GOOGLE) dialog.setNeutralButton("重新配對") { _, _ -> pairGoogle(d) }
         dialog.show()

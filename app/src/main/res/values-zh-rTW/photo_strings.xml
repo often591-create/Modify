@@ -2,7 +2,7 @@
 <resources>
     <string name="photo_title">照片調色</string>
     <string name="photo_description">本機調色預設、預覽與 PNG 匯出</string>
-    <string name="photo_info">選擇預設，再選 JPEG 或 PNG（最大 8 MiB）。大圖會縮至最多 200 萬像素且每邊不超過 2048 像素。套用 JPEG 方向資訊，不解析 PNG 中繼資料方向。輸出為不含原圖中繼資料的新 PNG。所選文件提供者可能讀取雲端檔案；Modify 不上傳照片。</string>
+    <string name="photo_info">選擇 JPEG 或 PNG（最大 8 MiB）。大圖會縮至最多 200 萬像素且每邊不超過 2048 像素。套用 JPEG 方向資訊，不解析 PNG 中繼資料方向。輸出為不含原圖中繼資料的新 PNG。所選文件提供者可能讀取雲端檔案；Modify 不上傳照片。</string>
     <string name="photo_original">原始色彩</string>
     <string name="photo_warm">暖色</string>
     <string name="photo_cool">冷色</string>

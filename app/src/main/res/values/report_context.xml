@@ -1,0 +1,4 @@
+<resources>
+    <string name="rep_context">View surrounding lines in main report</string>
+    <string name="rep_private">Choose a marker to reveal local text. May contain personal data.</string>
+</resources>

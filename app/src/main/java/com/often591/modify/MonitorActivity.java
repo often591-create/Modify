@@ -51,6 +51,10 @@ public class MonitorActivity extends Activity {
     private NetworkTraffic.Snapshot networkPrevious;
     private final NetworkTraffic.Window networkWindow = new NetworkTraffic.Window();
     private boolean active;
+    private boolean paused;
+    private int multiplier=1;
+    private android.widget.Button pauseButton,sampleButton;
+    private final EnumMap<MonitorLoop.Topic,TextView> headings=new EnumMap<>(MonitorLoop.Topic.class);
     private Object lastIdentity;
     private String pendingExport;
 
@@ -64,12 +68,26 @@ public class MonitorActivity extends Activity {
                     .setPositiveButton(android.R.string.ok,null).show();
         });
         trend=LiveTrend.attachTo(box);
+        multiplier=getSharedPreferences("monitor",MODE_PRIVATE).getInt("sampleRate",1);
+        if(multiplier!=2&&multiplier!=5)multiplier=1;
         status=Ui.text(box,S.get(R.string.mon_3),13);
         LinearLayout actions=Desk.line(this,true);box.addView(actions);
         android.widget.Button sample=Ui.button(actions,S.get(R.string.mon_4),v -> { if (loop != null) loop.refresh(); });
+        sampleButton=sample;
         sample.setLayoutParams(Desk.flex());Desk.gap(actions,9);
         android.widget.Button save=Ui.button(actions,S.get(R.string.mon_5),v -> export(S.get(R.string.mon_0),snapshotAll()));
         save.setLayoutParams(Desk.flex());Desk.secondary(save);Desk.gap(box,12);
+        LinearLayout controls=Desk.line(this,true);box.addView(controls);
+        pauseButton=Ui.button(controls,getString(R.string.mon_pause),v->{
+            paused=!paused;
+            loop.stop();
+            if(!paused){clearSamples();loop.start();}
+            updateConnection();
+        });
+        pauseButton.setTag("monitor.pause");pauseButton.setLayoutParams(Desk.flex());Desk.secondary(pauseButton);
+        Desk.gap(controls,9);
+        android.widget.Button cadence=Ui.button(controls,getString(R.string.mon_speed),v->cadence());
+        cadence.setLayoutParams(Desk.flex());Desk.secondary(cadence);Desk.gap(box,10);
         addCard(box,MonitorLoop.Topic.DEVICE,S.get(R.string.mon_6),1,S.get(R.string.mon_7));
         LinearLayout ram=Desk.panel(box);
         Ui.text(ram,S.get(R.string.mon_8),18); memory=Ui.text(ram,S.get(R.string.mon_9),15);Desk.gap(box,12);
@@ -83,11 +101,25 @@ public class MonitorActivity extends Activity {
         addCard(box,MonitorLoop.Topic.LOGS,S.get(R.string.mon_20),1,S.get(R.string.mon_21));
         addCard(box,MonitorLoop.Topic.POWER,S.get(R.string.mon_22),5,S.get(R.string.mon_23));
         loop=new MonitorLoop(DISPATCH,CLOCK,WORKERS,new MonitorReader(getApplicationContext()),this::sampled);
+        loop.setMultiplier(multiplier);
+    }
+    private void cadence(){
+        int[] choices={1,2,5};
+        new AlertDialog.Builder(this).setTitle(R.string.mon_speed)
+                .setSingleChoiceItems(getResources().getStringArray(R.array.mon_speeds),multiplier==1?0:multiplier==2?1:2,(d,i)->{
+                    d.dismiss();
+                    if(multiplier==choices[i])return;
+                    multiplier=choices[i];getSharedPreferences("monitor",MODE_PRIVATE).edit().putInt("sampleRate",multiplier).apply();
+                    loop.stop();loop.setMultiplier(multiplier);
+                    for(MonitorLoop.Topic topic:MonitorLoop.Topic.values())
+                        headings.get(topic).setText(S.get(R.string.mon_24,title(topic),topic.intervalMillis*multiplier/1000));
+                    if(active&&!paused){clearSamples();loop.start();}
+                }).setNegativeButton(android.R.string.cancel,null).show();
     }
 
     private void addCard(LinearLayout box,MonitorLoop.Topic topic,String title,int seconds,String explanation) {
         LinearLayout parent=box;box=Desk.panel(parent);Desk.gap(parent,12);
-        Ui.text(box,S.get(R.string.mon_24, title, seconds),18); Ui.text(box,explanation,13);
+        headings.put(topic,Ui.text(box,S.get(R.string.mon_24, title, seconds*multiplier),18)); Ui.text(box,explanation,13);
         TextView stamp=Ui.text(box,S.get(R.string.mon_25),12); stamp.setTag("monitor."+topic+".status");
         TextView text=Ui.text(box,S.get(R.string.mon_9),topic==MonitorLoop.Topic.DEVICE ? 15 : 13);
         text.setTag("monitor."+topic+".body");
@@ -101,8 +133,11 @@ public class MonitorActivity extends Activity {
     }
 
     @Override protected void onResume() {
-        super.onResume(); active=true; lastIdentity=Shell.connectionIdentity();
-        clearSamples(); Shell.listen(connection); loop.start(); updateConnection();
+        super.onResume(); active=true;
+        Object identity=Shell.connectionIdentity();
+        if(!paused||lastIdentity!=identity)clearSamples();
+        lastIdentity=identity;
+        Shell.listen(connection);if(!paused)loop.start();updateConnection();
     }
 
     @Override protected void onPause() {
@@ -121,12 +156,15 @@ public class MonitorActivity extends Activity {
         Object identity=Shell.connectionIdentity();
         if (identity!=lastIdentity) {
             // A connection change invalidates every old in-flight result and the CPU baseline.
-            lastIdentity=identity; loop.stop(); clearSamples(); loop.start();
+            lastIdentity=identity; loop.stop(); clearSamples(); if(!paused)loop.start();
         }
         updateConnection();
     }
 
     private void updateConnection() {
+        pauseButton.setText(paused?R.string.mon_resume:R.string.mon_pause);
+        sampleButton.setEnabled(!paused);
+        if(paused){status.setText(R.string.mon_hold);return;}
         status.setText(S.get(R.string.mon_27, Shell.connectionMessage(), (Shell.ready() ? "" : S.get(R.string.mon_28))));
     }
 
@@ -255,6 +293,8 @@ public class MonitorActivity extends Activity {
     private String snapshotAll() {
         StringBuilder out=new StringBuilder(S.get(R.string.mon_46))
                 .append(time.format(new Date())).append(S.get(R.string.mon_47));
+        if(paused)out.append('\n').append(getString(R.string.mon_hold));
+        out.append('\n').append(trend.summary()).append('\n');
         for (MonitorLoop.Topic topic : MonitorLoop.Topic.values())
             out.append("\n=== ").append(title(topic)).append(" ===\n")
                     .append(latest.containsKey(topic) ? latest.get(topic) : S.get(R.string.mon_48)).append('\n');

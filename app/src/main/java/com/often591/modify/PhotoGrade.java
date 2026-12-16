@@ -66,6 +66,16 @@ final class PhotoGrade {
         try {
             Matrix matrix = new Matrix();
             matrix.setValues(PhotoGradePolicy.orientation(orientation, w, h));
+            Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+            paint.setColorFilter(filter(preset,100,0,100));
+            new Canvas(result).drawBitmap(source, matrix, paint);
+            return result;
+        } catch (RuntimeException | Error failure) {
+            result.recycle();
+            throw failure;
+        }
+    }
+    static ColorMatrixColorFilter filter(Preset preset,int strength,int light,int contrast){
             ColorMatrix color = new ColorMatrix();
             switch (preset) {
                 case WARM: color.set(new float[]{1.08f,0,0,0,4, 0,1.02f,0,0,0, 0,0,0.90f,0,0, 0,0,0,1,0}); break;
@@ -74,13 +84,13 @@ final class PhotoGrade {
                 case MONO: color.setSaturation(0); break;
                 default: break;
             }
-            Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
-            paint.setColorFilter(new ColorMatrixColorFilter(color));
-            new Canvas(result).drawBitmap(source, matrix, paint);
-            return result;
-        } catch (RuntimeException | Error failure) {
-            result.recycle();
-            throw failure;
-        }
+            float[] matrix=color.getArray();
+            for(int i=0;i<20;i++){
+                float identity=i%6==0?1f:0f;
+                matrix[i]=identity+(matrix[i]-identity)*strength/100f;
+            }
+            float c=contrast/100f,offset=128*(1-c)+light;
+            color.postConcat(new ColorMatrix(new float[]{c,0,0,0,offset,0,c,0,0,offset,0,0,c,0,offset,0,0,0,1,0}));
+            return new ColorMatrixColorFilter(color);
     }
 }

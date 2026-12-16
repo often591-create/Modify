@@ -61,6 +61,19 @@ public class DownloaderReliabilityTest {
         }
     }
 
+    @Test public void limiterSharesOneBudgetAcrossChunksAndCanBeDisabled(){
+        Downloader.Pacer p=new Downloader.Pacer();
+        p.set(262144);
+        long now=System.nanoTime();
+        assertEquals(now+250000000L,p.reserve(now,65536));
+        assertEquals(now+500000000L,p.reserve(now,65536));
+        assertEquals(now+1250000000L,p.reserve(now+1000000000L,65536));
+        assertEquals(8192,p.chunk(131072));
+        p.set(0);
+        assertEquals(now,p.reserve(now,65536));
+        assertEquals(131072,p.chunk(131072));
+    }
+
     @Test public void previewRetriesTransientFailuresOnly() throws Exception {
         AtomicInteger requests = new AtomicInteger();
         Downloader.Info result = Downloader.preview(u -> new BytesConnection(u) {

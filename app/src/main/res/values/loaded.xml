@@ -1,0 +1,7 @@
+<resources>
+    <string-array name="loaded_modes"><item>Default</item><item>Name A–Z</item><item>Largest first</item></string-array>
+    <string name="loaded_hint">Enter a name or package</string>
+    <string name="loaded_title">Filter loaded entries only</string>
+    <string name="loaded_count">Filter · %1$s · %2$d/%3$d loaded</string>
+    <string name="loaded_reset">Clear filters</string>
+</resources>

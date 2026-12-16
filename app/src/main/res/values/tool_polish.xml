@@ -1,0 +1,9 @@
+<resources>
+    <string name="bench_sort_title">Sort all files</string>
+    <string-array name="bench_sort_set"><item>Name A–Z</item><item>Largest first</item><item>Reverse current order</item></string-array>
+    <string-array name="pre_states"><item>All states</item><item>Enabled</item><item>Disabled</item><item>Protected or unavailable</item></string-array>
+    <string name="pre_filter_title">Search · %1$s %2$s</string>
+    <string name="cv_recent_format">Select last used format · %1$s</string>
+    <string name="rep_reason">%1$s\n(%2$s)</string>
+    <string name="loaded_term">%1$s · %2$s</string>
+</resources>

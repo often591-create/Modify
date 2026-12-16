@@ -72,6 +72,17 @@ public class DownloadService extends Service {
     private long lastBytes, lastTime, total;
     private long attemptReceived, serverDelay;
     private double speed;
+    public static final int[] LIMITS={0,256*1024,512*1024,1<<20,2<<20,5<<20,10<<20,20<<20};
+    private static volatile double[] samples=new double[0];
+    public static double[] transferSamples(){return samples.clone();}
+    public static int limitIndex(Context context){
+        int i=context.getSharedPreferences("transfer-options",MODE_PRIVATE).getInt("limit",0);
+        return i>=0&&i<LIMITS.length?i:0;
+    }
+    private final SharedPreferences.OnSharedPreferenceChangeListener rateChanged=(prefs,key)->{
+        Downloader current=job;
+        if(current!=null)current.limitBytesPerSecond(LIMITS[limitIndex(this)]);
+    };
 
     public static SharedPreferences state(Context c) { return c.getSharedPreferences("download", MODE_PRIVATE); }
 
@@ -144,6 +155,8 @@ public class DownloadService extends Service {
             return START_NOT_STICKY;
         }
         running = true;
+        samples=new double[0];speed=0;
+        getSharedPreferences("transfer-options",MODE_PRIVATE).registerOnSharedPreferenceChangeListener(rateChanged);
         waiting = false;
         pauseWanted = cancelWanted = false;
         cancellation = new Downloader.Cancellation();
@@ -350,6 +363,8 @@ public class DownloadService extends Service {
             s.edit().putLong("size", info.size).putString("tag", info.tag).putString("resource", info.resource)
                     .putString("progress", snapshot(d)).putBoolean("restart", false).apply();
             job = d;
+            d.limitBytesPerSecond(LIMITS[limitIndex(this)]);
+            speed=0;
             if (pauseWanted || cancelWanted) d.stop();
             lastBytes = have;
             lastTime = System.nanoTime();
@@ -427,6 +442,11 @@ public class DownloadService extends Service {
     private void report(Downloader d) {
         long bytes = d.received.get(), now = System.nanoTime();
         double current = (bytes - lastBytes) / Math.max(1e-3, (now - lastTime) / 1e9);
+        if(now-lastTime>=250000000L&&job==d){
+            double[] old=samples,next=new double[Math.min(60,old.length+1)];
+            System.arraycopy(old,old.length-next.length+1,next,0,next.length-1);
+            next[next.length-1]=current;samples=next;
+        }
         speed = speed == 0 ? current : speed * 0.6 + current * 0.4;
         lastBytes = bytes;
         lastTime = now;
@@ -479,6 +499,7 @@ public class DownloadService extends Service {
     }
 
     @Override public void onDestroy() {
+        getSharedPreferences("transfer-options",MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(rateChanged);
         if (running) {
             pauseWanted = true;
             cancellation.stop();

@@ -41,12 +41,54 @@ public final class AppsActivity extends Activity {
         final int uid;
         final boolean system, enabled, installed;
         final AppTargetPolicy.Target reviewed;
+        final long bytes;
+        final int count, target, splits;
+        final boolean debug;
+        final AccessPolicy.Row grants;
+        boolean shared;
         App(String label, PackageInfo packageInfo) {
             ApplicationInfo info=packageInfo.applicationInfo;
             reviewed=AppTargetSnapshot.describe(packageInfo);
             this.label = label.replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]", " ").trim();
             uid=info.uid;pkg=info.packageName;match=(this.label+" "+pkg).toLowerCase(Locale.ROOT); system = AppOperations.system(info);
             enabled = info.enabled; installed = AppOperations.installed(info);
+            target=info.targetSdkVersion;
+            debug=(info.flags&ApplicationInfo.FLAG_DEBUGGABLE)!=0;
+            splits=info.splitSourceDirs==null?0:info.splitSourceDirs.length;
+            bytes=installed?AppDiagnostics.apkBytes(info.sourceDir,info.splitSourceDirs):-1;
+            count=packageInfo.requestedPermissions==null?0:packageInfo.requestedPermissions.length;
+            grants=AccessStore.describe(null,packageInfo,false);
+            StringBuilder terms=new StringBuilder(match).append(" ").append(uid);
+            if(packageInfo.requestedPermissions!=null)for(String perm:packageInfo.requestedPermissions)
+                if(perm!=null&&terms.length()<32000)terms.append(' ').append(perm.toLowerCase(Locale.ROOT));
+            lookup=terms.toString();
+        }
+        final String lookup;
+        int nGranted(){return grants==null||grants.known!=grants.declared?-1:Long.bitCount(grants.granted);}
+        boolean accepts(int state,long now){
+            switch(state){
+                case 1:return installed&&enabled;
+                case 2:return installed&&!enabled;
+                case 3:return installed&&splits>0;
+                case 4:return installed&&shared;
+                case 5:return installed&&reviewed.updatedAt<=now&&reviewed.updatedAt>=now-604800000L;
+                case 6:return grants!=null&&(grants.granted(0)||grants.granted(1));
+                case 7:return grants!=null&&(grants.granted(2)||grants.granted(3)||grants.granted(4));
+                case 8:return installed&&debug;
+                default:return true;
+            }
+        }
+        long metric(int sort){
+            switch(sort){
+                case 1:return reviewed.updatedAt;
+                case 2:return reviewed.installedAt;
+                case 3:return bytes;
+                case 4:return count;
+                case 5:return nGranted();
+                case 6:return target;
+                case 7:return uid;
+                default:return 0;
+            }
         }
         @Override public String toString() {
             return label + (!installed ? S.get(R.string.apps_0) : !enabled ? S.get(R.string.apps_1) : "") + "\n" + pkg;
@@ -107,6 +149,9 @@ public final class AppsActivity extends Activity {
     private ArrayAdapter<App> adapter;
     private EditText search;
     private Spinner filter;
+    private Button refine;
+    private int sort,condition;
+    private boolean reverse;
     private ListView appList;
     private TextView status;
     private Button selectMode, batchAction, selectVisible, stopButton;
@@ -114,7 +159,7 @@ public final class AppsActivity extends Activity {
     private boolean selecting,reviewOnly;
     private Button reviewSelection;
     private ImageView resetSearch;
-    private int loadGeneration;
+    private volatile int loadGeneration;
     private BatchJob job;
     private AppExporter.Snapshot pendingExport;
     private ExportJob export;
@@ -127,6 +172,7 @@ public final class AppsActivity extends Activity {
         if (retained instanceof Retained) { job = ((Retained) retained).job; export = ((Retained) retained).export; }
         if (saved != null) {
             selecting = saved.getBoolean("selecting");reviewOnly=selecting&&saved.getBoolean("reviewOnly");
+            sort=saved.getInt("order");condition=saved.getInt("condition");reverse=saved.getBoolean("reverse");
             ArrayList<String> packages = saved.getStringArrayList("selected");
             if (packages != null) selected.addAll(packages);
             String exportPkg = saved.getString("export_pkg");
@@ -175,7 +221,7 @@ public final class AppsActivity extends Activity {
             else if (job != null && job.running) { job.stop=true; status.setText(S.get(R.string.apps_22)); }
         });
         for(Button b:new Button[]{selectMode,selectVisible,batchAction,stopButton}){
-            b.setAllCaps(false);b.setTextSize(13);b.setMinimumHeight(Ui.dp(this,48));b.setStateListAnimator(null);Desk.secondary(b);
+            b.setAllCaps(false);b.setTextSize(13);b.setMinimumHeight(Ui.dp(this,48));Motion.press(b);Desk.secondary(b);
         }
         reviewSelection=Ui.button(box,getString(R.string.desk_selected_only),v->{reviewOnly=!reviewOnly;show();});
         Desk.secondary(reviewSelection);
@@ -184,6 +230,14 @@ public final class AppsActivity extends Activity {
         appList.setDivider(new android.graphics.drawable.ColorDrawable(Desk.edge(this)));appList.setDividerHeight(1);
         adapter = makeAdapter();
         appList.setAdapter(adapter); appList.setChoiceMode(selecting ? ListView.CHOICE_MODE_MULTIPLE : ListView.CHOICE_MODE_NONE);
+        appList.setOnItemLongClickListener((p,v,pos,id)->{
+            App app=adapter.getItem(pos);
+            if(!busy()&&!selecting&&app!=null&&app.installed){
+                startActivity(new Intent(this,AppDiagnosticsActivity.class).putExtra("package",app.pkg));
+                return true;
+            }
+            return false;
+        });
         appList.setOnItemClickListener((p,v,pos,id) -> {
             App app = adapter.getItem(pos); if (app == null) return;
             if (busy()) { syncChecks(); return; }
@@ -196,7 +250,11 @@ public final class AppsActivity extends Activity {
             search.setText(saved.getString("search",""));
             filter.setSelection(Math.max(0,Math.min(saved.getInt("filter"),filter.getCount()-1)));
         }
-        box.addView(filter); box.addView(status); box.addView(progress); box.addView(toolbar);
+        LinearLayout selectors=Desk.line(this,true);
+        selectors.addView(filter,Desk.flex());
+        refine=Ui.button(selectors,getString(R.string.pi_sort),v->options());
+        refine.setTag("apps.refine");Desk.secondary(refine);refine.setLayoutParams(Desk.flex());
+        box.addView(selectors); box.addView(status); box.addView(progress); box.addView(toolbar);
         box.addView(stopButton); box.addView(appList, new LinearLayout.LayoutParams(-1, 0, 1)); setContentView(box);
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s,int a,int b,int c) {}
@@ -209,6 +267,37 @@ public final class AppsActivity extends Activity {
         });
         updateControls();
     }
+    private void options(){
+        LinearLayout inner=Desk.line(this,false);Desk.pad(inner,18,8);
+        android.widget.ScrollView pane=new android.widget.ScrollView(this);pane.addView(inner);
+        Spinner order=new Spinner(this),scope=new Spinner(this);
+        order.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,getResources().getStringArray(R.array.pi_order)));
+        scope.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,getResources().getStringArray(R.array.pi_filter)));
+        order.setSelection(sort);scope.setSelection(condition);
+        android.widget.CheckBox rev=new android.widget.CheckBox(this);
+        rev.setText(R.string.pi_desc);rev.setChecked(reverse);
+        inner.addView(order);inner.addView(rev);Ui.section(inner,getString(R.string.pi_state));inner.addView(scope);
+        Ui.text(inner,getString(R.string.pi_hint),14);
+        prompt=new AlertDialog.Builder(this).setTitle(R.string.pi_sort).setView(pane)
+                .setNegativeButton(android.R.string.cancel,null)
+                .setNeutralButton(R.string.pi_reset,(d,w)->{sort=condition=0;reverse=false;filter.setSelection(0);search.setText("");show();})
+                .setPositiveButton(android.R.string.ok,(d,w)->{
+                    sort=order.getSelectedItemPosition();condition=scope.getSelectedItemPosition();reverse=rev.isChecked();
+                    show();appList.setSelection(0);
+                }).show();
+    }
+    private String extra(App app){
+        if(sort==1||sort==2){
+            long when=app.metric(sort);
+            return getString(sort==1?R.string.pi_updated:R.string.pi_installed)+" · "+
+                    (when<=0?"?":java.text.DateFormat.getDateTimeInstance(3,3).format(new java.util.Date(when)));
+        }
+        if(sort==4||sort==5||condition==6||condition==7)return getString(R.string.pi_declared,app.count,
+                app.nGranted()<0?"?":String.valueOf(app.nGranted()));
+        return "UID "+app.uid+" · SDK "+app.target+" · "+
+                (app.bytes<0?"?":android.text.format.Formatter.formatShortFileSize(this,app.bytes))+
+                (app.splits==0?"":" · +"+app.splits);
+    }
     private ArrayAdapter<App> makeAdapter(){
         return new ArrayAdapter<App>(this,selecting?android.R.layout.simple_list_item_multiple_choice:android.R.layout.simple_list_item_1,new ArrayList<>()){
             @Override public View getView(int position,View recycled,android.view.ViewGroup parent){
@@ -219,7 +308,7 @@ public final class AppsActivity extends Activity {
                 int side=Ui.dp(AppsActivity.this,16),vertical=Ui.dp(AppsActivity.this,10);
                 v.setPaddingRelative(side,vertical,side,vertical);
                 if(current!=null){
-                    String raw=current.toString();int split=raw.lastIndexOf('\n');
+                    String raw=current.toString()+"\n"+extra(current);int split=raw.indexOf('\n');
                     android.text.SpannableString text=new android.text.SpannableString(raw);
                     if(split>0){
                         text.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),0,split,33);
@@ -249,6 +338,7 @@ public final class AppsActivity extends Activity {
         super.onSaveInstanceState(out);
         out.putString("search",search.getText().toString());out.putInt("filter",filter.getSelectedItemPosition());
         out.putBoolean("reviewOnly",reviewOnly);
+        out.putInt("order",sort);out.putInt("condition",condition);out.putBoolean("reverse",reverse);
         out.putBoolean("selecting",selecting); out.putStringArrayList("selected",new ArrayList<>(selected));
         if (pendingExport != null) {
             out.putString("export_pkg",pendingExport.pkg); out.putLong("export_version",pendingExport.version);
@@ -273,15 +363,22 @@ public final class AppsActivity extends Activity {
             List<App> found = new ArrayList<>(); String error = null;
             try {
                 PackageManager pm = app.getPackageManager();
-                for (PackageInfo packageInfo : pm.getInstalledPackages(PackageManager.MATCH_UNINSTALLED_PACKAGES)) {
+                java.util.Map<Integer,Integer> owners=new java.util.HashMap<>();
+                for (PackageInfo packageInfo : pm.getInstalledPackages(PackageManager.MATCH_UNINSTALLED_PACKAGES|PackageManager.GET_PERMISSIONS)) {
+                    if(generation!=loadGeneration)return;
                     ApplicationInfo info=packageInfo.applicationInfo;
                     if(info==null||!AppOperations.installed(info)&&!AppOperations.system(info))continue;
                     String label;
                     try { CharSequence text=info.loadLabel(pm); label=text==null ? info.packageName : text.toString(); }
                     catch (RuntimeException e) { label=info.packageName; }
                     if (label.length() > 200) label = label.substring(0, 200) + "…";
-                    try{found.add(new App(label,packageInfo));}catch(IllegalArgumentException invalid){/* malformed identity is not a selectable target */}
+                    try{
+                        App entry=new App(label,packageInfo);
+                        found.add(entry);
+                        if(entry.installed)owners.put(entry.uid,owners.getOrDefault(entry.uid,0)+1);
+                    }catch(IllegalArgumentException invalid){/* malformed identity is not a selectable target */}
                 }
+                for(App item:found)item.shared=owners.getOrDefault(item.uid,0)>1;
                 found.sort((a,b)->a.label.compareToIgnoreCase(b.label));
             } catch (RuntimeException e) { error=S.get(R.string.apps_24, e.getMessage()); }
             final String failure=error;
@@ -298,13 +395,26 @@ public final class AppsActivity extends Activity {
         if (adapter==null || search==null || filter==null) return;
         String q=search.getText().toString().trim().toLowerCase(Locale.ROOT); int f=filter.getSelectedItemPosition();
         List<App> visible=new ArrayList<>();
+        long now=System.currentTimeMillis();
+        String[] terms=q.split("\\s+");
         for (App app:all) {
             if(reviewOnly){if(selected.contains(app.pkg))visible.add(app);continue;}
             if (f==0 && (app.system || !app.installed) || f==1 && (!app.system || !app.installed)
                     || f==2 && (!app.installed || app.enabled) || f==3 && (!app.system || app.installed)) continue;
-            if (!q.isEmpty() && !app.match.contains(q)) continue;
-            visible.add(app);
+            if(!app.accepts(condition,now))continue;
+            boolean matches=true;
+            for(String term:terms)if(!app.lookup.contains(term)){matches=false;break;}
+            if(matches)visible.add(app);
         }
+        visible.sort((a,b)->{
+            long x=a.metric(sort),y=b.metric(sort);
+            if((x<0)!=(y<0))return x<0?1:-1;
+            int cmp=sort==0?a.label.compareToIgnoreCase(b.label):Long.compare(y,x);
+            if(cmp==0)cmp=a.pkg.compareTo(b.pkg);
+            return reverse?-cmp:cmp;
+        });
+        if(refine!=null)refine.setText(sort==0&&condition==0&&!reverse?getString(R.string.pi_sort):
+                getResources().getStringArray(R.array.pi_order)[sort]+((sort==0)!=reverse?" ↑":" ↓")+(condition==0?"":" •"));
         adapter.setNotifyOnChange(false);adapter.clear();adapter.addAll(visible);adapter.notifyDataSetChanged();
         syncChecks();updateControls();updateIdleStatus();
     }
@@ -324,6 +434,7 @@ public final class AppsActivity extends Activity {
         reviewSelection.setVisibility(selecting&&!selected.isEmpty()?View.VISIBLE:View.GONE);
         reviewSelection.setText(reviewOnly?R.string.desk_selected_back:R.string.desk_selected_only);
         reviewSelection.setEnabled(!busy());filter.setEnabled(!reviewOnly);search.setEnabled(!reviewOnly);
+        if(refine!=null)refine.setEnabled(!busy()&&!reviewOnly);
         selectMode.setText(selecting ? S.get(R.string.apps_25) : S.get(R.string.apps_26)); selectMode.setEnabled(!busy());
         selectVisible.setVisibility(selecting ? View.VISIBLE : View.GONE); selectVisible.setEnabled(!busy());
         batchAction.setVisibility(selecting ? View.VISIBLE : View.GONE);
@@ -365,10 +476,17 @@ public final class AppsActivity extends Activity {
         List<App> targets=new ArrayList<>();for(App app:all)if(selected.contains(app.pkg))targets.add(app);
         if(targets.size()!=selected.size()){message(getString(R.string.apps_42),getString(R.string.desk_apps_changed));return;}
         if(targets.isEmpty()){message(S.get(R.string.apps_42),S.get(R.string.apps_43));return;}
-        AppOperations.Action[] actions=AppOperations.Action.values();String[] titles=new String[actions.length];
+        AppOperations.Action[] actions=AppOperations.Action.values();String[] titles=new String[actions.length+1];
         for(int i=0;i<actions.length;i++)titles[i]=actions[i].title;
+        titles[actions.length]=getString(R.string.pi_batch);
         prompt=new AlertDialog.Builder(this).setTitle(S.get(R.string.apps_44, targets.size()))
-                .setItems(titles,(d,index)->confirm(targets,actions[index])).show();
+                .setItems(titles,(d,index)->{
+                    if(index<actions.length){confirm(targets,actions[index]);return;}
+                    ArrayList<String> packages=new ArrayList<>();
+                    for(App app:targets)if(app.installed)packages.add(app.pkg);
+                    if(packages.size()!=targets.size()||packages.size()>20){message(getString(R.string.pi_batch),getString(R.string.pi_limit));return;}
+                    startActivity(new Intent(this,BatchAuditActivity.class).putStringArrayListExtra("packages",packages));
+                }).show();
     }
     private void confirm(List<App> targets,AppOperations.Action action) {
         if(busy())return;

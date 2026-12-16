@@ -4,7 +4,7 @@
     <string name="bug_description">分析錯誤報告：電池、溫度、App 閃退、硬體規格</string>
     <string name="bug_privacy">請自己選擇報告檔案，分析只在本機進行，不會上傳。不需要 Shizuku。</string>
     <string name="bug_limit">可直接選手機產生的 bugreport-….zip（幾百 MB 也可以，不用先解壓），或解壓後最大的 bugreport-….txt。分析結果的文字是繁體中文。</string>
-    <string name="bug_pick">選擇錯誤報告 (ZIP 或 TXT)</string>
+    <string name="bug_pick">選擇 ZIP、TXT 或 LOG 檔案</string>
     <string name="bug_cancel">取消</string>
     <string name="bug_cancelling">正在取消…</string>
     <string name="bug_summary">進度</string>

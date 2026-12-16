@@ -41,6 +41,11 @@ public class MainActivity extends Activity {
     private ImageView clear,disclosure;
     private boolean pro,expanded,resumed;
     private int tab;
+    private int category;
+    private android.widget.HorizontalScrollView categories;
+    private final List<TextView> filters=new ArrayList<>();
+    private TextView resultCount;
+    private boolean compact,launching;
     private AlertDialog popup;
     private Set<String> stars;
     private FeedbackPolicy.Category feedbackCategory=FeedbackPolicy.Category.GENERAL;
@@ -66,6 +71,8 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle saved){
         super.onCreate(saved);requestWindowFeature(Window.FEATURE_NO_TITLE);
         prefs=getSharedPreferences("home",MODE_PRIVATE);pro=prefs.getBoolean("pro",false);
+        compact=prefs.getBoolean("compact",false);
+        category=saved==null?0:saved.getInt("category",0);
         stars=new HashSet<>(prefs.getStringSet("stars",java.util.Collections.emptySet()));
         if(saved!=null){tab=saved.getInt("tab");expanded=saved.getBoolean("expanded");}
         page=Ui.page(this);
@@ -94,9 +101,12 @@ public class MainActivity extends Activity {
             final int n=i;
             TextView t=label(this,getString(names[i]),14,ink(this),true);
             t.setTag("home.tab."+i);t.setMinHeight(dp(this,50));t.setGravity(Gravity.CENTER);
-            t.setOnClickListener(v->{tab=n;endInput();render();});
+            Motion.press(t);
+            t.setOnClickListener(v->{Motion.tap(v);tab=n;endInput();render();Motion.rows(grid);});
             tabs[i]=t;tools.addView(t,flex());
         }
+        buildCategories();
+        resultCount=Ui.text(page,"",13);
         grid=line(this,false);page.addView(grid,lp(-1,-2));
         for(Tool t:ToolCatalog.ALL)indexes.put(t.module,t.index(this));
         query.addTextChangedListener(new android.text.TextWatcher(){
@@ -107,10 +117,67 @@ public class MainActivity extends Activity {
         query.setOnEditorActionListener((v,i,e)->{endInput();return true;});
         if(saved!=null)query.setText(saved.getString("query",""));
         refresh();render();
+        if(saved==null)Motion.rows(grid);
         int initialY=saved==null?0:saved.getInt("y",0);
         scroll.post(()->{if(!query.hasFocus())scroll.scrollTo(0,initialY);});
         ToolArtwork.refreshOldPins(this);
         if(saved==null)shortcut(getIntent());
+    }
+    private void buildCategories(){
+        categories=new android.widget.HorizontalScrollView(this);
+        categories.setHorizontalScrollBarEnabled(false);
+        LinearLayout row=line(this,true);
+        categories.addView(row);
+        page.addView(categories,lp(-1,-2));
+        String[] labels=getResources().getStringArray(R.array.exp_groups);
+        for(int i=0;i<labels.length;i++){
+            final int index=i;
+            TextView chip=label(this,labels[i],13,ink(this),true);
+            chip.setTag("home.category."+i);
+            chip.setGravity(Gravity.CENTER);
+            chip.setMinHeight(dp(this,42));
+            Motion.press(chip);
+            chip.setOnClickListener(v->{
+                Motion.tap(v);category=index;render();Motion.rows(grid);
+                categories.smoothScrollTo(v.getLeft()-(categories.getWidth()-v.getWidth())/2,0);
+            });
+            row.addView(chip);gap(row,7);filters.add(chip);
+        }
+        if(category<0||category>=filters.size()||!pro&&category==1)category=0;
+        categories.post(()->categories.scrollTo(Math.max(0,filters.get(category).getLeft()-dp(this,18)),0));
+    }
+    private static int group(Module m){
+        switch(m){
+            case APPS:case CAPABILITIES:case MONITOR:case HISTORY:case PRELOADED:case ADB_HOST:return 1;
+            case WORKBENCH:case INSTALL:case FILES:case RECYCLE:case INTEGRITY:return 2;
+            case NETWORK:case DOWNLOAD:return 3;
+            case CONVERT:case PHOTO_GRADE:case BLUETOOTH:return 4;
+            default:return 5;
+        }
+    }
+    private void experience(){
+        ScrollView s=new ScrollView(this);
+        LinearLayout content=line(this,false);s.addView(content);pad(content,22,8);
+        Ui.section(content,getString(R.string.exp_speed));
+        android.widget.RadioGroup speeds=new android.widget.RadioGroup(this);
+        String[] names=getResources().getStringArray(R.array.exp_choices);
+        for(int i=0;i<names.length;i++){
+            android.widget.RadioButton option=new android.widget.RadioButton(this);
+            option.setId(View.generateViewId());option.setText(names[i]);speeds.addView(option);
+            if(i==prefs.getInt("motion",1))speeds.check(option.getId());
+        }
+        content.addView(speeds);
+        android.widget.CheckBox touch=new android.widget.CheckBox(this),dense=new android.widget.CheckBox(this);
+        touch.setText(R.string.exp_touch);touch.setChecked(prefs.getBoolean("touchFeedback",false));
+        dense.setText(R.string.exp_dense);dense.setChecked(compact);content.addView(touch);content.addView(dense);
+        Ui.text(content,getString(R.string.exp_follow),13);
+        show(new AlertDialog.Builder(this).setTitle(R.string.exp_settings).setView(s)
+                .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->{
+                    int choice=speeds.indexOfChild(speeds.findViewById(speeds.getCheckedRadioButtonId()));
+                    prefs.edit().putInt("motion",Math.max(0,choice)).putBoolean("compact",dense.isChecked())
+                            .putBoolean("touchFeedback",touch.isChecked()).apply();
+                    recreate();
+                }));
     }
     private void bar(){
         LinearLayout row=line(this,true);page.addView(row,lp(-1,-2));
@@ -136,7 +203,8 @@ public class MainActivity extends Activity {
                 .setNegativeButton(android.R.string.cancel,null));
     }
     private void setPro(boolean on){
-        pro=on;prefs.edit().putBoolean("pro",on).apply();expanded=on&&!Shell.ready();tab=0;
+        pro=on;prefs.edit().putBoolean("pro",on).apply();expanded=on&&!Shell.ready();tab=0;category=0;
+        categories.scrollTo(0,0);
         query.setText("");endInput();refresh();render();
     }
     private void metrics(){
@@ -150,7 +218,7 @@ public class MainActivity extends Activity {
         String[] entries={getString(pro?R.string.main_switch_normal:R.string.main_switch_pro),
                 getString(R.string.main_look,getString(looks[Appearance.get(this)])),
                 (remember?"✓   ":"○   ")+getString(R.string.desk_remember),getString(R.string.desk_erase),
-                getString(R.string.feedback_title),"Modify  v"+BuildConfig.VERSION_NAME};
+                getString(R.string.feedback_title),getString(R.string.exp_settings),"Modify  v"+BuildConfig.VERSION_NAME};
         show(new AlertDialog.Builder(this).setTitle(R.string.desk_options).setItems(entries,(d,i)->{
             switch(i){
                 case 0:setPro(!pro);break;
@@ -161,7 +229,8 @@ public class MainActivity extends Activity {
                 case 2:if(remember)erase(true);else{prefs.edit().putBoolean("remember",true).apply();settings();}break;
                 case 3:erase(false);break;
                 case 4:FeedbackDialog.show(this,feedbackCategory);break;
-                default:show(new AlertDialog.Builder(this).setTitle(entries[5]).setMessage(getString(R.string.desk_normal_note)
+                case 5:experience();break;
+                default:show(new AlertDialog.Builder(this).setTitle(entries[6]).setMessage(getString(R.string.desk_normal_note)
                         +"\n\n"+getString(R.string.desk_pro_info)).setPositiveButton(android.R.string.ok,null));
             }
         }).setNegativeButton(android.R.string.cancel,null));
@@ -188,7 +257,12 @@ public class MainActivity extends Activity {
         access=line(this,false);page.addView(access,lp(-1,-2));gap(access,10);
         LinearLayout card=panel(access);pad(card,12,3);
         connection=line(this,true);connection.setMinimumHeight(dp(this,45));card.addView(connection,lp(-1,-2));
-        connection.setOnClickListener(v->{expanded=!expanded;refresh();});
+        connection.setOnClickListener(v->{
+            Motion.tap(v);
+            if(Motion.speed(this)>0)android.transition.TransitionManager.beginDelayedTransition(page,
+                    new android.transition.AutoTransition().setDuration(Motion.speed(this)==2?55:90));
+            expanded=!expanded;refresh();
+        });
         accessLabel=label(this,"",14,blue(this),true);connection.addView(accessLabel,flex());
         disclosure=icon(this,R.drawable.desk_down,Ui.muted(this));connection.addView(disclosure,lp(dp(this,20),dp(this,20)));
         LinearLayout inner=line(this,false);inner.setTag("home.access");card.addView(inner,lp(-1,-2));
@@ -266,7 +340,22 @@ public class MainActivity extends Activity {
             if(pro)for(Tool t:ToolCatalog.ALL)if(t.advanced)visible.add(t);
             for(Tool t:ToolCatalog.ALL)if(!t.advanced)visible.add(t);
         }
+        categories.setVisibility(!searching&&tab==0?View.VISIBLE:View.GONE);
+        if(!searching&&tab==0){
+            if(category!=0)visible.removeIf(t->group(t.module)!=category);
+            for(int i=0;i<filters.size();i++){
+                TextView chip=filters.get(i);
+                chip.setVisibility(i==1&&!pro?View.GONE:View.VISIBLE);
+                boolean chosen=i==category;
+                chip.setSelected(chosen);
+                surface(chip,chosen?bright(this):paper(this),21,!chosen);
+                pad(chip,14,6);chip.setTextColor(chosen?android.graphics.Color.WHITE:ink(this));
+            }
+        }
+        resultCount.setVisibility(searching||tab==1&&!visible.isEmpty()?View.VISIBLE:View.GONE);
+        resultCount.setText(searching?getString(R.string.exp_results,visible.size()):getString(R.string.exp_up));
         grid.removeAllViews();
+        if(tab==0&&!searching)gap(grid,11);
         if(searching)gap(grid,12);
         if(visible.isEmpty()){
             LinearLayout empty=panel(grid);gap(empty,16);
@@ -276,7 +365,7 @@ public class MainActivity extends Activity {
             return;
         }
         Tool bench=ToolCatalog.byName("WORKBENCH");
-        if(tab==0&&!searching&&visible.remove(bench)){
+        if(tab==0&&!searching&&!compact&&visible.remove(bench)){
             grid.addView(workbenchTile(bench),lp(-1,-2));gap(grid,11);
         }
         android.content.res.Configuration cfg=getResources().getConfiguration();
@@ -306,6 +395,14 @@ public class MainActivity extends Activity {
             if(tab==1&&query.length()==0)render();else starState((ImageView)v,tool);
         });
         star.setTag("pin."+key);starState(star,tool);
+        star.setOnLongClickListener(v->{
+            stars.add(key);
+            prefs.edit().putStringSet("stars",new HashSet<>(stars)).putString("pinOrder",
+                    ToolSearch.promote(prefs.getString("pinOrder",""),key,ToolCatalog.ALL.length)).apply();
+            if(tab==1&&query.length()==0){render();Motion.rows(grid);}else starState(star,tool);
+            Toast.makeText(this,getString(R.string.exp_front,getString(tool.title)),Toast.LENGTH_SHORT).show();
+            return true;
+        });
     }
     private LinearLayout workbenchTile(Tool tool){
         LinearLayout card=line(this,true);card.setTag("tool.WORKBENCH");
@@ -316,7 +413,7 @@ public class MainActivity extends Activity {
         LinearLayout text=line(this,false);card.addView(text,flex());
         text.addView(label(this,getString(tool.title),17,ink(this),true));gap(text,3);
         text.addView(label(this,getString(tool.note),13,Ui.dark(this)?0xffc9c6ff:0xff4a4984,false));
-        pinAction(card,tool);card.setOnClickListener(v->launch(tool));
+        pinAction(card,tool);Motion.press(card);card.setOnClickListener(v->{Motion.tap(v);launch(tool);});
         card.setOnLongClickListener(v->toolOptions(tool));
         return card;
     }
@@ -365,7 +462,8 @@ public class MainActivity extends Activity {
         TextView label=label(this,title,16,ink(this),true);label.setTypeface(Typeface.DEFAULT_BOLD);
         tile.addView(label,lp(-1,-2));gap(tile,5);
         TextView note=label(this,tool.advanced&&!pro?getString(R.string.desk_pro):getString(tool.note),12,Ui.muted(this),false);
-        tile.addView(note);tile.setOnClickListener(v->launch(tool));
+        if(!compact||tool.advanced&&!pro)tile.addView(note);
+        Motion.press(tile);tile.setOnClickListener(v->{Motion.tap(v);launch(tool);});
         tile.setOnLongClickListener(v->toolOptions(tool));
         return tile;
     }
@@ -376,6 +474,7 @@ public class MainActivity extends Activity {
         star.setSelected(saved);star.setContentDescription(getString(saved?R.string.desk_unpin:R.string.desk_pin)+" · "+getString(t.title));
     }
     private void launch(Tool t){
+        if(launching||t==null)return;
         endInput();
         if(!pro&&t.advanced){
             show(new AlertDialog.Builder(this).setTitle(t.module.title(this)).setMessage(getString(R.string.desk_pro_info)+"\n\n"+t.module.description(this))
@@ -383,14 +482,15 @@ public class MainActivity extends Activity {
             return;
         }
         try{
+            launching=true;
             startActivity(new Intent(this,t.module.screen()).putExtra("module",t.module.name()));
             if(prefs.getBoolean("remember",true))prefs.edit().putString("recent",
                     ToolSearch.promote(prefs.getString("recent",""),t.module.name(),8)).apply();
-        }catch(RuntimeException ignored){unavailable();}
+        }catch(RuntimeException ignored){launching=false;unavailable();}
     }
     private void unavailable(){Toast.makeText(this,R.string.desk_unavailable,Toast.LENGTH_SHORT).show();}
     @Override protected void onResume(){
-        super.onResume();resumed=true;Shell.listen(shellChanged);Shell.connect();refresh();
+        super.onResume();resumed=true;launching=false;Shell.listen(shellChanged);Shell.connect();refresh();
         if(device.getVisibility()==View.VISIBLE)device.start();
         if(tab==2)render();download.removeCallbacks(transferTick);transferTick.run();
     }
@@ -401,10 +501,12 @@ public class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle out){
         super.onSaveInstanceState(out);out.putString("query",query.getText().toString());out.putInt("tab",tab);
         out.putBoolean("expanded",expanded);out.putInt("y",scroll.getScrollY());
+        out.putInt("category",category);
     }
     @Override public void onBackPressed(){
         if(query.length()>0){query.setText("");endInput();}
         else if(tab!=0){tab=0;render();}
+        else if(category!=0){category=0;categories.scrollTo(0,0);render();Motion.rows(grid);}
         else super.onBackPressed();
     }
 }

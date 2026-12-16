@@ -368,6 +368,37 @@ public final class Downloader {
     private volatile String error;
     /** The run ended because the network kept failing, so waiting for it to return and resuming makes sense. */
     public volatile boolean networkLost;
+    private final Pacer pacer=new Pacer();
+
+    /** One monotonic schedule across workers. A new rate invalidates outstanding reservations. */
+    static final class Pacer {
+        private volatile int rate;
+        private volatile long generation;
+        private long next;
+        synchronized void set(int value){
+            if(value!=0&&(value<65536||value>128*1024*1024))throw new IllegalArgumentException();
+            next=System.nanoTime();rate=value;generation++;
+        }
+        synchronized long reserve(long now,int bytes){
+            if(rate==0)return now;
+            if(next-now<0)next=now;
+            next+=(bytes*1000000000L+rate-1)/rate;
+            return next;
+        }
+        int chunk(int max){int current=rate;return current==0?max:Math.min(max,Math.max(4096,current/32));}
+    }
+    public void limitBytesPerSecond(int value){pacer.set(value);}
+    private void throttle(int bytes)throws IOException{
+        if(pacer.rate==0)return;
+        long version=pacer.generation,until=pacer.reserve(System.nanoTime(),bytes);
+        while(pacer.generation==version&&error==null){
+            cancellation.check();
+            long left=until-System.nanoTime();
+            if(left<=0)return;
+            try{Thread.sleep(Math.min(80,Math.max(1,left/1000000)));}
+            catch(InterruptedException stop){Thread.currentThread().interrupt();throw new InterruptedIOException();}
+        }
+    }
 
     public Downloader(Opener opener, Info info, FileChannel out, long[] progress) throws IOException {
         this(opener, info, out, progress, new Cancellation());
@@ -507,9 +538,12 @@ public final class Downloader {
             long position = ranged ? start : 0;
             long left = ranged ? responseEnd - start + 1 : Long.MAX_VALUE;
             for (int n; left > 0 && !cancellation.isStopped() && error == null
-                    && (n = in.read(buf, 0, (int) Math.min(buf.length, left))) >= 0; ) {
+                    && (n = in.read(buf, 0, pacer.chunk((int)Math.min(buf.length,left)))) >= 0; ) {
                 if (n == 0) throw new IOException("read made no progress");
                 if (!ranged && info.size >= 0 && n > info.size - position) throw new Fatal(CHANGED);
+                throttle(n);
+                cancellation.check();
+                if(error!=null)return;
                 ByteBuffer data = ByteBuffer.wrap(buf, 0, n);
                 try {
                     while (data.hasRemaining()) {

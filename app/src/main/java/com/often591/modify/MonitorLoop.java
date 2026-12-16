@@ -76,6 +76,11 @@ final class MonitorLoop {
     private final boolean[] waiting = new boolean[Topic.values().length];
     private final Runnable tick = this::tick;
     private boolean active;
+    private int multiplier=1;
+    void setMultiplier(int factor){
+        if(factor!=1&&factor!=2&&factor!=5)throw new IllegalArgumentException();
+        multiplier=factor;
+    }
     private long generation;
 
     MonitorLoop(Dispatch dispatch,Clock clock,Workers workers,Source source,Sink sink) {
@@ -145,7 +150,7 @@ final class MonitorLoop {
         });
         if (!accepted) {
             pending[topic.ordinal()]=null;
-            next[topic.ordinal()]=now+topic.intervalMillis;
+            next[topic.ordinal()]=now+topic.intervalMillis*multiplier;
             sink.update(topic,Sample.failure("采样线程忙，等待下一次自动读取。"),0);
         }
     }
@@ -158,7 +163,7 @@ final class MonitorLoop {
         if (!current(reading)) return;
         reading.cancelled.set(true);
         pending[reading.topic.ordinal()]=null;
-        next[reading.topic.ordinal()]=clock.uptime()+reading.topic.intervalMillis;
+        next[reading.topic.ordinal()]=clock.uptime()+reading.topic.intervalMillis*multiplier;
         sink.update(reading.topic,Sample.failure("读取超时；旧数据已失效。系统调用返回后会自动重试，不会堆积采样。"),clock.wallTime());
     }
 
@@ -166,7 +171,7 @@ final class MonitorLoop {
         if (!current(reading)) return;
         if (reading.completed-reading.started>reading.topic.timeoutMillis) { timeout(reading); return; }
         pending[reading.topic.ordinal()]=null;
-        next[reading.topic.ordinal()]=clock.uptime()+reading.topic.intervalMillis;
+        next[reading.topic.ordinal()]=clock.uptime()+reading.topic.intervalMillis*multiplier;
         Sample sample=reading.result.get();
         if (failure != null) sample=Sample.failure("读取失败："+failure.getClass().getSimpleName()
                 +(failure.getMessage()==null ? "" : " · "+failure.getMessage()));

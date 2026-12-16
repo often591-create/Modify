@@ -1,0 +1,7 @@
+<resources>
+    <string-array name="loaded_modes"><item>原始順序</item><item>名稱排序</item><item>容量由大到小</item></string-array>
+    <string name="loaded_hint">輸入名稱或套件名稱</string>
+    <string name="loaded_title">只篩選已載入的項目</string>
+    <string name="loaded_count">篩選 · %1$s · 已載入中 %2$d/%3$d</string>
+    <string name="loaded_reset">清除篩選</string>
+</resources>

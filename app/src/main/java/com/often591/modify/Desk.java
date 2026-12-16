@@ -84,7 +84,8 @@ final class Desk {
     }
     static ImageView action(LinearLayout p,int res,String name,View.OnClickListener listener) {
         Context c=p.getContext();ImageView v=icon(c,res,ink(c));v.setContentDescription(name);
-        surface(v,Color.TRANSPARENT,22,false);pad(v,12,12);v.setOnClickListener(listener);
+        surface(v,Color.TRANSPARENT,22,false);pad(v,12,12);Motion.press(v);
+        v.setOnClickListener(listener==null ? null : x->{Motion.tap(x);listener.onClick(x);});
         p.addView(v,lp(dp(c,46),dp(c,46)));return v;
     }
     static void top(Activity a,LinearLayout parent,String title,View.OnClickListener info) {

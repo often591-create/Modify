@@ -38,6 +38,7 @@ public class RecycleActivity extends Activity {
     private ListView list;
     private ArrayAdapter<Row> adapter;
     private final List<Row> rows = new ArrayList<>();
+    private LoadedFilter<Row> filter;
     private boolean busy; private int generation;
     private RecycleBin.Scan last;
     private AlertDialog dialog;
@@ -64,7 +65,10 @@ public class RecycleActivity extends Activity {
         progress.setIndeterminate(true); progress.setVisibility(View.GONE); box.addView(progress);
         status = Ui.text(box, "", 13);
         list = new ListView(this);
-        adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, rows);
+        filter=new LoadedFilter<>(box,rows,r->r.item.name+" "+r.item.packageDir(),r->r.item.size,()->{
+            filter.update();adapter.notifyDataSetChanged();list.setSelection(0);updateButtons();
+        });
+        adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, filter.visible);
         list.setAdapter(adapter);
         list.setOnItemClickListener((parent, v, position, id) -> { if (!busy) actions(adapter.getItem(position)); });
         box.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -82,7 +86,7 @@ public class RecycleActivity extends Activity {
     private void updateButtons() {
         boolean ready = Shell.ready();
         refresh.setEnabled(!busy); capButton.setEnabled(!busy);
-        empty.setEnabled(!busy && ready && !rows.isEmpty());
+        empty.setEnabled(!busy && ready && !rows.isEmpty()&&!filter.active());
         list.setEnabled(!busy); progress.setVisibility(busy ? View.VISIBLE : View.GONE);
         if (!ready && !busy) status.setText(getString(R.string.rb_no_shizuku));
     }
@@ -111,7 +115,7 @@ public class RecycleActivity extends Activity {
                 if (isDestroyed() || isFinishing() || token != generation) return;
                 busy = false; rows.clear();
                 if (done != null) { last = done; for (RecycleBin.Item item : done.items) rows.add(new Row(item)); }
-                adapter.notifyDataSetChanged();
+                filter.update();adapter.notifyDataSetChanged();
                 status.setText(failure != null ? failure : rows.isEmpty() ? getString(R.string.rb_is_empty) : getString(R.string.rb_hint));
                 showSummary(); updateButtons();
             });
@@ -209,7 +213,7 @@ public class RecycleActivity extends Activity {
     }
 
     private void confirmEmpty() {
-        if (rows.isEmpty()) return;
+        if (rows.isEmpty()||filter.active()) return;
         List<RecycleBin.Item> targets = new ArrayList<>(); for (Row r : rows) targets.add(r.item);
         show(new AlertDialog.Builder(this).setTitle(getString(R.string.rb_empty_title)).setMessage(getString(R.string.rb_empty_msg,targets.size()))
                 .setPositiveButton(getString(R.string.rb_continue), (d, w) -> show(new AlertDialog.Builder(this).setTitle(getString(R.string.rb_empty_again))

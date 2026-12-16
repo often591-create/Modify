@@ -1,0 +1,8 @@
+<resources>
+    <string name="grade_strength">預設強度</string>
+    <string name="grade_light">亮度</string>
+    <string name="grade_contrast">對比度</string>
+    <string name="grade_compare">顯示原圖 · 取消勾選繼續編輯</string>
+    <string name="grade_reset">還原所有調整</string>
+    <string name="grade_settings">強度 %1$d%% · 亮度 %2$+d · 對比 %3$d%%</string>
+</resources>

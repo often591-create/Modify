@@ -25,7 +25,7 @@ final class ToolCatalog {
         new Tool(Module.PHOTO_GRADE, R.drawable.desk_photo_grade, R.string.desk_photo_grade, R.string.desk_photo_grade_d, 0xffffad65,0xfff35c78,0xffa52ba2, false, "photo filter 色彩 滤镜 濾鏡 調色 调色"),
         new Tool(Module.NETWORK, R.drawable.desk_network, R.string.desk_network, R.string.desk_network_d, 0xff35dae1,0xff008fb1,0xff105396, false, "wifi speed ping 网络 網路 测速 測速 网速 網速 信号 訊號"),
         new Tool(Module.BLUETOOTH, R.drawable.desk_bluetooth, R.string.desk_bluetooth, R.string.desk_bluetooth_d, 0xff56aeff,0xff2869f2,0xff183fbd, false, "蓝牙 藍牙 ldac aac 音频 音訊 codec"),
-        new Tool(Module.BUG_REPORT, R.drawable.desk_bug_report, R.string.desk_bug_report, R.string.desk_bug_report_d, 0xffffb047,0xffe66836,0xffb73329, false, "logcat zip bugreport anr crash 日志 報告 記錄 故障"),
+        new Tool(Module.BUG_REPORT, R.drawable.desk_bug_report, R.string.desk_bug_report, R.string.desk_bug_report_d, 0xffffb047,0xffe66836,0xffb73329, false, "logcat zip txt log dumpstate bugreport anr crash tombstone 日志 日誌 報告 記錄 故障 解壓 解压 資料夾 文件夹"),
         new Tool(Module.TV_REMOTE, R.drawable.desk_tv_remote, R.string.desk_tv_remote, R.string.desk_tv_remote_d, 0xffa477ff,0xff7551db,0xff3823a2, false, "apple google tv 红外 紅外 遥控 遙控 空调 冷氣"),
         new Tool(Module.CLOCK, R.drawable.desk_clock, R.string.desk_clock, R.string.desk_clock_d, 0xff57d5a1,0xff0a9d79,0xff00625f, false, "时钟 時鐘 横屏 橫屏 time"),
         new Tool(Module.CAPABILITIES, R.drawable.desk_capabilities, R.string.desk_capabilities, R.string.desk_capabilities_d, 0xff3dbeee,0xff167acc,0xff193f9e, true, "权限 權限 adb shizuku permission 相机 相機 定位 通知 麦克风 麥克風 访问 存取 收回 appops privacy audit camera microphone overlay 悬浮窗 懸浮窗 使用情况 使用情形 特殊权限 特殊權限"),

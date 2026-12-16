@@ -2,7 +2,7 @@
 <resources>
     <string name="photo_title">照片调色</string>
     <string name="photo_description">本地调色预设、预览与 PNG 导出</string>
-    <string name="photo_info">选择预设，再选 JPEG 或 PNG（最大 8 MiB）。大图会缩至最多 200 万像素且每边不超过 2048 像素。应用 JPEG 方向信息，不解析 PNG 元数据方向。输出为不含原图元数据的新 PNG。所选文档提供方可能读取云端文件；Modify 不上传照片。</string>
+    <string name="photo_info">选择 JPEG 或 PNG（最大 8 MiB）。大图会缩至最多 200 万像素且每边不超过 2048 像素。应用 JPEG 方向信息，不解析 PNG 元数据方向。输出为不含原图元数据的新 PNG。所选文档提供方可能读取云端文件；Modify 不上传照片。</string>
     <string name="photo_original">原始色彩</string>
     <string name="photo_warm">暖色</string>
     <string name="photo_cool">冷色</string>

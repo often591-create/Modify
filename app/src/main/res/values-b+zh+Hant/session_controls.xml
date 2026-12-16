@@ -1,0 +1,11 @@
+<resources>
+    <string-array name="cap_orders"><item>排序 · 預設</item><item>已授權數最多</item><item>宣告權限最多</item><item>與基準差異最多</item><item>未知權限狀態最多</item></string-array>
+    <string name="net_controls">點按網速查看流量與圖表設定</string>
+    <string name="net_totals">全機流量 · 取樣 %1$d 秒\n↓ %2$s  ↑ %3$s</string>
+    <string name="net_collapse">收合圖表</string>
+    <string name="net_expand">展開圖表</string>
+    <string name="net_reset">重設本次流量及圖表</string>
+    <string name="net_paused">已暫停 · 點按繼續</string>
+    <string name="console_clear">清除畫面上的輸入與輸出</string>
+    <string name="console_cleared">已清除畫面，連線狀態不變。</string>
+</resources>

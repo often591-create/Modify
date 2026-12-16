@@ -43,6 +43,8 @@ public class MainActivity extends BaseActivity {
     private final java.util.ArrayList<Float> downHistory = new java.util.ArrayList<>(), upHistory = new java.util.ArrayList<>();
     private double downPeak, upPeak, downSum, upSum;
     private long samples;
+    private long received,sent,elapsed;
+    private boolean frozen;
     private com.often591.modify.wifi.ui.view.LineChart downChart, upChart;
     private TextView speedStats;
     private int current = -1;
@@ -85,6 +87,11 @@ public class MainActivity extends BaseActivity {
         speedStats = Ui.text(this, "", 11, R.color.wd_text2);
         speedStats.setFontFeatureSettings("tnum");
         charts.addView(speedStats);
+        speed.setOnClickListener(v->speedOptions(charts));
+        speed.setContentDescription(getString(R.string.net_controls));
+        speedStats.setOnClickListener(v->speedOptions(charts));
+        speedStats.setText(R.string.net_controls);
+        if(getSharedPreferences("traffic",0).getBoolean("compact",false))charts.setVisibility(View.GONE);
         root.addView(charts);
         host = new SwipeHost(this, new SwipeHost.Pager() {
             @Override public View neighbour(int step) {
@@ -265,17 +272,46 @@ public class MainActivity extends BaseActivity {
     }
 
     /** Counts what the phone already transfers; sends nothing of its own. */
+    private void speedOptions(LinearLayout charts){
+        boolean compact=charts.getVisibility()!=View.VISIBLE;
+        String[] actions={getString(frozen?R.string.mon_resume:R.string.mon_pause),
+                getString(compact?R.string.net_expand:R.string.net_collapse),getString(R.string.net_reset)};
+        String summary=getString(R.string.net_totals,elapsed/1000,android.text.format.Formatter.formatFileSize(this,received),
+                android.text.format.Formatter.formatFileSize(this,sent));
+        new android.app.AlertDialog.Builder(this).setTitle(summary).setItems(actions,(d,i)->{
+            if(i==0){
+                frozen=!frozen;speedAt=0;
+                if(frozen)speed.setText(R.string.net_paused);else speed();
+            }else if(i==1){
+                charts.setVisibility(compact?View.VISIBLE:View.GONE);
+                getSharedPreferences("traffic",0).edit().putBoolean("compact",!compact).apply();
+            }else{
+                received=sent=elapsed=samples=speedAt=0;
+                downSum=upSum=downPeak=upPeak=0;
+                downHistory.clear();upHistory.clear();
+                fit(downChart,downHistory);fit(upChart,upHistory);
+                speedStats.setText(R.string.net_controls);speed();
+            }
+        }).setNegativeButton(android.R.string.cancel,null).show();
+    }
     private void speed() {
+        if(frozen)return;
         long now = SystemClock.elapsedRealtime();
         long rx = TrafficStats.getTotalRxBytes(), tx = TrafficStats.getTotalTxBytes();
-        if (rx == TrafficStats.UNSUPPORTED || tx == TrafficStats.UNSUPPORTED) return;
+        if (rx == TrafficStats.UNSUPPORTED || tx == TrafficStats.UNSUPPORTED) {
+            speedAt=0;speed.setText(R.string.net_controls);return;
+        }
+        if(rx<speedRx||tx<speedTx)speedAt=0;
         // The first reading, and one right after another, only set the starting point.
         if (speedAt != 0 && now - speedAt < 500) return;
         double seconds = (now - speedAt) / 1000.0;
         String down = speedAt == 0 ? "-" : Fmt.rate(Math.max(0, rx - speedRx) / seconds);
         String up = speedAt == 0 ? "-" : Fmt.rate(Math.max(0, tx - speedTx) / seconds);
         speed.setText("↓ " + down + "\n↑ " + up);
-        if (speedAt != 0) record(Math.max(0, rx - speedRx) / seconds, Math.max(0, tx - speedTx) / seconds);
+        if (speedAt != 0){
+            received+=rx-speedRx;sent+=tx-speedTx;elapsed+=now-speedAt;
+            record((rx-speedRx)/seconds,(tx-speedTx)/seconds);
+        }
         speedAt = now;
         speedRx = rx;
         speedTx = tx;

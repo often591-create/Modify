@@ -1,0 +1,5 @@
+<resources>
+    <string-array name="rep_fact_names"><item>Collected</item><item>Manufacturer</item><item>Brand</item><item>Model</item><item>Device</item><item>Android</item><item>API level</item><item>Security patch</item><item>Platform</item><item>Hardware</item><item>CPU ABI</item><item>Kernel</item><item>Boot reason</item><item>Total RAM</item><item>Available RAM</item><item>Total swap</item><item>Free swap</item><item>Battery level</item><item>Scale</item><item>Temperature</item><item>Voltage</item><item>Charge counter</item><item>Health code</item><item>Status code</item></string-array>
+    <string name="rep_jump">Jump to sources</string>
+    <string name="rep_encoding">Supported text encodings include UTF-8 and UTF-16 with BOM. Rotated logs such as .log.1 are included.</string>
+</resources>

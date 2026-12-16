@@ -1,0 +1,314 @@
+package com.often591.modify;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.zip.*;
+
+/** All three import routes share decoding, limits, source identities and main-file selection. */
+final class ReportBundle {
+    static final int MAX_FILES=65536, MAX_SOURCES=4096;
+    static final int TEXT=0, OTHER=1, BINARY=2, EMPTY=3, UNREADABLE=4, UNSAFE=5, INDEX=6;
+    static final String INDEX_FILE="sources.dat";
+    static final class Source {
+        final String name;
+        long bytes;
+        int state;
+        boolean primary;
+        ReportEvidence evidence;
+        File staged;
+        Source(String name,int state){this.name=name;this.state=state;}
+    }
+    final List<Source> sources=new ArrayList<>();
+    final File dir;
+    private long remaining;
+    private final byte[] block=new byte[65536];
+    private final Map<String,String> pointers=new HashMap<>();
+    private int visited, textCount;
+    int omitted;
+    String kind="FILE";
+    private String sample=UUID.randomUUID().toString();
+    private int nameBytes;
+    ReportBundle(File dir,long limit){this.dir=dir;remaining=limit;}
+    static void check() throws InterruptedIOException {
+        if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
+    }
+    static boolean candidate(String name){
+        String lower=name.toLowerCase(Locale.ROOT);
+        String leaf=lower.substring(lower.lastIndexOf('/')+1);
+        if(leaf.endsWith(".pb")||leaf.endsWith(".zip")||leaf.endsWith(".gz")||leaf.endsWith(".bin")
+                ||leaf.endsWith(".png")||leaf.endsWith(".jpg")||leaf.endsWith(".mp4"))return false;
+        return leaf.endsWith(".txt")||leaf.endsWith(".log")||leaf.endsWith(".trace")||leaf.endsWith(".traces")
+                ||leaf.endsWith(".out")||leaf.endsWith(".prop")||leaf.startsWith("logcat")
+                ||leaf.matches(".+\\.(log|txt)\\.\\d{1,4}")||leaf.equals("kernel")
+                ||leaf.equals("meminfo")||leaf.equals("kmsg")||leaf.startsWith("console-ramoops")
+                ||leaf.startsWith("dmesg")||leaf.startsWith("tombstone_")||leaf.startsWith("anr_")
+                ||leaf.startsWith("dumpstate")||leaf.startsWith("bugreport")||leaf.equals("last_kmsg")
+                ||lower.contains("fs/cache/recovery/")||lower.contains("fs/mnt/rescue/")
+                ||lower.contains("fs/data/anr/")||lower.contains("fs/data/tombstones/");
+    }
+    static String parent(String name){return name.substring(0,name.lastIndexOf('/')+1);}
+    static String leaf(String name){return name.substring(name.lastIndexOf('/')+1);}
+    private static boolean valid(String name){
+        return name!=null&&BugReportFiles.safePath(name)&&!name.matches(".*[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}].*")
+                &&name.indexOf('\n')<0&&name.indexOf('\r')<0;
+    }
+    private void account()throws IOException{
+        check();
+        if(++visited>MAX_FILES)throw new BugReportFiles.Invalid("tooManyEntries");
+    }
+    void skip(String name,int state)throws IOException{
+        account();
+        if(sources.size()<MAX_SOURCES&&nameBytes<1024*1024){
+            String label=valid(name)?name:"—";
+            sources.add(new Source(label,state));
+            nameBytes+=label.length();
+        }else omitted++;
+    }
+    void input(InputStream raw,String name)throws IOException{
+        BufferedInputStream in=new BufferedInputStream(raw,65536);
+        in.mark(4);
+        int a=in.read(),b=in.read(),c=in.read(),d=in.read();
+        in.reset();
+        if(a=='P'&&b=='K'&&(c==3&&d==4||c==5&&d==6)){
+            kind="ZIP";
+            try(ZipInputStream zip=new ZipInputStream(in)){
+                ZipEntry entry;
+                while((entry=zip.getNextEntry())!=null){
+                    check();
+                    if(entry.isDirectory()){account();drain(zip,null,null);}
+                    else file(entry.getName(),zip,false);
+                    zip.closeEntry();
+                }
+            }
+        }else file(valid(name)?name:"report.txt",in,true);
+    }
+    private long drain(InputStream in,OutputStream out,ReportEvidence scan)throws IOException{
+        long bytes=0;
+        while(true){
+            check();
+            int n=in.read(block,0,(int)Math.min(remaining+1,block.length));
+            if(n<0)break;
+            if(n==0)throw new BugReportFiles.Invalid("emptyRead");
+            if(n>remaining)throw new BugReportFiles.Invalid("tooLarge");
+            remaining-=n;bytes+=n;
+            if(scan!=null)scan.read(block,n);
+            if(out!=null&&!scan.binary)out.write(block,0,n);
+        }
+        return bytes;
+    }
+    void file(String name,InputStream in,boolean single)throws IOException{
+        if(!valid(name)||!single&&!candidate(name)){
+            skip(name,valid(name)?OTHER:UNSAFE);
+            drain(in,null,null);
+            return;
+        }
+        account();
+        if(++textCount>MAX_SOURCES||nameBytes+name.length()>2*1024*1024)
+            throw new BugReportFiles.Invalid("tooManyEntries");
+        nameBytes+=name.length();
+        Source src=new Source(name,TEXT);
+        File stage=new File(dir,"data-"+textCount);
+        if(!stage.createNewFile())throw new BugReportFiles.Invalid("workdir");
+        ReportEvidence scan=new ReportEvidence();
+        try(OutputStream out=new BufferedOutputStream(new FileOutputStream(stage),65536)){
+            PushbackInputStream stream=new PushbackInputStream(in,2);
+            int first=stream.read(),second=stream.read();
+            if(first==255&&second==254||first==254&&second==255){
+                if(remaining<2)throw new BugReportFiles.Invalid("tooLarge");
+                remaining-=2;
+                src.bytes=decode(stream,out,scan,first==255);
+            }else{
+                if(second>=0)stream.unread(second);
+                if(first>=0)stream.unread(first);
+                src.bytes=drain(stream,out,scan);
+            }
+        }
+        scan.finish();
+        if(src.bytes==0||scan.binary||scan.lines==scan.skipped&&scan.lines>0){
+            src.state=src.bytes==0?EMPTY:BINARY;
+            if(!stage.delete())throw new IOException();
+        }else if(!single&&leaf(name).equalsIgnoreCase("main_entry.txt")){
+            src.state=INDEX;
+            if(src.bytes<=4096){
+                try(BufferedReader r=new BufferedReader(new InputStreamReader(new FileInputStream(stage),StandardCharsets.UTF_8))){
+                    String line=r.readLine();
+                    if(line!=null){
+                        line=line.replace("\ufeff","").trim();
+                        if(valid(line))pointers.put(parent(name),parent(name)+line);
+                    }
+                }
+            }
+            if(!stage.delete())throw new IOException();
+        }else{
+            src.staged=stage;
+            src.evidence=scan;
+        }
+        sources.add(src);
+    }
+    // Keep both input bytes and the normalized UTF-8 staging file within the same quota.
+    private long decode(InputStream stream,OutputStream out,ReportEvidence scan,boolean little)throws IOException{
+        long limit=remaining;
+        Reader reader=new InputStreamReader(stream,little?StandardCharsets.UTF_16LE:StandardCharsets.UTF_16BE);
+        char[] chars=new char[8193];
+        long written=0,read=0;
+        int carry=0;
+        while(true){
+            check();
+            int n=reader.read(chars,carry,8192);
+            if(n<0)break;
+            read+=2L*n;
+            int length=n+carry;
+            carry=Character.isHighSurrogate(chars[length-1])?1:0;
+            length-=carry;
+            byte[] data=new String(chars,0,length).getBytes(StandardCharsets.UTF_8);
+            written+=data.length;
+            if(Math.max(read,written)>limit)throw new BugReportFiles.Invalid("tooLarge");
+            scan.read(data,data.length);
+            if(!scan.binary)out.write(data);
+            if(carry!=0)chars[0]=chars[length];
+        }
+        remaining-=Math.max(read,written);
+        return written;
+    }
+    private int rank(Source s){
+        String name=leaf(s.name).toLowerCase(Locale.ROOT);
+        if(pointers.containsValue(s.name))return 6;
+        if(name.startsWith("bugreport-")&&name.endsWith(".txt")||name.equals("dumpstate.txt"))return 5;
+        if(s.evidence.dump)return 4;
+        if(name.startsWith("bugreport")||name.startsWith("dumpstate"))return 3;
+        if(s.name.startsWith("FS/")||s.name.contains("/FS/"))return 1;
+        return 2;
+    }
+    File finish()throws IOException{
+        check();
+        Source main=null;
+        int best=0;
+        for(Source s:sources)if(s.state==TEXT){
+            int score=rank(s);
+            if(main==null||score>best||score==best&&(s.bytes>main.bytes||
+                    s.bytes==main.bytes&&s.name.compareTo(main.name)<0)){best=score;main=s;}
+        }
+        if(main==null)throw new BugReportFiles.Invalid("noText");
+        main.primary=true;
+        // Only a fixed local path goes to the native reader. Never pass an archive-supplied path.
+        File target=new File(dir,"report.txt");
+        move(main.staged,target);
+        String base=parent(main.name);
+        for(Source src:sources){
+            check();
+            if(src.primary||src.staged==null)continue;
+            if(src.name.startsWith(base+"FS/")){
+                String relative=src.name.substring(base.length());
+                if((relative.startsWith("FS/data/anr/")||relative.startsWith("FS/data/tombstones/")
+                        ||relative.startsWith("FS/cache/recovery/")||relative.startsWith("FS/mnt/rescue/"))
+                        &&relative.length()<512&&relative.matches("[A-Za-z0-9_./@+ -]+")){
+                    File dst=new File(dir,relative);
+                    if(!dst.getCanonicalPath().startsWith(dir.getCanonicalPath()+File.separator))throw new IOException();
+                    if(!dst.getParentFile().isDirectory()&&!dst.getParentFile().mkdirs())throw new IOException();
+                    if(!dst.exists()){move(src.staged,dst);continue;}
+                }
+            }
+            if(!src.staged.delete())throw new IOException();
+        }
+        sources.sort((x,y)->x.primary!=y.primary?(x.primary?-1:1):x.state!=y.state?
+                Integer.compare(x.state,y.state):x.name.compareTo(y.name));
+        save();
+        return target;
+    }
+    private static void move(File from,File to)throws IOException{
+        if(to.exists()||!from.renameTo(to))throw new BugReportFiles.Invalid("workdir");
+    }
+    private void save()throws IOException{
+        try(DataOutputStream out=new DataOutputStream(new BufferedOutputStream(new FileOutputStream(new File(dir,INDEX_FILE))))){
+            out.writeInt(0x4d525033);out.writeUTF(sample);out.writeUTF(kind);out.writeInt(omitted);out.writeInt(sources.size());
+            for(Source s:sources){
+                check();
+                out.writeUTF(s.name);out.writeLong(s.bytes);out.writeInt(s.state);out.writeBoolean(s.primary);
+                if(s.state!=TEXT)continue;
+                ReportEvidence e=s.evidence;
+                out.writeLong(e.lines);out.writeLong(e.skipped);out.writeBoolean(e.dump);
+                for(int i=0;i<ReportEvidence.KINDS;i++){
+                    out.writeLong(e.counts[i]);out.writeLong(e.firstLine[i]);
+                    out.writeLong(e.firstOffset[i]);out.writeLong(e.lastOffset[i]);
+                    out.writeUTF(e.stamps[i]==null?"":e.stamps[i]);
+                    out.writeUTF(e.owners[i]==null?"":e.owners[i]);
+                    out.writeLong(e.lastLine[i]);out.writeUTF(e.lastStamp[i]==null?"":e.lastStamp[i]);
+                }
+                out.writeInt(e.affected.size());
+                for(Map.Entry<String,Integer> app:e.affected.entrySet()){out.writeUTF(app.getKey());out.writeInt(app.getValue());}
+                out.writeInt(e.facts.size());
+                for(Map.Entry<String,String> fact:e.facts.entrySet()){out.writeUTF(fact.getKey());out.writeUTF(fact.getValue());}
+            }
+        }
+    }
+    static ReportBundle load(File dir)throws IOException{
+        File f=new File(dir,INDEX_FILE);
+        if(f.length()>32L*1024*1024)throw new IOException();
+        ReportBundle bundle=new ReportBundle(dir,0);
+        try(DataInputStream in=new DataInputStream(new BufferedInputStream(new FileInputStream(f)))){
+            if(in.readInt()!=0x4d525033)throw new IOException();
+            bundle.sample=in.readUTF();
+            bundle.kind=in.readUTF();bundle.omitted=in.readInt();
+            int n=in.readInt();
+            if(n<=0||n>MAX_SOURCES*2)throw new IOException();
+            for(int j=0;j<n;j++){
+                check();
+                String name=in.readUTF();long size=in.readLong();
+                Source s=new Source(name,in.readInt());s.primary=in.readBoolean();s.bytes=size;
+                if(s.state<0||s.state>INDEX||s.primary!=(j==0)||j==0&&s.state!=TEXT)throw new IOException();
+                bundle.sources.add(s);
+                if(s.state!=TEXT)continue;
+                ReportEvidence e=new ReportEvidence();s.evidence=e;
+                e.lines=in.readLong();e.skipped=in.readLong();e.dump=in.readBoolean();
+                for(int i=0;i<ReportEvidence.KINDS;i++){
+                    e.counts[i]=in.readLong();e.firstLine[i]=in.readLong();
+                    e.firstOffset[i]=in.readLong();e.lastOffset[i]=in.readLong();
+                    e.stamps[i]=in.readUTF();e.owners[i]=in.readUTF();
+                    e.lastLine[i]=in.readLong();e.lastStamp[i]=in.readUTF();
+                }
+                int apps=in.readInt();if(apps<0||apps>32)throw new IOException();
+                for(int i=0;i<apps;i++)e.affected.put(in.readUTF(),in.readInt());
+                int facts=in.readInt();if(facts<0||facts>64)throw new IOException();
+                for(int i=0;i<facts;i++)e.facts.put(in.readUTF(),in.readUTF());
+            }
+            if(in.read()!=-1)throw new IOException();
+        }
+        return bundle;
+    }
+
+    boolean current(){
+        try(DataInputStream in=new DataInputStream(new FileInputStream(new File(dir,INDEX_FILE)))){
+            return in.readInt()==0x4d525033&&sample.equals(in.readUTF());
+        }catch(IOException missing){return false;}
+    }
+    // Two lines on either side, bounded even if adjacent records are extremely long.
+    String context(long offset,long number)throws IOException{
+        try(RandomAccessFile file=new RandomAccessFile(new File(dir,"report.txt"),"r")){
+            if(!current()||offset<0||offset>=file.length())throw new IOException();
+            long start=Math.max(0,offset-8192);
+            byte[] bytes=new byte[(int)Math.min(file.length()-start,32768)];
+            file.seek(start);file.readFully(bytes);
+            int mark=(int)(offset-start),from=mark;
+            for(int i=0;i<2&&from>0;i++){
+                int p=from-1;
+                while(p>0&&bytes[p-1]!='\n')p--;
+                if(p==0&&start>0)break;
+                from=p;number--;
+            }
+            StringBuilder result=new StringBuilder();
+            int after=0;
+            while(from<bytes.length&&after<3){
+                int end=from;
+                while(end<bytes.length&&bytes[end]!='\n')end++;
+                if(from>=mark)after++;
+                String value=new String(bytes,from,Math.min(4096,end-from),StandardCharsets.UTF_8)
+                        .replaceAll("[\\p{Cc}\\p{Cf}]"," ");
+                result.append(from==mark?"▶ ":"  ").append(number++).append("  ").append(value);
+                if(end-from>4096||end==bytes.length&&start+end<file.length())result.append('…');
+                result.append('\n');from=end+1;
+            }
+            return result.toString();
+        }
+    }
+}

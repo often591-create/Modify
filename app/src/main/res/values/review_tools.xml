@@ -1,0 +1,22 @@
+<resources>
+    <string name="rep_process">Frequent processes · first 32 per source, top 10 shown</string>
+    <string name="rep_end">Last match at line %1$d</string>
+    <string name="hist_search">Search packages, actions or dates</string>
+    <string-array name="hist_states"><item>All records</item><item>Applied</item><item>Awaiting confirmation</item><item>Restored</item><item>Cancelled or unchanged</item><item>Irreversible</item></string-array>
+    <string-array name="hist_dates"><item>Any time</item><item>Last 24 hours</item><item>Last 7 days</item><item>Last 30 days</item></string-array>
+    <string name="hist_count">%1$d matches · %2$d records · newest first</string>
+    <string name="hist_options">Manage all records</string>
+    <string name="hist_warning">Actions here apply to all records, including hidden results.</string>
+    <string name="hist_latest">Filter covers the latest 1,000 records. Export includes the full history.</string>
+    <string name="mon_pause">Pause</string>
+    <string name="mon_resume">Resume</string>
+    <string name="mon_hold">Paused · showing the last samples</string>
+    <string name="mon_speed">Sampling interval</string>
+    <string-array name="mon_speeds"><item>Standard</item><item>2× interval</item><item>5× interval</item></string-array>
+    <string name="mon_stats">%1$s · %2$d samples · min %3$.1f%% · mean %4$.1f%% · peak %5$.1f%%</string>
+    <string name="mon_roll">Last 60 valid samples per metric</string>
+    <string name="clock_palette">Clock color</string>
+    <string-array name="clock_colors"><item>White</item><item>Ice blue</item><item>Mint</item><item>Amber</item><item>Dim red</item></string-array>
+    <string-array name="clock_opts"><item>24-hour clock</item><item>Seconds</item><item>Date</item><item>Keep screen on</item><item>Slowly shift digits</item></string-array>
+    <string name="clock_help">Tap digits for 12/24 h. Hold to toggle seconds. Tap the settings icon for more.</string>
+</resources>

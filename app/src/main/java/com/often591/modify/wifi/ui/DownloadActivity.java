@@ -34,6 +34,9 @@ public class DownloadActivity extends BaseActivity {
     private CheckBox metered;
     private RadioGroup threads;
     private ProgressBar bar;
+    private TransferGraph graph;
+    private TextView chartLabel;
+    private Button cap;
     private TextView status, resultTitle;
     private LinearLayout result;
     private Button install, detach;
@@ -95,11 +98,16 @@ public class DownloadActivity extends BaseActivity {
         metered.setText(R.string.wd_dl_metered);
         metered.setTextColor(getColor(R.color.wd_text));
         box.addView(metered);
+        cap=Ui.button(this,limitText(),v->limitMenu());box.addView(cap);
+        box.addView(Ui.note(this,getString(R.string.speed_hint)));
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(100);
         box.addView(bar, Ui.match(Ui.dp(this, 24)));
         status = Ui.body(this, "");
         box.addView(status);
+        graph=new TransferGraph(this);
+        box.addView(graph,Ui.match(Ui.dp(this,86)));
+        chartLabel=Ui.note(this,"");box.addView(chartLabel);
         start = Ui.primary(this, getString(R.string.wd_dl_start), v -> primary());
         box.addView(start);
         cancel = Ui.button(this, getString(R.string.wd_dl_cancel), v -> confirmCancel());
@@ -183,6 +191,20 @@ public class DownloadActivity extends BaseActivity {
         } else super.onPermissionsComplete(operation, args);
     }
 
+    private String rateName(int index){
+        int bytes=DownloadService.LIMITS[index];
+        return index==0?getString(R.string.speed_off):bytes<1048576?bytes/1024+" KiB/s":bytes/1048576+" MiB/s";
+    }
+    private String limitText(){return getString(R.string.speed_limit)+" · "+rateName(DownloadService.limitIndex(this));}
+    private void limitMenu(){
+        String[] values=new String[DownloadService.LIMITS.length];
+        for(int i=0;i<values.length;i++)values[i]=rateName(i);
+        new AlertDialog.Builder(this).setTitle(R.string.speed_limit)
+                .setSingleChoiceItems(values,DownloadService.limitIndex(this),(d,i)->{
+                    getSharedPreferences("transfer-options",MODE_PRIVATE).edit().putInt("limit",i).apply();
+                    cap.setText(limitText());d.dismiss();
+                }).setNegativeButton(android.R.string.cancel,null).show();
+    }
     private void selectThreads(int selected) {
         for(int n=0;n<threads.getChildCount();n++){
             View child=threads.getChildAt(n);
@@ -244,8 +266,13 @@ public class DownloadActivity extends BaseActivity {
             } catch (NumberFormatException | ArithmeticException e) { done = 0; }
             p = size > 0 ? (int) Math.min(99, done * 100d / size) : 0;
         }
-        bar.setProgress(Math.max(0, p));
+        double[] points=DownloadService.transferSamples();
+        boolean draw=points.length>=2&&(running||available);
+        graph.setVisibility(draw?View.VISIBLE:View.GONE);
+        chartLabel.setVisibility(draw?View.VISIBLE:View.GONE);
+        if(draw)chartLabel.setText(graph.show(points));
         bar.setIndeterminate(probing || running && p < 0);
+        bar.setProgress(Math.max(0,p),android.animation.ValueAnimator.areAnimatorsEnabled());
         if (!probing) status.setText(!DownloadService.status.isEmpty() ? DownloadService.status
                 : kept ? getString(R.string.wd_dl_unfinished, s.getString("name", "")) : "");
     }

@@ -22,6 +22,9 @@ public final class BluetoothAudioActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private AudioManager audio;
     private TextView output;
+    private final java.util.ArrayDeque<String> readings=new java.util.ArrayDeque<>();
+    private String previous;
+    private TextView history;
     private FutureTask<Void> pending;
     private Runnable timeout;
     private boolean visible;
@@ -36,9 +39,10 @@ public final class BluetoothAudioActivity extends Activity {
         super.onCreate(state);
         audio = getApplicationContext().getSystemService(AudioManager.class);
         LinearLayout page = Ui.page(this);
-        Ui.section(page, getString(R.string.bt_title));
+        Desk.top(this,page,getString(R.string.bt_title),null);
         Ui.text(page, getString(R.string.bt_note), 14).setTextColor(Ui.muted(this));
         output = Ui.text(page, "", 16);
+        output.setTextIsSelectable(true);
         Ui.button(page, getString(R.string.bt_refresh), v -> schedule());
         Ui.button(page, getString(R.string.bt_dev_options), v -> {
             try { startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)); }
@@ -52,6 +56,12 @@ public final class BluetoothAudioActivity extends Activity {
                 Toast.makeText(this, R.string.bt_unavailable, Toast.LENGTH_SHORT).show();
             }
         });
+        Ui.section(page,getString(R.string.bt_history));
+        Ui.text(page,getString(R.string.bt_log_tip),13);
+        history=Ui.text(page,getString(R.string.bt_no_change),14);history.setTextIsSelectable(true);
+        Desk.secondary(Ui.button(page,getString(R.string.bt_clear_log),v->{
+            readings.clear();previous=null;history.setText(R.string.bt_no_change);
+        }));
     }
 
     @Override protected void onStart() {
@@ -107,6 +117,12 @@ public final class BluetoothAudioActivity extends Activity {
                     timeout = null;
                     pending = null;
                     output.setText(message);
+                    if(!message.equals(getString(R.string.bt_unavailable))&&!message.equals(previous)){
+                        readings.addFirst(java.text.DateFormat.getTimeInstance().format(new java.util.Date())+"\n"+message);
+                        if(readings.size()>10)readings.removeLast();
+                        if(previous!=null)history.setText(String.join("\n\n",readings));
+                        previous=message;
+                    }
                 });
             });
         } catch (RejectedExecutionException busy) {
@@ -150,8 +166,10 @@ public final class BluetoothAudioActivity extends Activity {
     /** Runs on the read worker thread; read-only dumpsys through Shizuku. */
     private String codecText() {
         if (!Shell.ready()) return getString(R.string.bt_codec_need);
+        Object session=Shell.connectionIdentity();
         Shell.Result dump = Shell.runNow("dumpsys", "bluetooth_manager");
-        if (!dump.ok) return getString(R.string.bt_codec_fail, dump.output.length() > 120 ? dump.output.substring(0, 120) : dump.output);
+        if(session==null||session!=Shell.connectionIdentity())return getString(R.string.bt_codec_need);
+        if (!dump.ok) return getString(R.string.bt_codec_fail,getString(R.string.bt_unavailable));
         java.util.List<BluetoothCodecInfo> found = BluetoothCodecInfo.parse(dump.output);
         if (found.isEmpty()) return getString(R.string.bt_codec_none);
         String unknown = getString(R.string.bt_codec_unknown);

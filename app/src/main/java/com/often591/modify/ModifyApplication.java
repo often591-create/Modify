@@ -7,6 +7,7 @@ import android.content.Context;
 public final class ModifyApplication extends Application {
     @Override public void onCreate() {
         super.onCreate();
+        registerActivityLifecycleCallbacks(new Motion());
         S.init(this);
         // the Wi-Fi analysis part keeps its database and notification channels in the main process only
         if (android.os.Build.VERSION.SDK_INT < 28 || getPackageName().equals(Application.getProcessName()))

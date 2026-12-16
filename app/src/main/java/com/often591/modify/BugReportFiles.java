@@ -62,7 +62,7 @@ final class BugReportFiles {
         return new File(work, "report.zip").getPath();
     }
 
-    private static boolean safePath(String path) {
+    static boolean safePath(String path) {
         if (path.length() > 4096 || path.indexOf('\\') >= 0 || path.indexOf(0) >= 0) return false;
         int depth = 0;
         for (String part : path.split("/", -1))

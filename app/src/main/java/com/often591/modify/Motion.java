@@ -1,0 +1,92 @@
+package com.often591.modify;
+
+import android.animation.ObjectAnimator;
+import android.animation.PropertyValuesHolder;
+import android.animation.StateListAnimator;
+import android.animation.ValueAnimator;
+import android.app.Activity;
+import android.app.Application;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.animation.*;
+import java.util.WeakHashMap;
+
+/** Screen choreography is independent of the functional animations inside each tool. */
+public final class Motion implements Application.ActivityLifecycleCallbacks {
+    private final WeakHashMap<Activity,Boolean> pending = new WeakHashMap<>();
+    private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("home",0); }
+    static int speed(Context context) {
+        if (!ValueAnimator.areAnimatorsEnabled()) return 0;
+        return prefs(context).getInt("motion", 1);
+    }
+    static void tap(View view) {
+        if (prefs(view.getContext()).getBoolean("touchFeedback", false))
+            view.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+    }
+
+    private static ObjectAnimator scale(float target, int ms) {
+        ObjectAnimator animator = ObjectAnimator.ofPropertyValuesHolder((Object)null,
+                PropertyValuesHolder.ofFloat(View.SCALE_X, target),
+                PropertyValuesHolder.ofFloat(View.SCALE_Y, target));
+        animator.setInterpolator(new DecelerateInterpolator());
+        animator.setDuration(ms);
+        return animator;
+    }
+
+    public static void press(View view) {
+        int speed = speed(view.getContext());
+        if (speed == 0) { view.setStateListAnimator(null); return; }
+        StateListAnimator states = new StateListAnimator();
+        states.addState(new int[]{android.R.attr.state_pressed, android.R.attr.state_enabled},
+                scale(.967f, speed == 2 ? 45 : 80));
+        states.addState(new int[]{}, scale(1f, speed == 2 ? 90 : 160));
+        view.setStateListAnimator(states);
+    }
+
+    static void reveal(View v, int offset, int delay) {
+        int speed = speed(v.getContext());
+        if (speed == 0 || v.getVisibility() != View.VISIBLE) return;
+        AnimationSet set = new AnimationSet(true);
+        set.addAnimation(new AlphaAnimation(.56f, 1f));
+        set.addAnimation(new TranslateAnimation(0,0,Ui.dp(v.getContext(),offset),0));
+        set.setDuration(speed == 2 ? 130 : 235);
+        set.setStartOffset(speed == 2 ? 0 : delay);
+        set.setInterpolator(new DecelerateInterpolator(1.6f));
+        v.startAnimation(set);
+    }
+
+    static void rows(ViewGroup group) {
+        int index = 0;
+        for (int i=0; i<group.getChildCount() && index<5; i++) {
+            View v=group.getChildAt(i);
+            if (v instanceof android.widget.Space) continue;
+            reveal(v, 10, index++ * 32);
+        }
+    }
+
+    @Override public void onActivityCreated(Activity activity, Bundle state) {
+        if (state == null && activity.getPackageName().equals(BuildConfig.APPLICATION_ID)
+                && activity.getClass().getName().startsWith(BuildConfig.APPLICATION_ID+"."))
+            pending.put(activity, true);
+    }
+    @Override public void onActivityStarted(Activity a) {
+        if (pending.remove(a) == null || a.isFinishing() || speed(a)==0) return;
+        ViewGroup root=a.findViewById(android.R.id.content);
+        if (root!=null && root.getChildCount()>0) reveal(root.getChildAt(0), 14, 0);
+        if (Build.VERSION.SDK_INT >= 34)
+            a.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, R.anim.mod_return, R.anim.mod_leave);
+    }
+    @SuppressWarnings("deprecation")
+    @Override public void onActivityPaused(Activity a) {
+        if (Build.VERSION.SDK_INT < 34 && a.isFinishing() && !a.isTaskRoot() && speed(a)!=0)
+            a.overridePendingTransition(R.anim.mod_return,R.anim.mod_leave);
+    }
+    @Override public void onActivityResumed(Activity a) {}
+    @Override public void onActivityStopped(Activity a) {}
+    @Override public void onActivitySaveInstanceState(Activity a,Bundle out) {}
+    @Override public void onActivityDestroyed(Activity a) { pending.remove(a); }
+}

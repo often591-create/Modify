@@ -197,6 +197,8 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
             sets.sort((a,b) -> Boolean.compare(a.pkg.equals(app.getPackageName()), b.pkg.equals(app.getPackageName())));
             StringBuilder summary = new StringBuilder("已识别 " + sets.size() + " 个应用。请核对安装前检查，确认后按顺序安装。\n");
             InstallCheck.Device checkDevice = InstallInspector.device();
+            StringBuilder important=new StringBuilder();
+            int blocks=0,warnings=0,unknown=0;
             long required = 0, written = 0; List<String> refused = new ArrayList<>();
             for (ArchiveReader.InstallSet set : sets) {
                 if (cancelled) throw new InterruptedIOException("已取消");
@@ -209,6 +211,14 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
                         InstallInspector.installed(app, set.pkg), checkDevice);
                 required += report.requiredBytes; written += report.apkBytes + report.obbBytes;
                 if (report.blocked()) refused.add(set.label);
+                for(InstallCheck.Line line:report.lines){
+                    if(line.level==InstallCheck.Level.BLOCK)blocks++;
+                    else if(line.level==InstallCheck.Level.WARN)warnings++;
+                    else if(line.level==InstallCheck.Level.UNKNOWN)unknown++;
+                    else continue;
+                    if(blocks+warnings+unknown<=5)
+                        important.append('\n').append(set.pkg).append(" · ").append(line);
+                }
                 summary.append('\n').append(set.label).append('\n').append(set.pkg).append(" · versionCode ")
                         .append(set.version).append("\n").append(set.parts.size()).append(" 个 APK，")
                         .append(String.format(java.util.Locale.ROOT, "%.1f MiB", set.bytes() / 1048576.0));
@@ -217,6 +227,13 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
                 if (set.pkg.equals(app.getPackageName())) summary.append("更新 Modify 自身时应用可能重启；该项安排在最后。\n");
             }
             InstallCheck.Line space = InstallCheck.space(required, written, InstallInspector.dataAvailable());
+            if(space.level==InstallCheck.Level.BLOCK)blocks++;
+            else if(space.level==InstallCheck.Level.WARN)warnings++;
+            else if(space.level==InstallCheck.Level.UNKNOWN)unknown++;
+            if(space.level!=InstallCheck.Level.OK&&space.level!=InstallCheck.Level.INFO)
+                important.insert(0,"\n"+space);
+            summary.insert(0,S.get(R.string.preflight_totals,blocks,warnings,unknown,InstallCheck.bytes(required))
+                    +important+"\n\n");
             summary.append('\n').append(sets.size() > 1 ? "全部项目" : "").append(space).append('\n');
             String refusal = null;
             if (!refused.isEmpty() || space.level == InstallCheck.Level.BLOCK) {

@@ -19,6 +19,7 @@ final class LiveTrend extends View {
     private final Path stroke=new Path();
     private final TextView[] names=new TextView[2];
     private final String[] captions;
+    private TextView stats;
     private final float scale;
     public LiveTrend(Context c){
         super(c);scale=c.getResources().getDisplayMetrics().density;
@@ -37,7 +38,19 @@ final class LiveTrend extends View {
         gap(card,12);LinearLayout stats=line(c,true);card.addView(stats);
         for(TextView name:chart.names)stats.addView(name,flex());
         gap(card,10);card.addView(chart,lp(-1,dp(c,99)));
+        chart.stats=Ui.text(card,"",12);
         return chart;
+    }
+    String summary(){
+        StringBuilder text=new StringBuilder();
+        for(int i=0;i<levels.length;i++){
+            double sum=0,min=100,max=0;int count=0;
+            for(float v:levels[i])if(!Float.isNaN(v)){sum+=v;min=Math.min(min,v);max=Math.max(max,v);count++;}
+            if(count==0)continue;
+            if(text.length()>0)text.append('\n');
+            text.append(getContext().getString(R.string.mon_stats,captions[i],count,min,sum/count,max));
+        }
+        return text.toString();
     }
     void reset(){for(float[] row:levels)Arrays.fill(row,Float.NaN);add(0,null);add(1,null);}
     void add(int idx,Number input){
@@ -46,6 +59,7 @@ final class LiveTrend extends View {
         float[] a=levels[idx];System.arraycopy(a,1,a,0,N-1);a[N-1]=v;
         String s="●  "+captions[idx]+"   "+(Float.isNaN(v)?"—":Math.round(v)+"%");
         if(!s.contentEquals(names[idx].getText()))names[idx].setText(s);
+        if(stats!=null)stats.setText(summary());
         invalidate();
     }
     @Override protected void onDraw(Canvas c){

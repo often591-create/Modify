@@ -1,0 +1,27 @@
+<resources>
+    <string name="pi_sort">Sort and filter</string>
+    <string-array name="pi_order"><item>Name</item><item>Last updated</item><item>Installed</item><item>APK size</item><item>Declared permissions</item><item>Granted tracked permissions</item><item>Target SDK</item><item>UID</item></string-array>
+    <string-array name="pi_filter"><item>Any state</item><item>Enabled</item><item>Disabled</item><item>Split packages</item><item>Shared UID (visible)</item><item>Updated within 7 days</item><item>Camera or microphone granted</item><item>Location granted</item><item>Debuggable</item></string-array>
+    <string name="pi_desc">Reverse sort</string>
+    <string name="pi_hint">APK size includes installed splits, excluding private data. Grants cover 25 tracked permissions. Search by name, package, UID or permission. Long press a row for diagnostics.</string>
+    <string name="pi_reset">Reset filters</string>
+    <string name="pi_declared">Declared %1$d · tracked grants %2$s</string>
+    <string name="pi_batch">Compare selected apps with baselines</string>
+    <string name="pi_limit">Select 1–20 installed apps. This scan is read-only.</string>
+    <string name="pi_scan">Compare saved snapshots</string>
+    <string name="pi_scan_hint">Scans run one at a time. Tap a result for details and baseline management. Leaving this page stops the scan. No baselines are overwritten.</string>
+    <string name="pi_stop">Stop scanning</string>
+    <string name="pi_again">Scan again</string>
+    <string name="pi_progress">Read %1$d/%2$d · compared %3$d · changed apps %4$d</string>
+    <string name="pi_stopped">Stopped. Remaining apps were not checked.</string>
+    <string name="pi_short">%1$d changes · %2$d uncertain</string>
+    <string name="pi_missing">No saved baseline</string>
+    <string name="pi_unread">Cannot confirm the installation or read the app</string>
+    <string name="pi_ops">AppOps incomplete</string>
+    <string name="pi_components">Partial component list</string>
+    <string name="pi_updated">Updated</string>
+    <string name="pi_installed">Installed</string>
+    <string name="pi_state">State</string>
+    <string name="pi_scanned">Sampled at %1$s</string>
+    <string name="pi_changed">Only apps with confirmed changes</string>
+</resources>

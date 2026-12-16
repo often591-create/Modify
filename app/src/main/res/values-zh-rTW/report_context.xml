@@ -1,0 +1,4 @@
+<resources>
+    <string name="rep_context">查看主報告異常前後文</string>
+    <string name="rep_private">選擇標記以顯示本機原文，可能含個人資料。</string>
+</resources>

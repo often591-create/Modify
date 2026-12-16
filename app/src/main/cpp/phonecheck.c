@@ -4211,7 +4211,7 @@ void page_history(void)
     int i;
     printf("\n========== 歷史紀錄 ==========\n");
     if (!g_has_hist) {
-        printf(" 這一頁要選 bugreport 的 zip 檔才有資料\n");
+        printf(" 未讀到歷史紀錄。請選原始 ZIP 或包含主報告與 FS 的解壓資料夾。\n");
         return;
     }
 
@@ -5334,7 +5334,7 @@ int main()
         printf(" 9. 背景凍結      %s\n", status(6));
         printf("10. 穩定性        %s\n", status(7));
         printf("11. 錯誤訊息      %s\n", status(8));
-        printf("12. 歷史紀錄      %s\n", g_has_hist ? status(9) : "(要選 zip 才有)");
+        printf("12. 歷史紀錄      %s\n", g_has_hist ? status(9) : "(缺少歷史資料)");
         printf("13. 溫度          %s\n", status(10));
         printf("14. 感測器\n");
         printf("15. 音訊與震動\n");
@@ -5526,7 +5526,7 @@ Java_com_often591_modify_LogReportActivity_analyze(JNIEnv *env, jobject thiz, js
     printf("%s\t%s\t%d\n", "背景凍結", status(6), 2);
     printf("%s\t%s\t%d\n", "穩定性", status(7), 1);
     printf("%s\t%s\t%d\n", "錯誤訊息", status(8), 2);
-    printf("%s\t%s\t%d\n", "歷史紀錄", g_has_hist ? status(9) : "(要選 zip 才有)", 1);
+    printf("%s\t%s\t%d\n", "歷史紀錄", g_has_hist ? status(9) : "(缺少歷史資料)", 1);
     printf("%s\t%s\t%d\n", "進階數據", "", 2);
     printf("%s\t%s\t%d\n", "原始資料", "", 2);
 

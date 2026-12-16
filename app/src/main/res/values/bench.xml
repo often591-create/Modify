@@ -12,7 +12,6 @@
     <string name="bench_already">These files are already in the list.</string>
     <string name="bench_selection">Selected %1$d / %2$d   ·   %3$s</string>
     <string name="bench_unnamed">Unnamed file</string>
-    <string name="bench_hashing">Comparing %1$d / %2$d</string>
     <string name="bench_reading">Identifying %1$d / %2$d</string>
     <string name="bench_sets">Duplicate groups %1$d   ·   Extra copies %2$d (%3$s)</string>
     <string name="bench_group">Duplicate group %1$d</string>
@@ -45,4 +44,26 @@
     <string name="bench_hold">Pause</string>
     <string name="bench_resume">Resume</string>
     <string name="bench_peak">Peak %1$s</string>
+    <string name="bench_down">↓  %1$s</string>
+    <string name="bench_up">↑  %1$s</string>
+    <string name="bench_hash_progress">Reading %1$d / %2$d   ·   %3$s</string>
+    <string name="bench_order">Reorder files</string>
+    <string name="bench_order_tip">Use the arrows to arrange the files. Only selected files are sent, in this order. This also sets the PDF page order and the copy kept in each group.</string>
+    <string name="bench_done">Use this order</string>
+    <string name="bench_pos">%1$d   %2$s</string>
+    <string name="bench_earlier">Move %1$s up</string>
+    <string name="bench_later">Move %1$s down</string>
+    <string name="bench_compare">Check a SHA-256 list</string>
+    <string name="bench_paste">Paste up to 32 lines from a trusted source. Use a SHA-256 digest, two spaces and a unique file name per line. All selected files will be read again.</string>
+    <string name="bench_example">SHA-256  example.apk</string>
+    <string name="bench_invalid">Check the format, length and repeated names. Paths are not supported.</string>
+    <string name="bench_verify">Re-read and compare</string>
+    <string name="bench_verified">All file names and SHA-256 values match</string>
+    <string name="bench_summary">Matched %1$d / %2$d   ·   Missing %3$d</string>
+    <string name="bench_missing_files">In list but not selected — %1$s</string>
+    <string name="bench_good">SHA-256 matches</string>
+    <string name="bench_changed">SHA-256 mismatch</string>
+    <string name="bench_unlisted">Not listed</string>
+    <string name="bench_ambiguous">Duplicate name. Check separately.</string>
+    <string name="bench_unknown">Could not verify file or name</string>
 </resources>

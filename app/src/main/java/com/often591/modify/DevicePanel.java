@@ -32,8 +32,8 @@ final class DevicePanel extends LinearLayout {
     private final TextView[] speeds=new TextView[2];
     private TrafficPlot plot;
     View trafficDetail(){
-        plot=new TrafficPlot(getContext(),history);
-        return plot.content(this);
+        plot=new TrafficPlot(getContext());
+        return plot.content(this,history);
     }
     void dismissDetail(){plot=null;}
     DevicePanel(Context c) {
@@ -108,7 +108,7 @@ final class DevicePanel extends LinearLayout {
                     Context c=getContext();
                     for(int i=0;i<2;i++){
                         String rate=TrafficPlot.rate(c,history.latest(i==0?history.down:history.up));
-                        speeds[i].setText((i==0?"↓  ":"↑  ")+rate);
+                        speeds[i].setText(c.getString(i==0?R.string.bench_down:R.string.bench_up,rate));
                         speeds[i].setContentDescription(c.getString(i==0?R.string.bench_rx:R.string.bench_tx)+" "+rate);
                     }
                     if(plot!=null)plot.update(DevicePanel.this);

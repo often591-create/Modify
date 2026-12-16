@@ -178,6 +178,11 @@ public final class OfflineSmokeTest {
                 assertTrue(contents(root).contains("fixture.apk"));
                 assertTrue(contents(root).contains("copy.apk"));
                 assertNull(root.findViewWithTag("bench.unique"));
+                root.findViewWithTag("bench.order").performClick();
+                assertTrue(((TextView)root.findViewWithTag("bench.pos.1")).getText().toString().contains("fixture.apk"));
+                root.findViewWithTag("bench.move.2.-1").performClick();
+                assertTrue(((TextView)root.findViewWithTag("bench.pos.1")).getText().toString().contains("copy.apk"));
+                root.findViewWithTag("bench.done").performClick();
                 root.findViewWithTag("bench.scan").performClick();
             });
             awaitBench(screen,"bench.unique");
@@ -190,6 +195,9 @@ public final class OfflineSmokeTest {
                 root.findViewWithTag("bench.unique").performClick();
                 assertNull(root.findViewWithTag("bench.unique"));
                 assertTrue(contents(root).contains("1 / 2"));
+                android.widget.CheckBox kept=root.findViewWithTag("bench.item");
+                assertTrue(kept.isChecked());
+                assertEquals("copy.apk",kept.getContentDescription().toString());
                 assertTrue(contents(root).contains("copy.apk"));
             });
         }

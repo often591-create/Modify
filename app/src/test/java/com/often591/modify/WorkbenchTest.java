@@ -51,4 +51,41 @@ public final class WorkbenchTest {
         assertEquals(61,h.count);assertEquals(1,h.peak(h.down));assertEquals(2,h.peak(h.up));
         h.add(1,0,0);assertEquals(1,h.count);assertEquals(-1,h.latest(h.up));
     }
+    @Test public void strictChecksumListAcceptsGnuBinaryAndTextModes()throws Exception{
+        FileIntegrity.Result r=read((byte)2),other=read();
+        String first="\ufeff"+r.sha256.toUpperCase(java.util.Locale.ROOT)+" *a file.apk\r\n";
+        BenchManifest reference=BenchManifest.parse(first+other.sha256+"  图片.zip\n");
+        assertNotNull(reference);
+        BenchManifest.Review good=reference.review(Arrays.asList("图片.zip","a file.apk"),Arrays.asList(other,r));
+        assertTrue(good.exact());
+        BenchManifest.Review mismatch=reference.review(Arrays.asList("a file.apk","new"),Arrays.asList(other,r));
+        assertFalse(mismatch.exact());
+        assertEquals(BenchManifest.Status.CHANGED,mismatch.rows[0]);
+        assertEquals(BenchManifest.Status.UNLISTED,mismatch.rows[1]);
+        assertTrue(mismatch.missing.contains("图片.zip"));
+        assertFalse(reference.review(Arrays.asList("图片.zip"),Arrays.asList(other)).exact());
+    }
+    @Test public void duplicateOrMissingDisplayNamesNeverPass()throws Exception{
+        FileIntegrity.Result r=read((byte)0);
+        BenchManifest manifest=BenchManifest.parse(r.sha256+"  sample");
+        BenchManifest.Review x=manifest.review(Arrays.asList("sample","sample",null),Arrays.asList(r,r,r));
+        assertFalse(x.exact());assertEquals(0,x.matches);
+        assertEquals(BenchManifest.Status.AMBIGUOUS,x.rows[0]);
+        assertEquals(BenchManifest.Status.AMBIGUOUS,x.rows[1]);
+        assertEquals(BenchManifest.Status.UNKNOWN,x.rows[2]);
+        assertFalse(manifest.review(Arrays.asList("sample"),java.util.Collections.singletonList(null)).exact());
+    }
+    @Test public void rejectsMalformedLinesAndExtraPathsRatherThanPartiallyMatching()throws Exception{
+        String hex=read().sha256;
+        for(String suffix:new String[]{"  ","  file\nmalformed","  ../file","  a\u202eb","  \\abc","  ."," file","  a\u0000b",
+                "  a\n"+hex+" *a","  sample "})
+            assertNull(BenchManifest.parse(hex+suffix));
+        assertNull(BenchManifest.parse("g"+hex.substring(1)+"  file"));
+        assertNull(BenchManifest.parse(null));
+        assertNull(BenchManifest.parse(""));
+        StringBuilder lines=new StringBuilder();
+        for(int i=0;i<32;i++)lines.append(hex).append("  ").append(i).append('\n');
+        assertNotNull(BenchManifest.parse(lines.toString()));
+        assertNull(BenchManifest.parse(lines.append(hex).append("  extra").toString()));
+    }
 }

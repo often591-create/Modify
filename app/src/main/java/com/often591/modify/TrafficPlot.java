@@ -14,7 +14,7 @@ import android.widget.TextView;
 
 /** Attached to the device detail dialog. Pausing freezes a snapshot without stopping home updates. */
 final class TrafficPlot extends View {
-    private final TrafficHistory history;
+    private TrafficHistory history;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path=new Path();
     private final int[] colors;
@@ -24,8 +24,8 @@ final class TrafficPlot extends View {
     private final long[][] samples=new long[3][TrafficHistory.N];
     private int length;
     private long max;
-    TrafficPlot(Context c,TrafficHistory history){
-        super(c);this.history=history;
+    public TrafficPlot(Context c){
+        super(c);
         colors=new int[]{blue(c),Ui.dark(c)?0xff62e3cc:0xff007662};
         for(int i=0;i<2;i++){
             metrics[i]=label(c,"—",17,colors[i],true);
@@ -37,7 +37,8 @@ final class TrafficPlot extends View {
     static String rate(Context c,long n){
         return n<0?"—":c.getString(R.string.bench_rate,Formatter.formatShortFileSize(c,n));
     }
-    ScrollView content(DevicePanel device){
+    ScrollView content(DevicePanel device,TrafficHistory history){
+        this.history=history;
         Context c=getContext();
         ScrollView scroller=new ScrollView(c);
         LinearLayout root=line(c,false);pad(root,22,14);scroller.addView(root);

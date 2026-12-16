@@ -12,7 +12,6 @@
     <string name="bench_already">所選檔案已在清單中。</string>
     <string name="bench_selection">已選 %1$d / %2$d   ·   %3$s</string>
     <string name="bench_unnamed">未命名檔案</string>
-    <string name="bench_hashing">正在查重 %1$d / %2$d</string>
     <string name="bench_reading">辨識格式 %1$d / %2$d</string>
     <string name="bench_sets">%1$d 組重複，額外 %2$d 份占 %3$s</string>
     <string name="bench_group">重複群組 %1$d</string>
@@ -45,4 +44,26 @@
     <string name="bench_hold">暫停</string>
     <string name="bench_resume">繼續</string>
     <string name="bench_peak">峰值 %1$s</string>
+    <string name="bench_down">↓  %1$s</string>
+    <string name="bench_up">↑  %1$s</string>
+    <string name="bench_hash_progress">正在讀取 %1$d / %2$d   ·   %3$s</string>
+    <string name="bench_order">調整檔案順序</string>
+    <string name="bench_order_tip">用箭頭排序，只有勾選的檔案會依此順序傳遞。合併 PDF 的頁序和每組保留的第一份也會隨之改變。</string>
+    <string name="bench_done">使用此順序</string>
+    <string name="bench_pos">%1$d   %2$s</string>
+    <string name="bench_earlier">上移 %1$s</string>
+    <string name="bench_later">下移 %1$s</string>
+    <string name="bench_compare">核對 SHA-256 清單</string>
+    <string name="bench_paste">從可信來源貼上清單，最多 32 行。每行填 SHA-256、兩個空格和不重複的檔名。核對時將重新讀取所選檔案。</string>
+    <string name="bench_example">SHA-256  範例.apk</string>
+    <string name="bench_invalid">請檢查格式、長度和重複檔名。只填檔名，不含路徑。</string>
+    <string name="bench_verify">重新讀取並核對</string>
+    <string name="bench_verified">檔名和 SHA-256 全部相符</string>
+    <string name="bench_summary">相符 %1$d / %2$d   ·   缺少 %3$d</string>
+    <string name="bench_missing_files">清單有但未選取　%1$s</string>
+    <string name="bench_good">摘要相符</string>
+    <string name="bench_changed">摘要不符</string>
+    <string name="bench_unlisted">未列入清單</string>
+    <string name="bench_ambiguous">檔名重複，請單獨核對</string>
+    <string name="bench_unknown">無法核對檔案或檔名</string>
 </resources>

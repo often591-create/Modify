@@ -26,7 +26,7 @@ final class BenchSession {
         String name="";
         long size=-1;
         FileDetector.Result type;
-        boolean packageCandidate;
+        boolean packageCandidate,exactName;
         FileIntegrity.Result digest;
         Item(Uri uri){this.uri=uri;}
     }
@@ -39,15 +39,30 @@ final class BenchSession {
     int index,total,notice;
     long bytes;
     boolean hashing;
+    BenchManifest reference;
+    void move(Uri key,int delta){
+        if(busy()||Math.abs(delta)!=1)return;
+        List<Uri> order=new ArrayList<>(items.keySet());
+        int i=order.indexOf(key);
+        if(i<0||i+delta<0||i+delta>=order.size())return;
+        java.util.Collections.swap(order,i,i+delta);
+        LinkedHashMap<Uri,Item> sorted=new LinkedHashMap<>();
+        for(Uri u:order)sorted.put(u,items.get(u));
+        items.clear();items.putAll(sorted);notice=0;
+    }
     BenchSession(Context app){resolver=app.getContentResolver();}
     boolean busy(){return active!=null;}
 
-    void scan(List<Uri> input,boolean full){
+    void scan(List<Uri> input,boolean full){ scan(input,full,null); }
+    void scan(List<Uri> input,boolean full,BenchManifest check){
         if(input.isEmpty()||busy())return;
+        reference=check;
         for(Uri uri:input){
             if(!items.containsKey(uri))picked.add(uri);
             // A cancelled recheck must not leave old hashes attached to potentially changed data.
-            items.put(uri,new Item(uri));
+            Item next=new Item(uri),old=items.get(uri);
+            if(old!=null)next.name=old.name;
+            items.put(uri,next);
         }
         hashing=full;index=1;total=input.size();bytes=0;notice=0;
         active=new Job(new ArrayList<>(input),full);
@@ -60,11 +75,17 @@ final class BenchSession {
         job.stopped.set(true);
         job.interrupt();
         // Some providers implement cancellation with blocking IPC. Keep it off the UI thread.
-        new Thread(()->{try{job.signal.cancel();}catch(RuntimeException ignored){}},"modify-cancel-read").start();
+        reference=null;
+        new Thread(()->{
+            AssetFileDescriptor fd=job.reading;
+            if(fd!=null)try{fd.close();}catch(IOException|RuntimeException ignored){}
+            try{job.signal.cancel();}catch(RuntimeException ignored){}
+        },"modify-cancel-read").start();
         active=null;notice=R.string.bench_cancelled;
         if(refresh!=null)refresh.run();
     }
     private final class Job extends Thread {
+        volatile AssetFileDescriptor reading;
         final AtomicBoolean stopped=new AtomicBoolean();
         final CancellationSignal signal=new CancellationSignal();
         final List<Uri> files;
@@ -83,7 +104,11 @@ final class BenchSession {
                     item.type=null;item.digest=null;item.packageCandidate=false;failed++;
                 }
                 if(stopped.get())return;
-                main.post(()->{if(active==this)items.put(item.uri,item);});
+                main.post(()->{
+                    if(active!=this)return;
+                    if(item.name.isEmpty())item.name=items.get(item.uri).name;
+                    items.put(item.uri,item);
+                });
             }
             int status=failed>0?R.string.bench_failed:0;
             main.post(()->{
@@ -108,7 +133,11 @@ final class BenchSession {
             try(Cursor c=resolver.query(uri,cols,null,null,null,signal)){
                 if(c!=null&&c.moveToFirst()){
                     int name=c.getColumnIndex(cols[0]),size=c.getColumnIndex(cols[1]);
-                    if(name>=0)item.name=BenchPolicy.clean(c.getString(name));
+                    if(name>=0){
+                        String raw=c.getString(name);
+                        item.name=BenchPolicy.clean(raw);
+                        item.exactName=!item.name.isEmpty()&&item.name.equals(raw);
+                    }
                     if(size>=0&&!c.isNull(size))item.size=c.getLong(size);
                 }
             }catch(RuntimeException ignored){/* metadata is optional */}
@@ -117,6 +146,8 @@ final class BenchSession {
             try{mime=resolver.getType(uri);}catch(RuntimeException ignored){}
             try(AssetFileDescriptor fd=resolver.openAssetFileDescriptor(uri,"r",signal)){
                 if(fd==null)throw new IOException();
+                reading=fd;
+                if(stopped.get())throw new IOException();
                 try(BufferedInputStream stream=new BufferedInputStream(fd.createInputStream())){
                     byte[] head=new byte[FileDetector.HEAD];int used=0;stream.mark(head.length+1);
                     while(used<head.length){
@@ -137,7 +168,7 @@ final class BenchSession {
                         item.size=r.bytes;item.digest=r;
                     }
                 }
-            }
+            }finally{reading=null;}
         }
     }
 }

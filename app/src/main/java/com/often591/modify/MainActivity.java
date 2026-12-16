@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
         scroll.requestFocus();
         page.setPadding(dp(this,18),dp(this,8),dp(this,18),dp(this,30));
         bar();
-        device=new DevicePanel(this);device.setOnClickListener(v->metrics());
+        device=new DevicePanel(this);device.setTag("home.device");device.setOnClickListener(v->metrics());
         page.addView(device,lp(-1,-2));
         buildAccess();
         download=Ui.button(page,"",v->launch(ToolCatalog.byName("DOWNLOAD")));

@@ -19,6 +19,37 @@ final class AppOperations {
         return (app.flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0;
     }
     static ChangeLog.Plan plan(Context context, String pkg, Action action) throws Exception {
+        return plan(context,pkg,action,AppTargetSnapshot.read(context,pkg));
+    }
+    static ChangeLog.Plan plan(Context context,String pkg,Action action,AppTargetSnapshot reviewed)throws Exception{
+        Object session=Shell.connectionIdentity();
+        PermissionControl.requireSession(context,session);PermissionControl.foreground(context);
+        if(reviewed==null||!reviewed.matches(AppTargetSnapshot.read(context,pkg)))
+            throw new IllegalStateException(context.getString(R.string.apps_6));
+        ChangeLog.Plan prepared=prepare(context,pkg,action);
+        if(action==Action.DISABLE||action==Action.ENABLE||action==Action.RESTRICT||action==Action.UNRESTRICT){
+            AccessPolicy.Row owner=AccessStore.read(context,pkg);
+            if(owner.uid!=reviewed.target.uid||owner.first!=reviewed.target.installedAt||owner.updated!=reviewed.target.updatedAt)
+                throw new IllegalStateException(context.getString(R.string.apps_6));
+            if((action==Action.RESTRICT||action==Action.UNRESTRICT)&&!PermissionControl.singleOwner(context.getPackageManager(),owner))
+                throw new IllegalStateException(context.getString(R.string.pa_shared));
+            prepared.withOwner(owner);
+        }
+        // The write-ahead journal and service calls may take time. Revalidate immediately
+        // before executing even if the original package name and UID have not changed.
+        return prepared.before(()->{
+            try{
+                PermissionControl.requireSession(context,session);PermissionControl.foreground(context);
+                if(!reviewed.matches(AppTargetSnapshot.read(context,pkg)))
+                    return Shell.refused(context.getString(R.string.apps_6));
+                String protectedReason=Guard.protectionReason(context,pkg);
+                if(protectedReason!=null)return Shell.refused(protectedReason);
+                PermissionControl.requireSession(context,session);
+                return new Shell.Result(true,"");
+            }catch(Exception changed){return Shell.refused(String.valueOf(changed.getMessage()));}
+        });
+    }
+    private static ChangeLog.Plan prepare(Context context, String pkg, Action action) throws Exception {
         PackageManager pm = context.getPackageManager();
         String protection = Guard.protectionReason(context, pkg);
         if (protection != null) throw new IllegalStateException(protection);
@@ -89,6 +120,11 @@ final class AppOperations {
             String old = AppCommandPolicy.backgroundMode(read.output);
             String desired = action == Action.RESTRICT ? "ignore" : "allow";
             return new ChangeLog.Plan(() -> {
+                try{
+                    Shell.Result latest=Shell.runNow("cmd","appops","get","--user","0",pkg,"RUN_ANY_IN_BACKGROUND");
+                    if(!latest.ok||!old.equals(AppCommandPolicy.backgroundMode(latest.output)))
+                        return Shell.refused("后台模式已变化，请刷新后重新确认");
+                }catch(RuntimeException invalid){return Shell.refused("无法重新核实原后台模式");}
                 Shell.Result result = Shell.runNow("cmd", "appops", "set", "--user", "0", pkg, "RUN_ANY_IN_BACKGROUND", desired);
                 if (!result.ok) return result;
                 Shell.Result after = Shell.runNow("cmd", "appops", "get", "--user", "0", pkg, "RUN_ANY_IN_BACKGROUND");
@@ -121,3 +157,4 @@ final class AppOperations {
                 : new Shell.Result(false, "系统未确认完成：" + result.output);
     }
 }
+

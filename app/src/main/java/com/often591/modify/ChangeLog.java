@@ -21,6 +21,8 @@ final class ChangeLog {
         private String displayToken;
         private String[] targets;
         private AccessPolicy.Row owner;
+        private Operation preflight;
+        Plan before(Operation check){if(check==null||preflight!=null)throw new IllegalArgumentException("Invalid preflight");preflight=check;return this;}
         Plan withOwner(AccessPolicy.Row row){owner=row;return this;}
         private boolean leavesNoState;
         Plan(String[] cmd, String[] undo) { this(() -> Shell.runNow(cmd), undo); }
@@ -234,7 +236,10 @@ final class ChangeLog {
                     if (blocked == null) blocked = targetProtection;
                 }
                 if (blocked != null) result = Shell.refused("执行前保护检查阻止操作：" + blocked);
-                else result = plan.operation.run();
+                else if(plan.preflight!=null){
+                    Shell.Result check=plan.preflight.run();
+                    result=check.ok?plan.operation.run():check;
+                }else result = plan.operation.run();
                 // "unchanged": refused with nothing modified, so there is nothing to undo or protect.
                 item.put("state", result.ok ? "applied" : result.unchanged ? "unchanged" : "uncertain");
                 item.put("result", result.output.length() > 500 ? result.output.substring(0, 500) : result.output);
@@ -290,10 +295,12 @@ final class ChangeLog {
             if (commands[i] == null) return null;
             boolean permission="pm".equals(a[0])&&("grant".equals(a[1])||"revoke".equals(a[1]));
             boolean mediaOp="cmd".equals(a[0])&&"appops".equals(a[1])&&PermissionControl.supportedOp(commands[i][6]);
-            if(permission||mediaOp){
+            boolean owned=item.has("accessUid")||item.has("accessInstalled");
+            if(permission||mediaOp||owned){
                 try{
                     AccessPolicy.Row now=AccessStore.read(c,key);
-                    if(!PermissionControl.singleOwner(c.getPackageManager(),now)||now.first<=0)return null;
+                    boolean appOp="cmd".equals(a[0])&&"appops".equals(a[1]);
+                    if(now.first<=0||(permission||appOp)&&!PermissionControl.singleOwner(c.getPackageManager(),now))return null;
                     if(item.has("accessUid")||item.has("accessInstalled")){
                         if(item.optInt("accessUid",-1)!=now.uid||item.optLong("accessInstalled",-1)!=now.first)return null;
                         if(item.has("accessUpdated")&&item.optLong("accessUpdated",-1)!=now.updated)return null;

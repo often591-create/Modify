@@ -446,6 +446,26 @@ public final class ShizukuInstallTest {
         assertTrue(io(()->PermissionControl.readObservation(FIXTURE,"PLAY_AUDIO")).confirms(mode.inverse()));
     }
 
+    @Test public void test13aa_appPlanRejectsStaleReviewAndWriteAheadPreflight() throws Exception {
+        Shell.Result installed=install(new Transfer());assertTrue(installed.output,installed.ok);
+        assertInstalledFixture();
+        AppTargetSnapshot old=io(()->AppTargetSnapshot.read(app,FIXTURE));
+        shellCommand("pm disable-user --user 0 "+FIXTURE);
+        Shell.Result blocked=await(cb->ChangeLog.apply(app,"stale review test",FIXTURE,
+                ()->AppOperations.plan(app,FIXTURE,AppOperations.Action.ENABLE,old),cb));
+        assertFalse(blocked.ok);
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER,
+                app.getPackageManager().getApplicationEnabledSetting(FIXTURE));
+        AtomicBoolean executed=new AtomicBoolean(false);
+        Shell.Result preflight=await(cb->ChangeLog.apply(app,"preflight test",FIXTURE,
+                ()->new ChangeLog.Plan(()->{executed.set(true);return new Shell.Result(true,"unexpected");},null)
+                        .before(()->Shell.refused("test stale identity")),cb));
+        assertFalse(preflight.ok);assertFalse(executed.get());
+        JSONArray records=ChangeLog.all(app);
+        assertEquals("unchanged",records.getJSONObject(records.length()-1).getString("state"));
+        shellCommand("pm enable --user 0 "+FIXTURE);
+    }
+
     @Test public void test13a_memorySampleUsesExactPackageAndSession() throws Exception {
         AccessPolicy.Row owner=io(()->AccessStore.read(app,app.getPackageName()));
         Object session=Shell.connectionIdentity();

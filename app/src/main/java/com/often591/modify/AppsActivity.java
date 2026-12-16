@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.PackageInfo;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Bundle;
@@ -39,7 +40,10 @@ public final class AppsActivity extends Activity {
         final String label, pkg, match;
         final int uid;
         final boolean system, enabled, installed;
-        App(String label, ApplicationInfo info) {
+        final AppTargetPolicy.Target reviewed;
+        App(String label, PackageInfo packageInfo) {
+            ApplicationInfo info=packageInfo.applicationInfo;
+            reviewed=AppTargetSnapshot.describe(packageInfo);
             this.label = label.replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]", " ").trim();
             uid=info.uid;pkg=info.packageName;match=(this.label+" "+pkg).toLowerCase(Locale.ROOT); system = AppOperations.system(info);
             enabled = info.enabled; installed = AppOperations.installed(info);
@@ -70,10 +74,10 @@ public final class AppsActivity extends Activity {
             }
             App app = apps.get(index); update();
             ChangeLog.apply(context, action.title + " " + app.label, app.pkg, () -> {
-                ApplicationInfo current = context.getPackageManager().getApplicationInfo(app.pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES);
-                if (current.uid!=app.uid || current.enabled!=app.enabled || AppOperations.system(current) != app.system || AppOperations.installed(current) != app.installed)
+                AppTargetSnapshot current=AppTargetSnapshot.read(context,app.pkg);
+                if(!app.reviewed.sameReviewedState(current.target))
                     throw new IllegalStateException(S.get(R.string.apps_6));
-                return AppOperations.plan(context, app.pkg, action);
+                return AppOperations.plan(context,app.pkg,action,current);
             }, result -> {
                 results.append(result.ok ? "✓ " : S.get(R.string.apps_7)).append(app.label).append(S.get(R.string.apps_8, app.pkg))
                         .append(result.output.isEmpty() ? (result.ok ? S.get(R.string.apps_9) : S.get(R.string.apps_10)) : clipped(result.output)).append("\n\n");
@@ -269,13 +273,14 @@ public final class AppsActivity extends Activity {
             List<App> found = new ArrayList<>(); String error = null;
             try {
                 PackageManager pm = app.getPackageManager();
-                for (ApplicationInfo info : pm.getInstalledApplications(PackageManager.MATCH_UNINSTALLED_PACKAGES)) {
-                    if (!AppOperations.installed(info) && !AppOperations.system(info)) continue;
+                for (PackageInfo packageInfo : pm.getInstalledPackages(PackageManager.MATCH_UNINSTALLED_PACKAGES)) {
+                    ApplicationInfo info=packageInfo.applicationInfo;
+                    if(info==null||!AppOperations.installed(info)&&!AppOperations.system(info))continue;
                     String label;
                     try { CharSequence text=info.loadLabel(pm); label=text==null ? info.packageName : text.toString(); }
                     catch (RuntimeException e) { label=info.packageName; }
                     if (label.length() > 200) label = label.substring(0, 200) + "…";
-                    found.add(new App(label, info));
+                    try{found.add(new App(label,packageInfo));}catch(IllegalArgumentException invalid){/* malformed identity is not a selectable target */}
                 }
                 found.sort((a,b)->a.label.compareToIgnoreCase(b.label));
             } catch (RuntimeException e) { error=S.get(R.string.apps_24, e.getMessage()); }

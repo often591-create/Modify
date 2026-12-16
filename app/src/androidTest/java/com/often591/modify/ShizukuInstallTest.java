@@ -542,6 +542,34 @@ public final class ShizukuInstallTest {
         assertTrue(BackgroundPolicy.exact(io(()->AppOperations.readBackground(FIXTURE)),"deny"));
     }
 
+    @Test public void test13ac_systemIdentityDoesNotAcceptOrdinaryFixture() throws Exception {
+        Shell.Result installed=install(new Transfer());assertTrue(installed.output,installed.ok);
+        assertInstalledFixture();
+        try{io(()->SystemAppIdentity.read(app,FIXTURE));fail("Ordinary APK accepted as system APK");}
+        catch(AssertionError expected){assertTrue(expected.getCause() instanceof IllegalStateException);}
+        // Read the real platform package only. Never mutate a critical system package.
+        SystemUndoPolicy.State system=io(()->SystemAppIdentity.read(app,"android"));
+        assertTrue(SystemUndoPolicy.validIdentity(system.identity));assertTrue(system.installed);
+        assertTrue(system.same(io(()->SystemAppIdentity.read(app,"android"))));
+        assertTrue(Guard.isProtected(app,"android"));
+        Context isolated=new ContextWrapper(app){
+            @Override public Context getApplicationContext(){return this;}
+            @Override public android.content.SharedPreferences getSharedPreferences(String name,int mode){
+                return super.getSharedPreferences("test-system-identity-"+name,mode);
+            }
+        };
+        android.content.SharedPreferences journal=isolated.getSharedPreferences("changes",Context.MODE_PRIVATE);
+        try{
+            JSONObject forged=new JSONObject().put("id","forged").put("title","system undo").put("state","applied")
+                    .put("package",FIXTURE).put("systemIdentity",system.identity).put("systemOriginalInstalled",false)
+                    .put("systemOriginalEnabled",-1).put("systemAppliedEnabled",0)
+                    .put("undoSteps",new JSONArray().put(new JSONArray().put("pm").put("uninstall").put("-k").put("--user").put("0").put(FIXTURE)));
+            assertTrue(journal.edit().putString("list",new JSONArray().put(forged).toString()).commit());
+            Shell.Result refused=io(()->ChangeLog.restoreOne(isolated,0,forged.toString()));
+            assertFalse(refused.ok);assertInstalledFixture();
+        }finally{journal.edit().clear().commit();}
+    }
+
     @Test public void test13b_appOpsScopeAndExactDefaultUndo() throws Exception {
         if(Build.VERSION.SDK_INT<28)return;
         Shell.Result installed=install(new Transfer());assertTrue(installed.output,installed.ok);

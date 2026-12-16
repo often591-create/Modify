@@ -26,7 +26,12 @@ final class AppOperations {
         PermissionControl.requireSession(context,session);PermissionControl.foreground(context);
         if(reviewed==null||!reviewed.matches(AppTargetSnapshot.read(context,pkg)))
             throw new IllegalStateException(context.getString(R.string.apps_6));
+        boolean systemTransition=reviewed.target.system&&(action==Action.UNINSTALL||action==Action.RESTORE);
+        final SystemUndoPolicy.State systemBefore=systemTransition?SystemAppIdentity.read(context,pkg):null;
+        if(systemBefore!=null&&(systemBefore.installed!=reviewed.target.installed||systemBefore.enabled!=reviewed.enabledSetting))
+            throw new IllegalStateException(context.getString(R.string.apps_6));
         ChangeLog.Plan prepared=prepare(context,pkg,action,reviewed,session);
+        if(systemBefore!=null)prepared.withSystem(systemBefore,session);
         if(action==Action.DISABLE||action==Action.ENABLE||action==Action.RESTRICT||action==Action.UNRESTRICT){
             AccessPolicy.Row owner=AccessStore.read(context,pkg);
             if(owner.uid!=reviewed.target.uid||owner.first!=reviewed.target.installedAt||owner.updated!=reviewed.target.updatedAt)
@@ -40,7 +45,8 @@ final class AppOperations {
         return prepared.before(()->{
             try{
                 PermissionControl.requireSession(context,session);PermissionControl.foreground(context);
-                if(!reviewed.matches(AppTargetSnapshot.read(context,pkg)))
+                if(!reviewed.matches(AppTargetSnapshot.read(context,pkg))
+                        ||systemBefore!=null&&!systemBefore.same(SystemAppIdentity.read(context,pkg)))
                     return Shell.refused(context.getString(R.string.apps_6));
                 String protectedReason=Guard.protectionReason(context,pkg);
                 if(protectedReason!=null)return Shell.refused(protectedReason);

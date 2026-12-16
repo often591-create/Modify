@@ -23,6 +23,12 @@ final class ChangeLog {
         private AccessPolicy.Row owner;
         private Operation preflight;
         private String backgroundExpected;
+        private SystemUndoPolicy.State systemOriginal;
+        private Object systemSession;
+        Plan withSystem(SystemUndoPolicy.State original,Object session){
+            if(original==null||undo==null||session==null)throw new IllegalArgumentException("Invalid system transition");
+            systemOriginal=original;systemSession=session;return this;
+        }
         Plan withBackground(String mode){if(!BackgroundPolicy.desired(mode))throw new IllegalArgumentException("Invalid background transition");backgroundExpected=mode;return this;}
         Plan before(Operation check){if(check==null||preflight!=null)throw new IllegalArgumentException("Invalid preflight");preflight=check;return this;}
         Plan withOwner(AccessPolicy.Row row){owner=row;return this;}
@@ -211,6 +217,10 @@ final class ChangeLog {
                     item.put("accessUid",plan.owner.uid).put("accessInstalled",plan.owner.first).put("accessUpdated",plan.owner.updated);
                 }
                 if(plan.backgroundExpected!=null)item.put("backgroundExpected",plan.backgroundExpected);
+                if(plan.systemOriginal!=null){
+                    item.put("systemIdentity",plan.systemOriginal.identity).put("systemOriginalInstalled",plan.systemOriginal.installed)
+                            .put("systemOriginalEnabled",plan.systemOriginal.enabled);
+                }
                 if (plan.undo != null) {
                     if (plan.undo.length == 0 || plan.undo.length > 16) throw new IllegalStateException("还原步骤数量无效");
                     JSONArray commands = new JSONArray();
@@ -243,6 +253,16 @@ final class ChangeLog {
                     Shell.Result check=plan.preflight.run();
                     result=check.ok?plan.operation.run():check;
                 }else result = plan.operation.run();
+                if(result.ok&&plan.systemOriginal!=null){
+                    try{
+                        PermissionControl.foreground(app);PermissionControl.requireSession(app,plan.systemSession);
+                        SystemUndoPolicy.State current=SystemAppIdentity.read(app,pkg);
+                        PermissionControl.requireSession(app,plan.systemSession);
+                        if(!plan.systemOriginal.identity.equals(current.identity)||plan.systemOriginal.installed==current.installed||Guard.isProtected(app,pkg))
+                            result=fail("系统应用 APK 身份或安装状态未确认");
+                        else if(current.installed)item.put("systemAppliedEnabled",current.enabled);
+                    }catch(Exception error){result=fail("系统应用操作后身份未确认");}
+                }
                 // "unchanged": refused with nothing modified, so there is nothing to undo or protect.
                 item.put("state", result.ok ? "applied" : result.unchanged ? "unchanged" : "uncertain");
                 item.put("result", result.output.length() > 500 ? result.output.substring(0, 500) : result.output);
@@ -339,7 +359,26 @@ final class ChangeLog {
                 } catch (Exception e) { return null; }
             }
         }
+        boolean systemStep=false;
+        for(String[] cmd:commands){
+            if(("cmd".equals(cmd[0])&&"package".equals(cmd[1])&&"install-existing".equals(cmd[2]))
+                    ||("pm".equals(cmd[0])&&"uninstall".equals(cmd[1])))systemStep=true;
+        }
+        if(systemStep||item.has("systemIdentity")){
+            try{
+                SystemUndoPolicy.State original=systemOriginal(item);
+                if(!SystemUndoPolicy.commands(key,original,commands)
+                        ||!original.identity.equals(SystemAppIdentity.read(c,key).identity))return null;
+            }catch(Exception error){return null;}
+        }
         return commands;
+    }
+
+    private static SystemUndoPolicy.State systemOriginal(JSONObject item){
+        if(!(item.opt("systemOriginalInstalled") instanceof Boolean)||!(item.opt("systemOriginalEnabled") instanceof Number))
+            throw new IllegalArgumentException("Missing system identity");
+        return new SystemUndoPolicy.State(item.optString("systemIdentity",""),item.optBoolean("systemOriginalInstalled"),
+                item.optInt("systemOriginalEnabled",-2));
     }
 
     /** Reconcile only the watchdog's terminal state; a missing service is never called success. */
@@ -414,6 +453,7 @@ final class ChangeLog {
         String[][] commands = validatedUndoSteps(c, item);
         if (commands == null) return fail("还原指令不安全、关键组件受保护或用户不受支持");
         if (!Shell.ready()) return fail("Shizuku 未连接或授权已失效");
+        if(item.has("systemIdentity"))return restoreSystem(c,list,item,commands);
         String before = item.optString("state");
         item.put("state", "restoring"); save(c, list);
         Shell.Result r = new Shell.Result(true, "还原完成");
@@ -501,6 +541,45 @@ final class ChangeLog {
         item.put("state", r.ok ? "restored" : r.unchanged && !before.isEmpty() ? before : "uncertain");
         save(c, list);
         return r;
+    }
+
+    /** System APK transitions cannot reuse a package-name-only inverse, even following a restart. */
+    private static Shell.Result restoreSystem(Context c,JSONArray list,JSONObject item,String[][] commands)throws JSONException{
+        String pkg=packageOf(item);Shell.Result result=fail("系统应用还原状态未确认");
+        try{
+            SystemUndoPolicy.State original=systemOriginal(item);
+            Object session=Shell.connectionIdentity();
+            int step=item.optInt("restoreStep",0);
+            item.put("state","restoring");save(c,list);
+            while(true){
+                PermissionControl.requireSession(c,session);PermissionControl.foreground(c);
+                if(validatedUndoSteps(c,item)==null)throw new IllegalStateException("系统 APK 身份或保护状态已变化");
+                SystemUndoPolicy.State current=SystemAppIdentity.read(c,pkg);
+                SystemUndoPolicy.Decision decision=SystemUndoPolicy.decide(original,current,step,
+                        item.optInt("systemAppliedEnabled",-1),item.optInt("systemIntermediateEnabled",-1));
+                if(decision==SystemUndoPolicy.Decision.COMPLETE){result=new Shell.Result(true,"已核实原系统 APK 与安装／启用状态");break;}
+                if(decision!=SystemUndoPolicy.Decision.APPLY||step>=commands.length)
+                    throw new IllegalStateException("安装或启用状态已变化，拒绝覆盖其他修改");
+                if(step==1&&!AppCommandPolicy.canSwitchEnabledState(Shell.rootServer(),current.enabled,original.enabled))
+                    throw new IllegalStateException("系统拒绝恢复原启用状态");
+                if(Guard.isProtected(c,pkg)||!current.same(SystemAppIdentity.read(c,pkg)))
+                    throw new IllegalStateException("执行前系统应用状态已变化");
+                PermissionControl.requireSession(c,session);
+                Shell.Result changed=UndoVerifier.run(c,commands[step]);
+                if(!changed.ok){result=changed;break;}
+                PermissionControl.foreground(c);PermissionControl.requireSession(c,session);
+                SystemUndoPolicy.State after=SystemAppIdentity.read(c,pkg);
+                if(!original.identity.equals(after.identity)||Guard.isProtected(c,pkg))
+                    throw new IllegalStateException("操作后 APK 身份不一致");
+                if(step==0&&original.installed){
+                    if(!after.installed)throw new IllegalStateException("装回未确认");
+                    item.put("systemIntermediateEnabled",after.enabled);
+                }else if(!original.same(after))throw new IllegalStateException("未恢复原安装／启用状态");
+                step++;item.put("restoreStep",step);save(c,list);
+            }
+        }catch(Exception error){result=fail("系统应用还原已停止："+error.getMessage());}
+        item.put("state",result.ok?"restored":"uncertain");save(c,list);
+        return result;
     }
 
     static Shell.Result restoreOne(Context c, int index, String expected) {

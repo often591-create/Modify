@@ -18,9 +18,18 @@ final class MonitorLoop {
         final boolean ok;
         final String text, secondary;
         final MonitorData.Cpu cpu;
-        Sample(boolean ok,String text,String secondary,MonitorData.Cpu cpu) {
+        final Double memoryPercent,systemCpuPercent;
+        Sample(boolean ok,String text,String secondary,MonitorData.Cpu cpu) { this(ok,text,secondary,cpu,null); }
+        Sample(boolean ok,String text,String secondary,MonitorData.Cpu cpu,Double ram) {
+            this(ok,text,secondary,cpu,ram,null);
+        }
+        private Sample(boolean ok,String text,String secondary,MonitorData.Cpu cpu,Double ram,Double systemCpu) {
+            memoryPercent=ram;systemCpuPercent=systemCpu;
             this.ok=ok; this.text=text == null ? "系统没有返回数据。" : text;
             this.secondary=secondary; this.cpu=cpu;
+        }
+        static Sample systemCpu(String text,Double percent) {
+            return new Sample(true,text,null,null,null,percent);
         }
         static Sample text(String text) { return new Sample(true,text,null,null); }
         static Sample failure(String reason) { return new Sample(false,reason,null,null); }

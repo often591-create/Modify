@@ -68,12 +68,17 @@ final class MonitorData {
                 || value.startsWith("unknown option") || value.startsWith("usage:");
     }
 
-    static boolean cpuInfo(String text) {
-        if (text == null || serviceFailure(text)) return false;
-        for (String line : text.split("\n"))
-            if (line.contains("%") && line.contains("TOTAL:")) return true;
-        return false;
+    private static final java.util.regex.Pattern TOTAL = java.util.regex.Pattern.compile(
+            "(?m)^[ \\t]*([0-9]{1,3}(?:[.,][0-9]{1,6})?)%[ \\t]+TOTAL:");
+    static Double systemCpuPercent(String text) {
+        if(serviceFailure(text))return null;
+        java.util.regex.Matcher m=TOTAL.matcher(text);
+        if(!m.find())return null;
+        double value=Double.parseDouble(m.group(1).replace(',','.'));
+        // Never mix two unlabelled windows or treat a process name as a total.
+        return value<=100&&!m.find()?value:null;
     }
+    static boolean cpuInfo(String text) { return systemCpuPercent(text)!=null; }
 
     static String preview(String value,int lines,boolean tail) {
         if (value == null || value.isEmpty()) return "系统没有返回此项数据。";

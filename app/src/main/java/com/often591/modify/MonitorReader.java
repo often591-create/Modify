@@ -19,8 +19,11 @@ final class MonitorReader implements MonitorLoop.Source {
         if (topic==MonitorLoop.Topic.DEVICE) {
             String battery=readBattery(context);
             if (cancelled.get()) return MonitorLoop.Sample.failure("已停止采样。");
-            String memory=readMemory(context);
-            return new MonitorLoop.Sample(battery.startsWith("电量") && memory.startsWith("可用"),battery,memory,null);
+            ActivityManager.MemoryInfo info=new ActivityManager.MemoryInfo();
+            String memory=readMemory(context,info);
+            Double percent=info.totalMem>0 && info.availMem>=0 && info.availMem<=info.totalMem
+                    ? 100d*(info.totalMem-info.availMem)/info.totalMem : null;
+            return new MonitorLoop.Sample(battery.startsWith("电量") && memory.startsWith("可用"),battery,memory,null,percent);
         }
         Object identity=Shell.connectionIdentity();
         if (identity==null) return MonitorLoop.Sample.failure(Shell.connectionMessage()+"\n恢复连接后会自动继续采样。");
@@ -68,9 +71,10 @@ final class MonitorReader implements MonitorLoop.Source {
         if (cpu != null) return new MonitorLoop.Sample(true,"",null,cpu);
         // Newer kernels may deny /proc/stat even to Shell. cpuinfo supplies its own sample window.
         Shell.Result fallback=command(cancelled,"dumpsys","cpuinfo");
-        if (fallback.ok && MonitorData.cpuInfo(fallback.output))
-            return MonitorLoop.Sample.text("内核计数不可读，改用系统 CPU 服务的采样窗口：\n"
-                    +MonitorData.bounded(fallback.output,16000));
+        Double percent=fallback.ok?MonitorData.systemCpuPercent(fallback.output):null;
+        if (percent!=null)
+            return MonitorLoop.Sample.systemCpu("内核计数不可读，改用系统 CPU 服务的采样窗口：\n"
+                    +MonitorData.bounded(fallback.output,16000),percent);
         return MonitorLoop.Sample.failure("CPU 计数和系统 CPU 服务均不可用：\n"
                 +MonitorData.bounded(result.output,1000)+"\n"+MonitorData.bounded(fallback.output,1000));
     }
@@ -146,11 +150,11 @@ final class MonitorReader implements MonitorLoop.Source {
         }
     }
 
-    private static String readMemory(Context context) {
+    private static String readMemory(Context context,ActivityManager.MemoryInfo info) {
         try {
             ActivityManager manager=(ActivityManager)context.getSystemService(Context.ACTIVITY_SERVICE);
             if (manager==null) return "内存服务不可用";
-            ActivityManager.MemoryInfo info=new ActivityManager.MemoryInfo(); manager.getMemoryInfo(info);
+            manager.getMemoryInfo(info);
             if (info.totalMem<=0 || info.availMem<0 || info.availMem>info.totalMem) return "内存统计无效";
             return String.format(Locale.ROOT,"可用 %.2f GiB / 总计 %.2f GiB\n已使用 %.2f GiB（含系统及缓存）\n内存压力：%s",
                     info.availMem/1073741824d,info.totalMem/1073741824d,(info.totalMem-info.availMem)/1073741824d,

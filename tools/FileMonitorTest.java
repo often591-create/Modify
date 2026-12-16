@@ -60,6 +60,12 @@ public final class FileMonitorTest {
         check(MonitorData.preview("a\nb\nc\nd",2,false).startsWith("a\nb\n["),"process preview uses first lines");
         check(MonitorData.preview("a\nb",2,false).equals("a\nb"),"short preview unchanged");
         check(MonitorData.cpuInfo("CPU usage from 20ms to 1ms ago:\n  7.2% TOTAL: 4% user + 3.2% kernel\n"),"system CPU fallback recognizes reported total");
+        check(Double.valueOf(7.2).equals(MonitorData.systemCpuPercent("10% 8/app: 10% user\n7.2% TOTAL: 4% user + 3.2% kernel")),"CPU fallback parses the system total only");
+        check(Double.valueOf(0.5).equals(MonitorData.systemCpuPercent("\t0,5% TOTAL: 0,5% user")),"CPU fallback decimal comma");
+        check(Double.valueOf(0).equals(MonitorData.systemCpuPercent("0% TOTAL:")),"CPU fallback distinguishes a reported zero");
+        check(Double.valueOf(100).equals(MonitorData.systemCpuPercent("100% TOTAL:")),"CPU fallback accepts 100 percent");
+        for(String invalid:new String[]{"5% 43/TOTAL: 5% user","3% TOTAL:\n7% TOTAL:","101% TOTAL:","-3% TOTAL:","NaN% TOTAL:","3% app TOTAL:","12..2% TOTAL:"})
+            check(MonitorData.systemCpuPercent(invalid)==null,"ambiguous or invalid CPU total rejected: "+invalid);
         check(!MonitorData.cpuInfo("cpuinfo denied"),"CPU fallback rejects arbitrary success-looking text");
         check(!MonitorData.cpuInfo("Permission denied\n12% TOTAL:"),"CPU fallback rejects permission failure despite trailing total");
         for (String unavailable : new String[]{null,"Can't find service: thermalservice","Permission Denial: denied","permission denied","Unknown option -x","usage: command"})

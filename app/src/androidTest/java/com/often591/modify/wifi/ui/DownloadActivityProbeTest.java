@@ -55,6 +55,30 @@ public class DownloadActivityProbeTest {
         return (Downloader.Cancellation) field(a, "probeCancellation");
     }
 
+    @Test public void rebuildingRetainsMeteredOptOutAndUserThreadChoice() {
+        android.content.Context context=ApplicationProvider.getApplicationContext();
+        assertFalse(DownloadService.running);
+        assertTrue(DownloadService.state(context).edit().clear().putString("uri","content://test/partial")
+                .putString("url","https://example.test/file.bin")
+                .putInt("threads",4).putBoolean("metered",true).commit());
+        try(ActivityScenario<DownloadActivity> screen=ActivityScenario.launch(DownloadActivity.class)){
+            screen.onActivity(a->{
+                CheckBox consent=(CheckBox)field(a,"metered");
+                assertTrue(consent.isChecked());
+                consent.setChecked(false);
+                android.widget.RadioGroup choices=(android.widget.RadioGroup)field(a,"threads");
+                assertEquals(4,choices.findViewById(choices.getCheckedRadioButtonId()).getTag());
+                choices.check(choices.findViewWithTag(16).getId());
+            });
+            screen.recreate();
+            screen.onActivity(a->{
+                assertFalse(((CheckBox)field(a,"metered")).isChecked());
+                android.widget.RadioGroup choices=(android.widget.RadioGroup)field(a,"threads");
+                assertEquals(16,choices.findViewById(choices.getCheckedRadioButtonId()).getTag());
+            });
+        } finally { DownloadService.state(context).edit().clear().commit(); }
+    }
+
     @Test public void failedIntegrityCheckOffersAnEnabledDownloadAgainAction() throws Exception {
         android.content.Context context = ApplicationProvider.getApplicationContext();
         assertFalse(DownloadService.running);

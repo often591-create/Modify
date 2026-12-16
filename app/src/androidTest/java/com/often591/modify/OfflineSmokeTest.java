@@ -81,6 +81,67 @@ public final class OfflineSmokeTest {
         }
         assertEquals("Opening pages must not mutate system state",before,ChangeLog.all(context).toString());
     }
+    @Test public void homeSearchFavoritesAndModeSurviveRecreation() {
+        android.content.SharedPreferences prefs=context.getSharedPreferences("home",Context.MODE_PRIVATE);
+        boolean pro=prefs.getBoolean("pro",false);
+        String order=prefs.getString("pinOrder","");
+        java.util.Set<String> pins=new java.util.HashSet<>(prefs.getStringSet("stars",java.util.Collections.emptySet()));
+        prefs.edit().remove("stars").remove("pinOrder").putBoolean("pro",false).apply();
+        try (ActivityScenario<MainActivity> screen=ActivityScenario.launch(intent(MainActivity.class))) {
+            screen.onActivity(page->{
+                View root=page.getWindow().getDecorView();
+                assertNotNull(root.findViewWithTag("tool.DOWNLOAD"));
+                assertNull(root.findViewWithTag("tool.APPS"));
+                android.widget.EditText q=root.findViewWithTag("home.query");
+                q.setText("ＳＨＡ-５１２");
+                assertNotNull(root.findViewWithTag("tool.INTEGRITY"));
+                assertNull(root.findViewWithTag("tool.CLOCK"));
+                root.findViewWithTag("pin.INTEGRITY").performClick();
+                assertTrue(root.findViewWithTag("pin.INTEGRITY").isSelected());
+                q.setText("");
+                root.findViewWithTag("home.tab.1").performClick();
+                assertNull(root.findViewWithTag("tool.INSTALL"));
+            });
+            screen.recreate();
+            screen.onActivity(page->{
+                View root=page.getWindow().getDecorView();
+                assertTrue(root.findViewWithTag("home.tab.1").isSelected());
+                assertTrue(root.findViewWithTag("pin.INTEGRITY").isSelected());
+                root.findViewWithTag("pin.INTEGRITY").performClick();
+                assertNull(root.findViewWithTag("tool.INTEGRITY"));
+                root.findViewWithTag("home.tab.0").performClick();
+                android.widget.EditText q=root.findViewWithTag("home.query");
+                q.setText("shizuku");
+                assertNotNull(root.findViewWithTag("tool.APPS"));
+                assertFalse(prefs.getBoolean("pro",false));
+            });
+        } finally {prefs.edit().putBoolean("pro",pro).putStringSet("stars",pins).putString("pinOrder",order).apply();}
+    }
+
+    @Test public void converterRejectsAliasesAndStalePickerCallbacks() {
+        Uri doc=Uri.parse("content://example.local/document/x");
+        assertTrue(ConvertActivity.sameDocument(doc,Uri.parse("content://example.local/tree/root/document/x")));
+        assertTrue(ConvertActivity.sameDocument(doc,Uri.parse("content://example.local/document/x?ref=123")));
+        assertFalse(ConvertActivity.sameDocument(doc,Uri.parse("content://other.local/document/x")));
+        assertFalse(ConvertActivity.sameDocument(doc,Uri.parse("content://example.local/document/y")));
+        try(ActivityScenario<ConvertActivity> screen=ActivityScenario.launch(intent(ConvertActivity.class))){
+            screen.onActivity(page->{
+                page.onActivityResult(71,Activity.RESULT_OK,new Intent().setData(doc));
+                assertTrue(contents(page.getWindow().getDecorView()).contains(page.getString(R.string.cv_none)));
+            });
+        }
+    }
+
+    @Test public void catalogAndDeviceReadingsAreBounded(){
+        java.util.Set<Module> seen=java.util.EnumSet.noneOf(Module.class);
+        for(ToolCatalog.Tool t:ToolCatalog.ALL)assertTrue(seen.add(t.module));
+        assertEquals(Module.values().length,seen.size());
+        assertEquals(-1,DeviceSnapshot.used(0,0));
+        assertEquals(-1,DeviceSnapshot.used(10,11));
+        assertEquals(75,DeviceSnapshot.used(100,25));
+        assertEquals("A,C,B",ToolSearch.promote("C,B,A,D","A",3));
+    }
+
     @Test public void failedReselectionCannotShowStaleIntegritySuccess() {
         try (ActivityScenario<Activity> screen = ActivityScenario.launch(intent(IntegrityActivity.class))) {
             screen.onActivity(activity -> {

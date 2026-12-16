@@ -4,9 +4,9 @@
     <string name="cv_head">檔案轉換 · 完全離線</string>
     <string name="cv_intro">選擇檔案 → 自動辨識類型，只顯示這個檔案真正能轉的格式 → 指定儲存位置。支援圖片、PDF、音訊 WAV、相容軌道 MP4／M4A、CSV／JSON、文字編碼與壓縮檔。完全離線，不需要 Shizuku。</string>
     <string name="cv_limits">單次最多 32 個檔案、總輸入 1 GiB。PDF 最多 100 頁；圖片自動限制解碼像素。MP4／M4A 只重新封裝相容軌道，不是任意影片編碼轉換。</string>
-    <string name="cv_choose">1. 選擇檔案（支援多選）</string>
+    <string name="cv_choose">選擇檔案（支援多選）</string>
     <string name="cv_none">尚未選擇檔案</string>
-    <string name="cv_convert">2. 選擇儲存位置並轉換</string>
+    <string name="cv_convert">選擇儲存位置並轉換</string>
     <string name="cv_cancel">取消</string>
     <string name="cv_open_place">開啟儲存位置（檔案管理員）</string>
     <string name="cv_waiting">等待選擇檔案</string>

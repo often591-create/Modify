@@ -2,8 +2,6 @@ package com.often591.modify;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -21,6 +19,7 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.Spinner;
@@ -37,10 +36,12 @@ public final class AppsActivity extends Activity {
 
     private static final int EXPORT_FILE = 30;
     private static final class App {
-        final String label, pkg;
+        final String label, pkg, match;
+        final int uid;
         final boolean system, enabled, installed;
         App(String label, ApplicationInfo info) {
-            this.label = label; pkg = info.packageName; system = AppOperations.system(info);
+            this.label = label.replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]", " ").trim();
+            uid=info.uid;pkg=info.packageName;match=(this.label+" "+pkg).toLowerCase(Locale.ROOT); system = AppOperations.system(info);
             enabled = info.enabled; installed = AppOperations.installed(info);
         }
         @Override public String toString() {
@@ -70,7 +71,7 @@ public final class AppsActivity extends Activity {
             App app = apps.get(index); update();
             ChangeLog.apply(context, action.title + " " + app.label, app.pkg, () -> {
                 ApplicationInfo current = context.getPackageManager().getApplicationInfo(app.pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES);
-                if (AppOperations.system(current) != app.system || AppOperations.installed(current) != app.installed)
+                if (current.uid!=app.uid || current.enabled!=app.enabled || AppOperations.system(current) != app.system || AppOperations.installed(current) != app.installed)
                     throw new IllegalStateException(S.get(R.string.apps_6));
                 return AppOperations.plan(context, app.pkg, action);
             }, result -> {
@@ -106,7 +107,9 @@ public final class AppsActivity extends Activity {
     private TextView status;
     private Button selectMode, batchAction, selectVisible, stopButton;
     private ProgressBar progress;
-    private boolean selecting;
+    private boolean selecting,reviewOnly;
+    private Button reviewSelection;
+    private ImageView resetSearch;
     private int loadGeneration;
     private BatchJob job;
     private AppExporter.Snapshot pendingExport;
@@ -114,12 +117,12 @@ public final class AppsActivity extends Activity {
     private final Runnable shellChanged = () -> { Shell.connect(); updateIdleStatus(); };
 
     @Override protected void onCreate(Bundle saved) {
-        super.onCreate(saved);
+        super.onCreate(saved);requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         setTitle(S.get(R.string.apps_11));
         Object retained = getLastNonConfigurationInstance();
         if (retained instanceof Retained) { job = ((Retained) retained).job; export = ((Retained) retained).export; }
         if (saved != null) {
-            selecting = saved.getBoolean("selecting");
+            selecting = saved.getBoolean("selecting");reviewOnly=selecting&&saved.getBoolean("reviewOnly");
             ArrayList<String> packages = saved.getStringArrayList("selected");
             if (packages != null) selected.addAll(packages);
             String exportPkg = saved.getString("export_pkg");
@@ -138,7 +141,13 @@ public final class AppsActivity extends Activity {
             }
             return in;
         });
+        box.setBackgroundColor(Desk.canvas(this));box.setFocusableInTouchMode(true);box.requestFocus();
+        Desk.top(this,box,getString(R.string.apps_11),null);
         search = new EditText(this); search.setHint(S.get(R.string.apps_12)); search.setSingleLine();
+        LinearLayout searchLine=Desk.searchBox(box,search);
+        resetSearch=Desk.action(searchLine,R.drawable.desk_clear,getString(R.string.desk_clear),v->search.setText(""));
+        resetSearch.setVisibility(View.GONE);
+        search.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(128)});
         filter = new Spinner(this);
         filter.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
                 new String[]{S.get(R.string.apps_13), S.get(R.string.apps_14), S.get(R.string.apps_15), S.get(R.string.apps_16), S.get(R.string.apps_17)}));
@@ -161,18 +170,29 @@ public final class AppsActivity extends Activity {
             if (export != null) { export.cancelled.set(true); status.setText(S.get(R.string.apps_21)); }
             else if (job != null && job.running) { job.stop=true; status.setText(S.get(R.string.apps_22)); }
         });
+        for(Button b:new Button[]{selectMode,selectVisible,batchAction,stopButton}){
+            b.setAllCaps(false);b.setTextSize(13);b.setMinimumHeight(Ui.dp(this,48));b.setStateListAnimator(null);Desk.secondary(b);
+        }
+        reviewSelection=Ui.button(box,getString(R.string.desk_selected_only),v->{reviewOnly=!reviewOnly;show();});
+        Desk.secondary(reviewSelection);
         appList = new ListView(this);
-        adapter = new ArrayAdapter<>(this, selecting ? android.R.layout.simple_list_item_multiple_choice : android.R.layout.simple_list_item_1, new ArrayList<>());
+        Desk.surface(appList,Desk.paper(this),18,true);appList.setClipToOutline(true);
+        appList.setDivider(new android.graphics.drawable.ColorDrawable(Desk.edge(this)));appList.setDividerHeight(1);
+        adapter = makeAdapter();
         appList.setAdapter(adapter); appList.setChoiceMode(selecting ? ListView.CHOICE_MODE_MULTIPLE : ListView.CHOICE_MODE_NONE);
         appList.setOnItemClickListener((p,v,pos,id) -> {
             App app = adapter.getItem(pos); if (app == null) return;
             if (busy()) { syncChecks(); return; }
             if (selecting) {
                 if (appList.isItemChecked(pos)) selected.add(app.pkg); else selected.remove(app.pkg);
-                updateControls();
+                if(reviewOnly){if(selected.isEmpty())reviewOnly=false;show();}else updateControls();
             } else actions(app);
         });
-        box.addView(search); box.addView(filter); box.addView(status); box.addView(progress); box.addView(toolbar);
+        if(saved!=null){
+            search.setText(saved.getString("search",""));
+            filter.setSelection(Math.max(0,Math.min(saved.getInt("filter"),filter.getCount()-1)));
+        }
+        box.addView(filter); box.addView(status); box.addView(progress); box.addView(toolbar);
         box.addView(stopButton); box.addView(appList, new LinearLayout.LayoutParams(-1, 0, 1)); setContentView(box);
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s,int a,int b,int c) {}
@@ -184,6 +204,29 @@ public final class AppsActivity extends Activity {
             @Override public void onNothingSelected(AdapterView<?> p) {}
         });
         updateControls();
+    }
+    private ArrayAdapter<App> makeAdapter(){
+        return new ArrayAdapter<App>(this,selecting?android.R.layout.simple_list_item_multiple_choice:android.R.layout.simple_list_item_1,new ArrayList<>()){
+            @Override public View getView(int position,View recycled,android.view.ViewGroup parent){
+                TextView v=(TextView)super.getView(position,recycled,parent);
+                App current=getItem(position);
+                v.setSingleLine(false);v.setMaxLines(4);v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                v.setTextSize(16);v.setTextColor(Desk.ink(AppsActivity.this));v.setMinHeight(Ui.dp(AppsActivity.this,66));
+                int side=Ui.dp(AppsActivity.this,16),vertical=Ui.dp(AppsActivity.this,10);
+                v.setPaddingRelative(side,vertical,side,vertical);
+                if(current!=null){
+                    String raw=current.toString();int split=raw.lastIndexOf('\n');
+                    android.text.SpannableString text=new android.text.SpannableString(raw);
+                    if(split>0){
+                        text.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),0,split,33);
+                        text.setSpan(new android.text.style.RelativeSizeSpan(.80f),split+1,raw.length(),33);
+                        text.setSpan(new android.text.style.ForegroundColorSpan(Ui.muted(AppsActivity.this)),split+1,raw.length(),33);
+                    }
+                    v.setText(text);
+                }
+                return v;
+            }
+        };
     }
     @Override protected void onResume() {
         super.onResume(); Shell.listen(shellChanged); Shell.connect();
@@ -200,6 +243,8 @@ public final class AppsActivity extends Activity {
     @Override public Object onRetainNonConfigurationInstance() { return job == null && export == null ? null : new Retained(job, export); }
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
+        out.putString("search",search.getText().toString());out.putInt("filter",filter.getSelectedItemPosition());
+        out.putBoolean("reviewOnly",reviewOnly);
         out.putBoolean("selecting",selecting); out.putStringArrayList("selected",new ArrayList<>(selected));
         if (pendingExport != null) {
             out.putString("export_pkg",pendingExport.pkg); out.putLong("export_version",pendingExport.version);
@@ -209,6 +254,7 @@ public final class AppsActivity extends Activity {
     }
     @Override protected void onDestroy() {
         loadGeneration++;
+        if(prompt!=null)prompt.dismiss();
         // Leaving the page stops the export; a rotation or other configuration change keeps it running.
         if (export != null && !isChangingConfigurations()) { export.cancelled.set(true); export.observer=null; }
         super.onDestroy();
@@ -237,21 +283,25 @@ public final class AppsActivity extends Activity {
             Shell.ui(()-> {
                 if (isDestroyed() || isFinishing() || generation!=loadGeneration) return;
                 if (failure!=null) { if(!busy()) status.setText(failure); return; }
+                Set<String> valid=new HashSet<>();for(App item:found)valid.add(item.pkg);
+                selected.retainAll(valid);if(selected.isEmpty())reviewOnly=false;
                 all.clear(); all.addAll(found); show(); updateIdleStatus();
             });
         }, "modify-app-list").start();
     }
     private void show() {
         if (adapter==null || search==null || filter==null) return;
-        String q=search.getText().toString().toLowerCase(Locale.ROOT); int f=filter.getSelectedItemPosition();
+        String q=search.getText().toString().trim().toLowerCase(Locale.ROOT); int f=filter.getSelectedItemPosition();
         List<App> visible=new ArrayList<>();
         for (App app:all) {
+            if(reviewOnly){if(selected.contains(app.pkg))visible.add(app);continue;}
             if (f==0 && (app.system || !app.installed) || f==1 && (!app.system || !app.installed)
                     || f==2 && (!app.installed || app.enabled) || f==3 && (!app.system || app.installed)) continue;
-            if (!q.isEmpty() && !app.label.toLowerCase(Locale.ROOT).contains(q) && !app.pkg.toLowerCase(Locale.ROOT).contains(q)) continue;
+            if (!q.isEmpty() && !app.match.contains(q)) continue;
             visible.add(app);
         }
-        adapter.clear(); adapter.addAll(visible); syncChecks(); updateControls();
+        adapter.setNotifyOnChange(false);adapter.clear();adapter.addAll(visible);adapter.notifyDataSetChanged();
+        syncChecks();updateControls();updateIdleStatus();
     }
     private void syncChecks() {
         appList.clearChoices();
@@ -259,12 +309,16 @@ public final class AppsActivity extends Activity {
     }
     private void toggleSelection() {
         if (busy()) return;
-        selecting=!selecting; selected.clear();
-        adapter=new ArrayAdapter<>(this,selecting ? android.R.layout.simple_list_item_multiple_choice : android.R.layout.simple_list_item_1,new ArrayList<>());
+        selecting=!selecting;reviewOnly=false;selected.clear();
+        adapter=makeAdapter();
         appList.setAdapter(adapter); appList.setChoiceMode(selecting ? ListView.CHOICE_MODE_MULTIPLE : ListView.CHOICE_MODE_NONE); show();
     }
     private void updateControls() {
         if (selectMode==null) return;
+        resetSearch.setVisibility(!reviewOnly&&search.length()>0?View.VISIBLE:View.GONE);
+        reviewSelection.setVisibility(selecting&&!selected.isEmpty()?View.VISIBLE:View.GONE);
+        reviewSelection.setText(reviewOnly?R.string.desk_selected_back:R.string.desk_selected_only);
+        reviewSelection.setEnabled(!busy());filter.setEnabled(!reviewOnly);search.setEnabled(!reviewOnly);
         selectMode.setText(selecting ? S.get(R.string.apps_25) : S.get(R.string.apps_26)); selectMode.setEnabled(!busy());
         selectVisible.setVisibility(selecting ? View.VISIBLE : View.GONE); selectVisible.setEnabled(!busy());
         batchAction.setVisibility(selecting ? View.VISIBLE : View.GONE);
@@ -275,11 +329,12 @@ public final class AppsActivity extends Activity {
         if(status==null || isDestroyed() || isFinishing() || busy())return;
         status.setText(S.get(R.string.apps_28, all.size(), (adapter==null?0:adapter.getCount()), (!Shell.ready() ? S.get(R.string.apps_29) : "")));
     }
+    private AlertDialog prompt;
     private void actions(App app) {
         if (busy()) return;
         String[] items=app.installed ? new String[]{app.enabled?S.get(R.string.apps_30):S.get(R.string.apps_31),S.get(R.string.apps_32),S.get(R.string.apps_33),S.get(R.string.apps_34),S.get(R.string.apps_35),S.get(R.string.apps_36),S.get(R.string.apps_37),S.get(R.string.apps_38),S.get(R.string.apps_39)}
                 : new String[]{S.get(R.string.apps_40),S.get(R.string.apps_39)};
-        new AlertDialog.Builder(this).setTitle(app.label).setItems(items,(d,index)-> {
+        prompt=new AlertDialog.Builder(this).setTitle(app.label).setItems(items,(d,index)-> {
             if(!app.installed){if(index==0)confirm(single(app),AppOperations.Action.RESTORE);else details(app);return;}
             switch(index){
                 case 0:confirm(single(app),app.enabled?AppOperations.Action.DISABLE:AppOperations.Action.ENABLE);break;
@@ -302,19 +357,19 @@ public final class AppsActivity extends Activity {
     private void batchActions() {
         if(busy())return;
         List<App> targets=new ArrayList<>();for(App app:all)if(selected.contains(app.pkg))targets.add(app);
+        if(targets.size()!=selected.size()){message(getString(R.string.apps_42),getString(R.string.desk_apps_changed));return;}
         if(targets.isEmpty()){message(S.get(R.string.apps_42),S.get(R.string.apps_43));return;}
         AppOperations.Action[] actions=AppOperations.Action.values();String[] titles=new String[actions.length];
         for(int i=0;i<actions.length;i++)titles[i]=actions[i].title;
-        new AlertDialog.Builder(this).setTitle(S.get(R.string.apps_44, targets.size()))
+        prompt=new AlertDialog.Builder(this).setTitle(S.get(R.string.apps_44, targets.size()))
                 .setItems(titles,(d,index)->confirm(targets,actions[index])).show();
     }
     private void confirm(List<App> targets,AppOperations.Action action) {
         if(busy())return;
         if(!Shell.ready()){message(S.get(R.string.apps_45),S.get(R.string.apps_46));return;}
-        StringBuilder text=new StringBuilder();boolean userUninstall=false;
-        for(int i=0;i<targets.size();i++) {
-            App app=targets.get(i);if(i<15)text.append(app.label).append("\n").append(app.pkg).append('\n');
-            if(!app.system)userUninstall=true;
+        StringBuilder text=new StringBuilder();
+        for(int i=0;i<Math.min(targets.size(),15);i++) {
+            App app=targets.get(i);text.append(app.label).append("\n").append(app.pkg).append('\n');
         }
         if(targets.size()>15)text.append(S.get(R.string.apps_47, (targets.size()-15)));
         text.append(S.get(R.string.apps_48));
@@ -322,12 +377,33 @@ public final class AppsActivity extends Activity {
         else if(action==AppOperations.Action.FORCE_STOP)text.append(S.get(R.string.apps_50));
         else if(action==AppOperations.Action.CACHE)text.append(S.get(R.string.apps_51));
         else if(action==AppOperations.Action.RESTORE)text.append(S.get(R.string.apps_52));
-        final boolean again=action==AppOperations.Action.UNINSTALL && userUninstall;
-        new AlertDialog.Builder(this).setTitle(S.get(R.string.apps_53, action.title, targets.size())).setMessage(text)
+        final boolean again=action==AppOperations.Action.UNINSTALL;
+        prompt=new AlertDialog.Builder(this).setTitle(S.get(R.string.apps_53, action.title, targets.size())).setMessage(text)
                 .setNegativeButton(S.get(R.string.apps_54),null).setPositiveButton(again?S.get(R.string.apps_55):S.get(R.string.apps_56),(d,w)-> {
-                    if(again)new AlertDialog.Builder(this).setTitle(S.get(R.string.apps_57))
-                            .setMessage(S.get(R.string.apps_58, targets.size()))
+                    if(again){
+                        List<String> names=new ArrayList<>();
+                        for(App app:targets)names.add(app.label+"\n"+app.pkg);
+                        ListView list=new ListView(this);
+                        TextView warning=Desk.label(this,getString(R.string.desk_confirm_detail),15,Desk.ink(this),true);
+                        Desk.pad(warning,20,16);
+                        list.addHeaderView(warning,null,false);
+                        list.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,names){
+                            @Override public View getView(int pos,View recycled,android.view.ViewGroup parent) {
+                                TextView row=recycled instanceof TextView?(TextView)recycled:
+                                        Desk.label(AppsActivity.this,"",15,Desk.ink(AppsActivity.this),false);
+                                row.setText(getItem(pos));Desk.pad(row,20,12);
+                                return row;
+                            }
+                            @Override public boolean isEnabled(int pos) { return false; }
+                            @Override public boolean areAllItemsEnabled(){return false;}
+                        });
+                        android.widget.FrameLayout frame=new android.widget.FrameLayout(this);
+                        int max=Math.min(Ui.dp(this,380),getResources().getDisplayMetrics().heightPixels/2);
+                        frame.addView(list,new android.widget.FrameLayout.LayoutParams(-1,max));
+                        prompt=new AlertDialog.Builder(this).setTitle(getString(R.string.desk_confirm_remove,targets.size()))
+                            .setView(frame)
                             .setNegativeButton(S.get(R.string.apps_54),null).setPositiveButton(S.get(R.string.apps_59),(dd,ww)->startJob(targets,action)).show();
+                    }
                     else startJob(targets,action);
                 }).show();
     }
@@ -343,7 +419,7 @@ public final class AppsActivity extends Activity {
         status.setText(job.running?S.get(R.string.apps_60, job.action.title, (job.index+1), job.apps.size())
                 :S.get(R.string.apps_61, job.success, job.apps.size()));
         updateControls();
-        if(!job.running && !job.shown){job.shown=true;selected.clear();message(S.get(R.string.apps_62),job.results.toString());load();}
+        if(!job.running && !job.shown){job.shown=true;selected.clear();reviewOnly=false;message(S.get(R.string.apps_62),job.results.toString());load();}
     }
     private void chooseExport(App app) {
         if(busy())return;
@@ -411,10 +487,9 @@ public final class AppsActivity extends Activity {
         if(isDestroyed()||isFinishing())return;
         final String raw=text==null?S.get(R.string.apps_77):text;
         final String safe=raw.length()<=32000?raw:S.get(R.string.apps_78, raw.substring(0,32000));
-        new AlertDialog.Builder(this).setTitle(title).setMessage(safe).setPositiveButton(S.get(R.string.apps_79),null)
+        prompt=new AlertDialog.Builder(this).setTitle(title).setMessage(safe).setPositiveButton(S.get(R.string.apps_79),null)
                 .setNeutralButton(S.get(R.string.apps_80),(d,w)->{
-                    ClipboardManager clipboard=getSystemService(ClipboardManager.class);
-                    if(clipboard!=null)clipboard.setPrimaryClip(ClipData.newPlainText(S.get(R.string.apps_81),safe));
+                    Desk.copyReport(this,S.get(R.string.apps_81),safe);
                 }).show();
     }
 }

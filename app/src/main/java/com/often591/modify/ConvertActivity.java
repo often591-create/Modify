@@ -42,12 +42,26 @@ public final class ConvertActivity extends Activity {
     private volatile AtomicBoolean job;
     private ConvertPolicy.Mode pending;
     private boolean busy;
+    private int picker;
+    private boolean detecting;
+    private TextView[] steps;
+    private LinearLayout intro;
+    private AlertDialog prompt;
+    private String restoreChoice;
+    private void help(){
+        if(prompt!=null)prompt.dismiss();
+        prompt=new AlertDialog.Builder(this).setTitle(R.string.desk_show_guide)
+                .setMessage(getString(R.string.cv_intro)+"\n\n"+getString(R.string.cv_limits)+"\n\n"+getString(R.string.cv_note))
+                .setPositiveButton(android.R.string.ok,null).show();
+    }
     @Override protected void onCreate(Bundle saved){
-        super.onCreate(saved);setTitle(getString(R.string.cv_title));
+        super.onCreate(saved);requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        setTitle(getString(R.string.cv_title));
         LinearLayout page=Ui.page(this);
-        Ui.text(page,getString(R.string.cv_head),23);
-        Ui.text(page,getString(R.string.cv_intro),14);
-        Ui.text(page,getString(R.string.cv_limits),13);
+        Desk.top(this,page,getString(R.string.cv_title),v->help());
+        steps=Desk.steps(page,R.string.desk_picked,R.string.desk_format,R.string.desk_output);
+        intro=Desk.line(this,false);page.addView(intro);
+        Desk.banner(intro,R.drawable.desk_convert,getString(R.string.cv_head),getString(R.string.desk_cv_tip));
         choose=Ui.button(page,getString(R.string.cv_choose),v -> pick());
         summary=Ui.text(page,getString(R.string.cv_none),14);
         detected=Ui.text(page,"",14);detected.setTextIsSelectable(true);
@@ -58,10 +72,15 @@ public final class ConvertActivity extends Activity {
         bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         bar.setMax(1000);page.addView(bar);
         state=Ui.text(page,getString(R.string.cv_waiting),14);state.setTextIsSelectable(true);
-        Ui.text(page,getString(R.string.cv_note),13);
+        Desk.secondary(cancel);Desk.secondary(Ui.button(page,getString(R.string.desk_show_guide),v->help()));
+        Ui.text(page,getString(R.string.cv_limits),13);
         if(saved!=null){
             ArrayList<String> uris=saved.getStringArrayList("uris");
             if(uris!=null)for(String uri:uris)sources.add(Uri.parse(uri));
+            picker=saved.getInt("picker");
+            restoreChoice=saved.getString("selected");
+            resultUri=saved.getParcelable("result");
+            resultIsFolder=saved.getBoolean("folder");
             String chosen=saved.getString("pending");
             if(chosen!=null)for(ConvertPolicy.Mode mode:ConvertPolicy.Mode.values())if(mode.name().equals(chosen))pending=mode;
         }
@@ -76,7 +95,7 @@ public final class ConvertActivity extends Activity {
         try{receive(intent);}catch(RuntimeException e){state.setText(getString(R.string.cv_share_bad));}
     }
     private void receive(Intent intent){
-        if(intent==null||busy)return;
+        if(intent==null||busy||picker!=0)return;
         ArrayList<Uri> found=new ArrayList<>();
         if(intent.getData()!=null)found.add(intent.getData());
         if(Intent.ACTION_SEND.equals(intent.getAction())){
@@ -85,9 +104,11 @@ public final class ConvertActivity extends Activity {
         }
         if(Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())){
             ArrayList<Uri> values=intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if(values!=null&&values.size()>ConvertPolicy.MAX_IMAGES){state.setText(getString(R.string.cv_max32));return;}
             if(values!=null)for(Uri uri:values)if(uri!=null&&!found.contains(uri))found.add(uri);
         }
         ClipData clip=intent.getClipData();
+        if(clip!=null&&clip.getItemCount()>ConvertPolicy.MAX_IMAGES){state.setText(R.string.cv_max32);return;}
         if(clip!=null)for(int i=0;i<clip.getItemCount()&&found.size()<=ConvertPolicy.MAX_IMAGES;i++){
             Uri uri=clip.getItemAt(i).getUri();
             if(uri!=null&&!found.contains(uri))found.add(uri);
@@ -97,7 +118,7 @@ public final class ConvertActivity extends Activity {
             state.setText(getString(R.string.cv_only_granted));return;
         }
         if(found.size()>ConvertPolicy.MAX_IMAGES){state.setText(getString(R.string.cv_max32));return;}
-        sources.clear();sources.addAll(found);
+        clearSelection();sources.addAll(found);
         state.setText(getString(R.string.cv_received));
         analyze();
         refresh();
@@ -106,14 +127,22 @@ public final class ConvertActivity extends Activity {
         ArrayList<String> values=new ArrayList<>();for(Uri uri:sources)values.add(uri.toString());
         state.putStringArrayList("uris",values);
         if(pending!=null)state.putString("pending",pending.name());
+        if(selected!=null)state.putString("selected",selected.name());
+        state.putInt("picker",picker);state.putParcelable("result",resultUri);state.putBoolean("folder",resultIsFolder);
         super.onSaveInstanceState(state);
     }
     private void pick(){
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
-        try{startActivityForResult(intent,PICK);}catch(RuntimeException e){state.setText(getString(R.string.cv_picker_fail,e.getMessage()));}
+        if(busy||picker!=0)return;
+        try{picker=PICK;refresh();startActivityForResult(intent,PICK);}catch(RuntimeException e){picker=0;refresh();state.setText(getString(R.string.cv_picker_fail,e.getMessage()));}
+    }
+    private void clearSelection(){
+        generation++;detecting=false;sources.clear();offered.clear();selected=null;pending=null;restoreChoice=null;
+        choices.removeAllViews();detected.setText("");resultUri=null;bar.setProgress(0);
     }
     private void save(){
+        if(busy||picker!=0||detecting||sources.isEmpty())return;
         try{
             if(selected==null||!offered.contains(selected))throw new IllegalArgumentException(getString(R.string.cv_pick_format));
             pending=selected;ConvertPolicy.validate(pending,sources.size());
@@ -121,32 +150,61 @@ public final class ConvertActivity extends Activity {
         if(pending.folder()){
             Intent tree=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
             state.setText(getString(R.string.cv_pick_folder));
-            try{startActivityForResult(tree,TREE);}catch(RuntimeException e){state.setText(getString(R.string.cv_folder_fail,e.getMessage()));}
+            try{picker=TREE;refresh();startActivityForResult(tree,TREE);}catch(RuntimeException e){picker=0;pending=null;refresh();state.setText(getString(R.string.cv_folder_fail,e.getMessage()));}
             return;
         }
         Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType(pending.mime).putExtra(Intent.EXTRA_TITLE,ConvertPolicy.filename(pending,sources.size()));
-        try{startActivityForResult(intent,SAVE);}catch(RuntimeException e){state.setText(getString(R.string.cv_save_fail,e.getMessage()));}
+        try{picker=SAVE;refresh();startActivityForResult(intent,SAVE);}catch(RuntimeException e){picker=0;pending=null;refresh();state.setText(getString(R.string.cv_save_fail,e.getMessage()));}
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
-        if(result!=RESULT_OK||data==null)return;
+        if(request!=picker||picker==0||busy)return;
+        picker=0;
+        ConvertPolicy.Mode choice=pending;pending=null;
+        if(result!=RESULT_OK){refresh();return;}
         if(request==PICK){
-            sources.clear();
-            if(data.getData()!=null)sources.add(data.getData());
-            ClipData clip=data.getClipData();
-            if(clip!=null)for(int i=0;i<clip.getItemCount()&&sources.size()<=ConvertPolicy.MAX_IMAGES;i++){
-                Uri uri=clip.getItemAt(i).getUri();
-                if(uri!=null&&!sources.contains(uri))sources.add(uri);
-            }
-            if(sources.size()>ConvertPolicy.MAX_IMAGES){sources.clear();state.setText(getString(R.string.cv_max32));}
-            else{state.setText(getString(R.string.cv_selected_detecting));analyze();}
-            refresh();
-        }else if((request==SAVE||request==TREE)&&pending!=null&&data.getData()!=null&&!busy)start(data.getData(),pending);
+            clearSelection();
+            try {
+                if(data==null)throw new IllegalArgumentException();
+                if(data.getData()!=null)sources.add(data.getData());
+                ClipData clip=data.getClipData();
+                if(clip!=null){
+                    if(clip.getItemCount()>ConvertPolicy.MAX_IMAGES) {
+                        clearSelection();state.setText(R.string.cv_max32);refresh();return;
+                    }
+                    for(int i=0;i<clip.getItemCount();i++){
+                        Uri uri=clip.getItemAt(i).getUri();
+                        if(uri==null)throw new IllegalArgumentException();
+                        if(!sources.contains(uri))sources.add(uri);
+                    }
+                }
+                if(sources.isEmpty()||sources.size()>ConvertPolicy.MAX_IMAGES)throw new IllegalArgumentException();
+                for(Uri uri:sources)if(!"content".equals(uri.getScheme()))throw new IllegalArgumentException();
+                state.setText(R.string.cv_selected_detecting);analyze();
+            }catch(RuntimeException bad){clearSelection();state.setText(R.string.cv_only_granted);}
+            refresh();return;
+        }
+        Uri target=data==null?null:data.getData();
+        if(choice==null||sources.isEmpty()||target==null||!"content".equals(target.getScheme())||choice.folder()!=(request==TREE)){
+            state.setText(R.string.desk_cv_changed);refresh();return;
+        }
+        for(Uri source:sources)if(sameDocument(source,target)){
+            state.setText(R.string.desk_cv_same);refresh();return;
+        }
+        start(target,choice);
+    }
+    static boolean sameDocument(Uri a,Uri b){
+        if(a.equals(b))return true;
+        if(a.getAuthority()==null||!a.getAuthority().equals(b.getAuthority()))return false;
+        if(android.text.TextUtils.equals(a.getEncodedPath(),b.getEncodedPath()))return true;
+        try { return DocumentsContract.getDocumentId(a).equals(DocumentsContract.getDocumentId(b)); }
+        catch(RuntimeException nonDocument){return false;}
     }
     private void start(Uri target,ConvertPolicy.Mode mode){
         List<Uri> input=new ArrayList<>(sources);
         try{ConvertPolicy.validate(mode,input.size());}catch(IllegalArgumentException e){state.setText(e.getMessage());return;}
+        generation++;detecting=false;
         AtomicBoolean token=new AtomicBoolean();job=token;busy=true;
         resultUri=null;createdOutput=mode.folder()?null:target;deleteOnCancel=false;refresh();bar.setIndeterminate(true);
         state.setText(getString(R.string.cv_preparing));
@@ -154,12 +212,18 @@ public final class ConvertActivity extends Activity {
             String error=null;
             final AtomicBoolean written=new AtomicBoolean();
             try{
-                ConvertEngine.Progress report=(done,total,step)->runOnUiThread(()->{
+                final long[] sentAt={0};
+                ConvertEngine.Progress report=(done,total,step)->{
+                    long now=android.os.SystemClock.elapsedRealtime();
+                    if(now-sentAt[0]<90&&(total<=0||done<total))return;
+                    sentAt[0]=now;
+                    runOnUiThread(()->{
                     if(isDestroyed()||isFinishing()||job!=token)return;
                     bar.setIndeterminate(total<=0);
                     if(total>0)bar.setProgress((int)(done*1000d/total));
                     state.setText(step);
-                });
+                    });
+                };
                 if(mode.folder()){
                     Uri[] made=new Uri[1];
                     try{ArchiveExtract.run(getApplicationContext(),input.get(0),target,token,report,made);}
@@ -191,19 +255,22 @@ public final class ConvertActivity extends Activity {
         },"modify-converter").start();
     }
     private void askCancel(){
+        if(prompt!=null)prompt.dismiss();
         if(busy){
-            new AlertDialog.Builder(this).setTitle(getString(R.string.cv_cancel_title))
+            final AtomicBoolean active=job;
+            prompt=new AlertDialog.Builder(this).setTitle(getString(R.string.cv_cancel_title))
                 .setMessage(getString(R.string.cv_cancel_msg))
                 .setPositiveButton(getString(R.string.cv_cancel_yes),(d,w)->{
                     AtomicBoolean current=job;
-                    if(current!=null){deleteOnCancel=true;current.set(true);state.setText(getString(R.string.cv_cancelling));}
+                    if(current!=null&&current==active){deleteOnCancel=true;current.set(true);state.setText(getString(R.string.cv_cancelling));}
                 }).setNegativeButton(getString(R.string.cv_cancel_no),null).show();
         }else if(!sources.isEmpty()){
-            new AlertDialog.Builder(this).setTitle(getString(R.string.cv_cancel_title))
+            final int operation=generation;
+            prompt=new AlertDialog.Builder(this).setTitle(getString(R.string.cv_cancel_title))
                 .setMessage(getString(R.string.cv_clear_msg))
                 .setPositiveButton(getString(R.string.cv_clear_yes),(d,w)->{
-                    generation++;sources.clear();offered.clear();selected=null;choices.removeAllViews();
-                    detected.setText("");resultUri=null;state.setText(getString(R.string.cv_cleared));refresh();
+                    if(generation!=operation||busy||picker!=0)return;
+                    clearSelection();state.setText(getString(R.string.cv_cleared));refresh();
                 }).setNegativeButton(getString(R.string.cv_clear_no),null).show();
         }
     }
@@ -222,9 +289,10 @@ public final class ConvertActivity extends Activity {
     }
     /** Sniff every chosen file off the UI thread, then show only the conversions that can really run. */
     private void analyze(){
-        final int mine=++generation;final List<Uri> input=new ArrayList<>(sources);
+        detecting=true;final int mine=++generation;final List<Uri> input=new ArrayList<>(sources);
         offered.clear();selected=null;choices.removeAllViews();detected.setText(getString(R.string.cv_detecting));refresh();
         new Thread(()->{
+            try {
             FileDetector.Result[] results=new FileDetector.Result[input.size()];
             StringBuilder text=new StringBuilder();FileDetector.Facts facts=new FileDetector.Facts();
             for(int i=0;i<input.size()&&mine==generation;i++){
@@ -233,7 +301,7 @@ public final class ConvertActivity extends Activity {
                 try(InputStream in=getContentResolver().openInputStream(uri)){
                     if(in==null)throw new IOException(getString(R.string.cv_open_fail));
                     while(n<head.length){int c=in.read(head,n,head.length-n);if(c<=0)break;n+=c;}
-                }catch(IOException|RuntimeException e){n=0;}
+                }catch(IOException|RuntimeException e){throw new IllegalStateException(e);}
                 String mime;try{mime=getContentResolver().getType(uri);}catch(RuntimeException e){mime=null;}
                 FileDetector.Result r=FileDetector.detect(head,Math.min(n,FileDetector.HEAD),mime,name);
                 if((r.kind==FileDetector.Kind.TEXT||r.kind==FileDetector.Kind.CSV||r.kind==FileDetector.Kind.JSON)
@@ -261,8 +329,14 @@ public final class ConvertActivity extends Activity {
             final boolean mixed=results.length>1&&results[0]!=null&&mixedKinds(results);
             runOnUiThread(()->{
                 if(mine!=generation||isDestroyed()||isFinishing()||modes==null)return;
-                showChoices(shown,modes,mixed);refresh();
+                detecting=false;showChoices(shown,modes,mixed);refresh();
             });
+            }catch(RuntimeException failure){
+                runOnUiThread(()->{
+                    if(mine!=generation||isDestroyed()||isFinishing())return;
+                    detecting=false;detected.setText("");state.setText(R.string.cv_open_fail);refresh();
+                });
+            }
         },"modify-detect").start();
     }
     private boolean decodableImage(Uri uri){
@@ -298,7 +372,8 @@ public final class ConvertActivity extends Activity {
     private void showChoices(String shown,List<ConvertPolicy.Mode> modes,boolean mixed){
         offered.clear();offered.addAll(modes);selected=null;choices.removeAllViews();
         detected.setText(getString(R.string.cv_detected,shown+(mixed?getString(R.string.cv_mixed):"")));
-        if(!busy)state.setText(modes.isEmpty()?getString(R.string.cv_none_ok):getString(R.string.cv_pick_fmt));
+        if(!busy)state.setText(resultUri!=null?(resultIsFolder?R.string.cv_done_extract:R.string.cv_done):
+                modes.isEmpty()?R.string.cv_none_ok:R.string.cv_pick_fmt);
         for(String category:FileDetector.CATEGORIES){
             boolean header=false;
             for(ConvertPolicy.Mode mode:modes){
@@ -308,7 +383,11 @@ public final class ConvertActivity extends Activity {
                     title.setText("▍"+category);title.setTextSize(16);title.setPadding(0,18,0,4);choices.addView(title);
                 }
                 final RadioButton radio=new RadioButton(this);radio.setText(ConvertLabels.mode(this,mode));choices.addView(radio);
+                if(mode.name().equals(restoreChoice)){radio.setChecked(true);selected=mode;restoreChoice=null;}
                 radio.setOnClickListener(v->{
+                    if(selected!=mode){
+                        resultUri=null;resultIsFolder=false;state.setText("");
+                    }
                     selected=mode;
                     for(int k=0;k<choices.getChildCount();k++){
                         View other=choices.getChildAt(k);
@@ -322,12 +401,24 @@ public final class ConvertActivity extends Activity {
     private void refresh(){
         if(summary==null)return;
         summary.setText(sources.isEmpty()?getString(R.string.cv_none):getString(R.string.cv_selected_n,sources.size()));
-        choose.setEnabled(!busy);convert.setEnabled(!busy&&selected!=null&&offered.contains(selected));
-        for(int i=0;i<choices.getChildCount();i++)choices.getChildAt(i).setEnabled(!busy);
-        cancel.setEnabled(busy||!sources.isEmpty());
+        boolean idle=!busy&&picker==0;
+        boolean has=!sources.isEmpty();
+        Desk.stage(steps,busy||resultUri!=null||picker==SAVE||picker==TREE?2:has?1:0);
+        intro.setVisibility(has?View.GONE:View.VISIBLE);
+        summary.setVisibility(has?View.VISIBLE:View.GONE);detected.setVisibility(has&&!busy?View.VISIBLE:View.GONE);
+        choices.setVisibility(has&&!busy?View.VISIBLE:View.GONE);
+        bar.setVisibility(busy||detecting?View.VISIBLE:View.GONE);
+        if(detecting)bar.setIndeterminate(true);
+        choose.setVisibility(busy?View.GONE:View.VISIBLE);choose.setEnabled(idle);
+        convert.setEnabled(idle&&has&&!detecting&&selected!=null&&offered.contains(selected));
+        convert.setVisibility(has&&!busy&&!offered.isEmpty()?View.VISIBLE:View.GONE);
+        for(int i=0;i<choices.getChildCount();i++)choices.getChildAt(i).setEnabled(idle);
+        cancel.setEnabled(picker==0&&(busy||has));
+        cancel.setVisibility(busy||has?View.VISIBLE:View.GONE);
         openPlace.setVisibility(!busy&&resultUri!=null?View.VISIBLE:View.GONE);
     }
     @Override protected void onDestroy(){
+        generation++;if(prompt!=null)prompt.dismiss();
         // Request cancellation on exit; never delete ordinary SAF output files.
         AtomicBoolean token=job;if(token!=null){deleteOnCancel=true;token.set(true);}
         super.onDestroy();

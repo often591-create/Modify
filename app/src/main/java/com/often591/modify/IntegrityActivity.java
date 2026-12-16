@@ -1,8 +1,6 @@
 package com.often591.modify;
 
 import android.app.Activity;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.AssetFileDescriptor;
@@ -83,6 +81,11 @@ public final class IntegrityActivity extends Activity {
             public void afterTextChanged(Editable e) {}
         });
         render();
+        if (saved == null && getIntent().getData() != null) {
+            String hash = getIntent().getStringExtra("expected");
+            if (hash != null && FileIntegrity.expected(hash) != null) expected.setText(hash);
+            begin(PICK_A, getIntent().getData());
+        }
     }
     private void pick(int request) {
         if (active != null || pendingPicker != 0) return;
@@ -96,13 +99,15 @@ public final class IntegrityActivity extends Activity {
         if ((request != PICK_A && request != PICK_B) || pendingPicker != request || active != null) return;
         pendingPicker = 0;
         if (code != RESULT_OK) { render(); return; }
+        begin(request, data == null ? null : data.getData());
+    }
+    private void begin(int request, Uri uri) {
         // A cancelled picker preserves the previous selection. A replacement invalidates it
         // immediately, even if the provider returned no usable URI.
         if (request == PICK_A) a = null;
         b = null;
         progress.setIndeterminate(false);
         progress.setProgress(0);
-        Uri uri = data == null ? null : data.getData();
         if (uri == null || !"content".equals(uri.getScheme()) || (request == PICK_B && a == null)) {
             status.setText(R.string.integrity_failed); render(); return;
         }
@@ -189,12 +194,7 @@ public final class IntegrityActivity extends Activity {
     }
     private void copy(String value) {
         if (value == null) return;
-        ClipboardManager clipboard = (ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-        try {
-            if (clipboard == null) { status.setText(R.string.integrity_failed); return; }
-            clipboard.setPrimaryClip(ClipData.newPlainText("SHA", value));
-            status.setText(R.string.integrity_copied);
-        } catch (RuntimeException unavailable) { status.setText(R.string.integrity_failed); }
+        status.setText(Desk.copy(this,"SHA",value)?R.string.integrity_copied:R.string.desk_copy_error);
     }
     @Override protected void onStop() { cancelActive(); super.onStop(); }
     @Override protected void onDestroy() { cancelActive(); super.onDestroy(); }

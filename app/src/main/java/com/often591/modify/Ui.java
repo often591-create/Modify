@@ -21,11 +21,14 @@ final class Ui {
         int p = (int) (16 * a.getResources().getDisplayMetrics().density);
         box.setPadding(p, p, p, p);
         ScrollView s = new ScrollView(a);
+        s.setFillViewport(true);
+        s.setBackgroundColor(Desk.canvas(a));
+        s.setVerticalScrollBarEnabled(false);
         s.addView(box);
         // targetSdk 35 默认全屏绘制，要自己避开状态栏和导航栏
         s.setOnApplyWindowInsetsListener((v, in) -> {
             if (android.os.Build.VERSION.SDK_INT >= 30) {
-                Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+                Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
                 v.setPadding(i.left, i.top, i.right, i.bottom);
             }
             return in;
@@ -38,6 +41,9 @@ final class Ui {
         TextView t = new TextView(box.getContext());
         t.setText(s);
         t.setTextSize(size);
+        t.setTextColor(size >= 16 ? Desk.ink(t.getContext()) : muted(t.getContext()));
+        t.setLineSpacing(dp(t.getContext(),2),1f);
+        if(size>=18)t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setPadding(0, dp(box.getContext(), 6), 0, dp(box.getContext(), 6));
         box.addView(t);
         return t;
@@ -47,9 +53,9 @@ final class Ui {
         return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }
     static int dp(Context c, int v) { return (int) (v * c.getResources().getDisplayMetrics().density + 0.5f); }
-    static int accent(Context c) { return dark(c) ? Color.parseColor("#5B8CFF") : Color.parseColor("#2F6BFF"); }
-    static int cardColor(Context c) { return dark(c) ? Color.parseColor("#1F2430") : Color.parseColor("#F1F4FA"); }
-    static int muted(Context c) { return dark(c) ? Color.parseColor("#9AA3B5") : Color.parseColor("#5F6B7E"); }
+    static int accent(Context c) { return Desk.blue(c); }
+    static int cardColor(Context c) { return Desk.paper(c); }
+    static int muted(Context c) { return dark(c) ? 0xFFADBBD2 : 0xFF52627B; }
     static GradientDrawable round(int color, int radiusDp, Context c) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
@@ -62,6 +68,9 @@ final class Ui {
         Button b = new Button(c);
         b.setText(s);
         b.setAllCaps(false);
+        b.setTextSize(15);
+        b.setMinimumHeight(dp(c,50));
+        b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         // Disabled buttons must look disabled (e.g. install blocked by the pre-install check),
         // and a press must give visible feedback.
         b.setTextColor(new android.content.res.ColorStateList(
@@ -69,7 +78,7 @@ final class Ui {
                 new int[]{dark(c) ? 0xFF8A93A6 : 0xFF7A8496, Color.WHITE}));
         android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
         states.addState(new int[]{-android.R.attr.state_enabled}, round(dark(c) ? 0xFF343B4A : 0xFFD5DAE3, 14, c));
-        states.addState(new int[]{}, round(accent(c), 14, c));
+        states.addState(new int[]{}, round(Desk.bright(c), 14, c));
         b.setBackground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(0x40FFFFFF), states, round(Color.WHITE, 14, c)));
         b.setStateListAnimator(null);
@@ -111,6 +120,7 @@ final class Ui {
         TextView t = new TextView(c);
         t.setText(title);
         t.setTextSize(17);
+        t.setTextColor(Desk.ink(c));
         t.setTypeface(Typeface.DEFAULT_BOLD);
         card.addView(t);
         if (desc != null && !desc.isEmpty()) {

@@ -1,0 +1,63 @@
+package com.often591.modify;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import java.util.Arrays;
+import static com.often591.modify.Desk.*;
+
+/** Two independent 0–100% series. Gaps are unknown readings, never interpolated. */
+final class LiveTrend extends View {
+    private static final int N=60;
+    private final float[][] levels=new float[2][N];
+    private final int[] colors;
+    private final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path stroke=new Path();
+    private final TextView[] names=new TextView[2];
+    private final String[] captions;
+    private final float scale;
+    LiveTrend(LinearLayout parent){
+        super(parent.getContext());Context c=getContext();scale=c.getResources().getDisplayMetrics().density;
+        captions=new String[]{"CPU",c.getString(R.string.desk_ram)};
+        colors=new int[]{blue(c),Ui.dark(c)?0xff65e4c4:0xff00846d};
+        LinearLayout card=panel(parent);
+        LinearLayout head=line(c,true);card.addView(head);
+        head.addView(label(c,c.getString(R.string.desk_trends),16,ink(c),true),flex());
+        head.addView(label(c,c.getString(R.string.desk_trend_note),11,Ui.muted(c),false));
+        gap(card,12);LinearLayout stats=line(c,true);card.addView(stats);
+        for(int i=0;i<2;i++){names[i]=label(c,"",14,colors[i],true);stats.addView(names[i],flex());}
+        gap(card,10);card.addView(this,lp(-1,dp(c,99)));reset();
+    }
+    void reset(){for(float[] row:levels)Arrays.fill(row,Float.NaN);add(0,null);add(1,null);}
+    void add(int idx,Number input){
+        float v=input==null?Float.NaN:input.floatValue();
+        if(!(v>=0&&v<=100))v=Float.NaN;
+        float[] a=levels[idx];System.arraycopy(a,1,a,0,N-1);a[N-1]=v;
+        String s="●  "+captions[idx]+"   "+(Float.isNaN(v)?"—":Math.round(v)+"%");
+        if(!s.contentEquals(names[idx].getText()))names[idx].setText(s);
+        invalidate();
+    }
+    @Override protected void onDraw(Canvas c){
+        super.onDraw(c);float left=4*scale,top=6*scale,w=getWidth()-8*scale,h=getHeight()-top*2;
+        pen.setColor(edge(getContext()));pen.setStrokeWidth(scale);
+        for(int n=0;n<=4;n++)c.drawLine(left,top+h*n/4f,left+w,top+h*n/4f,pen);
+        for(int j=0;j<2;j++){
+            stroke.reset();boolean connect=false;
+            pen.setColor(colors[j]);pen.setStrokeWidth(scale*2.3f);pen.setStrokeCap(Paint.Cap.ROUND);
+            pen.setStrokeJoin(Paint.Join.ROUND);pen.setStyle(Paint.Style.STROKE);
+            for(int n=0;n<N;n++){
+                float value=levels[j][n];
+                if(Float.isNaN(value)){connect=false;continue;}
+                float x=left+w*n/(N-1),y=top+h*(1f-value/100);
+                if(connect)stroke.lineTo(x,y);else stroke.moveTo(x,y);
+                if(!connect||n==N-1)c.drawCircle(x,y,n==N-1?scale*2:scale*.6f,pen);
+                connect=true;
+            }
+            c.drawPath(stroke,pen);
+        }
+    }
+}

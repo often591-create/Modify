@@ -5,14 +5,13 @@
          The package list stays on this device; it is never sent anywhere. -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
-    <!-- Read system network status only; no location or Wi-Fi scans. -->
+    <!-- Wi-Fi diagnosis, local discovery and radio readings use Android network and location APIs. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
-    <!-- INTERNET is used only by the ADB host screen, to open a TCP socket to a private-network IPv4 address
-         that the user types (see AdbHostPolicy). No telemetry, uploads, ads or downloads. -->
+    <!-- Network features include Wi-Fi diagnostics, user downloads, LAN remotes and the ADB host. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>

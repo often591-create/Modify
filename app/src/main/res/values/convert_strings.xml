@@ -4,9 +4,9 @@
     <string name="cv_head">File converter · fully offline</string>
     <string name="cv_intro">Choose files → the type is detected automatically and only formats this file can really be converted to are shown → pick where to save. Supports images, PDF, WAV audio, compatible-track MP4/M4A, CSV/JSON, text encodings and archives. Fully offline; Shizuku is not needed.</string>
     <string name="cv_limits">Up to 32 files and 1 GiB of total input per run. PDF up to 100 pages; image decoding size is limited automatically. MP4/M4A is only re-wrapped with compatible tracks; this is not arbitrary video transcoding.</string>
-    <string name="cv_choose">1. Choose files (multiple allowed)</string>
+    <string name="cv_choose">Choose files (multiple allowed)</string>
     <string name="cv_none">No files chosen yet</string>
-    <string name="cv_convert">2. Choose where to save and convert</string>
+    <string name="cv_convert">Choose where to save and convert</string>
     <string name="cv_cancel">Cancel</string>
     <string name="cv_open_place">Open saved location (file manager)</string>
     <string name="cv_waiting">Waiting for files</string>

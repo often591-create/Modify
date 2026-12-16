@@ -64,6 +64,19 @@ public class DownloadRecoveryTest {
         return (String[]) method.invoke(service);
     }
 
+    @Test public void failedDeletionRetainsOriginalTaskAndIgnoresAStaleRequest() throws Exception {
+        String uri="content://nonexistent.modify.test/document/partial";
+        assertTrue(state.edit().putString("uri",uri).putString("progress","1234").commit());
+        DownloadService.discard(context,uri+"-old");
+        assertFalse(DownloadService.removing);
+        DownloadService.discard(context,uri);
+        long until=SystemClock.elapsedRealtime()+5000;
+        while(DownloadService.removing&&SystemClock.elapsedRealtime()<until)Thread.sleep(20);
+        assertFalse(DownloadService.removing);
+        assertEquals(uri,state.getString("uri",null));
+        assertEquals("1234",state.getString("progress",null));
+    }
+
     @Test public void failedHashInvalidatesSavedBytesAndTheNextAttemptDownloadsAgain() throws Exception {
         File file = File.createTempFile("download-hash-recovery", ".bin", context.getCacheDir());
         try (FileServer server = new FileServer(true)) {

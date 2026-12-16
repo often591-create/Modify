@@ -52,6 +52,18 @@ public class DownloadService extends Service {
     public static volatile int percent = -1;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
+    /** This hand-off exists in memory only. No URL history or automatic installation. */
+    public static final class Completed {
+        public final Uri uri;
+        public final String name, expected;
+        Completed(SharedPreferences s) {
+            uri = Uri.parse(s.getString("uri", ""));
+            name = s.getString("name", "");
+            expected = s.getString("sha256", "");
+        }
+    }
+    public static volatile Completed completed;
+    public static volatile boolean removing;
     private volatile Downloader job;
     private volatile Downloader.Cancellation cancellation = new Downloader.Cancellation();
     private volatile FileChannel channel;
@@ -73,16 +85,37 @@ public class DownloadService extends Service {
         };
     }
 
-    public static void discard(Context c) {
-        String uri = state(c).getString("uri", "");
-        if (!uri.isEmpty())
+    /** Deletion is provider I/O. Keep the task available if the provider rejects it. */
+    public static synchronized void discard(Context context, String requested) {
+        Context app = context.getApplicationContext();
+        if (running || removing || requested == null || requested.isEmpty()
+                || !requested.equals(state(app).getString("uri", ""))) return;
+        removing = true;
+        status = app.getString(R.string.desk_wait);
+        new Thread(() -> {
+            boolean deleted = false;
             try {
-                DocumentsContract.deleteDocument(c.getContentResolver(), Uri.parse(uri));
-            } catch (Exception ignored) {
-            }
-        state(c).edit().clear().apply();
-        status = c.getString(R.string.wd_dl_cancelled);
-        percent = -1;
+                Uri uri = Uri.parse(requested);
+                if ("content".equals(uri.getScheme()))
+                    deleted = DocumentsContract.deleteDocument(app.getContentResolver(), uri);
+            } catch (Exception ignored) { }
+            final boolean ok = deleted;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (requested.equals(state(app).getString("uri", ""))) {
+                    if (ok) {
+                        state(app).edit().clear().apply();
+                        percent = -1;
+                    }
+                    status = app.getString(ok ? R.string.wd_dl_cancelled : R.string.desk_dl_kept);
+                }
+                removing = false;
+            });
+        }, "modify-remove-download").start();
+    }
+
+    private void notifyProgress(String text, int value) {
+        try { Notify.manager(this).notify(Notify.ID_DOWNLOAD, progress(text, value)); }
+        catch (RuntimeException ignored) { /* the foreground job still reports in-app */ }
     }
 
     @Override public IBinder onBind(Intent i) { return null; }
@@ -91,13 +124,18 @@ public class DownloadService extends Service {
         String action = i == null ? null : i.getAction();
         if (PAUSE.equals(action) || CANCEL.equals(action)) {
             if (!running) { stopSelf(); return START_NOT_STICKY; }
-            if (CANCEL.equals(action)) cancelWanted = true; else pauseWanted = true;
+            if (CANCEL.equals(action)) {
+                if (!state(this).getString("uri", "").equals(i.getStringExtra("destination"))) return START_NOT_STICKY;
+                cancelWanted = true;
+            } else pauseWanted = true;
             status = getString(R.string.wd_dl_stopping);
             cancellation.stop();
             synchronized (networkLock) { networkLock.notifyAll(); }
             return START_NOT_STICKY;
         }
         if (running) return START_NOT_STICKY;
+        if (removing || state(this).getString("uri", "").isEmpty()) { stopSelf(); return START_NOT_STICKY; }
+        completed = null;
         try {
             Notify.foreground(this, Notify.ID_DOWNLOAD, progress(getString(R.string.wd_dl_connecting), -1), Notify.TYPE_DATA_SYNC);
         } catch (RuntimeException e) {
@@ -111,7 +149,16 @@ public class DownloadService extends Service {
         cancellation = new Downloader.Cancellation();
         status = getString(R.string.wd_dl_connecting);
         percent = -1;
-        new Thread(this::loop, "download").start();
+        new Thread(() -> {
+            try { loop(); }
+            catch (RuntimeException error) {
+                ui.post(() -> {
+                    status = getString(R.string.wd_dl_failed, error.getClass().getSimpleName());
+                    running = waiting = false;
+                    try { Notify.background(this); } finally { stopSelf(); }
+                });
+            }
+        }, "download").start();
         return START_NOT_STICKY;
     }
 
@@ -146,20 +193,26 @@ public class DownloadService extends Service {
         final String text = message;
         final boolean done = ok;
         ui.post(() -> {
-            if (cancelWanted) {
-                discard(DownloadService.this);
-            } else {
-                status = text;
-                if (done) { state(DownloadService.this).edit().clear().apply(); percent = 100; }
+            SharedPreferences prefs = state(DownloadService.this);
+            String destination = prefs.getString("uri", "");
+            // A late Cancel must never delete a completed, verified file.
+            if (done) {
+                completed = new Completed(prefs);
+                prefs.edit().clear().apply();
+                percent = 100;
             }
+            status = text;
             running = false;
             waiting = false;
-            Notify.background(DownloadService.this);
-            if (!cancelWanted && !pauseWanted && Notify.allowed(DownloadService.this))
-                Notify.manager(DownloadService.this).notify(Notify.ID_DOWNLOAD_DONE,
-                        Notify.builder(DownloadService.this, Notify.DONE).setContentTitle(getString(R.string.wd_dl_title))
-                                .setContentText(text).setAutoCancel(true)
-                                .setContentIntent(Notify.activity(DownloadService.this, 2, DownloadActivity.class)).build());
+            if (cancelWanted && !done) discard(DownloadService.this, destination);
+            try {
+                Notify.background(DownloadService.this);
+                if (!cancelWanted && !pauseWanted && Notify.allowed(DownloadService.this))
+                    Notify.manager(DownloadService.this).notify(Notify.ID_DOWNLOAD_DONE,
+                            Notify.builder(DownloadService.this, Notify.DONE).setContentTitle(getString(R.string.wd_dl_title))
+                                    .setContentText(text).setAutoCancel(true)
+                                    .setContentIntent(Notify.activity(DownloadService.this, 2, DownloadActivity.class)).build());
+            } catch (RuntimeException unavailable) { /* notification permission may change */ }
             stopSelf();
         });
     }
@@ -169,7 +222,7 @@ public class DownloadService extends Service {
         if (SystemClock.elapsedRealtime() >= until || pauseWanted || cancelWanted) return false;
         waiting = true;
         status = getString(R.string.wd_dl_waiting);
-        Notify.manager(this).notify(Notify.ID_DOWNLOAD, progress(status, percent));
+        notifyProgress(status, percent);
         boolean metered = state(this).getBoolean("metered", false);
         ConnectivityManager cm = NetInfo.cm(this);
         NetworkRequest.Builder b = new NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
@@ -256,11 +309,14 @@ public class DownloadService extends Service {
                     !s.getString("sha256", "").trim().isEmpty());
             long have = d.received.get();
             attemptReceived = have;
-            if (have == 0) out.truncate(0);
             total = info.size;
             StructStatVfs fs = Os.fstatvfs(file.getFileDescriptor());
-            if (total > 0 && fs.f_bavail * fs.f_frsize < total - have + (100L << 20))
+            long free = Math.max(0, fs.f_bavail * fs.f_frsize - (100L << 20));
+            if (total > have && total - have > free)
                 return new String[]{getString(R.string.wd_dl_need_space, Fmt.size(total - have)), "failed"};
+            if (pauseWanted || cancelWanted || cancellation.isStopped())
+                return new String[]{getString(R.string.wd_dl_paused), "paused"};
+            if (have == 0) out.truncate(0);
             // Keep the accepted progress and its identity in one checkpoint. In particular, never
             // pair a new validator/resource with stale progress after a restart or an app upgrade.
             s.edit().putLong("size", info.size).putString("tag", info.tag).putString("resource", info.resource)
@@ -354,14 +410,14 @@ public class DownloadService extends Service {
             }
         } catch (IOException ignored) {
         }
-        percent = total > 0 ? (int) (bytes * 100 / total) : -1;
+        percent = total > 0 ? (int) Math.min(99, bytes * 100d / total) : -1;
         String left = "";
         if (total > 0 && speed > 1000) left = com.often591.modify.wifi.data.Lang.fw(this, "　") + getString(R.string.wd_dl_left, Fmt.clock((long) ((total - bytes) / speed)));
         String text = Fmt.size(bytes) + (total > 0 ? " / " + Fmt.size(total) : "") + "\n"
                 + Fmt.rate(speed) + com.often591.modify.wifi.data.Lang.fw(this, "（") + Fmt.mbps(speed * 8) + com.often591.modify.wifi.data.Lang.fw(this, "）") + left;
         if (job == d && !pauseWanted && !cancelWanted) {
             status = text;
-            Notify.manager(this).notify(Notify.ID_DOWNLOAD, progress(text.replace('\n', ' '), percent));
+            notifyProgress(text.replace('\n', ' '), percent);
         }
     }
 

@@ -3,7 +3,6 @@ package com.often591.modify;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -24,6 +23,10 @@ public class InstallActivity extends Activity {
     private ProgressBar progress;
     private Button install, systemInstall, choose, cancel, open, authorize;
     private InstallWork work;
+    private TextView[] steps;
+    private Button copy;
+    private LinearLayout intro;
+    private boolean picking;
     private AlertDialog activeDialog;
     private String externalId;
     private final Runnable observer = this::refresh;
@@ -31,12 +34,17 @@ public class InstallActivity extends Activity {
         if (code == 41) Shell.ui(this::refresh);
     };
     @Override protected void onCreate(Bundle saved) {
-        super.onCreate(saved); setTitle(S.get(R.string.inst_0));
+        super.onCreate(saved); requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        setTitle(getString(R.string.inst_0));
+        picking = saved != null && saved.getBoolean("picking");
         LinearLayout box = Ui.page(this);
-        Ui.text(box, S.get(R.string.inst_1), 20);
-        Ui.text(box, "APK · XAPK · APKS · APKM · ZIP · RAR · 7Z · TAR · GZ · BZ2 · XZ · ZST · LZ4", 14);
-        Ui.text(box, S.get(R.string.inst_2), 14);
-        connection = Ui.text(box, "", 14);
+        Desk.top(this,box,getString(R.string.inst_0),v->help());
+        steps=Desk.steps(box,R.string.desk_picked,R.string.desk_review,R.string.desk_apply);
+        intro=Desk.line(this,false);box.addView(intro);
+        Desk.banner(intro,R.drawable.desk_install,getString(R.string.inst_1),
+                getString(R.string.desk_install_tip)+"\n\nAPK · XAPK · APKS · APKM · ZIP · 7Z · RAR");
+        connection=Ui.text(box,"",14);
+        Desk.surface(connection,Desk.tint(this),14,false);Desk.pad(connection,12,10);
         authorize = Ui.button(box, S.get(R.string.inst_3), v -> {
             try { if (Shell.running() && !Shell.granted()) Shell.requestPermission(41); else Shell.connect(); }
             catch (RuntimeException e) { message(S.get(R.string.inst_4, e.getMessage())); }
@@ -46,10 +54,12 @@ public class InstallActivity extends Activity {
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(1000); box.addView(progress);
         choose = Ui.button(box, S.get(R.string.inst_6), v -> {
+            if (picking || work != null && work.busy()) return;
             try {
+                picking=true;refresh();
                 startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                         .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 1);
-            } catch (RuntimeException e) { message(S.get(R.string.inst_7, e.getMessage())); }
+            } catch (RuntimeException e) { picking=false;refresh();message(S.get(R.string.inst_7, e.getMessage())); }
         });
         details = Ui.text(box, "", 14); details.setTextIsSelectable(true);
         install = Ui.button(box, S.get(R.string.inst_8), v -> { if (work != null) work.install(); refresh(); });
@@ -63,13 +73,12 @@ public class InstallActivity extends Activity {
             } catch (RuntimeException e) { message(S.get(R.string.inst_13, e.getMessage())); }
         });
         results = Ui.text(box, "", 13); results.setTextIsSelectable(true);
-        Ui.button(box, S.get(R.string.inst_14), v -> {
-            ClipboardManager clipboard = getSystemService(ClipboardManager.class);
-            if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText(S.get(R.string.inst_15), connection.getText() + "\n" + stage.getText() + "\n" + details.getText() + "\n" + results.getText()));
+        copy=Ui.button(box,getString(R.string.inst_14),v->{
+            String text=connection.getText()+"\n"+stage.getText()+"\n"+details.getText()+"\n"+results.getText();
+            Desk.copyReport(this,getString(R.string.inst_15),text);
         });
-        Ui.button(box, S.get(R.string.inst_16), v -> showDialog(new AlertDialog.Builder(this).setTitle(S.get(R.string.inst_17))
-                .setMessage(S.get(R.string.inst_18))
-                .setPositiveButton(S.get(R.string.inst_19), null)));
+        Desk.secondary(copy); Desk.secondary(authorize); Desk.secondary(cancel);
+        Desk.secondary(Ui.button(box,getString(R.string.inst_16),v->help()));
         Shizuku.addRequestPermissionResultListener(permission);
         attach(InstallWork.current());
         if (saved != null) {
@@ -78,7 +87,16 @@ public class InstallActivity extends Activity {
         if (saved == null) receive(getIntent());
         refresh();
     }
-    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); receive(intent); }
+    private void help(){
+        showDialog(new AlertDialog.Builder(this).setTitle(R.string.inst_17)
+                .setMessage(getString(R.string.inst_2)+"\n\n"+getString(R.string.inst_18))
+                .setPositiveButton(R.string.inst_19,null));
+    }
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if(picking){message(getString(R.string.inst_27));return;}
+        setIntent(intent);receive(intent);
+    }
     @Override protected void onResume() { super.onResume(); Shell.listen(observer); attach(InstallWork.current()); refresh(); }
     @Override protected void onPause() { Shell.unlisten(observer); if (work != null) work.unlisten(observer); super.onPause(); }
     @Override protected void onDestroy() {
@@ -87,13 +105,19 @@ public class InstallActivity extends Activity {
         Shizuku.removeRequestPermissionResultListener(permission); super.onDestroy();
     }
     @Override protected void onSaveInstanceState(Bundle state) {
+        state.putBoolean("picking",picking);
         state.putString("externalId", externalId);
         super.onSaveInstanceState(state);
     }
     private void attach(InstallWork next) { if (work != null) work.unlisten(observer); work = next; if (work != null) work.listen(observer); }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request == 1 && result == RESULT_OK && data != null) receive(data);
+        if (request == 1) {
+            if(!picking)return;
+            picking=false;
+            if(result==RESULT_OK && data!=null)receive(data);
+            refresh();
+        }
         if (request == 62 && externalId != null) {
             String id = externalId; externalId = null;
             InstallWork selected = work;
@@ -149,6 +173,7 @@ public class InstallActivity extends Activity {
                 }
             }
             ClipData clip = intent.getClipData();
+            if (clip != null && clip.getItemCount() > ArchivePolicy.MAX_INPUTS) { message(S.get(R.string.inst_26)); return; }
             if (clip != null) for (int i = 0; i < clip.getItemCount() && uris.size() <= ArchivePolicy.MAX_INPUTS; i++) {
                 Uri uri = clip.getItemAt(i).getUri(); if (uri != null && !uris.contains(uri)) uris.add(uri);
             }
@@ -165,15 +190,27 @@ public class InstallActivity extends Activity {
                 ? S.get(R.string.inst_29) : ""));
         authorize.setEnabled(Shell.running() && !ready);
         boolean busy = work != null && work.busy();
-        choose.setEnabled(!busy); cancel.setEnabled(busy); cancel.setVisibility(busy ? View.VISIBLE : View.GONE);
-        boolean allowed = work != null && work.state == InstallWork.State.READY && work.blocked == null;
+        choose.setEnabled(!busy&&!picking); cancel.setEnabled(busy); cancel.setVisibility(busy ? View.VISIBLE : View.GONE);
+        boolean allowed = !picking && work != null && work.state == InstallWork.State.READY && work.blocked == null;
         install.setEnabled(allowed && ready);
         systemInstall.setEnabled(allowed && work.packages.size() == 1
                 && work.packages.get(0).parts.size() == 1 && work.packages.get(0).obbs.isEmpty());
         cancel.setEnabled(busy && work.externalId == null && externalId == null);
         install.setText(work != null && !work.packages.isEmpty() ? S.get(R.string.inst_30, work.packages.size()) : S.get(R.string.inst_8));
         open.setEnabled(work != null && work.lastInstalled != null && !busy);
-        progress.setVisibility(work == null ? View.GONE : View.VISIBLE);
+        boolean review=work!=null && work.state==InstallWork.State.READY;
+        Desk.stage(steps,work==null?0:work.state==InstallWork.State.INSTALLING||work.state==InstallWork.State.DONE?2:1);
+        intro.setVisibility(work==null?View.VISIBLE:View.GONE);
+        copy.setVisibility(work!=null&&!busy?View.VISIBLE:View.GONE);
+        open.setVisibility(open.isEnabled()?View.VISIBLE:View.GONE);
+        stage.setVisibility(work==null?View.GONE:View.VISIBLE);
+        details.setVisibility(work!=null&&!work.preview.isEmpty()?View.VISIBLE:View.GONE);
+        results.setVisibility(work!=null&&!work.results().isEmpty()?View.VISIBLE:View.GONE);
+        authorize.setVisibility(!ready&&Shell.running()?View.VISIBLE:View.GONE);
+        install.setVisibility(review&&(ready||!systemInstall.isEnabled())?View.VISIBLE:View.GONE);
+        systemInstall.setVisibility(systemInstall.isEnabled()?View.VISIBLE:View.GONE);
+        choose.setVisibility(busy?View.GONE:View.VISIBLE);
+        progress.setVisibility(busy?View.VISIBLE:View.GONE);
         if (work == null) return;
         boolean indeterminate = work.total <= 0 || work.stage.contains("提交");
         progress.setIndeterminate(busy && indeterminate);
@@ -182,7 +219,10 @@ public class InstallActivity extends Activity {
                 ? String.format(java.util.Locale.ROOT, "\n%.1f MiB%s", work.done / 1048576.0,
                     work.total > 0 ? String.format(java.util.Locale.ROOT, " / %.1f MiB · %.0f%%",
                             work.total / 1048576.0, Math.min(100.0, work.done * 100.0 / work.total)) : "") : "";
-        stage.setText(work.stage + amounts); details.setText(work.preview); results.setText(work.results());
+        stage.setText(work.stage+amounts);
+        if(!android.text.TextUtils.equals(details.getText(),work.preview))details.setText(work.preview);
+        String current=work.results();
+        if(!android.text.TextUtils.equals(results.getText(),current))results.setText(current);
     }
     private void showDialog(AlertDialog.Builder builder) {
         if (isDestroyed() || isFinishing()) return;

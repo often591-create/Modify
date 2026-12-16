@@ -234,7 +234,7 @@ public final class Downloader {
                 buf.clear();
                 if (size - pos < buf.capacity()) buf.limit((int) (size - pos));
                 int n = in.read(buf, pos);
-                if (n < 0) throw new IOException("file ended before its recorded length");
+                if (n <= 0) throw new IOException("file ended before its recorded length");
                 pos += n;
                 buf.flip();
                 md.update(buf);
@@ -414,7 +414,7 @@ public final class Downloader {
     private void fetch(int b) throws IOException {
         long start = ranged ? b * BLOCK + done.get(b) : -1;
         long end = ranged ? b * BLOCK + blockSize(b) - 1 : -1;
-        String request = info.resolvedRequest != null ? info.resolvedRequest : info.url;
+        String request = !expectedSha256 && info.resolvedRequest != null ? info.resolvedRequest : info.url;
         HttpURLConnection c = connect(opener, request, start, end, ranged ? info.tag : null, cancellation);
         try {
             int code = c.getResponseCode();
@@ -427,6 +427,8 @@ public final class Downloader {
             String responseTag = c.getHeaderField("ETag");
             if (ranged && validator(info.tag) && responseTag != null && !info.tag.equals(responseTag))
                 throw new Fatal(CHANGED);
+            if ("text/html".equalsIgnoreCase(String.valueOf(c.getHeaderField("Content-Type")).split(";",2)[0].trim()))
+                throw new Fatal(WEB_PAGE);
             long responseEnd = end;
             if (ranged) {
                 long[] r = range(c.getHeaderField("Content-Range"));
@@ -439,10 +441,15 @@ public final class Downloader {
             long left = ranged ? responseEnd - start + 1 : Long.MAX_VALUE;
             for (int n; left > 0 && !cancellation.isStopped() && error == null
                     && (n = in.read(buf, 0, (int) Math.min(buf.length, left))) >= 0; ) {
+                if (n == 0) throw new IOException("read made no progress");
                 if (!ranged && info.size >= 0 && n > info.size - position) throw new Fatal(CHANGED);
                 ByteBuffer data = ByteBuffer.wrap(buf, 0, n);
                 try {
-                    while (data.hasRemaining()) position += out.write(data, position);
+                    while (data.hasRemaining()) {
+                        int written = out.write(data, position);
+                        if (written <= 0) throw new IOException("output made no progress");
+                        position += written;
+                    }
                 } catch (IOException e) {
                     throw new Fatal(String.valueOf(e.getMessage()).contains("ENOSPC") ? NO_SPACE : CANNOT_WRITE);
                 }

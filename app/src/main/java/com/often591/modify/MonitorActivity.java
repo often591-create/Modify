@@ -2,8 +2,6 @@ package com.often591.modify;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Typeface;
@@ -43,6 +41,8 @@ public class MonitorActivity extends Activity {
     private final SimpleDateFormat time=new SimpleDateFormat("HH:mm:ss.SSS",Locale.ROOT);
     private final Runnable connection=this::connectionChanged;
     private MonitorLoop loop;
+    private LiveTrend trend;
+    private AlertDialog guide;
     private TextView status,memory,detailBody,detailStatus;
     private ScrollView detailScroll;
     private AlertDialog detailDialog;
@@ -53,15 +53,24 @@ public class MonitorActivity extends Activity {
     private String pendingExport;
 
     @Override protected void onCreate(Bundle saved) {
-        super.onCreate(saved); setTitle(S.get(R.string.mon_0));
+        super.onCreate(saved);requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        setTitle(getString(R.string.mon_0));
         LinearLayout box=Ui.page(this);
-        Ui.text(box,S.get(R.string.mon_1),22);
-        Ui.text(box,S.get(R.string.mon_2),14);
+        Desk.top(this,box,getString(R.string.mon_0),v->{
+            if(guide!=null)guide.dismiss();
+            guide=new AlertDialog.Builder(this).setTitle(R.string.mon_1).setMessage(R.string.mon_2)
+                    .setPositiveButton(android.R.string.ok,null).show();
+        });
+        trend=new LiveTrend(box);
         status=Ui.text(box,S.get(R.string.mon_3),13);
-        Ui.button(box,S.get(R.string.mon_4),v -> { if (loop != null) loop.refresh(); });
-        Ui.button(box,S.get(R.string.mon_5),v -> export(S.get(R.string.mon_0),snapshotAll()));
+        LinearLayout actions=Desk.line(this,true);box.addView(actions);
+        android.widget.Button sample=Ui.button(actions,S.get(R.string.mon_4),v -> { if (loop != null) loop.refresh(); });
+        sample.setLayoutParams(Desk.flex());Desk.gap(actions,9);
+        android.widget.Button save=Ui.button(actions,S.get(R.string.mon_5),v -> export(S.get(R.string.mon_0),snapshotAll()));
+        save.setLayoutParams(Desk.flex());Desk.secondary(save);Desk.gap(box,12);
         addCard(box,MonitorLoop.Topic.DEVICE,S.get(R.string.mon_6),1,S.get(R.string.mon_7));
-        Ui.text(box,S.get(R.string.mon_8),18); memory=Ui.text(box,S.get(R.string.mon_9),15);
+        LinearLayout ram=Desk.panel(box);
+        Ui.text(ram,S.get(R.string.mon_8),18); memory=Ui.text(ram,S.get(R.string.mon_9),15);Desk.gap(box,12);
         memory.setTag("monitor.DEVICE.secondary");
         addCard(box,MonitorLoop.Topic.CPU,S.get(R.string.mon_10),1,S.get(R.string.mon_11));
         addCard(box,MonitorLoop.Topic.FREQUENCY,S.get(R.string.mon_12),1,S.get(R.string.mon_13));
@@ -74,6 +83,7 @@ public class MonitorActivity extends Activity {
     }
 
     private void addCard(LinearLayout box,MonitorLoop.Topic topic,String title,int seconds,String explanation) {
+        LinearLayout parent=box;box=Desk.panel(parent);Desk.gap(parent,12);
         Ui.text(box,S.get(R.string.mon_24, title, seconds),18); Ui.text(box,explanation,13);
         TextView stamp=Ui.text(box,S.get(R.string.mon_25),12); stamp.setTag("monitor."+topic+".status");
         TextView text=Ui.text(box,S.get(R.string.mon_9),topic==MonitorLoop.Topic.DEVICE ? 15 : 13);
@@ -84,7 +94,7 @@ public class MonitorActivity extends Activity {
             text.setMinLines(7); text.setMaxLines(7);
         }
         bodies.put(topic,text); statuses.put(topic,stamp);
-        if (topic!=MonitorLoop.Topic.DEVICE) Ui.button(box,S.get(R.string.mon_26),v -> openDetail(topic));
+        if (topic!=MonitorLoop.Topic.DEVICE) Desk.secondary(Ui.button(box,S.get(R.string.mon_26),v -> openDetail(topic)));
     }
 
     @Override protected void onResume() {
@@ -99,6 +109,7 @@ public class MonitorActivity extends Activity {
     @Override protected void onDestroy() {
         loop.stop(); Shell.unlisten(connection);
         if (detailDialog != null) detailDialog.dismiss();
+        if(guide!=null)guide.dismiss();
         super.onDestroy();
     }
 
@@ -117,7 +128,7 @@ public class MonitorActivity extends Activity {
     }
 
     private void clearSamples() {
-        previous=null; latest.clear();
+        previous=null; latest.clear();trend.reset();
         for (MonitorLoop.Topic topic : MonitorLoop.Topic.values()) {
             statuses.get(topic).setText(S.get(R.string.mon_25)); bodies.get(topic).setText(S.get(R.string.mon_9));
         }
@@ -130,13 +141,15 @@ public class MonitorActivity extends Activity {
         if (topic!=MonitorLoop.Topic.DEVICE && !Shell.ready())
             sample=MonitorLoop.Sample.failure(S.get(R.string.mon_29, Shell.connectionMessage()));
         String text=sample.text;
+        if(topic==MonitorLoop.Topic.DEVICE)trend.add(1,sample.memoryPercent);
         if (topic==MonitorLoop.Topic.CPU) {
+            Double point=sample.ok?sample.systemCpuPercent:null;
             if (sample.ok && sample.cpu != null) {
-                Double usage=MonitorData.usage(previous,sample.cpu);
+                Double usage=MonitorData.usage(previous,sample.cpu);point=usage;
                 text=usage==null ? S.get(R.string.mon_30)
                         : String.format(Locale.ROOT,S.get(R.string.mon_31),usage);
             }
-            previous=sample.ok ? sample.cpu : null;
+            trend.add(0,point);previous=sample.ok ? sample.cpu : null;
         }
         String stamp=sampledAt<=0 ? S.get(R.string.mon_32)
                 : (sample.ok ? S.get(R.string.mon_33) : S.get(R.string.mon_34))+time.format(new Date(sampledAt))
@@ -186,12 +199,8 @@ public class MonitorActivity extends Activity {
         });
         dialog.setOnShowListener(d -> {
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
-                ClipboardManager clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
                 String text=latest.get(topic);
-                if (clipboard != null && text != null) {
-                    clipboard.setPrimaryClip(ClipData.newPlainText(title(topic),text));
-                    android.widget.Toast.makeText(this,S.get(R.string.mon_43),android.widget.Toast.LENGTH_SHORT).show();
-                }
+                if(text!=null)Desk.copyReport(this,title(topic),text);
             });
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v -> {
                 String text=latest.get(topic); if (text!=null) export(title(topic),text);

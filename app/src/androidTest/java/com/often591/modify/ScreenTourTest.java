@@ -25,7 +25,7 @@ public class ScreenTourTest {
             PermissionsActivity.class, PreinstalledActivity.class, FilesActivity.class, RecycleActivity.class,
             InstallActivity.class, ConvertActivity.class, MonitorActivity.class,
             com.often591.modify.wifi.ui.MainActivity.class, BluetoothAudioActivity.class, AdbHostActivity.class, CapabilityActivity.class,
-            PhotoGradeActivity.class, BugReportActivity.class};
+            PhotoGradeActivity.class, BugReportActivity.class, IntegrityActivity.class, com.often591.modify.wifi.ui.DownloadActivity.class};
 
     @Test public void tour() throws Exception {
         Instrumentation inst = InstrumentationRegistry.getInstrumentation();
@@ -34,6 +34,7 @@ public class ScreenTourTest {
         assertNotNull(root);
         File out = new File(root, "tour");
         assertTrue(out.isDirectory() || out.mkdirs());
+        Locale originalLocale=Locale.getDefault();
         Configuration original = new Configuration(app.getResources().getConfiguration());
         String[][] variants = {{"en", "1.0"}, {"zh-TW", "1.0"}, {"zh-CN", "1.0"}, {"en", "1.5"}, {"zh-TW", "1.5"}};
         try {
@@ -44,9 +45,13 @@ public class ScreenTourTest {
                 c.setLocale(locale);
                 c.fontScale = Float.parseFloat(v[1]);
                 app.getResources().updateConfiguration(c, app.getResources().getDisplayMetrics());
-                for (Class<?> screen : SCREENS) shoot(inst, app, screen, new File(out, screen.getSimpleName() + "-" + v[0] + "-" + v[1] + ".png"));
+                for (Class<?> screen : SCREENS) {
+                    String name=screen==com.often591.modify.wifi.ui.MainActivity.class?"WifiMainActivity":screen.getSimpleName();
+                    shoot(inst, app, screen, new File(out, name + "-" + v[0] + "-" + v[1] + ".png"));
+                }
             }
         } finally {
+            Locale.setDefault(originalLocale);
             app.getResources().updateConfiguration(original, app.getResources().getDisplayMetrics());
         }
     }
@@ -56,6 +61,15 @@ public class ScreenTourTest {
         try (ActivityScenario<Activity> scenario = ActivityScenario.launch(intent)) {
             inst.waitForIdleSync();
             Thread.sleep(1200);
+            if(screen==MainActivity.class)scenario.onActivity(a->{
+                android.view.View root=a.getWindow().getDecorView();
+                for(String id:new String[]{"INSTALL","CONVERT","DOWNLOAD","INTEGRITY"}){
+                    android.view.View tile=root.findViewWithTag("tool."+id);
+                    assertNotNull(id,tile);
+                    assertTrue("Collapsed tool tile "+id,tile.isShown() && tile.getHeight()>=Ui.dp(a,96)
+                            && tile.getWidth()>=Ui.dp(a,110));
+                }
+            });
             Bitmap image = inst.getUiAutomation().takeScreenshot();
             assertNotNull("No screenshot for " + screen.getSimpleName(), image);
             try (OutputStream o = new FileOutputStream(file)) {

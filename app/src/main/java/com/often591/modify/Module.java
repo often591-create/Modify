@@ -2,6 +2,7 @@ package com.often591.modify;
 
 enum Module {
     CONVERT(R.string.mod_convert_t, R.string.mod_convert_d),
+    DOWNLOAD(R.string.desk_download, R.string.desk_download_desc),
     INSTALL(R.string.mod_install_t, R.string.mod_install_d),
     APPS(R.string.mod_apps_t, R.string.mod_apps_d),
     PRELOADED(R.string.mod_preloaded_t, R.string.mod_preloaded_d),
@@ -26,6 +27,7 @@ enum Module {
     Class<?> screen() {
         switch (this) {
             case CONVERT: return ConvertActivity.class;
+            case DOWNLOAD: return com.often591.modify.wifi.ui.DownloadActivity.class;
             case INSTALL: return InstallActivity.class;
             case APPS: return AppsActivity.class;
             case PRELOADED: return PreinstalledActivity.class;

@@ -43,7 +43,6 @@
     <string name="mon_40">Close</string>
     <string name="mon_41">Copy snapshot</string>
     <string name="mon_42">Export snapshot</string>
-    <string name="mon_43">Current snapshot copied</string>
     <string name="mon_44">Battery and memory</string>
     <string name="mon_45">System log</string>
     <string name="mon_46">"Modify system monitor snapshot\nExported at: "</string>

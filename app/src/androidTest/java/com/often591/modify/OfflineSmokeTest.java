@@ -132,6 +132,27 @@ public final class OfflineSmokeTest {
         }
     }
 
+    @Test public void converterLabelsAndQuantityStringsUseDeviceLanguage(){
+        String[] tags={"en","zh-CN","zh-TW"};
+        String[] audio={"Audio","音频","音訊"};
+        for(int i=0;i<tags.length;i++){
+            android.content.res.Configuration config=new android.content.res.Configuration(context.getResources().getConfiguration());
+            config.setLocale(java.util.Locale.forLanguageTag(tags[i]));
+            Context c=context.createConfigurationContext(config);
+            assertEquals(audio[i],ConvertLabels.category(c,FileDetector.category(ConvertPolicy.Mode.AUDIO_WAV)));
+            java.util.Set<String> titles=new java.util.HashSet<>();
+            for(String category:FileDetector.CATEGORIES)assertTrue(titles.add(ConvertLabels.category(c,category)));
+            for(ConvertPolicy.Mode mode:ConvertPolicy.Mode.values())assertFalse(ConvertLabels.mode(c,mode).trim().isEmpty());
+            assertEquals(c.getString(R.string.cvt_1),ConvertLabels.detected(c,"未识别的文件"));
+            assertTrue(c.getString(R.string.desk_dl_handoff,"release-100%.apk").endsWith("release-100%.apk"));
+            assertTrue(c.getString(R.string.desk_download_percent,"Test",56).contains("56%"));
+            String one=c.getResources().getQuantityString(R.plurals.desk_confirm_remove,1,1);
+            String many=c.getResources().getQuantityString(R.plurals.desk_confirm_remove,3,3);
+            assertTrue(one.contains("1")&&many.contains("3"));
+            if(i==0){assertTrue(one.endsWith(" app"));assertTrue(many.endsWith(" apps"));}
+        }
+    }
+
     @Test public void catalogAndDeviceReadingsAreBounded(){
         java.util.Set<Module> seen=java.util.EnumSet.noneOf(Module.class);
         for(ToolCatalog.Tool t:ToolCatalog.ALL)assertTrue(seen.add(t.module));

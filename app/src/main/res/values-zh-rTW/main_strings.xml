@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="main_0">手機上的瑞士軍刀：裝包、轉檔案、管應用程式、看系統</string>
     <string name="main_1">授權 Shizuku</string>
     <string name="main_2">授權失敗：%s</string>
     <string name="main_3">檢測 Shizuku / ADB 身份</string>
-    <string name="main_4">最常用</string>
-    <string name="main_5">管理</string>
-    <string name="main_6">監測與高階</string>
-    <string name="main_7">離線工具 · 無廣告 · 不收集資料\n修改前記錄原狀態；未知或失敗結果保留供核對。</string>
 </resources>

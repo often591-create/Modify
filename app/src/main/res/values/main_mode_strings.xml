@@ -4,5 +4,4 @@
     <string name="main_mode_pro">Professional mode (needs Shizuku / ADB)</string>
     <string name="main_switch_pro">Switch to professional mode</string>
     <string name="main_switch_normal">Switch to standard mode</string>
-    <string name="main_normal_hint">Standard mode needs no special authorization and everything runs offline. Switch to professional mode for system-level tools such as app management, Android/data, system monitor and ADB.</string>
 </resources>

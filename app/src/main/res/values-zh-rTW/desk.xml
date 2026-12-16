@@ -79,12 +79,14 @@
     <string name="desk_trends">即時用量</string>
     <string name="desk_trend_note">最近 60 次取樣</string>
     <string name="desk_tools_help">使用說明</string>
-    <string name="desk_confirm_remove">再次確認移除 %1$d 個應用程式</string>
+    <plurals name="desk_confirm_remove">
+        <item quantity="other">再次確認移除 %1$d 個應用程式</item>
+    </plurals>
     <string name="desk_confirm_detail">請逐項核對套件名。解除安裝第三方應用程式可能永久刪除資料，裝回系統應用程式也不一定能還原資料。</string>
     <string name="desk_selected_only">僅看已選</string>
     <string name="desk_selected_back">返回清單</string>
     <string name="desk_apps_changed">所選應用程式狀態已變更，請重新核對。</string>
-    <string name="desk_dl_handoff">使用下載的檔案繼續</string>
+    <string name="desk_dl_handoff">使用下載的檔案繼續\n%1$s</string>
     <string name="desk_dl_forget">隱藏本次結果</string>
     <string name="desk_dl_delete">確定刪除未完成的檔案？刪除後無法復原。</string>
     <string name="desk_dl_kept">檔案無法刪除，已保留下載紀錄。</string>

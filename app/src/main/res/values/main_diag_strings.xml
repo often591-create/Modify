@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="main_diag">Tools and diagnostics</string>
+    <string name="desk_mode_selector" translatable="false">%1$s\u2002▾</string>
+    <string name="desk_connected" translatable="false">●\u2002Shizuku\u2002·\u2002%1$s</string>
+    <string name="desk_disconnected" translatable="false">○\u2002%1$s</string>
+    <string name="desk_download_entry" translatable="false">%1$s\u2002›</string>
+    <string name="desk_download_percent" translatable="false">%1$s\u2002%2$d%%\u2002›</string>
+    <string name="desk_cat_images">Images</string>
+    <string name="desk_cat_documents">Documents</string>
+    <string name="desk_cat_audio">Audio</string>
+    <string name="desk_cat_video">Video</string>
+    <string name="desk_cat_data">Text and data</string>
+    <string name="desk_cat_archives">Archives</string>
 </resources>

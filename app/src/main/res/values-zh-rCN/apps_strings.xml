@@ -57,8 +57,6 @@
     <string name="apps_54">取消</string>
     <string name="apps_55">继续</string>
     <string name="apps_56">确认</string>
-    <string name="apps_57">再次确认卸载自装应用</string>
-    <string name="apps_58">列表中包含自装应用。卸载可能永久删除应用数据，不能从改动记录自动还原。是否确认卸载这 %s 项？</string>
     <string name="apps_59">确认卸载</string>
     <string name="apps_60">正在%1$s：%2$s / %3$s</string>
     <string name="apps_61">已完成 %1$s / %2$s 项；详细结果已记录。</string>

@@ -61,7 +61,7 @@ public class MonitorActivity extends Activity {
             guide=new AlertDialog.Builder(this).setTitle(R.string.mon_1).setMessage(R.string.mon_2)
                     .setPositiveButton(android.R.string.ok,null).show();
         });
-        trend=new LiveTrend(box);
+        trend=LiveTrend.attachTo(box);
         status=Ui.text(box,S.get(R.string.mon_3),13);
         LinearLayout actions=Desk.line(this,true);box.addView(actions);
         android.widget.Button sample=Ui.button(actions,S.get(R.string.mon_4),v -> { if (loop != null) loop.refresh(); });

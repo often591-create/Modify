@@ -20,17 +20,24 @@ final class LiveTrend extends View {
     private final TextView[] names=new TextView[2];
     private final String[] captions;
     private final float scale;
-    LiveTrend(LinearLayout parent){
-        super(parent.getContext());Context c=getContext();scale=c.getResources().getDisplayMetrics().density;
+    public LiveTrend(Context c){
+        super(c);scale=c.getResources().getDisplayMetrics().density;
         captions=new String[]{"CPU",c.getString(R.string.desk_ram)};
         colors=new int[]{blue(c),Ui.dark(c)?0xff65e4c4:0xff00846d};
+        for(int i=0;i<names.length;i++)names[i]=label(c,"",14,colors[i],true);
+        reset();
+    }
+    static LiveTrend attachTo(LinearLayout parent) {
+        Context c=parent.getContext();
+        LiveTrend chart=new LiveTrend(c);
         LinearLayout card=panel(parent);
         LinearLayout head=line(c,true);card.addView(head);
         head.addView(label(c,c.getString(R.string.desk_trends),16,ink(c),true),flex());
         head.addView(label(c,c.getString(R.string.desk_trend_note),11,Ui.muted(c),false));
         gap(card,12);LinearLayout stats=line(c,true);card.addView(stats);
-        for(int i=0;i<2;i++){names[i]=label(c,"",14,colors[i],true);stats.addView(names[i],flex());}
-        gap(card,10);card.addView(this,lp(-1,dp(c,99)));reset();
+        for(TextView name:chart.names)stats.addView(name,flex());
+        gap(card,10);card.addView(chart,lp(-1,dp(c,99)));
+        return chart;
     }
     void reset(){for(float[] row:levels)Arrays.fill(row,Float.NaN);add(0,null);add(1,null);}
     void add(int idx,Number input){

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="feedback_title">回報問題</string>
-    <string name="feedback_settings">設定與支援</string>
     <string name="feedback_hint">描述發生的問題（最多 1500 字元）。</string>
     <string name="feedback_privacy">不會自動上傳。草稿包含應用程式版本、Android 版本、機型與固定錯誤類別，不含原始日誌。請勿填寫密碼、帳號、IP 位址或其他敏感資訊。</string>
     <string name="feedback_preview">預覽回報</string>

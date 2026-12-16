@@ -43,7 +43,6 @@
     <string name="mon_40">关闭</string>
     <string name="mon_41">复制快照</string>
     <string name="mon_42">导出快照</string>
-    <string name="mon_43">已复制当前快照</string>
     <string name="mon_44">电池与内存</string>
     <string name="mon_45">系统日志</string>
     <string name="mon_46">Modify 系统监测快照\n导出时刻：</string>

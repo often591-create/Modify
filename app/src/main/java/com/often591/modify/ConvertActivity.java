@@ -379,10 +379,15 @@ public final class ConvertActivity extends Activity {
             for(ConvertPolicy.Mode mode:modes){
                 if(!category.equals(FileDetector.category(mode)))continue;
                 if(!header){
-                    header=true;TextView title=new TextView(this);
-                    title.setText("▍"+category);title.setTextSize(16);title.setPadding(0,18,0,4);choices.addView(title);
+                    header=true;
+                    TextView title=Ui.section(choices,ConvertLabels.category(this,category));
+                    if(android.os.Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
                 }
-                final RadioButton radio=new RadioButton(this);radio.setText(ConvertLabels.mode(this,mode));choices.addView(radio);
+                final RadioButton radio=new RadioButton(this);
+                radio.setText(ConvertLabels.mode(this,mode));
+                radio.setSingleLine(false);radio.setMinHeight(Ui.dp(this,48));
+                radio.setTextColor(Desk.ink(this));
+                choices.addView(radio,Desk.lp(-1,-2));
                 if(mode.name().equals(restoreChoice)){radio.setChecked(true);selected=mode;restoreChoice=null;}
                 radio.setOnClickListener(v->{
                     if(selected!=mode){

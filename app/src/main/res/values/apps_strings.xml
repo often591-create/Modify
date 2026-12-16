@@ -57,8 +57,6 @@
     <string name="apps_54">Cancel</string>
     <string name="apps_55">Continue</string>
     <string name="apps_56">Confirm</string>
-    <string name="apps_57">Confirm uninstalling user-installed apps again</string>
-    <string name="apps_58">The list includes user-installed apps. Uninstalling may permanently delete their data and cannot be restored automatically from the change log. Uninstall these %s items?</string>
     <string name="apps_59">Confirm uninstall</string>
     <string name="apps_60">Running %1$s: %2$s / %3$s</string>
     <string name="apps_61">Finished %1$s / %2$s items; detailed results were recorded.</string>

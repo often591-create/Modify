@@ -43,7 +43,6 @@
     <string name="mon_40">關閉</string>
     <string name="mon_41">複製快照</string>
     <string name="mon_42">匯出快照</string>
-    <string name="mon_43">已複製當前快照</string>
     <string name="mon_44">電池與記憶體</string>
     <string name="mon_45">系統日誌</string>
     <string name="mon_46">Modify 系統監測快照\n匯出時刻：</string>

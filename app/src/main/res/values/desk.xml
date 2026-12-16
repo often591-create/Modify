@@ -79,12 +79,15 @@
     <string name="desk_trends">Live usage</string>
     <string name="desk_trend_note">Last 60 readings</string>
     <string name="desk_tools_help">Help</string>
-    <string name="desk_confirm_remove">Confirm removal of %1$d apps</string>
+    <plurals name="desk_confirm_remove">
+        <item quantity="one">Confirm removal of %1$d app</item>
+        <item quantity="other">Confirm removal of %1$d apps</item>
+    </plurals>
     <string name="desk_confirm_detail">Check every package in this list. Uninstalling user apps may permanently erase their data. Reinstalling a system app may not restore its data.</string>
     <string name="desk_selected_only">Review selection</string>
     <string name="desk_selected_back">Show all</string>
     <string name="desk_apps_changed">The selection changed. Please review it again.</string>
-    <string name="desk_dl_handoff">Continue with your download</string>
+    <string name="desk_dl_handoff">Continue with your download\n%1$s</string>
     <string name="desk_dl_forget">Forget this result</string>
     <string name="desk_dl_delete">Delete the partial file? This cannot be undone.</string>
     <string name="desk_dl_kept">The file could not be deleted. Your download record is still available.</string>

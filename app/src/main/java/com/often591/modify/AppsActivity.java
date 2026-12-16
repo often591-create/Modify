@@ -400,7 +400,7 @@ public final class AppsActivity extends Activity {
                         android.widget.FrameLayout frame=new android.widget.FrameLayout(this);
                         int max=Math.min(Ui.dp(this,380),getResources().getDisplayMetrics().heightPixels/2);
                         frame.addView(list,new android.widget.FrameLayout.LayoutParams(-1,max));
-                        prompt=new AlertDialog.Builder(this).setTitle(getString(R.string.desk_confirm_remove,targets.size()))
+                        prompt=new AlertDialog.Builder(this).setTitle(getResources().getQuantityString(R.plurals.desk_confirm_remove,targets.size(),targets.size()))
                             .setView(frame)
                             .setNegativeButton(S.get(R.string.apps_54),null).setPositiveButton(S.get(R.string.apps_59),(dd,ww)->startJob(targets,action)).show();
                     }

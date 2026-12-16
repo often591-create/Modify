@@ -79,12 +79,14 @@
     <string name="desk_trends">实时占用</string>
     <string name="desk_trend_note">最近 60 次采样</string>
     <string name="desk_tools_help">使用说明</string>
-    <string name="desk_confirm_remove">再次确认移除 %1$d 个应用</string>
+    <plurals name="desk_confirm_remove">
+        <item quantity="other">再次确认移除 %1$d 个应用</item>
+    </plurals>
     <string name="desk_confirm_detail">请逐项核对包名。卸载用户应用可能永久删除数据，装回系统应用也不一定能恢复数据。</string>
     <string name="desk_selected_only">仅看已选</string>
     <string name="desk_selected_back">返回列表</string>
     <string name="desk_apps_changed">所选应用状态已改变，请重新核对。</string>
-    <string name="desk_dl_handoff">用下载的文件继续</string>
+    <string name="desk_dl_handoff">用下载的文件继续\n%1$s</string>
     <string name="desk_dl_forget">隐藏本次结果</string>
     <string name="desk_dl_delete">确认删除未完成的文件？删除后无法恢复。</string>
     <string name="desk_dl_kept">文件未能删除，已保留下载记录。</string>

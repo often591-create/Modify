@@ -14,8 +14,12 @@ import java.util.List;
 public class ChannelGraph extends View {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
-    private final List<Object[]> labels = new ArrayList<>();
-    private final List<float[]> used = new ArrayList<>();
+    private static final class Label {
+        String text;
+        float x,y,width;
+        int color;
+    }
+    private final List<Label> labels=new ArrayList<>();
     private final float d;
     private List<WifiMath.Net> nets = new ArrayList<>();
     private int band;
@@ -34,6 +38,8 @@ public class ChannelGraph extends View {
         mine = mineBssid;
         int count = 0;
         for (WifiMath.Net x : n) if (WifiMath.band(x.freq) == b) count++;
+        while(labels.size()<count)labels.add(new Label());
+        for(Label label:labels)label.text=null;
         setContentDescription(String.valueOf(count));
         invalidate();
     }
@@ -69,8 +75,7 @@ public class ChannelGraph extends View {
             c.drawText("DFS", (a + b) / 2 - 8 * d, top + 10 * d, p);
         }
         int i = 0;
-        labels.clear();
-        used.clear();
+        int visible=0;
         for (WifiMath.Net n : nets) {
             if (WifiMath.band(n.freq) != band) continue;
             boolean own = mine != null && mine.equalsIgnoreCase(n.bssid);
@@ -95,20 +100,26 @@ public class ChannelGraph extends View {
                 c.drawPath(path, p);
             }
             p.setStyle(Paint.Style.FILL);
-            String name = n.hidden ? "?" : n.ssid.length() > 12 ? n.ssid.substring(0, 12) + "…" : n.ssid;
+            String name = n.hidden || n.ssid==null ? "?" : n.ssid;
+            if(name.codePointCount(0,name.length())>12)
+                name=name.substring(0,name.offsetByCodePoints(0,12))+"…";
             // Strongest networks come first; skip a label that would cover an earlier one.
             float w = p.measureText(name), tx = (x0 + x1) / 2 - w / 2, ty = y - 3 * d;
             boolean clash = false;
-            for (float[] u : used) if (tx < u[0] + u[2] && u[0] < tx + w && Math.abs(ty - u[1]) < 11 * d) clash = true;
-            if (!clash || own) {
-                used.add(new float[]{tx, ty, w});   // a few small arrays per frame, only for drawn labels
-                labels.add(new Object[]{name, tx, ty, color});
+            for (int k=0;k<visible;k++) {
+                Label u=labels.get(k);
+                if(tx<u.x+u.width && u.x<tx+w && Math.abs(ty-u.y)<11*d) { clash=true;break; }
+            }
+            if ((!clash || own) && visible<labels.size()) {
+                Label label=labels.get(visible++);
+                label.text=name;label.x=tx;label.y=ty;label.width=w;label.color=color;
             }
         }
         p.setStyle(Paint.Style.FILL);
-        for (Object[] l : labels) {
-            p.setColor((Integer) l[3]);
-            c.drawText((String) l[0], (Float) l[1], (Float) l[2], p);
+        for (int k=0;k<visible;k++) {
+            Label label=labels.get(k);
+            p.setColor(label.color);
+            c.drawText(label.text,label.x,label.y,p);
         }
     }
 }

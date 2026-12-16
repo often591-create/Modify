@@ -54,7 +54,9 @@ public class MainActivity extends Activity {
             if(active||kept||done){
                 int n=DownloadService.percent;
                 String label=getString(active?R.string.desk_dl_idle:kept?R.string.desk_dl_paused:R.string.desk_dl_done);
-                download.setText(label+(n>=0&&active?"   "+n+"%":"")+"   ›");
+                String next=n>=0&&active?getString(R.string.desk_download_percent,label,n)
+                        :getString(R.string.desk_download_entry,label);
+                if(!next.contentEquals(download.getText()))download.setText(next);
                 download.postDelayed(this,1500);
             }
         }
@@ -211,11 +213,12 @@ public class MainActivity extends Activity {
     private void refresh(){
         if(isDestroyed()||isFinishing())return;
         boolean ok=Shell.ready();
-        mode.setText(getString(pro?R.string.desk_pro:R.string.desk_std)+"  ▾");
+        mode.setText(getString(R.string.desk_mode_selector,getString(pro?R.string.desk_pro:R.string.desk_std)));
         surface(mode,pro?tint(this):paper(this),16,true);pad(mode,12,6);
         access.setVisibility(pro&&query.getText().toString().trim().isEmpty()?View.VISIBLE:View.GONE);
         access.findViewWithTag("home.access").setVisibility(expanded?View.VISIBLE:View.GONE);
-        accessLabel.setText((ok?"●   ":"○   ")+(ok?"Shizuku   ·   "+(Shell.rootServer()?"Root":"ADB"):getString(R.string.desk_access)));
+        accessLabel.setText(ok?getString(R.string.desk_connected,Shell.rootServer()?"Root":"ADB")
+                :getString(R.string.desk_disconnected,getString(R.string.desk_access)));
         accessLabel.setTextColor(ok?(Ui.dark(this)?0xff71e1bb:0xff047658):blue(this));
         disclosure.setRotation(expanded?180:0);
         status.setText(Shell.connectionMessage());

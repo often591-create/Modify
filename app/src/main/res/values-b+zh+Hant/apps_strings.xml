@@ -57,8 +57,6 @@
     <string name="apps_54">取消</string>
     <string name="apps_55">繼續</string>
     <string name="apps_56">確認</string>
-    <string name="apps_57">再次確認解除安裝自裝應用程式</string>
-    <string name="apps_58">列表中包含自裝應用程式。解除安裝可能永久刪除應用程式資料，不能從改動記錄自動還原。是否確認解除安裝這 %s 項？</string>
     <string name="apps_59">確認解除安裝</string>
     <string name="apps_60">正在%1$s：%2$s / %3$s</string>
     <string name="apps_61">已完成 %1$s / %2$s 項；詳細結果已記錄。</string>

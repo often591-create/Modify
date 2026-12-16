@@ -22,6 +22,7 @@ public class HeatmapView extends View {
     static final int MAX_HEAT_ROWS = 320;
 
     private final RectF frame = new RectF();
+    private final Paint rulerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float d;
     private Bitmap plan, heat;
     private List<Idw.Point> points = new ArrayList<>();
@@ -300,7 +301,7 @@ public class HeatmapView extends View {
         paint(c, frame, plan, showHeat ? heat : null, points, labels, d, widthM, zones,
                 getContext().getString(com.often591.modify.R.string.wd_zone_weak_short), getContext().getString(com.often591.modify.R.string.wd_zone_node_short));
         if (ruler != null) {
-            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            Paint p = rulerPaint;
             p.setColor(0xffd9480f);
             p.setStrokeWidth(2.5f * d);
             float x1 = frame.left + ruler[0] * frame.width(), y1 = frame.top + ruler[1] * frame.height();

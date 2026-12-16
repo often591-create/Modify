@@ -220,7 +220,7 @@ public class DownloadActivity extends BaseActivity {
         if (available && rendered!=shown) {
             rendered=shown;
             String name = shown.name;
-            resultTitle.setText(getString(R.string.desk_dl_handoff) + "\n" + name);
+            resultTitle.setText(getString(R.string.desk_dl_handoff,name));
             install.setVisibility(name.toLowerCase(java.util.Locale.ROOT).matches(".*\\.(apk|apks|apkm|xapk|zip|rar|7z|tar|gz|xz|zst|lz4|bz2)") ? View.VISIBLE : View.GONE);
         }
         url.setEnabled(!kept && !running && !probing);

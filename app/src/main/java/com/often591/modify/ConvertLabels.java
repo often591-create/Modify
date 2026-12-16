@@ -8,9 +8,56 @@ final class ConvertLabels {
             "文档", "数据", "音频", "视频", "图片", "文件", "／", "（", "）"};
     private ConvertLabels() { }
 
+    private static final int[] WORDS={
+        R.string.cvt_0,R.string.cvt_1,R.string.cvt_2,R.string.cvt_3,
+        R.string.cvt_4,R.string.cvt_5,R.string.cvt_6,R.string.cvt_7,
+        R.string.cvt_8,R.string.cvt_9,R.string.cvt_10,R.string.cvt_11,
+        R.string.cvt_12,R.string.cvt_13,R.string.cvt_14,R.string.cvt_15
+    };
+
+    static String category(Context context,String category) {
+        switch (category) {
+            case "图片": return context.getString(R.string.desk_cat_images);
+            case "文档": return context.getString(R.string.desk_cat_documents);
+            case "音频": return context.getString(R.string.desk_cat_audio);
+            case "视频": return context.getString(R.string.desk_cat_video);
+            case "文本／数据": return context.getString(R.string.desk_cat_data);
+            case "压缩／打包": return context.getString(R.string.desk_cat_archives);
+            default: return category;
+        }
+    }
+
     static String mode(Context context, ConvertPolicy.Mode mode) {
-        int id = context.getResources().getIdentifier("cvm_" + mode.name().toLowerCase(java.util.Locale.ROOT), "string", context.getPackageName());
-        return id == 0 ? mode.label : context.getString(id);
+        switch(mode) {
+            case JPEG: return context.getString(R.string.cvm_jpeg);
+            case PNG: return context.getString(R.string.cvm_png);
+            case WEBP: return context.getString(R.string.cvm_webp);
+            case IMAGE_PDF: return context.getString(R.string.cvm_image_pdf);
+            case PDF_PNG: return context.getString(R.string.cvm_pdf_png);
+            case PDF_JPEG: return context.getString(R.string.cvm_pdf_jpeg);
+            case AUDIO_WAV: return context.getString(R.string.cvm_audio_wav);
+            case AUDIO_M4A: return context.getString(R.string.cvm_audio_m4a);
+            case VIDEO_MP4: return context.getString(R.string.cvm_video_mp4);
+            case CSV_JSON: return context.getString(R.string.cvm_csv_json);
+            case JSON_CSV: return context.getString(R.string.cvm_json_csv);
+            case TEXT_HTML: return context.getString(R.string.cvm_text_html);
+            case TEXT_UTF8: return context.getString(R.string.cvm_text_utf8);
+            case TEXT_UTF16: return context.getString(R.string.cvm_text_utf16);
+            case FILE_ZIP: return context.getString(R.string.cvm_file_zip);
+            case FILE_GZIP: return context.getString(R.string.cvm_file_gzip);
+            case ARCHIVE_ZIP: return context.getString(R.string.cvm_archive_zip);
+            case BMP: return context.getString(R.string.cvm_bmp);
+            case ICO: return context.getString(R.string.cvm_ico);
+            case ARCHIVE_EXTRACT: return context.getString(R.string.cvm_archive_extract);
+            case AAC_96: return context.getString(R.string.cvm_aac_96);
+            case AAC_128: return context.getString(R.string.cvm_aac_128);
+            case AAC_192: return context.getString(R.string.cvm_aac_192);
+            case AAC_256: return context.getString(R.string.cvm_aac_256);
+            case DOCX_TEXT: return context.getString(R.string.cvm_docx_text);
+            case PPTX_TEXT: return context.getString(R.string.cvm_pptx_text);
+            case XLSX_CSV: return context.getString(R.string.cvm_xlsx_csv);
+            default: return mode.label;
+        }
     }
 
     /** Replaces the fixed Chinese words of a detector label with the current language. */
@@ -19,8 +66,7 @@ final class ConvertLabels {
         String out = label;
         for (int i = 0; i < TOKENS.length; i++) {
             if (!out.contains(TOKENS[i])) continue;
-            int id = context.getResources().getIdentifier("cvt_" + i, "string", context.getPackageName());
-            if (id != 0) out = out.replace(TOKENS[i], context.getString(id));
+            out = out.replace(TOKENS[i], context.getString(WORDS[i]));
         }
         return out;
     }

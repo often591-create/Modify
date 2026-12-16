@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="main_0">A Swiss-army knife for your phone: install packages, convert files, manage apps, inspect the system</string>
     <string name="main_1">Authorize Shizuku</string>
     <string name="main_2">Authorization failed: %s</string>
     <string name="main_3">Check Shizuku / ADB identity</string>
-    <string name="main_4">Most used</string>
-    <string name="main_5">Manage</string>
-    <string name="main_6">Monitoring and advanced</string>
-    <string name="main_7">Offline tools · no ads · no data collection\nThe original state is recorded before any change; unknown or failed results are kept for you to check.</string>
 </resources>

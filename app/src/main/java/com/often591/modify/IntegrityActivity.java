@@ -29,6 +29,9 @@ public final class IntegrityActivity extends Activity {
     private ProgressBar progress;
     private Button reset;
     private Button differences;
+    private Button binary;
+    private Uri sourceA,sourceB;
+    private Uri queued;
     private FileIntegrity.Result a, b;
     private Job active;
     private int pendingPicker;
@@ -39,6 +42,7 @@ public final class IntegrityActivity extends Activity {
         setTitle(R.string.integrity_title);
         if (saved != null) {
             a = restore(saved, "a"); b = restore(saved, "b");
+            sourceA=saved.getParcelable("docA");sourceB=saved.getParcelable("docB");
             pendingPicker = saved.getInt("picker");
         }
         LinearLayout box = Ui.page(this);
@@ -75,6 +79,10 @@ public final class IntegrityActivity extends Activity {
         verdict = Ui.text(box, "", 16); verdict.setTextIsSelectable(true);
         differences=Ui.button(box,getString(R.string.digest_detail),v->differences());
         Desk.secondary(differences);
+        binary=Ui.button(box,getString(R.string.byte_compare),v->new android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.byte_compare).setMessage(R.string.byte_note).setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton(android.R.string.ok,(d,w)->compareBytes()).show());
+        binary.setTag("hash.bytes");
         Ui.section(box, getString(R.string.integrity_progress));
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100);
@@ -83,7 +91,7 @@ public final class IntegrityActivity extends Activity {
         cancel = Ui.button(box, getString(R.string.integrity_cancel), v -> cancelActive());
         reset=Ui.button(box,getString(R.string.hash_reset),v->{
             if(active==null&&pendingPicker==0){
-                a=b=null;expected.setText("");progress.setProgress(0);status.setText(R.string.integrity_ready);render();
+                a=b=null;sourceA=sourceB=null;expected.setText("");progress.setProgress(0);status.setText(R.string.integrity_ready);render();
             }
         });
         Desk.secondary(reset);
@@ -96,6 +104,9 @@ public final class IntegrityActivity extends Activity {
         if (saved == null && getIntent().getData() != null) {
             String hash = getIntent().getStringExtra("expected");
             if (hash != null && FileIntegrity.expected(hash) != null) expected.setText(hash);
+            android.content.ClipData clip=getIntent().getClipData();
+            if(clip!=null&&clip.getItemCount()==2&&getIntent().getData().equals(clip.getItemAt(0).getUri()))
+                queued=clip.getItemAt(1).getUri();
             begin(PICK_A, getIntent().getData());
         }
     }
@@ -151,7 +162,9 @@ public final class IntegrityActivity extends Activity {
     private void begin(int request, Uri uri) {
         // A cancelled picker preserves the previous selection. A replacement invalidates it
         // immediately, even if the provider returned no usable URI.
-        if (request == PICK_A) a = null;
+        Uri follow=queued;queued=null;
+        if (request == PICK_A){a=null;sourceA=null;}
+        sourceB=null;
         b = null;
         progress.setIndeterminate(false);
         progress.setProgress(0);
@@ -159,6 +172,8 @@ public final class IntegrityActivity extends Activity {
             status.setText(R.string.integrity_failed); render(); return;
         }
         Job job = new Job(request);
+        job.source=uri;
+        job.follow=follow;
         active = job;
         progress.setIndeterminate(true);
         status.setText(R.string.integrity_reading);
@@ -201,7 +216,8 @@ public final class IntegrityActivity extends Activity {
         if (job.cancelled.get()) { progress.setProgress(0); status.setText(R.string.integrity_cancelled); }
         else if (completed == null) { progress.setProgress(0); status.setText(R.string.integrity_failed); }
         else {
-            if (job.request == PICK_A) a = completed; else b = completed;
+            if (job.request == PICK_A){a=completed;sourceA=job.source;}else{b=completed;sourceB=job.source;}
+            if(job.request==PICK_A&&job.follow!=null){begin(PICK_B,job.follow);return;}
             progress.setProgress(100); status.setText(R.string.integrity_done);
         }
         render();
@@ -236,6 +252,59 @@ public final class IntegrityActivity extends Activity {
         }
         verdict.setText(message.toString());
         differences.setEnabled(idle&&a!=null&&(b!=null||FileIntegrity.expected(raw)!=null));
+        binary.setEnabled(idle&&a!=null&&b!=null&&sourceA!=null&&sourceB!=null);
+    }
+    private void compareBytes(){
+        if(active!=null||pendingPicker!=0||a==null||b==null||sourceA==null||sourceB==null)return;
+        Job job=new Job(0);active=job;
+        Uri first=sourceA,second=sourceB;
+        FileIntegrity.Result left=a,right=b;
+        progress.setProgress(0);status.setText(R.string.integrity_reading);render();
+        job.worker=new Thread(()->{
+            ByteCompare found=null;
+            try(AssetFileDescriptor fdA=getContentResolver().openAssetFileDescriptor(first,"r",job.signal);
+                AssetFileDescriptor fdB=getContentResolver().openAssetFileDescriptor(second,"r",job.signal)){
+                if(fdA==null||fdB==null)throw new IOException();
+                try(InputStream l=fdA.createInputStream();InputStream r=fdB.createInputStream()){
+                    long[] last={0};
+                    found=ByteCompare.scan(l,r,left,right,job.cancelled::get,done->{
+                        long now=SystemClock.elapsedRealtime();
+                        if(now-last[0]<250)return;
+                        last[0]=now;
+                        runOnUiThread(()->updateProgress(job,done,Math.max(left.bytes,right.bytes)));
+                    });
+                }
+            }catch(Exception unavailable){found=null;}
+            ByteCompare data=found;
+            runOnUiThread(()->{
+                if(active!=job||isDestroyed()||isFinishing())return;
+                active=null;progress.setIndeterminate(false);
+                if(job.cancelled.get()){progress.setProgress(0);status.setText(R.string.integrity_cancelled);}
+                else if(data==null){
+                    a=b=null;sourceA=sourceB=null;progress.setProgress(0);status.setText(R.string.byte_fail);
+                }else{
+                    progress.setProgress(100);status.setText(R.string.integrity_done);showRanges(data);
+                }
+                render();
+            });
+        },"modify-compare");
+        job.worker.start();
+    }
+    private void showRanges(ByteCompare data){
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+        LinearLayout body=Desk.line(this,false);Desk.pad(body,16,8);scroll.addView(body);
+        Ui.text(body,getString(R.string.byte_summary,data.differences,data.segments,data.blocks),16);
+        if(data.last>=0)Ui.text(body,getString(R.string.byte_last)+" 0x"+Long.toHexString(data.last),14);
+        Ui.text(body,getString(R.string.byte_note),13);
+        for(ByteCompare.Span span:data.ranges){
+            String header="0x"+Long.toHexString(span.start)+" – 0x"+Long.toHexString(span.end)+" · "+(span.end-span.start+1)+" B";
+            Ui.text(body,header,14).setTextColor(Desk.blue(this));
+            TextView row=Ui.text(body,"A  "+span.left+"\nB  "+span.right,13);
+            row.setTypeface(android.graphics.Typeface.MONOSPACE);
+        }
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(R.string.byte_compare)
+            .setView(scroll).setPositiveButton(android.R.string.ok,null).create();
+        dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
     }
     private void differences(){
         if(a==null)return;
@@ -283,6 +352,7 @@ public final class IntegrityActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         save(out, "a", a); save(out, "b", b);
+        out.putParcelable("docA",sourceA);out.putParcelable("docB",sourceB);
         if (expected.length() <= 512) out.putString("expected", expected.getText().toString());
         out.putInt("picker", pendingPicker);
     }
@@ -301,6 +371,7 @@ public final class IntegrityActivity extends Activity {
         final CancellationSignal signal = new CancellationSignal();
         final AtomicBoolean cancelled = new AtomicBoolean();
         Thread worker;
+        Uri source,follow;
         Job(int request) { this.request = request; }
     }
 }

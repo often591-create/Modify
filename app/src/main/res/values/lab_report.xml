@@ -1,0 +1,8 @@
+<resources>
+    <string name="trace_sections">Section index · jump to source</string>
+    <string name="trace_sections_empty">No recognized section headings</string>
+    <string name="trace_missing">Only the first 2,048 headings are indexed. Additional headings %1$d.</string>
+    <string name="trace_group">Group matching events</string>
+    <string name="trace_method">Grouping uses type, process, exception and first available stack method. Missing fields are grouped together. Similar markers can have different causes. Search accepts a method or section title.</string>
+    <string name="trace_hits">Markers %1$d</string>
+</resources>

@@ -1,0 +1,7 @@
+<resources>
+    <string name="sum_load">Open SHA256SUMS</string>
+    <string name="sum_save">Save SHA256SUMS</string>
+    <string name="sum_saved">Checksum file saved</string>
+    <string name="sum_note">Up to 32 UTF-8 entries. Only files selected in the workbench are read again. Names in the list are never opened as paths. Use a trusted reference.</string>
+    <string name="sum_error">Incomplete list, duplicate or unavailable name, changed selection, or document error.</string>
+</resources>

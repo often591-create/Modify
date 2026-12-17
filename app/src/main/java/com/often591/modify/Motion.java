@@ -114,11 +114,15 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
     }
     @SuppressWarnings("deprecation")
     @Override public void onActivityPaused(Activity a) {
+        FrameProfiler.detach(a);
         if (Build.VERSION.SDK_INT < 34 && a.isFinishing() && !a.isTaskRoot() && speed(a)!=0)
             a.overridePendingTransition(R.anim.mod_return,R.anim.mod_leave);
     }
-    @Override public void onActivityResumed(Activity a) {}
+    @Override public void onActivityResumed(Activity a) {
+        if(a instanceof MainActivity||a instanceof LabActivity)FrameProfiler.update(a);
+        FrameProfiler.attach(a);
+    }
     @Override public void onActivityStopped(Activity a) {}
     @Override public void onActivitySaveInstanceState(Activity a,Bundle out) {}
-    @Override public void onActivityDestroyed(Activity a) { pending.remove(a); }
+    @Override public void onActivityDestroyed(Activity a) { pending.remove(a);FrameProfiler.detach(a); }
 }

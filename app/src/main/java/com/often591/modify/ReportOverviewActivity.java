@@ -178,14 +178,14 @@ public final class ReportOverviewActivity extends Activity {
         }
         Motion.rows(header);
     }
-    private void explore(){
+    private void explore(boolean sections){
         if(lookup!=null)return;
         File file=new File(bundle.dir,"report.txt");
         long length=bundle.sources.get(0).bytes;
         if(!bundle.current()||!bundle.verified||!file.isFile()||file.length()!=length){
             Toast.makeText(this,R.string.rep_failed,Toast.LENGTH_SHORT).show();return;
         }
-        if(incidents!=null){showIncidents();return;}
+        if(incidents!=null){if(sections)showSections();else showIncidents();return;}
         progress=new android.app.AlertDialog.Builder(this).setMessage(R.string.bug_working)
             .setNegativeButton(android.R.string.cancel,(d,w)->stopLookup()).setOnCancelListener(d->stopLookup()).show();
         lookup=new Thread(()->{
@@ -205,7 +205,7 @@ public final class ReportOverviewActivity extends Activity {
                 }
                 incidents=result;
                 eventButton.setText(getString(R.string.session_world,getString(R.string.inc_button),String.valueOf(result.count)));
-                showIncidents();
+                if(sections)showSections();else showIncidents();
             });
         },"main-event-index");
         lookup.start();
@@ -213,6 +213,35 @@ public final class ReportOverviewActivity extends Activity {
     private String eventLabel(IncidentIndex.Event e){
         return kinds[e.kind]+" · "+getString(R.string.rep_line,e.line)+"  "+e.stamp
             +(e.owner.isEmpty()?"":"\n"+e.owner)+(e.exception.isEmpty()?"":"\n"+e.exception);
+    }
+    private void showSections(){
+        if(incidents.sections.isEmpty()){Toast.makeText(this,R.string.trace_sections_empty,Toast.LENGTH_LONG).show();return;}
+        if(incidents.omitted>0)Toast.makeText(this,getString(R.string.trace_missing,incidents.omitted),Toast.LENGTH_LONG).show();
+        List<String> titles=new ArrayList<>();
+        for(IncidentIndex.Section s:incidents.sections)
+            titles.add(s.title+"\n"+getString(R.string.rep_line,s.line)+"  ·  "+getString(R.string.trace_hits,s.markers));
+        SearchPicker.show(this,R.string.trace_sections,titles,i->{
+            IncidentIndex.Section s=incidents.sections.get(i);
+            excerpt(s.title,s.offset,s.line);
+        });
+    }
+    private void showGroups(List<IncidentIndex.Event> filtered){
+        List<List<IncidentIndex.Event>> groups=IncidentIndex.groups(filtered);
+        List<String> names=new ArrayList<>();
+        for(List<IncidentIndex.Event> group:groups){
+            IncidentIndex.Event e=group.get(0);
+            names.add("× "+group.size()+"  ·  "+kinds[e.kind]+"  "+e.owner+
+                    (e.exception.isEmpty()?"":"\n"+e.exception)+(e.frame.isEmpty()?"":"\n"+e.frame));
+        }
+        SearchPicker.show(this,R.string.trace_group,names,i->{
+            List<IncidentIndex.Event> group=groups.get(i);
+            List<String> rows=new ArrayList<>();
+            for(IncidentIndex.Event e:group)rows.add(eventLabel(e)+(e.section==null?"":"\n"+e.section.title));
+            SearchPicker.show(this,R.string.trace_group,rows,j->{
+                IncidentIndex.Event e=group.get(j);
+                excerpt(kinds[e.kind],e.offset,e.line,names.get(i)+"\n\n",e.owner.split(":",2)[0]);
+            });
+        });
     }
     private void showIncidents(){
         LinearLayout head=Desk.line(this,false);Desk.pad(head,14,6);
@@ -236,6 +265,8 @@ public final class ReportOverviewActivity extends Activity {
         pick.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,typeNames));
         CheckBox reverse=new CheckBox(this);reverse.setText(R.string.inc_order);reverse.setChecked(true);head.addView(reverse);
         List<IncidentIndex.Event> filtered=new ArrayList<>();
+        Button groupsButton=Ui.button(head,getString(R.string.trace_group),v->showGroups(filtered));
+        Ui.text(head,getString(R.string.trace_method),13);
         Button owners=Ui.button(head,getString(R.string.inc_group),v->{
             Map<String,Integer> counts=new TreeMap<>();
             for(IncidentIndex.Event e:filtered)if(!e.owner.isEmpty())counts.put(e.owner,counts.getOrDefault(e.owner,0)+1);
@@ -273,6 +304,7 @@ public final class ReportOverviewActivity extends Activity {
             filtered.addAll(incidents.filter(ids.get(Math.max(0,pick.getSelectedItemPosition())),keyword.getText().toString(),reverse.isChecked()));
             int hour=hours.getSelectedItemPosition()-1;
             if(hour>=0)filtered.removeIf(e->!keys.get(hour).equals(IncidentIndex.hour(e)));
+            groupsButton.setEnabled(!filtered.isEmpty());
             boolean named=false;
             for(IncidentIndex.Event e:filtered)if(!e.owner.isEmpty()){named=true;break;}
             owners.setEnabled(named);info.setText(getString(R.string.inc_head,filtered.size(),incidents.count,incidents.skipped));
@@ -294,6 +326,8 @@ public final class ReportOverviewActivity extends Activity {
             if(!(selected instanceof IncidentIndex.Event))return;
             IncidentIndex.Event event=(IncidentIndex.Event)selected;
             StringBuilder note=new StringBuilder(getResources().getStringArray(R.array.rep_guidance)[event.kind]);
+            if(!event.frame.isEmpty())note.append("\n\n").append(event.frame);
+            if(event.section!=null)note.append("\n").append(event.section.title);
             int n=0;
             for(IncidentIndex.Event other:incidents.events)if(other!=event&&Math.abs(event.line-other.line)<=40){
                 if(n++==0)note.append("\n\n").append(getString(R.string.inc_near));
@@ -398,7 +432,9 @@ public final class ReportOverviewActivity extends Activity {
             long total=0;int classes=0;
             for(long value:main.evidence.counts){total+=value;if(value>0)classes++;}
             Ui.text(hero,getString(R.string.inc_summary,total,classes),14);
-            eventButton=Ui.button(hero,getString(R.string.inc_button),v->explore());
+            Button chapters=Ui.button(hero,getString(R.string.trace_sections),v->explore(true));
+            chapters.setTag("reports.sections");Desk.secondary(chapters);
+            eventButton=Ui.button(hero,getString(R.string.inc_button),v->explore(false));
             eventButton.setTag("reports.explore");eventButton.setEnabled(total>0);
         }
         Desk.secondary(Ui.button(hero,getString(R.string.lookup_title),v->findText()));

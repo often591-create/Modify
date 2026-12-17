@@ -61,6 +61,7 @@ public final class BluetoothAudioActivity extends Activity {
         output = Ui.text(page, "", 16);
         output.setTextIsSelectable(true);
         Ui.button(page, getString(R.string.bt_refresh), v -> schedule());
+        Desk.secondary(Ui.button(page,getString(R.string.audio_ports),v->ports()));
         summary=Ui.text(page,"",14);counts();
         Desk.secondary(Ui.button(page,getString(R.string.session_bt),v->{
             int[] periods={0,10,30,60};
@@ -186,6 +187,24 @@ public final class BluetoothAudioActivity extends Activity {
         main.postDelayed(timeout, 5000);
     }
 
+    private void ports(){
+        StringBuilder info=new StringBuilder(getString(R.string.audio_note));
+        String unknown=getString(R.string.bt_unknown);
+        try{
+            AudioDeviceInfo[] output=audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
+            if(output.length==0)info.append("\n\n").append(unknown);
+            for(AudioDeviceInfo device:output){
+                String profile=BluetoothAudioPolicy.profile(device.getType());
+                info.append("\n\n").append(device.getProductName()).append(" · ").append(profile==null?"type "+device.getType():profile)
+                    .append("\n").append(getString(R.string.bt_rates,BluetoothAudioPolicy.values(device.getSampleRates(),unknown," Hz")))
+                    .append("\n").append(getString(R.string.bt_channels,BluetoothAudioPolicy.values(device.getChannelCounts(),unknown,"")))
+                    .append("\n").append(getString(R.string.audio_formats)).append("  ").append(BluetoothAudioPolicy.values(device.getEncodings(),unknown,""))
+                    .append("\n").append(getString(R.string.audio_mask)).append("  ").append(BluetoothAudioPolicy.values(device.getChannelMasks(),unknown,""));
+            }
+        }catch(RuntimeException e){info.append("\n\n").append(getString(R.string.bt_unavailable));}
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.audio_ports).setMessage(info)
+            .setPositiveButton(android.R.string.ok,null).show();
+    }
     private String describe() {
         if (audio == null) return getString(R.string.bt_unavailable);
         StringBuilder out = new StringBuilder();

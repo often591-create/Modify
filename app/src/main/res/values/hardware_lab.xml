@@ -1,0 +1,16 @@
+<resources>
+    <string name="sensor_title">Sensor scope</string>
+    <string name="sensor_note">Choose an available sensor, then start. Up to 300 readings and three axes are retained in memory. Sampling stops on exit. Event rates depend on hardware and motion. Zero shifts the display only. σ is population standard deviation.</string>
+    <string name="sensor_pick">Choose sensor</string>
+    <string name="sensor_zero">Zero at latest reading</string>
+    <string name="sensor_raw">Return to raw readings</string>
+    <string name="sensor_specs">Range ±%1$s · resolution %2$s\nMinimum delay %3$d µs · power %4$s mA</string>
+    <string name="sensor_none">No supported sensor available</string>
+    <string name="sensor_wait">Waiting for a sensor event</string>
+    <string name="sensor_rate">Target rate · actual event frequency may differ</string>
+    <string name="sensor_label">Current / min / max / mean / σ</string>
+    <string name="audio_ports">All audio outputs · capabilities</string>
+    <string name="audio_note">Android reports supported formats for each output. Empty lists mean unspecified. They do not identify the active codec or active output.</string>
+    <string name="audio_formats">Encoding IDs</string>
+    <string name="audio_mask">Channel masks</string>
+</resources>

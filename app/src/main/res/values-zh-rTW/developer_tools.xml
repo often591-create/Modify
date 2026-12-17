@@ -1,0 +1,13 @@
+<resources>
+    <string name="dev_title">離線開發工具</string>
+    <string-array name="dev_modes"><item>整數 · 進位與位元組序</item><item>Unix / ISO 8601</item><item>UTF-8 → Base64</item><item>Base64 → UTF-8</item><item>UTF-8 → Base64URL</item><item>Base64URL → UTF-8</item><item>UTF-8 → HEX</item><item>HEX → UTF-8</item><item>百分比編碼</item><item>百分比解碼</item><item>Unicode 碼位</item><item>JSON · 排版</item><item>JSON · 壓縮</item></string-array>
+    <string name="dev_note">只在本機處理。最多 16,384 個 UTF-16 單位，碼位檢查上限 1,024 個字元。百分比解碼保留 +。JSON 保留重複鍵與數值原文。不記錄輸入歷史。</string>
+    <string name="dev_input">輸入</string>
+    <string name="dev_run">執行轉換</string>
+    <string name="dev_next">將結果帶回輸入欄</string>
+    <string name="dev_now">填入現在時間</string>
+    <string name="dev_fail">格式、範圍或 UTF-8 不正確。Unix 時間請輸入整數並附 s 或 ms。</string>
+    <string name="dev_invalid">JSON 語法或長度限制，請檢查第 %1$d 個字元附近</string>
+    <string name="dev_length">UTF-16 %1$d · UTF-8 %2$d B</string>
+    <string name="dev_large">內容過長，已拒絕貼上</string>
+</resources>

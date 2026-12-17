@@ -45,6 +45,35 @@ public class MainActivity extends BaseActivity {
     private double downPeak, upPeak;
     private long received,sent,elapsed;
     private TrafficPeriod mark;
+    private final TrafficDistribution distribution=new TrafficDistribution();
+    private void trafficReview(java.util.List<TrafficDistribution.Sample> data,int index){
+        if(data.isEmpty()){Ui.message(this,getString(R.string.rate_title),getString(R.string.lab_empty));return;}
+        int[] limits={1,5,10,25,50,100,500};
+        String[] labels=new String[limits.length];
+        for(int i=0;i<limits.length;i++)labels[i]=limits[i]+" Mbit/s";
+        double threshold=limits[index]*125000d;
+        StringBuilder text=new StringBuilder(getString(R.string.rate_note));
+        java.text.SimpleDateFormat clock=new java.text.SimpleDateFormat("HH:mm:ss",java.util.Locale.ROOT);
+        for(boolean rx:new boolean[]{true,false}){
+            TrafficDistribution.Stats stats=new TrafficDistribution.Stats(data,rx,threshold);
+            text.append("\n\n").append(rx?"↓":"↑").append("  n = ").append(data.size())
+                .append("  ·  ").append(getString(R.string.lab_average)).append("  ").append(Fmt.rate(stats.mean))
+                .append("\nP50  ").append(Fmt.rate(stats.median)).append(" · P95  ").append(Fmt.rate(stats.p95))
+                .append("\n").append(getString(R.string.rate_stats,stats.millis/1000d,stats.idle/1000d,stats.over/1000d))
+                .append("\n").append(getString(R.string.rate_high));
+            java.util.List<TrafficDistribution.Sample> ordered=new java.util.ArrayList<>(data);
+            ordered.sort((a,b)->Double.compare(b.rate(rx),a.rate(rx)));
+            for(int i=0;i<Math.min(5,ordered.size());i++){
+                TrafficDistribution.Sample sample=ordered.get(i);
+                text.append("\n").append(clock.format(new java.util.Date(sample.at))).append("  ")
+                    .append(Fmt.rate(sample.rate(rx))).append("  ·  ").append(sample.duration).append(" ms");
+            }
+        }
+        new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.rate_title)+" ≥ "+labels[index])
+            .setMessage(text).setPositiveButton(android.R.string.ok,null)
+            .setNeutralButton(R.string.lab_limit,(d,w)->new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.lab_limit).setSingleChoiceItems(labels,index,(p,i)->{p.dismiss();trafficReview(data,i);}).show()).show();
+    }
     private String segment(String label,TrafficPeriod p){
         if(p==null||p.millis<=0)return label+" · —";
         return getString(R.string.plan_segment,label,p.millis/1000,Fmt.rate(p.down()),Fmt.rate(p.up()));
@@ -301,7 +330,7 @@ public class MainActivity extends BaseActivity {
         boolean compact=charts.getVisibility()!=View.VISIBLE;
         String[] actions={getString(frozen?R.string.mon_resume:R.string.mon_pause),
                 getString(compact?R.string.net_expand:R.string.net_collapse),getString(R.string.net_reset),
-                getString(R.string.sample_window,visibleSamples),getString(R.string.plan_compare)};
+                getString(R.string.sample_window,visibleSamples),getString(R.string.plan_compare),getString(R.string.rate_title)};
         String summary=getString(R.string.net_totals,elapsed/1000,android.text.format.Formatter.formatFileSize(this,received),
                 android.text.format.Formatter.formatFileSize(this,sent));
         new android.app.AlertDialog.Builder(this).setTitle(summary).setItems(actions,(d,i)->{
@@ -311,6 +340,8 @@ public class MainActivity extends BaseActivity {
             }else if(i==1){
                 charts.setVisibility(compact?View.VISIBLE:View.GONE);
                 getSharedPreferences("traffic",0).edit().putBoolean("compact",!compact).apply();
+            }else if(i==5){
+                trafficReview(distribution.recent(visibleSamples),2);
             }else if(i==4){
                 compareTraffic();
             }else if(i==3){
@@ -325,6 +356,7 @@ public class MainActivity extends BaseActivity {
                 mark=null;
                 downPeak=upPeak=0;
                 downHistory.clear();upHistory.clear();
+                distribution.readings.clear();
                 fit(downChart,downHistory);fit(upChart,upHistory);
                 speedStats.setText(R.string.net_controls);speed();
             }
@@ -337,7 +369,7 @@ public class MainActivity extends BaseActivity {
         if (rx == TrafficStats.UNSUPPORTED || tx == TrafficStats.UNSUPPORTED) {
             speedAt=0;speed.setText(R.string.net_controls);return;
         }
-        if(rx<speedRx||tx<speedTx)speedAt=0;
+        if(rx<speedRx||tx<speedTx||now-speedAt>30000)speedAt=0;
         // The first reading, and one right after another, only set the starting point.
         if (speedAt != 0 && now - speedAt < 500) return;
         double seconds = (now - speedAt) / 1000.0;
@@ -346,6 +378,7 @@ public class MainActivity extends BaseActivity {
         speed.setText("↓ " + down + "\n↑ " + up);
         if (speedAt != 0){
             received+=rx-speedRx;sent+=tx-speedTx;elapsed+=now-speedAt;
+            distribution.add(new TrafficDistribution.Sample(System.currentTimeMillis(),now-speedAt,rx-speedRx,tx-speedTx));
             record((rx-speedRx)/seconds,(tx-speedTx)/seconds);
         }
         speedAt = now;

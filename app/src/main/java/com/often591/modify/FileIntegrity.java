@@ -88,11 +88,11 @@ final class FileIntegrity {
     private static void check(BooleanSupplier cancelled) throws InterruptedIOException {
         if (Thread.currentThread().isInterrupted() || cancelled.getAsBoolean()) throw new InterruptedIOException("Cancelled");
     }
-    private static MessageDigest digest(String name) {
+    static MessageDigest digest(String name) {
         try { return MessageDigest.getInstance(name); }
         catch (NoSuchAlgorithmException e) { throw new IllegalStateException(name, e); }
     }
-    private static String hex(byte[] value) {
+    static String hex(byte[] value) {
         char[] out = new char[value.length * 2];
         for (int i = 0; i < value.length; i++) {
             int n = value[i] & 255; out[i * 2] = HEX[n >>> 4]; out[i * 2 + 1] = HEX[n & 15];

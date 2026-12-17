@@ -1,0 +1,7 @@
+<resources>
+    <string name="quick_title">Quick launch</string>
+    <string name="quick_help">Ctrl+K · type a tool name, alias or format. Use app:keyword for app filters, history:keyword for local history, or pkg:com.example.app for diagnostics. Enter opens the first match.</string>
+    <string name="quick_frames">Frame time · P95 / P99</string>
+    <string name="quick_lab">Device lab</string>
+    <string name="quick_no">No match. Check the search term or package name.</string>
+</resources>

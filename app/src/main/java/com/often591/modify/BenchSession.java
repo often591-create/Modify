@@ -40,6 +40,8 @@ final class BenchSession {
     long bytes;
     boolean hashing;
     BenchManifest reference;
+    String outgoing;
+    ArrayList<Uri> awaiting;
     final SelectionTrail<Uri> trail=new SelectionTrail<>();
     void step(boolean forward){
         if(busy())return;

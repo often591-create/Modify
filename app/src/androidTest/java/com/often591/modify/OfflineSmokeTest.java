@@ -449,6 +449,7 @@ public final class OfflineSmokeTest {
                     screen.onActivity(a->{
                         Button open=a.getWindow().getDecorView().findViewWithTag("reports.explore");
                         if(open==null)return;
+                        assertNotNull(a.getWindow().getDecorView().findViewWithTag("reports.sections"));
                         if(!opened.get()){assertTrue(open.isEnabled());opened.set(open.performClick());}
                         else done.set(open.getText().toString().endsWith("1"));
                     });
@@ -719,6 +720,73 @@ public final class OfflineSmokeTest {
         try{assertTrue("APK preparation timed out",terminal.await(25,TimeUnit.SECONDS));}
         finally{work.unlisten(listener);}
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();return work;
+    }
+    @Test public void offlineDeveloperToolsConvertsAndInvalidatesOldOutput()throws Exception{
+        try(ActivityScenario<DeveloperToolsActivity> screen=ActivityScenario.launch(intent(DeveloperToolsActivity.class))){
+            screen.onActivity(a->{
+                View root=a.getWindow().getDecorView();
+                ((android.widget.EditText)root.findViewWithTag("dev.input")).setText("0xFF");
+                root.findViewWithTag("dev.run").performClick();
+            });
+            AtomicBoolean ready=new AtomicBoolean();
+            for(int i=0;i<100&&!ready.get();i++){
+                screen.onActivity(a->{
+                    TextView out=a.getWindow().getDecorView().findViewWithTag("dev.result");
+                    ready.set(out.getText().toString().contains("255"));
+                });
+                if(!ready.get())Thread.sleep(100);
+            }
+            assertTrue(ready.get());
+            screen.onActivity(a->{
+                View root=a.getWindow().getDecorView();
+                ((android.widget.EditText)root.findViewWithTag("dev.input")).setText("17");
+                assertEquals("",((TextView)root.findViewWithTag("dev.result")).getText().toString());
+            });
+            screen.recreate();
+            screen.onActivity(a->assertEquals("17",((TextView)a.getWindow().getDecorView().findViewWithTag("dev.input")).getText().toString()));
+        }
+    }
+    @Test public void labAndScopeCanOpenWithoutSensorPermissions(){
+        try(ActivityScenario<SensorScopeActivity> screen=ActivityScenario.launch(intent(SensorScopeActivity.class))){
+            screen.onActivity(a->assertFalse(a.isFinishing()));screen.recreate();
+        }
+        try(ActivityScenario<LabActivity> screen=ActivityScenario.launch(intent(LabActivity.class))){
+            screen.onActivity(a->{
+                assertNotNull(a.getWindow().getDecorView().findViewWithTag("lab.frames"));
+                try{FrameProfiler.start(a);assertTrue(FrameProfiler.running());}
+                finally{FrameProfiler.stop();}
+                assertFalse(FrameProfiler.running());
+            });
+        }
+    }
+    @Test public void labRecordsSplitsAndKeepsStoppedRowsOnRotation()throws Exception{
+        try(ActivityScenario<LabActivity> screen=ActivityScenario.launch(intent(LabActivity.class))){
+            screen.onActivity(a->a.getWindow().getDecorView().findViewWithTag("lab.start").performClick());
+            AtomicBoolean ready=new AtomicBoolean();
+            for(int i=0;i<100&&!ready.get();i++){
+                screen.onActivity(a->ready.set(a.getWindow().getDecorView().findViewWithTag("lab.split").isEnabled()));
+                if(!ready.get())Thread.sleep(100);
+            }
+            assertTrue(ready.get());
+            screen.onActivity(a->{
+                View root=a.getWindow().getDecorView();
+                assertFalse(root.findViewWithTag("lab.csv").isEnabled());
+                root.findViewWithTag("lab.split").performClick();
+                assertFalse(root.findViewWithTag("lab.split").isEnabled());
+                root.findViewWithTag("lab.start").performClick();
+                assertTrue(root.findViewWithTag("lab.csv").isEnabled());
+                assertEquals(View.VISIBLE,root.findViewWithTag("lab.cursor").getVisibility());
+            });
+            screen.recreate();
+            screen.onActivity(a->assertTrue(a.getWindow().getDecorView().findViewWithTag("lab.csv").isEnabled()));
+        }
+    }
+    @Test public void sizesInstalledApkWithoutExtraction()throws Exception{
+        AppExporter.Snapshot installed=AppExporter.inspect(context,context.getPackageName());
+        ApkSpace space=new ApkSpace();
+        for(int i=0;i<installed.paths.length;i++)space.inspect(new java.io.File(installed.paths[i]),"part"+i);
+        assertEquals(installed.total,space.bytes);
+        assertTrue(space.groups[0].count>0);assertTrue(space.groups[5].count>0);
     }
     @Test public void exportedInstallerPreparesValidApkButCannotAutoInstallOrReplayOnRotation()throws Exception {
         String before=ChangeLog.all(context).toString();

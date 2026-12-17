@@ -55,6 +55,7 @@ public class ModuleActivity extends Activity {
         query.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(120)});
         String pkg=getIntent().getStringExtra("package");
         if(saved==null&&pkg!=null&&Guard.validPackage(pkg))query.setText(pkg);
+        if(saved==null&&getIntent().hasExtra("quick.query"))query.setText(getIntent().getStringExtra("quick.query"));
         LinearLayout search=Desk.searchBox(box,query);
         Desk.action(search,R.drawable.desk_clear,getString(R.string.desk_clear),v->query.setText(""));
         LinearLayout filters=Desk.line(this,true);box.addView(filters);

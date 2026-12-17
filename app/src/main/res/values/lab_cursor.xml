@@ -1,0 +1,4 @@
+<resources>
+    <string name="lab_cursor">Drag to inspect a sample</string>
+    <string name="lab_pause_hint">Stop to export or scrub the chart. If you leave during A, return to start B within 24 hours. The time gap is preserved. Nothing is sampled in the background.</string>
+</resources>

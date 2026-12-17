@@ -1,0 +1,22 @@
+<resources>
+    <string name="lab_title">设备实验室 · A/B 采样</string>
+    <string-array name="lab_names"><item>系统 CPU</item><item>已用内存</item><item>电池温度</item><item>电池电压</item><item>电池电流</item><item>电池端功率</item><item>下载速率</item><item>上传速率</item><item>热状态</item></string-array>
+    <string name="lab_note">先录制 A，再改变负载并切到 B。离开此页就停止采样，每轮最多 1,800 条。重新开始会取代上一轮。</string>
+    <string name="lab_help">CPU 需要 Shizuku，proc 使用计数差，cpuinfo 使用系统采样区间。网络为全机速率。电池端功率由电压乘电流估算，正负沿用设备上报，无法代表插座功耗。Android 10 以上可读热状态 0–6。缺值留空。P95 采用最近排名法，每条权重相同，横轴为经过时间。</string>
+    <string name="lab_start">开始 A</string>
+    <string name="lab_stop">停止</string>
+    <string name="lab_b">切到 B</string>
+    <string name="lab_review">查看逐条数据</string>
+    <string name="lab_export">导出全部指标 · CSV</string>
+    <string name="lab_stats">有效 %1$d · 缺值 %2$d · 达门槛 %3$d\n平均 %4$s · 中位数 %5$s\nP95 %6$s · 范围 %7$s 至 %8$s</string>
+    <string name="lab_delta">平均变化 B − A</string>
+    <string name="lab_limit">阈值</string>
+    <string name="lab_above">只查看达到阈值的样本</string>
+    <string name="lab_replace">舍弃上一轮数据并重新开始？</string>
+    <string name="lab_failed">采样或导出失败，请检查权限与可用空间。</string>
+    <string name="lab_saved">CSV 已保存</string>
+    <string name="lab_empty">没有符合的数据</string>
+    <string name="lab_cpu">CPU 来源不同，请留意采样区间差异。</string>
+    <string name="lab_latest">最新</string>
+    <string name="lab_every">目标间隔</string>
+</resources>

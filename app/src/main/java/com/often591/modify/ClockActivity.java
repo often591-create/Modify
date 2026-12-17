@@ -164,6 +164,12 @@ public final class ClockActivity extends Activity {
         timer.setTextColor(Color.WHITE);timer.setContentDescription(getString(R.string.session_time));timer.setTag("clock.timer");
         Motion.press(timer);timer.setOnClickListener(v->timer());
         root.addView(timer,new android.widget.FrameLayout.LayoutParams(side,side,Gravity.BOTTOM|Gravity.END));
+        if(getSharedPreferences("home",0).getBoolean("pro",false)){
+            TextView stamp=new TextView(this);stamp.setText(R.string.unix_label);stamp.setTextColor(Color.WHITE);
+            stamp.setGravity(Gravity.CENTER);stamp.setContentDescription(getString(R.string.dev_title));
+            Motion.press(stamp);stamp.setOnClickListener(v->startActivity(new android.content.Intent(this,DeveloperToolsActivity.class).putExtra("time",true)));
+            root.addView(stamp,new android.widget.FrameLayout.LayoutParams(side,side,Gravity.BOTTOM|Gravity.START));
+        }
         setContentView(root);
         applyLook();
     }

@@ -13,6 +13,11 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public final class PhotoGradeDeviceTest {
+    @Test public void pixelContrastUsesOnlyOpaqueSamples(){
+        assertEquals("21.00:1",PixelScope.ratio(0xff000000,0xffffffff));
+        assertEquals("1.00:1",PixelScope.ratio(0xff808080,0xff808080));
+        assertEquals("—",PixelScope.ratio(0,0xffffffff));
+    }
     @Test public void lumaAndChannelThresholdsAreIndependent(){
         ToneBins data=new ToneBins(new int[]{Color.RED,Color.BLACK,Color.WHITE,Color.TRANSPARENT});
         assertEquals(3,data.pixels);

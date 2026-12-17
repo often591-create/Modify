@@ -91,8 +91,32 @@ final class ReportBundle {
             kind="ZIP";
             expected=name!=null&&reportZip(name);
             archive(in,"",0);
+        }else if(a==0x1f&&b==0x8b&&c==8){
+            String label=valid(name)?name:"report.txt";
+            if(label.toLowerCase(Locale.ROOT).endsWith(".gz"))label=label.substring(0,label.length()-3);
+            if(label.isEmpty()||label.toLowerCase(Locale.ROOT).endsWith(".tar"))throw new BugReportFiles.Invalid("invalidMain");
+            long max=remaining;
+            InputStream limited=new FilterInputStream(in){
+                long budget=max;
+                @Override public int read()throws IOException{
+                    check();int value=super.read();
+                    if(value>=0&&--budget<0)throw new BugReportFiles.Invalid("tooLarge");
+                    return value;
+                }
+                @Override public int read(byte[] data,int off,int len)throws IOException{
+                    check();int n=super.read(data,off,(int)Math.min(budget+1,len));
+                    if(n>budget)throw new BugReportFiles.Invalid("tooLarge");
+                    if(n>0)budget-=n;
+                    return n;
+                }
+                @Override public void close(){}
+            };
+            try(GZIPInputStream gzip=new GZIPInputStream(limited,65536)){
+                file(label,gzip,true);
+            }
         }else{
-            if(name!=null&&name.toLowerCase(Locale.ROOT).endsWith(".zip"))throw new BugReportFiles.Invalid("invalidMain");
+            if(name!=null&&(name.toLowerCase(Locale.ROOT).endsWith(".zip")||name.toLowerCase(Locale.ROOT).endsWith(".gz")))
+                throw new BugReportFiles.Invalid("invalidMain");
             file(valid(name)?name:"report.txt",in,true);
         }
     }
@@ -170,7 +194,7 @@ final class ReportBundle {
         if(!stage.createNewFile())throw new BugReportFiles.Invalid("workdir");
         ReportEvidence scan=new ReportEvidence();
         try(OutputStream out=new BufferedOutputStream(new FileOutputStream(stage),65536)){
-            PushbackInputStream stream=new PushbackInputStream(in,2);
+            PushbackInputStream stream=new PushbackInputStream(in,512);
             int first=stream.read(),second=stream.read();
             if(first==255&&second==254||first==254&&second==255){
                 if(remaining<2)throw new BugReportFiles.Invalid("tooLarge");
@@ -179,11 +203,24 @@ final class ReportBundle {
             }else{
                 if(second>=0)stream.unread(second);
                 if(first>=0)stream.unread(first);
-                src.bytes=drain(stream,out,scan);
+                int order=0;
+                if(first==0||second==0){
+                    int size=0;
+                    while(size<512){
+                        check();
+                        int n=stream.read(block,size,512-size);
+                        if(n<0)break;
+                        if(n==0)throw new BugReportFiles.Invalid("emptyRead");
+                        size+=n;
+                    }
+                    stream.unread(block,0,size);
+                    order=byteOrder(block,size);
+                }
+                src.bytes=order==0?drain(stream,out,scan):decode(stream,out,scan,order==1);
             }
         }
         scan.finish();
-        if(!single&&leaf(name).equalsIgnoreCase("main_entry.txt")&&(scan.binary||src.bytes>4096||scan.damaged!=0))
+        if(!single&&leaf(name).equalsIgnoreCase("main_entry.txt")&&(scan.binary||src.bytes>4096||scan.damaged!=0||scan.padding!=0))
             throw new BugReportFiles.Invalid("invalidMain");
         if(src.bytes==0||scan.binary||scan.lines==scan.skipped&&scan.lines>0){
             src.state=src.bytes==0?EMPTY:BINARY;
@@ -193,11 +230,13 @@ final class ReportBundle {
             if(src.bytes<=4096){
                 try(BufferedReader r=new BufferedReader(new InputStreamReader(new FileInputStream(stage),StandardCharsets.UTF_8))){
                     String line=r.readLine();
-                    if(line!=null){
-                        line=line.replace("\ufeff","").trim();
-                        if(!valid(line)||pointers.put(parent(name),parent(name)+line)!=null)
-                            throw new BugReportFiles.Invalid("invalidMain");
-                    }
+                    if(line==null)throw new BugReportFiles.Invalid("invalidMain");
+                    if(line.startsWith("\ufeff"))line=line.substring(1);
+                    line=line.trim();
+                    if(line.isEmpty()||!valid(line)||pointers.put(parent(name),parent(name)+line)!=null)
+                        throw new BugReportFiles.Invalid("invalidMain");
+                    while((line=r.readLine())!=null)if(!line.trim().isEmpty())
+                        throw new BugReportFiles.Invalid("invalidMain");
                 }
             }
             if(!stage.delete())throw new IOException();
@@ -206,6 +245,19 @@ final class ReportBundle {
             src.evidence=scan;
         }
         sources.add(src);
+    }
+    // For BOM-less text, require a strong alternating ASCII pattern. Do not infer from padding alone.
+    static int byteOrder(byte[] data,int size){
+        int pairs=size/2,le=0,be=0;
+        if(pairs<12)return 0;
+        for(int i=0;i<pairs;i++){
+            int a=data[2*i]&255,b=data[2*i+1]&255;
+            if(b==0&&(a>=32&&a<=126||a==13||a==10||a==9))le++;
+            if(a==0&&(b>=32&&b<=126||b==13||b==10||b==9))be++;
+        }
+        if(le*10>=pairs*8&&be==0)return 1;
+        if(be*10>=pairs*8&&le==0)return 2;
+        return 0;
     }
     // Keep both input bytes and the normalized UTF-8 staging file within the same quota.
     private long decode(InputStream stream,OutputStream out,ReportEvidence scan,boolean little)throws IOException{

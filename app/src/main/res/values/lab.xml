@@ -1,0 +1,22 @@
+<resources>
+    <string name="lab_title">Device lab · A/B telemetry</string>
+    <string-array name="lab_names"><item>System CPU</item><item>Used RAM</item><item>Battery temperature</item><item>Battery voltage</item><item>Battery current</item><item>Battery power</item><item>Download</item><item>Upload</item><item>Thermal status</item></string-array>
+    <string name="lab_note">Record A, change the load, then switch to B. Leaving this screen stops capture. Start again to replace the previous run. Up to 1,800 samples per run.</string>
+    <string name="lab_help">CPU requires Shizuku. proc uses counter deltas and cpuinfo uses its own window. Network rates are device totals. Battery power is voltage × current, with the sign reported by the device. It is not wall power. Thermal status is 0–6 on Android 10+. Missing readings stay blank. P95 uses nearest rank. Each reading has equal weight. Chart time is elapsed time.</string>
+    <string name="lab_start">Start A</string>
+    <string name="lab_stop">Stop</string>
+    <string name="lab_b">Switch to B</string>
+    <string name="lab_review">Inspect samples</string>
+    <string name="lab_export">Export all metrics · CSV</string>
+    <string name="lab_stats">Valid %1$d · missing %2$d · above or equal %3$d\nMean %4$s · median %5$s\nP95 %6$s · range %7$s to %8$s</string>
+    <string name="lab_delta">Mean change B − A</string>
+    <string name="lab_limit">Threshold</string>
+    <string name="lab_above">Inspect only values at or above threshold</string>
+    <string name="lab_replace">Discard previous capture and start again?</string>
+    <string name="lab_failed">Capture or export failed. Check access and free space.</string>
+    <string name="lab_saved">CSV saved</string>
+    <string name="lab_empty">No matching readings</string>
+    <string name="lab_cpu">CPU source changed. Compare these windows with care.</string>
+    <string name="lab_latest">Latest</string>
+    <string name="lab_every">Target interval</string>
+</resources>

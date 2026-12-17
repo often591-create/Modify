@@ -11,7 +11,8 @@ final class IncidentIndex implements ReportEvidence.Listener {
         final int kind;
         final long line,offset;
         final String stamp;
-        String owner,exception="";
+        String owner,exception="",frame="";
+        Section section;
         Event(int kind,long line,long offset,String stamp,String owner){
             this.kind=kind;this.line=line;this.offset=offset;this.stamp=stamp;this.owner=owner;
         }
@@ -20,6 +21,26 @@ final class IncidentIndex implements ReportEvidence.Listener {
     private static final Pattern PROCESS=Pattern.compile("\\bProcess: ([A-Za-z][\\w.]{0,179}(?::[\\w.]{1,60})?), PID: (\\d{1,9})\\b");
     private static final Pattern ERROR=Pattern.compile("(?:AndroidRuntime\\s*:\\s*|^)(?:Caused by: )?([\\w.$]{1,165}(?:Exception|Error))\\b");
     final Deque<Event> events=new ArrayDeque<>();
+    static final class Section {
+        final long line,offset;
+        final String title;
+        int markers;
+        Section(long line,long offset,String title){this.line=line;this.offset=offset;this.title=title;}
+    }
+    final List<Section> sections=new ArrayList<>();
+    private Section current;
+    int omitted;
+    private static final Pattern FRAME=Pattern.compile("AndroidRuntime\\s*:\\s*at ([\\w.$<>]{1,220})\\(");
+    static List<List<Event>> groups(Collection<Event> events){
+        Map<String,List<Event>> map=new LinkedHashMap<>();
+        for(Event e:events){
+            String key=e.kind+"|"+e.owner+"|"+e.exception+"|"+e.frame;
+            map.computeIfAbsent(key,k->new ArrayList<>()).add(e);
+        }
+        List<List<Event>> result=new ArrayList<>(map.values());
+        result.sort((a,b)->Integer.compare(b.size(),a.size()));
+        return result;
+    }
     final long[] totals=new long[ReportEvidence.KINDS];
     long count,skipped;
     private Event pending;
@@ -27,6 +48,8 @@ final class IncidentIndex implements ReportEvidence.Listener {
     @Override public void marker(int kind,long line,long offset,String stamp,String owner,String text){
         if(events.size()==LIMIT)events.removeFirst();
         Event event=new Event(kind,line,offset,stamp,owner);
+        event.section=current;
+        if(current!=null)current.markers++;
         events.addLast(event);totals[kind]++;count++;
         if(kind==2){
             Matcher process=PID.matcher(text);
@@ -34,7 +57,14 @@ final class IncidentIndex implements ReportEvidence.Listener {
             pending=pid==null?null:event;
         }
     }
-    @Override public void context(long number,String text){
+    @Override public void context(long number,long offset,String text){
+        if(text.startsWith("------ ")||text.startsWith("DUMP OF SERVICE ")){
+            pending=null;current=null;
+            if(sections.size()<2048){
+                String title=text.substring(0,Math.min(150,text.length())).replaceAll("\\p{C}"," ").trim();
+                current=new Section(number,offset,title);sections.add(current);
+            }else omitted++;
+        }
         if(pending==null)return;
         if(number-pending.line>16){pending=null;return;}
         if(!text.contains("AndroidRuntime"))return;
@@ -47,7 +77,12 @@ final class IncidentIndex implements ReportEvidence.Listener {
             return;
         }
         Matcher error=ERROR.matcher(text);
-        if(error.find()&&(pending.exception.isEmpty()||text.contains("Caused by: ")))pending.exception=error.group(1);
+        if(error.find()&&(pending.exception.isEmpty()||text.contains("Caused by: "))){
+            pending.exception=error.group(1);pending.frame="";
+        }else if(pending.frame.isEmpty()){
+            Matcher frame=FRAME.matcher(text);
+            if(frame.find())pending.frame=frame.group(1);
+        }
     }
     static IncidentIndex scan(InputStream in,long expected,java.util.function.IntConsumer progress)throws IOException{
         ReportEvidence evidence=new ReportEvidence();
@@ -84,7 +119,7 @@ final class IncidentIndex implements ReportEvidence.Listener {
     List<Event> filter(int kind,String query,boolean reverse){
         List<Event> rows=new ArrayList<>();
         SmartQuery terms=new SmartQuery(query,false,false);
-        for(Event e:events)if(includes(kind,e.kind)&&terms.matches(e.stamp+" "+e.owner+" "+e.exception+" "+e.line))rows.add(e);
+        for(Event e:events)if(includes(kind,e.kind)&&terms.matches(e.stamp+" "+e.owner+" "+e.exception+" "+e.frame+" "+e.line+" "+(e.section==null?"":e.section.title)))rows.add(e);
         if(reverse)Collections.reverse(rows);
         return rows;
     }

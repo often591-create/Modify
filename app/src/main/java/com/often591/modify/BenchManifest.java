@@ -22,6 +22,29 @@ final class BenchManifest {
     }
     private final Map<String,String> expected;
     private BenchManifest(Map<String,String> expected){this.expected=expected;}
+    static String encode(List<String> names,List<FileIntegrity.Result> readings){
+        if(names.size()!=readings.size())return null;
+        StringBuilder text=new StringBuilder();
+        for(int i=0;i<names.size();i++){
+            if(names.get(i)==null||readings.get(i)==null)return null;
+            text.append(readings.get(i).sha256).append("  ").append(names.get(i)).append('\n');
+        }
+        String value=text.toString();
+        BenchManifest parsed=parse(value);
+        return parsed!=null&&parsed.review(names,readings).exact()?value:null;
+    }
+    static String read(java.io.InputStream in)throws java.io.IOException{
+        if(in==null)throw new java.io.IOException();
+        java.io.Reader reader=new java.io.InputStreamReader(in,java.nio.charset.StandardCharsets.UTF_8.newDecoder());
+        char[] data=new char[MAX_TEXT+1];int used=0;
+        while(used<data.length){
+            int n=reader.read(data,used,data.length-used);
+            if(n<0)break;
+            if(n==0)throw new java.io.IOException();
+            used+=n;
+        }
+        return used>MAX_TEXT?null:new String(data,0,used);
+    }
     static BenchManifest parse(String input){
         if(input==null||input.length()>MAX_TEXT)return null;
         Map<String,String> entries=new LinkedHashMap<>();

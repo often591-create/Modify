@@ -18,6 +18,7 @@ public final class AppDiagnosticsActivity extends Activity {
     private String pkg;private TextView status,details,memory;private Button refresh,probe,copy,previous,next,liveButton;
     private AppDiagnostics.Snapshot snapshot;private int generation,page;private boolean resumed,busy,live;
     private Object liveSession;
+    private Button space,processes;
     private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
     private final AppMemoryTimeline timeline=new AppMemoryTimeline();
     private final Runnable poll=()->{if(live&&resumed&&!busy)sampleMemory(true);};
@@ -34,6 +35,11 @@ public final class AppDiagnosticsActivity extends Activity {
         Desk.top(this,box,getString(R.string.appdiag_title),null);
         status=Ui.text(box,pkg,14);
         refresh=Ui.button(box,getString(R.string.appdiag_refresh),v->load());
+        space=Ui.button(box,getString(R.string.apk_space),v->inspectSpace());space.setTag("appdiag.space");
+        processes=Ui.button(box,getString(R.string.apk_processes),v->{
+            if(snapshot!=null)SpaceReview.processes(this,snapshot);
+        });
+        Desk.secondary(processes);
         Ui.button(box,getString(R.string.audit_title),v->startActivity(
                 new Intent(this,DiagnosticHistoryActivity.class).putExtra("package",pkg)));
         probe=Ui.button(box,getString(R.string.appdiag_memory),v->sampleMemory(false));
@@ -69,6 +75,8 @@ public final class AppDiagnosticsActivity extends Activity {
         if(liveButton!=null){liveButton.setText(live?R.string.appdiag_live_stop:R.string.appdiag_live_start);
             liveButton.setEnabled(live||!busy&&ready);}
         copy.setEnabled(!busy&&snapshot!=null);
+        space.setEnabled(!busy&&!live&&snapshot!=null);
+        processes.setEnabled(!busy&&snapshot!=null&&!snapshot.components.isEmpty());
         if(previous!=null){previous.setEnabled(snapshot!=null&&page>0&&!busy);
             next.setEnabled(snapshot!=null&&(page+1)*32<snapshot.components.size()&&!busy);}
     }
@@ -86,6 +94,34 @@ public final class AppDiagnosticsActivity extends Activity {
                 busy=false;snapshot=data;
                 status.setText(pkg+"\n"+(data==null?getString(R.string.appdiag_unavailable)+": "+fail:data.owner.label));
                 if(data!=null){page=0;renderPage();}controls();
+            });
+        });
+    }
+    private void inspectSpace(){
+        if(!resumed||busy||live||snapshot==null)return;
+        int token=++generation;busy=true;controls();status.setText(R.string.perm_6);
+        AppDiagnostics.Snapshot target=snapshot;
+        Context app=getApplicationContext();
+        read.execute(()->{
+            ApkSpace result=new ApkSpace();
+            boolean ok=false;
+            try{
+                AppExporter.Snapshot installed=AppExporter.inspect(app,pkg);
+                if(target.owner.sameBuild(AccessStore.read(app,pkg))&&target.apkBytes==installed.total){
+                    for(int i=0;i<installed.paths.length;i++){
+                        java.io.File part=new java.io.File(installed.paths[i]);
+                        result.inspect(part,"#"+i+" "+ApkSpace.clean(part.getName()));
+                    }
+                    ok=result.bytes==installed.total&&target.owner.sameBuild(AccessStore.read(app,pkg));
+                }
+            }catch(Exception unavailable){ok=false;}
+            boolean complete=ok;
+            Shell.ui(()->{
+                if(!current(token)){finishStaleRead();return;}
+                String label=pkg+"\n"+target.owner.label;
+                busy=false;controls();status.setText(label);
+                if(complete)SpaceReview.show(this,result);
+                else android.widget.Toast.makeText(this,R.string.apk_space_error,android.widget.Toast.LENGTH_LONG).show();
             });
         });
     }

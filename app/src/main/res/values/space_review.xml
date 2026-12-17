@@ -1,0 +1,11 @@
+<resources>
+    <string name="apk_space">APK size breakdown</string>
+    <string-array name="apk_groups"><item>DEX code</item><item>Native libraries</item><item>Resources</item><item>Assets</item><item>META-INF</item><item>Manifest</item><item>Other</item></string-array>
+    <string name="apk_account">Packed → uncompressed · entry count. Base APK and installed splits only. Excludes app data and runtime caches. ZIP size fields are estimates. No files are extracted.</string>
+    <string name="apk_meta">Headers, padding and signing data</string>
+    <string name="apk_largest">Largest 100 by packed size</string>
+    <string name="apk_parts">APK files</string>
+    <string name="apk_space_error">Cannot read the complete package, it changed, or the entry limit was exceeded.</string>
+    <string name="apk_processes">Components by process</string>
+    <string name="apk_process_note">Declared components shown %1$d / %2$d. Process declarations do not indicate current activity.</string>
+</resources>

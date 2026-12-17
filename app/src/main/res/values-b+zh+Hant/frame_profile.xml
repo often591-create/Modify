@@ -1,0 +1,13 @@
+<resources>
+    <string name="fps_title">Modify 畫面效能紀錄</string>
+    <string name="fps_on">畫面紀錄中 · 查看或停止</string>
+    <string name="fps_note">開始後回首頁操作、捲動，再回這裡檢閱。只測量 Modify 同一程序的前景活動視窗，記憶體保留最近 4,096 幀。Android 12 以上優先採用每幀期限，無資料時依進入頁面的更新率估算。逾時幀與遺失回呼分開計算，無法量測其他遊戲的 FPS。</string>
+    <string name="fps_start">開始紀錄</string>
+    <string name="fps_skip">排除首次繪製幀</string>
+    <string name="fps_clear">清除畫面數據</string>
+    <string name="fps_peak">最慢的幀</string>
+    <string name="fps_stats">幀數 %1$d · 逾時 %2$d · 首次繪製 %3$d\n估算期限 %4$d · 遺失回呼 %5$d</string>
+    <string name="fps_detail">排版 %1$s ms · 繪製 %2$s ms</string>
+    <string name="fps_failed">無法監測此視窗</string>
+    <string name="fps_frozen">開啟面板時的快照。點頁面可展開。已淘汰 %1$d 幀。</string>
+</resources>

@@ -225,6 +225,7 @@ public class MainActivity extends Activity {
                 .setNegativeButton(android.R.string.cancel,null));
     }
     private void setPro(boolean on){
+        if(!on){FrameProfiler.stop();FrameProfiler.update(this);}
         pro=on;prefs.edit().putBoolean("pro",on).apply();expanded=on&&!Shell.ready();tab=0;category=0;
         categories.scrollTo(0,0);
         query.setText("");endInput();refresh();render();
@@ -275,8 +276,20 @@ public class MainActivity extends Activity {
         if(imm!=null)imm.hideSoftInputFromWindow(query.getWindowToken(),0);
         scroll.requestFocus();
     }
+    @Override public boolean onKeyShortcut(int code,android.view.KeyEvent event){
+        if(pro&&event.isCtrlPressed()&&code==android.view.KeyEvent.KEYCODE_K){
+            QuickLaunch.show(this,indexes,this::launch);return true;
+        }
+        return super.onKeyShortcut(code,event);
+    }
     private void buildAccess(){
         access=line(this,false);page.addView(access,lp(-1,-2));gap(access,10);
+        LinearLayout lab=line(this,true);access.addView(lab,lp(-1,-2));
+        Button labButton=Ui.button(lab,getString(R.string.quick_lab),v->startActivity(new Intent(this,LabActivity.class)));
+        labButton.setTag("home.lab");labButton.setLayoutParams(flex());gap(lab,8);
+        Button quick=Ui.button(lab,getString(R.string.quick_title),v->QuickLaunch.show(this,indexes,this::launch));
+        quick.setTag("home.quick");quick.setLayoutParams(flex());secondary(quick);
+        FrameProfiler.button(this,access);
         LinearLayout card=panel(access);pad(card,12,3);
         connection=line(this,true);connection.setMinimumHeight(dp(this,45));card.addView(connection,lp(-1,-2));
         connection.setOnClickListener(v->{

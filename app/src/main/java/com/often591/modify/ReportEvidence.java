@@ -9,7 +9,7 @@ import java.util.regex.*;
 final class ReportEvidence {
     interface Listener {
         void marker(int type,long line,long offset,String stamp,String owner,String text);
-        void context(long line,String text);
+        void context(long line,long offset,String text);
     }
     Listener listener;
     static final int KINDS=14;
@@ -134,7 +134,7 @@ final class ReportEvidence {
         if(value.trim().isEmpty())return;
         readable++;
         if(lines<=32&&value.startsWith(" "))value=value.trim();
-        if(listener!=null)listener.context(lines,value);
+        if(listener!=null)listener.context(lines,lineOffset,value);
         parse(value);
     }
     private byte[] line;

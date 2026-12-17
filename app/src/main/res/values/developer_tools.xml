@@ -1,0 +1,13 @@
+<resources>
+    <string name="dev_title">Offline developer tools</string>
+    <string-array name="dev_modes"><item>Integer · binary / hex / endian</item><item>Unix / ISO 8601</item><item>UTF-8 → Base64</item><item>Base64 → UTF-8</item><item>UTF-8 → Base64URL</item><item>Base64URL → UTF-8</item><item>UTF-8 → HEX</item><item>HEX → UTF-8</item><item>Percent encode</item><item>Percent decode</item><item>Unicode code points</item><item>JSON · format</item><item>JSON · minify</item></string-array>
+    <string name="dev_note">Local processing only. Up to 16,384 UTF-16 units, or 1,024 code points for Unicode inspection. Percent decoding preserves +. JSON keeps duplicate keys and exact numbers. No input history.</string>
+    <string name="dev_input">Input</string>
+    <string name="dev_run">Convert</string>
+    <string name="dev_next">Use output as input</string>
+    <string name="dev_now">Current time</string>
+    <string name="dev_fail">Invalid input, out of range, or invalid UTF-8. Use integer seconds or milliseconds for Unix time.</string>
+    <string name="dev_invalid">JSON syntax or size limit near character %1$d</string>
+    <string name="dev_length">UTF-16 %1$d · UTF-8 %2$d B</string>
+    <string name="dev_large">Input too large, paste rejected</string>
+</resources>

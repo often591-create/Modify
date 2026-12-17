@@ -1,0 +1,13 @@
+<resources>
+    <string name="fps_title">Modify frame profiler</string>
+    <string name="fps_on">Recording frames · view or stop</string>
+    <string name="fps_note">Start, return to the home page, navigate and scroll, then reopen this panel. Only Modify foreground activity windows in this process are measured. Keeps the latest 4,096 frames in memory. Android 12+ uses the frame deadline when available. Otherwise the budget is estimated from the refresh rate at page entry. Late frames and missing callbacks are separate counts. This is not game FPS.</string>
+    <string name="fps_start">Start recording</string>
+    <string name="fps_skip">Exclude first draw frames</string>
+    <string name="fps_clear">Clear frame data</string>
+    <string name="fps_peak">Slowest frames</string>
+    <string name="fps_stats">Frames %1$d · over budget %2$d · first draw %3$d\nEstimated budgets %4$d · missed callbacks %5$d</string>
+    <string name="fps_detail">Layout %1$s ms · draw %2$s ms</string>
+    <string name="fps_failed">Unable to attach to this window</string>
+    <string name="fps_frozen">Snapshot at panel open. Tap a page to inspect. Evicted frames %1$d.</string>
+</resources>

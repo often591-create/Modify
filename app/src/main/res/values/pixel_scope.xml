@@ -1,0 +1,7 @@
+<resources>
+    <string name="pixel_title">Pixel inspector</string>
+    <string name="pixel_note">Tap the image or move X and Y. Coordinates start at zero in the decoded editor bitmap. Lock a point, then select another to compare opaque sRGB colors.</string>
+    <string name="pixel_pin">Lock reference point</string>
+    <string name="pixel_unpin">Release reference point</string>
+    <string name="pixel_ratio">Contrast · original → edited</string>
+</resources>

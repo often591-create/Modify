@@ -249,7 +249,7 @@ public final class AppsActivity extends Activity {
         if(saved!=null){
             search.setText(saved.getString("search",""));
             filter.setSelection(Math.max(0,Math.min(saved.getInt("filter"),filter.getCount()-1)));
-        }
+        }else if(getIntent().hasExtra("quick.query"))search.setText(getIntent().getStringExtra("quick.query"));
         LinearLayout selectors=Desk.line(this,true);
         selectors.addView(filter,Desk.flex());
         refine=Ui.button(selectors,getString(R.string.pi_sort),v->options());

@@ -1,0 +1,7 @@
+<resources>
+    <string name="pixel_title">像素检查器</string>
+    <string name="pixel_note">点击图片或调整 X、Y。坐标从 0 开始，以编辑器解码的图像为准。锁定一点后再选另一点，可比较不透明 sRGB 色彩的对比度。</string>
+    <string name="pixel_pin">锁定参考点</string>
+    <string name="pixel_unpin">取消锁定</string>
+    <string name="pixel_ratio">对比度 · 原图 → 调色后</string>
+</resources>

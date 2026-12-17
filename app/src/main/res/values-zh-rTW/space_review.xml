@@ -1,0 +1,11 @@
+<resources>
+    <string name="apk_space">APK 容量分析</string>
+    <string-array name="apk_groups"><item>DEX 程式碼</item><item>原生函式庫</item><item>資源</item><item>素材</item><item>META-INF</item><item>資訊清單</item><item>其他</item></string-array>
+    <string name="apk_account">壓縮後 → 解壓大小 · 項目數。只統計主 APK 及已安裝分包，不含應用資料與執行快取。依 ZIP 目錄估算，不解壓檔案。</string>
+    <string name="apk_meta">標頭、對齊與簽章等額外空間</string>
+    <string name="apk_largest">壓縮後最大 100 項</string>
+    <string name="apk_parts">主檔與分包</string>
+    <string name="apk_space_error">套件讀取不完整、版本已改變或項目超出分析上限。</string>
+    <string name="apk_processes">依程序檢視元件</string>
+    <string name="apk_process_note">列出 %2$d 個宣告元件中的 %1$d 個。程序宣告不代表目前正在執行。</string>
+</resources>

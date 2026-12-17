@@ -5,6 +5,20 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 import static java.nio.charset.StandardCharsets.UTF_8;
 public class IncidentIndexTest {
+    @Test public void separatesFramesResetsAtSectionAndPreservesOffsets()throws Exception{
+        String prefix="異常\n",log="12-17 12:00:00 42 43 E AndroidRuntime: ";
+        String header="------ SYSTEM LOG ------\n";
+        String crash=log+"FATAL EXCEPTION: main\n"+log+"Process: own.pkg, PID: 42\n"+log+"java.lang.IllegalStateException: x\n";
+        String first=crash+log+"at own.pkg.A.start(File.java:12)\n";
+        IncidentIndex index=scan(prefix+header+first+first+crash+log+"at own.pkg.B.start(File.java:18)\n"+
+            "DUMP OF SERVICE battery:\n"+log+"Caused by: java.lang.NullPointerException: x\n");
+        assertEquals(2,index.sections.size());assertEquals(prefix.getBytes(UTF_8).length,index.sections.get(0).offset);
+        assertEquals(3,index.sections.get(0).markers);assertEquals(0,index.sections.get(1).markers);
+        assertEquals(2,index.filter(-1,"system A.start",false).size());
+        assertEquals(2,IncidentIndex.groups(index.events).size());
+        assertEquals(2,IncidentIndex.groups(index.events).get(0).size());
+        assertEquals("java.lang.IllegalStateException",index.events.getLast().exception);
+    }
     @Test public void groupsRespectDatesAndUntimedEvents()throws Exception{
         IncidentIndex index=scan("2026-12-17T09:55:00 ANR in example.app\n12-17 10:00:00 Fatal signal 6\nInput dispatching timed out\n");
         List<IncidentIndex.Event> stalls=index.filter(-3,"",true);

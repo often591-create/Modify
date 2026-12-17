@@ -1,0 +1,13 @@
+<resources>
+    <string name="fps_title">Modify 画面性能记录</string>
+    <string name="fps_on">画面记录中 · 查看或停止</string>
+    <string name="fps_note">开始后回首页操作、滚动，再回这里查看。只测量 Modify 同一进程的前台活动窗口，内存保留最近 4,096 帧。Android 12 以上优先采用每帧期限，无数据时按进入页面的刷新率估算。超时帧与丢失回调分开计算，无法测量其他游戏的 FPS。</string>
+    <string name="fps_start">开始记录</string>
+    <string name="fps_skip">排除首次绘制帧</string>
+    <string name="fps_clear">清除画面数据</string>
+    <string name="fps_peak">最慢的帧</string>
+    <string name="fps_stats">帧数 %1$d · 超时 %2$d · 首次绘制 %3$d\n估算期限 %4$d · 丢失回调 %5$d</string>
+    <string name="fps_detail">布局 %1$s ms · 绘制 %2$s ms</string>
+    <string name="fps_failed">无法监测此窗口</string>
+    <string name="fps_frozen">打开面板时的快照。点页面可展开。已淘汰 %1$d 帧。</string>
+</resources>

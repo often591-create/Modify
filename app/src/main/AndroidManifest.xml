@@ -95,6 +95,8 @@
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="application/zip"/>
+                <data android:mimeType="application/gzip"/>
+                <data android:mimeType="application/x-gzip"/>
                 <data android:mimeType="application/x-zip-compressed"/>
                 <data android:mimeType="application/octet-stream"/>
                 <data android:mimeType="text/plain"/>
@@ -104,6 +106,9 @@
         <activity android:name=".ReportOverviewActivity" android:label="@string/rep_title" android:exported="false"/>
         <activity android:name=".LogReportActivity" android:label="@string/lr_title" android:exported="false" android:process=":logreport"/>
         <activity android:name=".MonitorActivity" android:label="@string/act_monitor" android:exported="false"/>
+        <activity android:name=".LabActivity" android:label="@string/lab_title" android:exported="false"/>
+        <activity android:name=".DeveloperToolsActivity" android:label="@string/dev_title" android:exported="false"/>
+        <activity android:name=".SensorScopeActivity" android:label="@string/sensor_title" android:exported="false"/>
         <activity android:name=".SpecialAccessActivity" android:windowSoftInputMode="stateAlwaysHidden|adjustResize" android:label="@string/pa_audit" android:exported="false"/>
         <activity android:name=".CapabilityActivity" android:windowSoftInputMode="stateAlwaysHidden|adjustResize" android:label="@string/act_capability" android:exported="false"/>
         <activity android:name="com.often591.modify.wifi.ui.MainActivity" android:exported="false" android:launchMode="singleTop" android:theme="@style/wd_AppTheme"

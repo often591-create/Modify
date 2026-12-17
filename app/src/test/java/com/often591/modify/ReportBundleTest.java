@@ -10,6 +10,33 @@ import org.junit.rules.TemporaryFolder;
 import static org.junit.Assert.*;
 
 public class ReportBundleTest {
+    @Test public void doesNotAcceptAmbiguousPointers()throws Exception{
+        for(String value:new String[]{""," \nreport.txt","report.txt\nother.txt","report.txt\u0000"}){
+            Map<String,String> files=new LinkedHashMap<>();
+            files.put("main_entry.txt",value);files.put("report.txt",MAIN);files.put("other.txt",MAIN);
+            assertThrows(BugReportFiles.Invalid.class,()->zip(files));
+        }
+    }
+    @Test public void gzipByMagicAndCorruptTrailer()throws Exception{
+        ByteArrayOutputStream raw=new ByteArrayOutputStream();
+        try(GZIPOutputStream gzip=new GZIPOutputStream(raw)){gzip.write(utf(MAIN));}
+        byte[] bytes=raw.toByteArray();
+        ReportBundle ok=new ReportBundle(tmp.newFolder(),65536);
+        ok.input(new ByteArrayInputStream(bytes),"data");ok.finish();assertTrue(ok.verified);
+        ReportBundle small=new ReportBundle(tmp.newFolder(),16);
+        assertThrows(IOException.class,()->small.input(new ByteArrayInputStream(bytes),"bugreport.txt.gz"));
+        bytes[bytes.length-5]^=1;
+        ReportBundle broken=new ReportBundle(tmp.newFolder(),65536);
+        assertThrows(IOException.class,()->broken.input(new ByteArrayInputStream(bytes),"demo.gz"));
+    }
+    @Test public void bomlessUnicodePreservesReport()throws Exception{
+        for(java.nio.charset.Charset charset:new java.nio.charset.Charset[]{StandardCharsets.UTF_16LE,StandardCharsets.UTF_16BE}){
+            ReportBundle b=new ReportBundle(tmp.newFolder(),65536);
+            b.input(new ByteArrayInputStream(MAIN.getBytes(charset)),"report.txt");
+            assertArrayEquals(utf(MAIN),Files.readAllBytes(b.finish().toPath()));assertTrue(b.verified);
+        }
+        assertEquals(0,ReportBundle.byteOrder(new byte[512],512));
+    }
     @Test public void largeVendorPaddingDoesNotChangeOffsetsOrSelectSidecar()throws Exception{
         Map<String,String> entries=new LinkedHashMap<>();
         String row=String.join("",Collections.nCopies(100,"a"))+"\u0000\u0000\u0000\u0000\u0000\n";

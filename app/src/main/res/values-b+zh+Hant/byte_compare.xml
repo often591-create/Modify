@@ -1,0 +1,7 @@
+<resources>
+    <string name="byte_compare">逐位元組比較</string>
+    <string name="byte_note">重新讀取兩檔並核對 SHA-256。按相同偏移比較，插入內容可能使後續位置全數錯開。顯示前 128 段，每段最多列出 16 個不同的位元組。·· 代表已到檔尾。十六進位內容可能包含私人資料。</string>
+    <string name="byte_summary">不同位元組 %1$d · 連續區段 %2$d · 變更的 64 KiB 區塊 %3$d</string>
+    <string name="byte_fail">讀取失敗，或檔案自計算雜湊後已變更。請重新選取兩檔。</string>
+    <string name="byte_last">最後差異位置，從 0 起算</string>
+</resources>

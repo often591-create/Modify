@@ -1,0 +1,7 @@
+<resources>
+    <string name="byte_compare">Compare file bytes</string>
+    <string name="byte_note">Reads both files again and verifies SHA-256. Compares the same offsets, so insertions may shift all following bytes. The first 128 ranges show up to 16 differing bytes each. ·· indicates end of file. Hex may contain private data.</string>
+    <string name="byte_summary">Different bytes %1$d · ranges %2$d · changed 64 KiB blocks %3$d</string>
+    <string name="byte_fail">Read failed or a file changed since hashing. Select both files again.</string>
+    <string name="byte_last">Last differing offset, zero-based</string>
+</resources>

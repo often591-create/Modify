@@ -25,6 +25,8 @@ import java.util.List;
 /** A temporary, read-only selection. All writes and package review stay in their normal screens. */
 public final class WorkbenchActivity extends Activity {
     private static final int PICK=11;
+    private static final int LOAD_SUM=12,SAVE_SUM=13;
+    private boolean loading;
     private BenchSession session;
     private LinearLayout body;
     private ProgressBar bar;
@@ -77,6 +79,16 @@ public final class WorkbenchActivity extends Activity {
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if(code==LOAD_SUM||code==SAVE_SUM){
+            picking=false;
+            String text=session.outgoing;session.outgoing=null;
+            ArrayList<Uri> files=session.awaiting;session.awaiting=null;
+            if(result!=RESULT_OK)return;
+            Uri uri=data==null?null:data.getData();
+            if(files==null||!files.equals(selected())||session.busy()||uri==null||!"content".equals(uri.getScheme())
+                    ||session.items.containsKey(uri)||(code==SAVE_SUM&&text==null)){message(R.string.sum_error);return;}
+            sumDocument(uri,files,text);return;
+        }
         if(code!=PICK)return;
         picking=false;
         if(result==RESULT_OK&&data!=null)receive(data);
@@ -301,6 +313,11 @@ public final class WorkbenchActivity extends Activity {
                 session.scan(files,true);toTop();
             },R.string.bench_check_short,v->compare(files),!complete&&groups.copies==0);
             scan.setTag("bench.scan");
+            secondary(Ui.button(actions,getString(R.string.sum_load),v->sumPicker(files,null)));
+            if(complete)secondary(Ui.button(actions,getString(R.string.sum_save),v->{
+                String output=BenchManifest.encode(names,hashes);
+                if(output==null)message(R.string.sum_error);else sumPicker(files,output);
+            }));
             if(ok){
                 pair(actions,R.string.desk_convert,v->open(ConvertActivity.class,null),
                         R.string.bench_zip,v->open(ConvertActivity.class,"FILE_ZIP"));
@@ -308,6 +325,7 @@ public final class WorkbenchActivity extends Activity {
                 if(images&&files.size()==1)secondary(Ui.button(actions,getString(R.string.handoff_image),v->open(PhotoGradeActivity.class,null)));
                 if(packages)secondary(Ui.button(actions,getString(R.string.bench_review),v->open(InstallActivity.class,null)));
                 if(files.size()==1)secondary(Ui.button(actions,getString(R.string.desk_integrity),v->open(IntegrityActivity.class,null)));
+                if(files.size()==2)secondary(Ui.button(actions,getString(R.string.byte_compare),v->open(IntegrityActivity.class,null)));
             }else Ui.text(actions,getString(R.string.bench_retry),14);
         }
         gap(body,12);
@@ -422,9 +440,48 @@ public final class WorkbenchActivity extends Activity {
         if(ordering){ordering=false;render();toTop();return;}
         super.onBackPressed();
     }
-    private void compare(ArrayList<Uri> files){
+    private void sumPicker(ArrayList<Uri> files,String text){
+        if(picking||loading||session.busy())return;
+        boolean save=text!=null;
+        Intent intent=new Intent(save?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT)
+                .setType(save?"text/plain":"*/*").addCategory(Intent.CATEGORY_OPENABLE);
+        if(save)intent.putExtra(Intent.EXTRA_TITLE,"SHA256SUMS.txt");
+        session.outgoing=text;session.awaiting=new ArrayList<>(files);picking=true;
+        try{startActivityForResult(intent,save?SAVE_SUM:LOAD_SUM);}
+        catch(RuntimeException e){picking=false;session.awaiting=null;session.outgoing=null;message(R.string.desk_unavailable);}
+    }
+    private void sumDocument(Uri uri,ArrayList<Uri> files,String output){
+        loading=true;
+        if(output==null){session.reference=null;render();}
+        Shell.background(()->{
+            String text=null;
+            try{
+                if(output!=null){
+                    try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                        if(out==null)throw new java.io.IOException();
+                        out.write(output.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    }
+                    text=output;
+                }else try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
+                    text=BenchManifest.read(in);
+                }
+            }catch(Exception error){text=null;}
+            String result=text;
+            Shell.ui(()->{
+                loading=false;
+                if(isFinishing()||isDestroyed())return;
+                if(result==null||BenchManifest.parse(result)==null){message(R.string.sum_error);return;}
+                if(output!=null){message(R.string.sum_saved);return;}
+                if(!files.equals(selected())||session.busy()){message(R.string.sum_error);return;}
+                compare(files,result);
+            });
+        });
+    }
+    private void compare(ArrayList<Uri> files){compare(files,"");}
+    private void compare(ArrayList<Uri> files,String initial){
         LinearLayout form=line(this,false);pad(form,20,8);
         Ui.text(form,getString(R.string.bench_paste),14);
+        Ui.text(form,getString(R.string.sum_note),13);
         android.widget.EditText input=new android.widget.EditText(this);
         input.setHint(R.string.bench_example);input.setTextSize(14);
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -436,13 +493,14 @@ public final class WorkbenchActivity extends Activity {
             if(end-start<=BenchManifest.MAX_TEXT-dest.length()+last-first)return null;
             input.setError(getString(R.string.bench_invalid));return "…";
         }});
-        form.addView(input,lp(-1,-2));
+        input.setText(initial);form.addView(input,lp(-1,-2));
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(form);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle(R.string.bench_compare).setView(scroll)
                 .setNegativeButton(android.R.string.cancel,null).setPositiveButton(R.string.bench_verify,null).create();
         dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             BenchManifest check=BenchManifest.parse(input.getText().toString());
             if(check==null){input.setError(getString(R.string.bench_invalid));return;}
+            if(session.busy()||!files.equals(selected())){dialog.dismiss();message(R.string.sum_error);return;}
             dialog.dismiss();session.scan(files,true,check);toTop();
         }));
         dialog.show();

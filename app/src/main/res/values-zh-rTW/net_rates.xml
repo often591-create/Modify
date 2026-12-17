@@ -1,0 +1,6 @@
+<resources>
+    <string name="rate_title">流量分布與尖峰</string>
+    <string name="rate_note">採用圖表區間的全機流量。平均值採時間加權，P95 按樣本計算。零流量不代表斷線。切換門檻會沿用這份快照。</string>
+    <string name="rate_stats">觀測 %1$.2f 秒 · 無流量 %2$.2f 秒 · 達門檻 %3$.2f 秒</string>
+    <string name="rate_high">尖峰樣本</string>
+</resources>

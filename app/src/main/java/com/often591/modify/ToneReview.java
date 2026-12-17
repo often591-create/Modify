@@ -23,6 +23,7 @@ final class ToneReview {
         int[] colors={Desk.blue(a),0xffdb514c,0xff169c74,0xff4978ef};
         ScrollView scroll=new ScrollView(a);LinearLayout body=Desk.line(a,false);scroll.addView(body);Desk.pad(body,16,6);
         Ui.text(body,a.getString(R.string.tone_note),13);
+        Desk.secondary(Ui.button(body,a.getString(R.string.pixel_title),v->PixelScope.show(a,source,filter)));
         Spinner channels=new Spinner(a);body.addView(channels);
         channels.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,
             a.getResources().getStringArray(R.array.tone_channels)));

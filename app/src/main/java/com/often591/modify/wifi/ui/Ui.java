@@ -34,7 +34,7 @@ public final class Ui {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics()));
     }
 
-    public static int color(Context c, int id) { return c.getColor(id); }
+    public static int color(Context c, int id) { return id==R.color.wd_accent?com.often591.modify.Palette.accent(c):c.getColor(id); }
 
     public static LinearLayout column(Context c) {
         LinearLayout l = new LinearLayout(c);

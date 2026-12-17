@@ -79,9 +79,11 @@ final class SwipeHost extends FrameLayout {
 
     private void slide(float from, float to) {
         int w = Math.max(1, getWidth());
+        int motion=com.often591.modify.Motion.speed(getContext());
+        if(motion==0){place(0);drop();return;}
         place(from);
         anim = ValueAnimator.ofFloat(from, to);
-        anim.setDuration(120 + (long) (160 * Math.min(1f, Math.abs(to - from) / w)));
+        anim.setDuration(motion==2?135:120 + (long) (160 * Math.min(1f, Math.abs(to - from) / w)));
         anim.setInterpolator(new DecelerateInterpolator(1.6f));
         anim.addUpdateListener(a -> place((Float) a.getAnimatedValue()));
         anim.addListener(new AnimatorListenerAdapter() {

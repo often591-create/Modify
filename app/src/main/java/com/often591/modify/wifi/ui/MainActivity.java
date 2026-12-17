@@ -293,12 +293,12 @@ public class MainActivity extends BaseActivity {
         host.show(pages[n].view(), dir);
         title.setText(TITLES[n]);
         for (int i = 0; i < tabs.length; i++) {
-            int color = getColor(i == n ? R.color.wd_accent : R.color.wd_text2);
+            int color = Ui.color(this,i == n ? R.color.wd_accent : R.color.wd_text2);
             ImageView icon = (ImageView) tabs[i].getChildAt(0);
             icon.setColorFilter(color);
             if (i == n) {
                 android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
-                pill.setColor(getColor(R.color.wd_accent) & 0x00ffffff | 0x2e000000);
+                pill.setColor(Ui.color(this,R.color.wd_accent) & 0x00ffffff | 0x2e000000);
                 pill.setCornerRadius(Ui.dp(this, 14));
                 icon.setBackground(pill);
             } else {

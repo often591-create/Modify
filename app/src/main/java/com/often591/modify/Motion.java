@@ -39,7 +39,7 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
         view.startAnimation(AnimationUtils.loadAnimation(view.getContext(),id));
     }
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("home",0); }
-    static int speed(Context context) {
+    public static int speed(Context context) {
         if (!ValueAnimator.areAnimatorsEnabled()) return 0;
         return ToolProfiles.choice(context,"motion",1);
     }
@@ -65,6 +65,27 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
                 scale(.967f, speed == 2 ? 45 : 80));
         states.addState(new int[]{}, scale(1f, speed == 2 ? 90 : 160));
         view.setStateListAnimator(states);
+    }
+
+    static void turn(View arrow,boolean open){
+        if(arrow.getTag() instanceof Boolean && (Boolean)arrow.getTag()==open)return;
+        boolean ready=arrow.getTag()!=null&&arrow.isShown()&&arrow.isLaidOut();
+        arrow.setTag(open);
+        arrow.animate().cancel();
+        int speed=speed(arrow.getContext());
+        if(!ready||speed==0)arrow.setRotation(open?180:0);
+        else arrow.animate().rotation(open?180:0).setDuration(speed==2?110:210)
+                .setInterpolator(new DecelerateInterpolator(1.6f)).start();
+    }
+    static void pop(View view){
+        view.clearAnimation();
+        int speed=speed(view.getContext());
+        if(speed==0)return;
+        ScaleAnimation animation=new ScaleAnimation(.74f,1,.74f,1,
+                Animation.RELATIVE_TO_SELF,.5f,Animation.RELATIVE_TO_SELF,.5f);
+        animation.setDuration(speed==2?120:240);
+        animation.setInterpolator(new OvershootInterpolator(1.6f));
+        view.startAnimation(animation);
     }
 
     static void reveal(View v, int offset, int delay) {
@@ -130,11 +151,13 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
     }
 
     @Override public void onActivityCreated(Activity activity, Bundle state) {
+        if(ours(activity))Palette.theme(activity);
         if (state == null && activity.getPackageName().equals(BuildConfig.APPLICATION_ID)
                 && activity.getClass().getName().startsWith(BuildConfig.APPLICATION_ID+"."))
             pending.put(activity, true);
     }
     @Override public void onActivityStarted(Activity a) {
+        if(ours(a))Palette.systemBars(a);
         if (pending.remove(a) == null || a.isFinishing() || speed(a)==0) return;
         ViewGroup root=a.findViewById(android.R.id.content);
         if (root!=null && root.getChildCount()>0) enter(root.getChildAt(0),ToolProfiles.choice(a,"style",0));

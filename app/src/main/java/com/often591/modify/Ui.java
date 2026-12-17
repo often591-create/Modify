@@ -20,7 +20,25 @@ final class Ui {
         box.setOrientation(LinearLayout.VERTICAL);
         int p = (int) (16 * a.getResources().getDisplayMetrics().density);
         box.setPadding(p, p, p, p);
-        ScrollView s = new ScrollView(a);
+        ScrollView s = new ScrollView(a){
+            private final android.graphics.Paint mark=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            private final int thickness=Math.max(2,dp(a,3));
+            private final int accent=Desk.blue(a);
+            @Override public void onDrawForeground(android.graphics.Canvas canvas){
+                super.onDrawForeground(canvas);
+                int viewport=getHeight()-getPaddingTop()-getPaddingBottom();
+                int range=box.getHeight()-viewport;
+                if(viewport<=0||range<viewport/2||range<=0||getScrollY()<=0)return;
+                float progress=Math.min(1f,getScrollY()/(float)range);
+                float y=getScrollY()+getPaddingTop();
+                int x=getPaddingLeft(),right=getWidth()-getPaddingRight();
+                float length=(right-x)*progress;
+                boolean rtl=getLayoutDirection()==View.LAYOUT_DIRECTION_RTL;
+                mark.setColor(accent);
+                canvas.drawRoundRect(rtl?right-length:x,y,rtl?right:x+length,y+thickness,
+                        thickness/2f,thickness/2f,mark);
+            }
+        };
         s.setFillViewport(true);
         s.setBackgroundColor(Desk.canvas(a));
         s.setVerticalScrollBarEnabled(false);
@@ -100,6 +118,7 @@ final class Ui {
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setTextColor(accent(box.getContext()));
         t.setPadding(dp(box.getContext(), 4), dp(box.getContext(), 20), 0, dp(box.getContext(), 6));
+        if(android.os.Build.VERSION.SDK_INT>=28)t.setAccessibilityHeading(true);
         box.addView(t);
         return t;
     }
@@ -109,9 +128,7 @@ final class Ui {
         Context c = box.getContext();
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(dark(c) ? 0x33FFFFFF : 0x22000000),
-                round(cardColor(c), 16, c), round(Color.WHITE, 16, c)));
+        Desk.surface(card,cardColor(c),18,true);
         card.setPadding(dp(c, 16), dp(c, 14), dp(c, 16), dp(c, 14));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);

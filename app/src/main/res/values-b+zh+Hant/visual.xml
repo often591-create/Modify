@@ -1,0 +1,6 @@
+<resources>
+    <string name="visual_palette">主題色</string>
+    <string name="visual_preview">預覽轉場</string>
+    <string name="visual_sample">%1$s · %2$s</string>
+    <string-array name="visual_names"><item>海藍</item><item>翡翠</item><item>鳶紫</item><item>玫瑰</item></string-array>
+</resources>

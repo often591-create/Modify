@@ -18,7 +18,6 @@ object Ui {
     const val CARD = 0xFF1E2026.toInt()
     const val KEY = 0xFF2A2D35.toInt()
     const val KEY_PRESSED = 0xFF454A57.toInt()
-    const val ACCENT = 0xFF3D8BFF.toInt()
     const val TEXT = Color.WHITE
     const val SUB = 0xFF9AA0AC.toInt()
     const val RED = 0xFFE5484D.toInt()

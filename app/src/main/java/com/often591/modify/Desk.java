@@ -23,11 +23,11 @@ final class Desk {
     static int dp(Context c,int n) { return Ui.dp(c,n); }
     static int ink(Context c) { return Ui.dark(c) ? 0xfff0f4ff : 0xff142038; }
     static int paper(Context c) { return Ui.dark(c) ? 0xff191f2e : Color.WHITE; }
-    static int canvas(Context c) { return Ui.dark(c) ? 0xff0e1320 : 0xfff3f6fb; }
+    static int canvas(Context c) { return Palette.mix(Ui.dark(c)?0xff0c1018:0xfffbfcff,blue(c),4); }
     static int edge(Context c) { return Ui.dark(c) ? 0xff30394b : 0xffe1e7f1; }
-    static int tint(Context c) { return Ui.dark(c) ? 0xff233759 : 0xffe6efff; }
-    static int blue(Context c) { return Ui.dark(c) ? 0xffa2c2ff : 0xff214fc9; }
-    static int bright(Context c) { return Ui.dark(c) ? 0xff3865db : 0xff2556d9; }
+    static int tint(Context c) { return Palette.mix(paper(c),blue(c),Ui.dark(c)?20:10); }
+    static int blue(Context c) { return Palette.accent(c); }
+    static int bright(Context c) { return Palette.solid(c); }
     static LinearLayout.LayoutParams lp(int w,int h) { return new LinearLayout.LayoutParams(w,h); }
     static LinearLayout.LayoutParams flex() { return new LinearLayout.LayoutParams(0,-2,1); }
     static void pad(View v,int x,int y) { Context c=v.getContext(); v.setPadding(dp(c,x),dp(c,y),dp(c,x),dp(c,y)); }
@@ -71,7 +71,7 @@ final class Desk {
         Context c=v.getContext();
         GradientDrawable d=Ui.round(bg,radius,c);
         if(border)d.setStroke(Math.max(1,Math.round(c.getResources().getDisplayMetrics().density*0.6f)),edge(c));
-        v.setBackground(new RippleDrawable(ColorStateList.valueOf(Ui.dark(c)?0x22ffffff:0x192c55b4),
+        v.setBackground(new RippleDrawable(ColorStateList.valueOf((blue(c)&0xffffff)|0x26000000),
                 d,Ui.round(Color.WHITE,radius,c)));
     }
     static LinearLayout panel(LinearLayout parent) {
@@ -150,7 +150,16 @@ final class Desk {
     }
     static LinearLayout searchBox(LinearLayout parent,EditText field) {
         Context c=parent.getContext();LinearLayout row=line(c,true);surface(row,paper(c),17,true);
-        gap(row,15);row.addView(icon(c,R.drawable.desk_search,Ui.muted(c)),lp(dp(c,21),dp(c,21)));gap(row,4);
+        ImageView glass=icon(c,R.drawable.desk_search,Ui.muted(c));
+        gap(row,15);row.addView(glass,lp(dp(c,21),dp(c,21)));gap(row,4);
+        field.setOnFocusChangeListener((v,focused)->{
+            glass.setColorFilter(focused?blue(c):Ui.muted(c));
+            if(focused){
+                GradientDrawable outline=Ui.round(paper(c),17,c);
+                outline.setStroke(dp(c,2),blue(c));row.setBackground(outline);
+                Motion.pop(glass);
+            }else surface(row,paper(c),17,true);
+        });
         search(field);row.addView(field,flex());parent.addView(row,lp(-1,-2));return row;
     }
     static TextView[] steps(LinearLayout parent,int one,int two,int three) {
@@ -168,6 +177,7 @@ final class Desk {
         for(int i=0;i<steps.length;i++){
             TextView t=steps[i];Context c=t.getContext();
             if(t.getTag() instanceof Integer && ((Integer)t.getTag())==index)continue;
+            if(i==index&&t.isLaidOut())Motion.reveal(t,5,0);
             t.setTag(index);t.setSelected(i==index);
             t.setBackground(Ui.round(i==index?bright(c):i<index?tint(c):edge(c),12,c));
             t.setTextColor(i==index?Color.WHITE:i<index?blue(c):Ui.muted(c));pad(t,3,10);

@@ -37,9 +37,9 @@ final class DevicePanel extends LinearLayout {
     }
     void dismissDetail(){plot=null;}
     DevicePanel(Context c) {
-        super(c);setOrientation(VERTICAL);setWillNotDraw(false);setClipToOutline(true);
+        super(c);Motion.press(this);setOrientation(VERTICAL);setWillNotDraw(false);setClipToOutline(true);
         GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xff0a1838,0xff163273,0xff3744a4});
+                new int[]{0xff0a1830,Palette.mix(0xff101e38,Palette.hero(c),48),Palette.hero(c)});
         bg.setCornerRadius(dp(c,23));setBackground(bg);
         setForeground(new RippleDrawable(ColorStateList.valueOf(0x30ffffff),null,Ui.round(Color.WHITE,23,c)));
         contour.setStyle(Paint.Style.STROKE);contour.setColor(0x18a5ceff);contour.setStrokeWidth(dp(c,1));
@@ -137,14 +137,16 @@ final class DevicePanel extends LinearLayout {
         void change(int next){
             if(animator!=null)animator.cancel();
             value=next;
-            if(next<0||!ValueAnimator.areAnimatorsEnabled()){reading=Math.max(0,next);invalidate();return;}
+            int speed=Motion.speed(getContext());
+            if(next<0||speed==0){reading=Math.max(0,next);invalidate();return;}
             animator=ValueAnimator.ofFloat(reading,next);
-            animator.setDuration(470);
+            animator.setDuration(speed==2?210:470);
             animator.addUpdateListener(a->{reading=(Float)a.getAnimatedValue();invalidate();});
             animator.start();
         }
         @Override protected void onDetachedFromWindow(){
             if(animator!=null)animator.cancel();
+            reading=Math.max(0,value);
             super.onDetachedFromWindow();
         }
         @Override protected void onDraw(Canvas canvas){

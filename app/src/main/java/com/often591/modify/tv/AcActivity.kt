@@ -66,7 +66,7 @@ class AcActivity : Activity() {
 
         // Power on / off
         val powerRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        powerRow.addView(pill("開機", Ui.ACCENT) { device.power = true; apply() }, weightParams())
+        powerRow.addView(pill("開機", com.often591.modify.Palette.solid(this@AcActivity)) { device.power = true; apply() }, weightParams())
         powerRow.addView(pill("關機", Ui.RED) { device.power = false; apply() }, weightParams())
         body.addView(powerRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(28) })
 
@@ -117,8 +117,8 @@ class AcActivity : Activity() {
 
     private fun refresh(sent: Boolean) {
         tempView.text = if (device.mode == Mode.AUTO && variant == HitachiAc.Variant.AC296) "自動" else "${device.temp}°"
-        modeViews.forEach { (m, v) -> (v.background as android.graphics.drawable.GradientDrawable).setColor(if (m == device.mode) Ui.ACCENT else Ui.KEY) }
-        fanViews.forEach { (f, v) -> (v.background as android.graphics.drawable.GradientDrawable).setColor(if (f == device.fan) Ui.ACCENT else Ui.KEY) }
+        modeViews.forEach { (m, v) -> (v.background as android.graphics.drawable.GradientDrawable).setColor(if (m == device.mode) com.often591.modify.Palette.solid(this@AcActivity) else Ui.KEY) }
+        fanViews.forEach { (f, v) -> (v.background as android.graphics.drawable.GradientDrawable).setColor(if (f == device.fan) com.often591.modify.Palette.solid(this@AcActivity) else Ui.KEY) }
         if (blaster.available) {
             val state = if (device.power) "執行中" else "已關機"
             status.text = if (sent) "$state · 已傳送" else "$state（這是手機上次傳送的狀態）"

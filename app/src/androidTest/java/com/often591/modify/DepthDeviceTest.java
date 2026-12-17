@@ -110,6 +110,89 @@ public final class DepthDeviceTest {
             });
         }
     }
+    @Test public void palettePreviewLeavesSavedThemeUntouchedOnCancel(){
+        int initial=Palette.choice(inst.getTargetContext());
+        int next=(initial+1)%4;
+        screen(MainActivity.class,a->call(a,"experience"),a->{
+            RadioButton swatch=top().findViewWithTag("palette."+next);
+            assertNotNull(swatch);swatch.performClick();
+            TextView preview=top().findViewWithTag("palette.preview");
+            assertTrue(preview.getText().toString().contains(swatch.getText()));
+            assertEquals(initial,Palette.choice(a));
+            top().findViewById(android.R.id.button2).performClick();
+        },a->assertEquals(initial,Palette.choice(a)));
+    }
+    @Test public void paletteCommitSurvivesRecreation(){
+        android.content.SharedPreferences p=inst.getTargetContext().getSharedPreferences("home",0);
+        int initial=Palette.choice(inst.getTargetContext());
+        int next=(initial+2)%4;
+        Map<String,?> before=p.getAll();
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+            scenario.onActivity(a->call(a,"experience"));settle();
+            scenario.onActivity(a->{top().findViewWithTag("palette."+next).performClick();ok();});
+            settle();
+            scenario.onActivity(a->{
+                assertEquals(next,Palette.choice(a));
+                android.util.TypedValue value=new android.util.TypedValue();
+                assertTrue(a.getTheme().resolveAttribute(android.R.attr.colorAccent,value,true));
+                assertEquals(Desk.blue(a),value.data);
+                assertEquals(Desk.blue(a),com.often591.modify.wifi.ui.Ui.color(a,R.color.wd_accent));
+            });
+        }finally{
+            android.content.SharedPreferences.Editor e=p.edit();
+            for(String key:new String[]{"palette","style","layout","motion","compact","touchFeedback"}){
+                Object v=before.get(key);
+                if(v instanceof Integer)e.putInt(key,(Integer)v);
+                else if(v instanceof Boolean)e.putBoolean(key,(Boolean)v);
+                else e.remove(key);
+            }
+            e.apply();
+        }
+    }
+    @Test public void disabledMotionSettlesTabsAndDisclosureImmediately(){
+        android.content.SharedPreferences p=inst.getTargetContext().getSharedPreferences("home",0);
+        int old=p.getInt("motion",-1);
+        p.edit().putInt("motion",0).apply();
+        try{
+            screen(MainActivity.class,a->{
+                assertEquals(0,Motion.speed(a));
+                View root=a.getWindow().getDecorView();
+                for(int n:new int[]{2,1,0,2}){
+                    View tab=root.findViewWithTag("home.tab."+n);tab.performClick();
+                    assertTrue(tab.isSelected());
+                    assertNull(tab.getStateListAnimator());
+                    assertEquals((float)n,(Float)get(tab.getParent(),"position"),0f);
+                }
+                View arrow=new View(a);Motion.turn(arrow,false);Motion.turn(arrow,true);
+                assertEquals(180,arrow.getRotation(),0f);
+                Motion.pop(arrow);assertNull(arrow.getAnimation());
+                android.util.TypedValue value=new android.util.TypedValue();
+                assertTrue(a.getTheme().resolveAttribute(android.R.attr.alertDialogTheme,value,true));
+                assertEquals(R.style.DialogStill,value.resourceId);
+            });
+        }finally{
+            if(old==-1)p.edit().remove("motion").apply();else p.edit().putInt("motion",old).apply();
+        }
+    }
+    @Test public void paletteContrastInBothAppearances(){
+        android.content.Context base=inst.getTargetContext();
+        for(int mode:new int[]{16,32}){
+            android.content.res.Configuration config=new android.content.res.Configuration(base.getResources().getConfiguration());
+            config.uiMode=(config.uiMode&~48)|mode;
+            android.content.Context c=base.createConfigurationContext(config);
+            for(int i=0;i<4;i++){
+                int accent=Palette.accent(c,i);
+                int tint=Palette.mix(Desk.paper(c),accent,mode==32?20:10);
+                assertTrue(contrast(accent,tint)>=4.5);
+                assertTrue(contrast(android.graphics.Color.WHITE,Palette.solidAt(i))>=4.5);
+            }
+        }
+    }
+    private static double contrast(int a,int b){
+        double x=android.graphics.Color.luminance(a),y=android.graphics.Color.luminance(b);
+        return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);
+    }
+
     @Test public void workbenchChangesOnlySelection(){
         screen(WorkbenchActivity.class,a->{
             BenchSession s=get(a,"session");

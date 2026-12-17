@@ -32,7 +32,7 @@ public abstract class BaseActivity extends Activity {
     protected LinearLayout frame;
 
     @Override protected void attachBaseContext(android.content.Context base) {
-        super.attachBaseContext(com.often591.modify.wifi.data.Lang.wrap(base));
+        super.attachBaseContext(com.often591.modify.wifi.data.Lang.wrap(com.often591.modify.Appearance.wrap(base)));
     }
 
     @Override protected void onCreate(Bundle b) {

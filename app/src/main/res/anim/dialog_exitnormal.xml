@@ -1,0 +1,5 @@
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:interpolator="@android:interpolator/accelerate_quad">
+    <alpha android:duration="145" android:fromAlpha="1" android:toAlpha="0"/>
+    <translate android:duration="145" android:fromYDelta="0" android:toYDelta="3%"/>
+    <scale android:duration="145" android:fromXScale="1" android:toXScale="0.98" android:fromYScale="1" android:toYScale="0.98" android:pivotX="50%" android:pivotY="55%"/>
+</set>

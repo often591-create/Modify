@@ -5,7 +5,7 @@ import android.content.SharedPreferences;
 import android.content.res.Configuration;
 
 /** User-selected look: follow system, light or dark. */
-final class Appearance {
+public final class Appearance {
     static final int SYSTEM = 0, LIGHT = 1, DARK = 2;
     private static final String FILE = "home", KEY = "appearance";
     private Appearance() { }
@@ -21,7 +21,7 @@ final class Appearance {
     }
 
     /** Wraps an activity base context so resources (and the night theme) follow the chosen look. */
-    static Context wrap(Context base) {
+    public static Context wrap(Context base) {
         int mode = get(base);
         if (mode == SYSTEM) return base;
         Configuration cfg = new Configuration(base.getResources().getConfiguration());

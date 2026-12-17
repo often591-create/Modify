@@ -30,7 +30,8 @@ import java.util.Set;
 public class MainActivity extends Activity {
     private static final String SHIZUKU="moe.shizuku.privileged.api";
     private SharedPreferences prefs;
-    private LinearLayout page,grid,access,tools,connection,searchBar;
+    private LinearLayout page,grid,access,connection,searchBar;
+    private SegmentBar tools;
     private DevicePanel device;
     private TaskGuide tasks;
     private ScrollView scroll;
@@ -100,7 +101,7 @@ public class MainActivity extends Activity {
         tasks=new TaskGuide(this,page,this::launch);
         clear=action(searchBar,R.drawable.desk_clear,getString(R.string.desk_clear),v->{query.setText("");endInput();});
         clear.setVisibility(View.GONE);
-        tools=line(this,true);page.addView(tools,lp(-1,-2));gap(page,1);
+        tools=new SegmentBar(this);page.addView(tools,lp(-1,-2));gap(page,1);
         int[] names={R.string.desk_all,R.string.desk_stars,R.string.desk_recent};
         for(int i=0;i<3;i++){
             final int n=i;
@@ -134,7 +135,9 @@ public class MainActivity extends Activity {
                     scrollGeneration++;
                     if(beforeSearch==null)beforeSearch=position();
                 }
+                boolean changing=searching!=(searchResults!=null);
                 render();
+                if(changing)Motion.reveal(grid,6,0);
                 if(!searching&&beforeSearch!=null){
                     restorePosition(beforeSearch);beforeSearch=null;
                 }
@@ -226,6 +229,35 @@ public class MainActivity extends Activity {
     private void experience(){
         ScrollView s=new ScrollView(this);
         LinearLayout content=line(this,false);s.addView(content);pad(content,22,8);
+        Ui.section(content,getString(R.string.visual_palette));
+        String[] colors=getResources().getStringArray(R.array.visual_names);
+        android.widget.RadioGroup swatches=new android.widget.RadioGroup(this);
+        swatches.setOrientation(getResources().getConfiguration().fontScale>1.2f||
+                getResources().getConfiguration().screenWidthDp<380?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);
+        for(int i=0;i<colors.length;i++){
+            android.widget.RadioButton swatch=new android.widget.RadioButton(this);
+            swatch.setId(View.generateViewId());swatch.setTag("palette."+i);
+            swatch.setText(colors[i]);swatch.setTextSize(13);swatch.setMinHeight(dp(this,48));
+            swatch.setButtonTintList(android.content.res.ColorStateList.valueOf(Palette.accent(this,i)));
+            swatch.setTextColor(Palette.accent(this,i));
+            swatches.addView(swatch,swatches.getOrientation()==LinearLayout.HORIZONTAL?
+                    new android.widget.RadioGroup.LayoutParams(0,-2,1):new android.widget.RadioGroup.LayoutParams(-1,-2));
+            if(i==Palette.choice(this))swatches.check(swatch.getId());
+        }
+        content.addView(swatches);
+        TextView sample=Ui.text(content,getString(R.string.visual_preview),16);
+        sample.setTag("palette.preview");sample.setGravity(Gravity.CENTER);pad(sample,14,16);
+        sample.setTextColor(android.graphics.Color.WHITE);
+        Runnable paint=()->{
+            int n=swatches.indexOfChild(swatches.findViewById(swatches.getCheckedRadioButtonId()));
+            if(n<0)return;
+            android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{0xff101e38,Palette.solidAt(n)});
+            bg.setCornerRadius(dp(this,18));sample.setBackground(bg);
+            sample.setText(getString(R.string.visual_sample,colors[n],getString(R.string.visual_preview)));
+        };
+        paint.run();
         Ui.section(content,getString(R.string.exp_speed));
         android.widget.RadioGroup speeds=new android.widget.RadioGroup(this);
         String[] names=getResources().getStringArray(R.array.exp_choices);
@@ -235,7 +267,7 @@ public class MainActivity extends Activity {
             if(i==prefs.getInt("motion",1))speeds.check(option.getId());
         }
         content.addView(speeds);
-        TextView sample=Ui.text(content,getString(R.string.path_style),16);
+        Ui.section(content,getString(R.string.path_style));
         android.widget.Spinner style=new android.widget.Spinner(this);
         style.setAdapter(new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
                 ToolProfiles.styles(this)));
@@ -243,6 +275,7 @@ public class MainActivity extends Activity {
         Runnable preview=()->Motion.enter(sample,style.getSelectedItemPosition(),
             Math.max(0,speeds.indexOfChild(speeds.findViewById(speeds.getCheckedRadioButtonId()))));
         sample.setOnClickListener(v->preview.run());
+        swatches.setOnCheckedChangeListener((v,id)->{paint.run();preview.run();});
         speeds.setOnCheckedChangeListener((v,id)->preview.run());
         style.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
             public void onItemSelected(android.widget.AdapterView<?> p,View v,int i,long id){preview.run();}
@@ -262,7 +295,8 @@ public class MainActivity extends Activity {
         show(new AlertDialog.Builder(this).setTitle(R.string.exp_settings).setView(s)
                 .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->{
                     int choice=speeds.indexOfChild(speeds.findViewById(speeds.getCheckedRadioButtonId()));
-                    prefs.edit().putInt("style",Math.max(0,style.getSelectedItemPosition())).putInt("motion",Math.max(0,choice)).putBoolean("compact",dense.isChecked())
+                    prefs.edit().putInt("palette",Math.max(0,swatches.indexOfChild(swatches.findViewById(swatches.getCheckedRadioButtonId()))))
+                            .putInt("style",Math.max(0,style.getSelectedItemPosition())).putInt("motion",Math.max(0,choice)).putBoolean("compact",dense.isChecked())
                             .putInt("layout",Math.max(0,layout.getSelectedItemPosition())).putBoolean("touchFeedback",touch.isChecked()).apply();
                     recreate();
                 }));
@@ -279,7 +313,7 @@ public class MainActivity extends Activity {
         title.setAutoSizeTextTypeUniformWithConfiguration(15,24,1,android.util.TypedValue.COMPLEX_UNIT_SP);title.setMaxLines(1);
         row.addView(title,new LinearLayout.LayoutParams(0,dp(this,45),1));
         mode=label(this,"",13,blue(this),true);mode.setTag("home.mode");
-        mode.setOnClickListener(v->modes());
+        Motion.press(mode);mode.setOnClickListener(v->{Motion.tap(v);modes();});
         mode.setGravity(Gravity.CENTER);mode.setMinHeight(dp(this,44));row.addView(mode);
         action(row,R.drawable.desk_settings,getString(R.string.desk_options),v->settings()).setTag("home.settings");
         gap(page,9);
@@ -297,6 +331,7 @@ public class MainActivity extends Activity {
         beforeSearch=null;scrollGeneration++;
         if(query.length()>0)query.setText("");else render();
         endInput();refresh();scroll.scrollTo(0,0);
+        Motion.reveal(on?access:grid,12,0);
     }
     private void metrics(){
         show(new AlertDialog.Builder(this).setTitle(R.string.desk_device).setView(device.trafficDetail()).setOnDismissListener(d->device.dismissDetail())
@@ -412,7 +447,7 @@ public class MainActivity extends Activity {
         accessLabel.setText(ok?getString(R.string.desk_connected,Shell.rootServer()?"Root":"ADB")
                 :getString(R.string.desk_disconnected,getString(R.string.desk_access)));
         accessLabel.setTextColor(ok?(Ui.dark(this)?0xff71e1bb:0xff047658):blue(this));
-        disclosure.setRotation(expanded?180:0);
+        Motion.turn(disclosure,expanded);
         status.setText(Shell.connectionMessage());
         action.setVisibility(!ok&&Shell.running()?View.VISIBLE:View.GONE);action.setEnabled(!ok&&Shell.running());
         guide.setVisibility(ok?View.GONE:View.VISIBLE);
@@ -431,11 +466,10 @@ public class MainActivity extends Activity {
         for(int i=0;i<tabs.length;i++){
             tabs[i].setSelected(i==tab);tabs[i].setTextColor(i==tab?blue(this):Ui.muted(this));
             tabs[i].setTypeface(i==tab?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);
-            tabs[i].setBackground(null);
-            if(i==tab)tabs[i].setBackground(new android.graphics.drawable.InsetDrawable(Ui.round(tint(this),13,this),
-                    dp(this,2),dp(this,7),dp(this,2),dp(this,7)));
+
             pad(tabs[i],4,9);
         }
+        tools.select(tab);
         List<Tool> visible=new ArrayList<>();
         if(searching){
             visible.addAll(ToolCatalog.ranked(this,indexes,q));
@@ -534,7 +568,7 @@ public class MainActivity extends Activity {
     }
     private LinearLayout workbenchTile(Tool tool){
         LinearLayout card=line(this,true);card.setTag("tool.WORKBENCH");
-        surface(card,Ui.dark(this)?0xff272650:0xffe8e8ff,19,false);
+        surface(card,tint(this),19,false);
         card.setPadding(dp(this,14),dp(this,13),dp(this,6),dp(this,13));
         ImageView glyph=ToolArtwork.badge(this,tool,46);
         card.addView(glyph,lp(dp(this,46),dp(this,46)));gap(card,13);
@@ -652,6 +686,7 @@ public class MainActivity extends Activity {
     }
     private void starState(ImageView star,Tool t){
         boolean saved=stars.contains(t.module.name());
+        if(star.isLaidOut()&&star.isSelected()!=saved)Motion.pop(star);
         star.setImageResource(saved?R.drawable.desk_saved:R.drawable.desk_star);
         star.setColorFilter(saved?0xffea9c08:Ui.dark(this)?0xff92a0bb:0xff98a8c0);
         star.setSelected(saved);star.setContentDescription(getString(saved?R.string.desk_unpin:R.string.desk_pin)+" · "+getString(t.title));

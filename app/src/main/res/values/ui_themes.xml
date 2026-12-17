@@ -1,0 +1,29 @@
+<resources>
+    <style name="Ocean"><item name="android:colorAccent">#214fc9</item><item name="android:colorControlActivated">#214fc9</item></style>
+    <style name="Jade"><item name="android:colorAccent">#006c60</item><item name="android:colorControlActivated">#006c60</item></style>
+    <style name="Iris"><item name="android:colorAccent">#6941bd</item><item name="android:colorControlActivated">#6941bd</item></style>
+    <style name="Rose"><item name="android:colorAccent">#a33353</item><item name="android:colorControlActivated">#a33353</item></style>
+    <style name="SurfaceDialog" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/dialog_surface</item>
+        <item name="android:backgroundDimAmount">0.42</item>
+    </style>
+    <style name="PopupNormal"><item name="android:alertDialogTheme">@style/DialogNormal</item></style>
+    <style name="DialogNormal" parent="SurfaceDialog"><item name="android:windowAnimationStyle">@style/WindowNormal</item></style>
+    <style name="WindowNormal">
+        <item name="android:windowEnterAnimation">@anim/dialog_enternormal</item>
+        <item name="android:windowExitAnimation">@anim/dialog_exitnormal</item>
+    </style>
+    <style name="PopupFast"><item name="android:alertDialogTheme">@style/DialogFast</item></style>
+    <style name="DialogFast" parent="SurfaceDialog"><item name="android:windowAnimationStyle">@style/WindowFast</item></style>
+    <style name="WindowFast">
+        <item name="android:windowEnterAnimation">@anim/dialog_enterfast</item>
+        <item name="android:windowExitAnimation">@anim/dialog_exitfast</item>
+    </style>
+    <style name="PopupStill"><item name="android:alertDialogTheme">@style/DialogStill</item></style>
+    <style name="DialogStill" parent="SurfaceDialog"><item name="android:windowAnimationStyle">@style/WindowStill</item></style>
+    <style name="WindowStill">
+        <item name="android:windowEnterAnimation">@null</item>
+        <item name="android:windowExitAnimation">@null</item>
+    </style>
+    <color name="dialog_paper">#ffffff</color>
+</resources>

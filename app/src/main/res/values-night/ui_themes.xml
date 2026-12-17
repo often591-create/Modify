@@ -1,0 +1,11 @@
+<resources>
+    <style name="Ocean"><item name="android:colorAccent">#abc7ff</item><item name="android:colorControlActivated">#abc7ff</item></style>
+    <style name="Jade"><item name="android:colorAccent">#70e2cd</item><item name="android:colorControlActivated">#70e2cd</item></style>
+    <style name="Iris"><item name="android:colorAccent">#d0b6ff</item><item name="android:colorControlActivated">#d0b6ff</item></style>
+    <style name="Rose"><item name="android:colorAccent">#ffb0c3</item><item name="android:colorControlActivated">#ffb0c3</item></style>
+    <style name="SurfaceDialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/dialog_surface</item>
+        <item name="android:backgroundDimAmount">0.42</item>
+    </style>
+    <color name="dialog_paper">#191f2e</color>
+</resources>

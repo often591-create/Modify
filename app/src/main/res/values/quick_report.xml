@@ -1,0 +1,5 @@
+<resources>
+    <string name="quick_log_help">Search the last verified report with log:ANR or jump to a line with line:120.</string>
+    <string name="quick_line_invalid">Enter a positive line number, e.g. line:120.</string>
+    <string name="quick_line_range">Line number outside this report. Valid range 1–%1$d.</string>
+</resources>

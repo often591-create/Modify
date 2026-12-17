@@ -45,6 +45,7 @@ public final class BugReportActivity extends Activity {
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
             if (worker == null) return;
+            if(mainPicker!=null){handler.postDelayed(this,200);return;}
             double mb = 1024d * 1024d;
             bar.setProgress(total > 0 ? (int) Math.min(1000, counted * 1000 / total) : 0,Motion.speed(BugReportActivity.this)>0);
             ReportBundle current=reading;
@@ -163,6 +164,7 @@ public final class BugReportActivity extends Activity {
                 enableInputs(true);
                 cancel.setEnabled(false);
                 if (cancelled) {
+                    last.setText(R.string.share_prior);
                     feedbackCategory = FeedbackPolicy.Category.LOG_CANCELLED;
                     status.setText(R.string.bug_cancelled);
                 } else if (done == null) {
@@ -244,6 +246,9 @@ public final class BugReportActivity extends Activity {
             StringBuilder digest=new StringBuilder();
             for(int j=0;j<6;j++)digest.append(String.format(Locale.ROOT,"%02x",src.sha[j]&255));
             labels[i]=src.name+"\n"+src.evidence.facts.getOrDefault("captured","—")+" · "+sizeText(src.bytes)
+                    +"\n"+getString(R.string.structure_device,src.evidence.facts.getOrDefault("ro.product.model","—"),
+                            src.evidence.facts.getOrDefault("ro.build.version.release","—"))
+                    +"\n"+getString(R.string.structure_detail,src.evidence.structureCount(),src.evidence.extraFields(),src.evidence.lines)
                     +"\nSHA-256 "+digest+"…";
         }
         java.util.concurrent.CountDownLatch closed=new java.util.concurrent.CountDownLatch(1);
@@ -264,7 +269,9 @@ public final class BugReportActivity extends Activity {
                 mainPicker=new android.app.AlertDialog.Builder(this).setTitle(R.string.report_choose_main)
                     .setView(list)
                     .setNegativeButton(android.R.string.cancel,null)
-                    .setOnDismissListener(dialog->{mainPicker=null;closed.countDown();}).show();
+                    .setOnDismissListener(dialog->{mainPicker=null;closed.countDown();}).create();
+                mainPicker.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+                mainPicker.show();
                 status.setText(R.string.report_choose_help);
             }catch(RuntimeException unavailable){closed.countDown();}
         });

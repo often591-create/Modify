@@ -344,8 +344,26 @@ public final class Downloader {
     }
 
     // Size comes from a server header. Bound checkpoint memory before allocating arrays.
+    static final int MAX_BLOCKS = 262144;
     private static boolean canSegment(Info i) {
-        return i.ranges && i.size > 0 && i.size <= BLOCK * 262144L;
+        return i.ranges && i.size > 0 && i.size <= BLOCK * MAX_BLOCKS;
+    }
+
+    public enum Strategy {
+        NO_RANGES, UNKNOWN_SIZE, TOO_LARGE, UNVERIFIED, STRONG_TAG, FINAL_HASH;
+        public boolean resumable() { return this == STRONG_TAG || this == FINAL_HASH; }
+    }
+
+    public static Strategy strategy(Info info, boolean expectedSha256) {
+        if (!info.ranges) return Strategy.NO_RANGES;
+        if (info.size <= 0) return Strategy.UNKNOWN_SIZE;
+        if (!canSegment(info)) return Strategy.TOO_LARGE;
+        if (expectedSha256) return Strategy.FINAL_HASH;
+        return validator(info.tag) ? Strategy.STRONG_TAG : Strategy.UNVERIFIED;
+    }
+
+    public static int workers(int requested, int remainingBlocks) {
+        return Math.min(Math.max(0, remainingBlocks), Math.min(16, Math.max(1, requested)));
     }
 
     public static int blocks(Info i) {
@@ -419,7 +437,7 @@ public final class Downloader {
         resource = info.resource == null || info.resource.isEmpty() ? resource(new URL(info.url)) : info.resource;
         // A restarted run can also retry internally. Without byte identity, use one complete response instead
         // of silently mixing blocks (or retries) from representations sharing a weak ETag.
-        ranged = canSegment(info) && (validator(info.tag) || expectedSha256);
+        ranged = strategy(info, expectedSha256).resumable();
         done = new AtomicLongArray(ranged ? blocks(info) : 1);
         // The document can have been edited/truncated while paused. Validate every claimed block, not the sum.
         if (ranged && validProgress(info, progress, out.size()))
@@ -450,7 +468,11 @@ public final class Downloader {
     /** Blocks until finished, stopped or failed. Returns null on success or stop, else the reason. */
     public String run(int threads) {
         List<Thread> list = new ArrayList<Thread>();
-        for (int i = 0; i < (ranged ? threads : 1); i++) {
+        int remaining = 0;
+        for (int b = 0; b < done.length(); b++)
+            if (!ranged || done.get(b) < blockSize(b)) remaining++;
+        int count = workers(threads, remaining);
+        for (int i = 0; i < count; i++) {
             Thread t = new Thread() {
                 @Override public void run() { work(); }
             };

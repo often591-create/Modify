@@ -16,6 +16,9 @@ public final class LabActivity extends Activity {
     private static final int SAVE=84;
     private static final int REPLAY=85,COMPARE=86;
     private Button replay,compare,library,store,signals;
+    private Button ranges;
+    private AlertDialog rangeDialog,comparisonDialog;
+    private LabRanges selection;
     private boolean imported,reading,full;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final Runnable tick=this::capture;
@@ -37,16 +40,18 @@ public final class LabActivity extends Activity {
     private String pending;
     private boolean writing;
     private static final class Retained {
+        LabRanges selection;
         LabRun data;int column;double[] levels;String pending;boolean imported;long origin;
     }
     @Override public Object onRetainNonConfigurationInstance(){
-        Retained r=new Retained();r.data=run;r.column=column;r.levels=levels.clone();r.pending=pending;r.imported=imported;r.origin=origin;return r;
+        Retained r=new Retained();r.selection=selection;r.data=run;r.column=column;r.levels=levels.clone();r.pending=pending;r.imported=imported;r.origin=origin;return r;
     }
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);requestWindowFeature(Window.FEATURE_NO_TITLE);
         if(getLastNonConfigurationInstance() instanceof Retained){
             Retained r=(Retained)getLastNonConfigurationInstance();
             imported=r.imported;
+            selection=r.selection;
             origin=r.origin;
             run=r.data;column=r.column;System.arraycopy(r.levels,0,levels,0,levels.length);pending=r.pending;
         }
@@ -99,6 +104,8 @@ public final class LabActivity extends Activity {
         summary=Ui.text(graph,"",14);summary.setTextIsSelectable(true);
         signals=Ui.button(graph,getString(R.string.signal_title),v->signals());
         signals.setTag("lab.signals");
+        ranges=Ui.button(graph,getString(R.string.lab_ranges),v->selectRanges());
+        ranges.setTag("lab.ranges");secondary(ranges);
         library=Ui.button(graph,getString(R.string.book_title),v->book(null));
         library.setTag("lab.library");secondary(library);
         store=Ui.button(graph,getString(R.string.book_save),v->nameRun());
@@ -174,6 +181,7 @@ public final class LabActivity extends Activity {
         point.setText(text);chart.cursor(n);
     }
     private void render(){
+        if(selection!=null&&!selection.appliesTo(run))selection=null;
         boolean running=probe!=null,has=run!=null&&!run.rows.isEmpty();
         boolean inspect=has&&!running;
         cursor.setVisibility(inspect?View.VISIBLE:View.GONE);point.setVisibility(cursor.getVisibility());
@@ -190,6 +198,7 @@ public final class LabActivity extends Activity {
         toggle.setEnabled(!reading);replay.setEnabled(!running&&!reading);
         compare.setEnabled(has&&!running&&!reading);
         store.setEnabled(inspect&&!reading&&!full);signals.setEnabled(inspect&&!reading);
+        ranges.setEnabled(inspect&&!reading&&run.rows.size()>=2);
         library.setEnabled(!running&&!reading);
         String boundary=getString(R.string.lab_limit)+" ≥ "+fmt(levels[column])+" "+LabRun.UNITS[column];
         threshold.setText(boundary);
@@ -202,13 +211,15 @@ public final class LabActivity extends Activity {
         String reading=getString(R.string.lab_latest)+"  "+fmt(row.values[column])+" "+LabRun.UNITS[column];
         latest.setText(reading);
         StringBuilder out=new StringBuilder();
-        double baseline=Double.NaN;
+        LabRun.Stats baseline=null;
         for(int p=0;p<=run.phase;p++){
             LabRun.Stats s=new LabRun.Stats(run.rows,column,p,levels[column]);
             out.append(p==0?"A   ":"\n\nB   ").append(getString(R.string.lab_stats,s.count,s.missing,s.above,
                 fmt(s.mean),fmt(s.median),fmt(s.p95),fmt(s.min),fmt(s.max)));
-            if(p==0)baseline=s.mean;
-            else out.append("\n\n").append(getString(R.string.lab_delta)).append("   ").append(fmt(s.mean-baseline)).append(' ').append(LabRun.UNITS[column]);
+            if(p==0)baseline=s;
+            else if(column==0&&baseline.count>0&&s.count>0&&!baseline.comparableCpu(s))
+                out.append("\n\n").append(getString(R.string.lab_incompatible));
+            else out.append("\n\n").append(getString(R.string.lab_delta)).append("   ").append(fmt(s.mean-baseline.mean)).append(' ').append(LabRun.UNITS[column]);
         }
         if(column==0){
             int sources=0;for(LabRun.Row r:run.rows)sources|=r.source;
@@ -244,6 +255,65 @@ public final class LabActivity extends Activity {
         if(run==null){notice(R.string.lab_bad);return;}
         compareRuns(run,other,getString(R.string.lab_scope_live),"CSV");
     }
+    @Override protected void onDestroy(){
+        if(comparisonDialog!=null)comparisonDialog.dismiss();
+        if(rangeDialog!=null)rangeDialog.dismiss();
+        super.onDestroy();
+    }
+    private void selectRanges(){
+        LabRun data=run;
+        if(data==null||data.rows.size()<2||probe!=null)return;
+        if(selection==null||!selection.appliesTo(data))selection=new LabRanges(data);
+        LabRanges bounds=selection;
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout body=line(this,false);pad(body,16,8);scroll.addView(body);
+        Ui.text(body,getString(R.string.lab_range_hint),13);
+        LabChart preview=new LabChart(this);
+        preview.display(data,column,levels[column]);preview.highlight(bounds);
+        body.addView(preview,lp(-1,dp(this,138)));
+        Ui.text(body,names[column]+" · "+LabRun.UNITS[column]+(preview.hasValues()?"":"  —"),14);
+        TextView selected=Ui.text(body,"",14);
+        String[] handles=getResources().getStringArray(R.array.lab_range_handles);
+        for(int i=0;i<4;i++){
+            int handle=i;
+            TextView caption=Ui.text(body,"",14);
+            LinearLayout controls=line(this,true);body.addView(controls);
+            SeekBar slider=new SeekBar(this);slider.setMax(data.rows.size()-1);
+            slider.setTag("lab.range."+i);
+            Runnable refresh=()->{
+                slider.setProgress(bounds.at(handle));
+                String value=handles[handle]+" · "+bounds.label(handle);
+                caption.setText(value);slider.setContentDescription(value);
+                selected.setText(getString(R.string.lab_selected_counts,bounds.size(0),bounds.size(1),bounds.skipped()));
+                preview.invalidate();
+            };
+            Button back=Ui.button(controls,"−",v->{bounds.move(handle,bounds.at(handle)-1);refresh.run();});
+            back.setContentDescription(getString(R.string.lab_range_previous,handles[i]));
+            back.setLayoutParams(lp(dp(this,52),dp(this,48)));secondary(back);
+            controls.addView(slider,flex());slider.setMinimumHeight(dp(this,48));
+            Button next=Ui.button(controls,"+",v->{bounds.move(handle,bounds.at(handle)+1);refresh.run();});
+            next.setContentDescription(getString(R.string.lab_range_next,handles[i]));
+            next.setLayoutParams(lp(dp(this,52),dp(this,48)));secondary(next);
+            slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+                public void onProgressChanged(SeekBar bar,int value,boolean user){
+                    if(user){bounds.move(handle,value);refresh.run();}
+                }
+                public void onStartTrackingTouch(SeekBar bar){}
+                public void onStopTrackingTouch(SeekBar bar){}
+            });
+            refresh.run();
+        }
+        rangeDialog=new AlertDialog.Builder(this).setTitle(R.string.lab_ranges).setView(scroll)
+                .setNeutralButton(R.string.lab_reset_ranges,null)
+                .setNegativeButton(android.R.string.cancel,null).setPositiveButton(R.string.lab_range_compare,null).show();
+        rangeDialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
+            rangeDialog.dismiss();selection=null;selectRanges();
+        });
+        rangeDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->compareRuns(
+                bounds.selection(0),bounds.selection(1),bounds.label(0)+" – "+bounds.label(1),
+                bounds.label(2)+" – "+bounds.label(3)));
+        Motion.rows(body);
+    }
     private void compareRuns(LabRun run,LabRun other,String left,String right){
         LinearLayout panel=line(this,false);pad(panel,16,8);
         ScrollView scroll=new ScrollView(this);scroll.addView(panel);
@@ -265,21 +335,31 @@ public final class LabActivity extends Activity {
             public void onNothingSelected(AdapterView<?> p){}
             public void onItemSelected(AdapterView<?> p,View v,int pos,long id){refresh.run();}
         });
-        new AlertDialog.Builder(this).setTitle(R.string.lab_scope_title).setView(scroll)
+        comparisonDialog=new AlertDialog.Builder(this).setTitle(R.string.lab_scope_title).setView(scroll)
             .setNeutralButton(android.R.string.copy,(d,w)->Desk.copyReport(this,getString(R.string.lab_scope_title),
-                getResources().getStringArray(R.array.signal_phase)[Math.max(0,phase.getSelectedItemPosition())]+"\n"+report.getText()))
+                pair.getText()+"\n"+getResources().getStringArray(R.array.signal_phase)[Math.max(0,phase.getSelectedItemPosition())]+"\n"+report.getText()))
             .setPositiveButton(android.R.string.ok,null).show();
         Motion.rows(panel);
+    }
+    private String cpuOrigin(int sources){
+        return sources==1?"proc":sources==2?"cpuinfo":sources==0?"—":getString(R.string.lab_cpu_mixed);
     }
     private String comparison(LabRun run,LabRun other,int phase){
         StringBuilder out=new StringBuilder();
         for(int i=0;i<names.length;i++){
             LabRun.Stats a=new LabRun.Stats(run.rows,i,phase,levels[i]),b=new LabRun.Stats(other.rows,i,phase,levels[i]);
-            String text=names[i]+"  ·  "+LabRun.UNITS[i]+"\n"+getString(R.string.lab_average)+"  "+fmt(a.mean)+" → "+fmt(b.mean)+
-                "  (Δ "+fmt(b.mean-a.mean)+")\nP95  "+fmt(a.p95)+" → "+fmt(b.p95)+"\nn  "+a.count+" → "+b.count;
+            boolean mismatch=i==0&&a.count>0&&b.count>0&&!a.comparableCpu(b);
+            String title=names[i]+"  ·  "+LabRun.UNITS[i];
+            if(i==0)title+="  ·  "+cpuOrigin(a.cpuSources)+" → "+cpuOrigin(b.cpuSources);
+            String text=title+"\n"+getString(R.string.lab_average)+"  "+fmt(a.mean)+" → "+fmt(b.mean)+
+                (mismatch?"\n"+getString(R.string.lab_incompatible):"  (Δ "+fmt(b.mean-a.mean)+")")+
+                "\nP95  "+fmt(a.p95)+" → "+fmt(b.p95)+"\nn  "+a.count+" → "+b.count;
             out.append(text).append('\n').append(getString(R.string.lab_scope_missing)).append("  ").append(a.missing).append(" → ").append(b.missing)
                 .append("\n≥ ").append(fmt(levels[i])).append("   ").append(getString(R.string.lab_scope_rate))
-                .append("\n").append(a.share()).append(" → ").append(b.share()).append("\n\n");
+                .append("\n").append(a.share()).append(" → ").append(b.share()).append('\n');
+            LabSignals x=LabSignals.timingOnly(run,i,phase,levels[i]),y=LabSignals.timingOnly(other,i,phase,levels[i]);
+            out.append(getString(R.string.lab_pair_spans,fmt(x.above/1000d),fmt(x.observed/1000d),
+                fmt(y.above/1000d),fmt(y.observed/1000d),x.breaks,y.breaks)).append("\n\n");
         }
         return out.toString().trim();
     }
@@ -413,8 +493,12 @@ public final class LabActivity extends Activity {
                 LabSignals s=new LabSignals(run,column,pos-1,levels[column]);
                 StringBuilder out=new StringBuilder(getString(R.string.signal_time)).append("\n")
                     .append(fmt(s.above/1000d)).append(" / ").append(fmt(s.observed/1000d)).append(" s · ").append(s.breaks);
-                for(int j=0;j<names.length;j++)if(j!=column)
+                if(s.breaks>0)out.append('\n').append(getString(R.string.lab_breaks,s.phaseBreaks,
+                        s.delayBreaks,s.missingBreaks,s.sourceBreaks));
+                for(int j=0;j<names.length;j++)if(j!=column){
                     out.append('\n').append(names[j]).append("   r ").append(fmt(s.correlation[j])).append("   n ").append(s.count[j]);
+                    if(s.mixedCpu(j))out.append(" · CPU ").append(getString(R.string.lab_cpu_mixed));
+                }
                 info.setText(getString(R.string.signal_count,out,getString(R.string.signal_peak),s.spans.size()));
                 labels.clear();peaks.clear();
                 for(LabSignals.Span span:s.spans){

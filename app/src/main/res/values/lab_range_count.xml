@@ -1,0 +1,4 @@
+<resources>
+    <string name="lab_selected_counts">Samples · First %1$d · Second %2$d · Skipped between %3$d</string>
+    <string name="lab_reset_ranges">Reset</string>
+</resources>

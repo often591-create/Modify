@@ -1,0 +1,9 @@
+<resources>
+    <string name="remote_retry">重新连接</string>
+    <string name="audio_mark">将最近有效快照设为基准</string>
+    <string name="console_recent">近期输出 · 仅供查看</string>
+    <string name="grade_scope">波形与 RGB 分列 · 水平位置 × 色阶</string>
+    <string name="net_lookup">搜索最近 500 条记录</string>
+    <string name="perm_pairs">同时授权 · 当前列表</string>
+    <string name="folder_more">上次的位置尚未加载，请加载更多项目以定位。</string>
+</resources>

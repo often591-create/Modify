@@ -1,0 +1,8 @@
+<resources>
+    <string name="scan_include">Same line must also contain (optional)</string>
+    <string name="scan_exclude">Exclude lines containing (optional)</string>
+    <string name="scan_conflict">The excluded text is part of a required phrase.</string>
+    <string name="scan_length">Enter 2–128 characters.</string>
+    <string name="scan_required">Also contains “%1$s”</string>
+    <string name="scan_excluded">Excludes “%1$s”</string>
+</resources>

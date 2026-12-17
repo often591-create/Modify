@@ -1,0 +1,7 @@
+<resources>
+    <string-array name="checksum_audit_filters"><item>All</item><item>Match</item><item>Different</item><item>Invalid</item><item>Conflict</item><item>Duplicate</item></string-array>
+    <string name="checksum_audit_note">Conflicting rows %1$d · Repeats %2$d. Conflicts are excluded from matches. Other files can have different hashes.</string>
+    <string name="checksum_audit_empty">No entries in this view</string>
+    <string name="checksum_audit_bad">Line %1$d · Invalid format. Use a SHA-256 or SHA-512 digest, two spaces and the filename.</string>
+    <string name="checksum_audit_values">File A\n%1$s\n\nList\n%2$s</string>
+</resources>

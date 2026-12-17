@@ -42,6 +42,14 @@ final class SessionClock {
         }
         return new long[]{first,best};
     }
+    long percentile(int p){
+        if(splits.isEmpty()||p<1||p>100)throw new IllegalArgumentException();
+        long[] values=new long[splits.size()];
+        int i=0;
+        for(long[] row:splits)values[i++]=row[2];
+        Arrays.sort(values);
+        return values[(values.length*p-1)/100];
+    }
     long passed(long now){
         long elapsed=base+(running?Math.max(0,now-started):0);
         if(duration>0&&elapsed>=duration){running=false;base=duration;return duration;}

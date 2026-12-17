@@ -1,0 +1,6 @@
+<resources>
+    <string name="lab_incompatible">CPU sources differ or are mixed. Mean change withheld.</string>
+    <string name="lab_cpu_mixed">Mixed or unknown</string>
+    <string name="lab_pair_spans">High / valid span (s)\n%1$s / %2$s → %3$s / %4$s\nBreaks %5$d → %6$d</string>
+    <string name="lab_breaks">Breaks by cause · Phase %1$d · Delay %2$d · Missing %3$d · CPU source %4$d</string>
+</resources>

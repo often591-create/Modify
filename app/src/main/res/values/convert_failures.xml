@@ -1,0 +1,9 @@
+<resources>
+    <string name="cv_unreadable">Unreadable files %1$d / %2$d. Retry or edit the list before converting.</string>
+    <string name="cv_skip_failed">Remove unreadable items from draft (%1$d)</string>
+    <string name="cv_skip_hint">Review the remaining order before confirming. Original files stay on the device. All remaining files will be checked again.</string>
+    <string name="cv_read_access">Access denied</string>
+    <string name="cv_read_missing">File unavailable</string>
+    <string name="cv_read_error">Read failed</string>
+    <string name="cv_read_stalled">Reading stopped unexpectedly</string>
+</resources>

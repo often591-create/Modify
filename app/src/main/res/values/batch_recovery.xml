@@ -1,0 +1,14 @@
+<resources>
+    <string name="batch_denied">Permission denied. Select the file again to renew access.</string>
+    <string name="batch_missing">File unavailable. Check its location and cloud connection.</string>
+    <string name="batch_size">Read length differs from the reported size. Wait for the file to finish saving.</string>
+    <string name="batch_pending">Read unfinished</string>
+    <string name="batch_issues">Unfinished files</string>
+    <string name="batch_check">Review unfinished files (%1$d)</string>
+    <string name="batch_fresh">To verify the manifest, all selected files will be read again. Total %1$d.</string>
+    <string name="batch_plan">Retry %1$d · Completed results kept %2$d\nKnown file sizes %3$s · Unknown sizes %4$d</string>
+    <string name="batch_resume">Retry unfinished</string>
+    <string name="batch_reverify">Verify all again</string>
+    <string name="batch_skip">Deselect unfinished</string>
+    <string name="batch_mixed">These hashes come from different scans. Rescan all if files may have changed.</string>
+</resources>

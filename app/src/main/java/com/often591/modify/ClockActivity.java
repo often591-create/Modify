@@ -74,6 +74,7 @@ public final class ClockActivity extends Activity {
             String[] labels=getResources().getStringArray(R.array.lap_details);
             String summary=labels[0]+"  "+SessionClock.label(session.fastest)+"\n"+labels[1]+"  "+SessionClock.label(session.slowest)
                 +"\n"+labels[2]+"  "+SessionClock.label(session.previous/session.laps)+"  ·  n "+session.laps;
+            summary+="\nP50  "+session.percentile(50)+" ms  ·  P90  "+session.percentile(90)+" ms  ·  n "+session.splits.size();
             if(session.laps>1)summary+="\n"+labels[3]+"  "+(session.delta>0?"+":"")+session.delta+" ms";
             Ui.text(sheet,summary,15);
             for(int n:new int[]{3,5}){

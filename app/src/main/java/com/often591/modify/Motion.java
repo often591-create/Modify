@@ -18,6 +18,26 @@ import java.util.WeakHashMap;
 /** Screen choreography is independent of the functional animations inside each tool. */
 public final class Motion implements Application.ActivityLifecycleCallbacks {
     private final WeakHashMap<Activity,Boolean> pending = new WeakHashMap<>();
+    private static final int[][] EXIT={
+        {R.anim.mod_leave_lift,R.anim.mod_leave,R.anim.mod_leave_zoom,
+            R.anim.mod_leave_fade,R.anim.mod_leave_settle,R.anim.mod_leave_glide},
+        {R.anim.mod_leave_lift_quick,R.anim.mod_leave_quick,R.anim.mod_leave_zoom_quick,
+            R.anim.mod_leave_fade_quick,R.anim.mod_leave_settle_quick,R.anim.mod_leave_glide_quick}
+    };
+    static int exitResource(int style,int speed){
+        if(speed==0)return 0;
+        int[] variants=EXIT[speed==2?1:0];
+        return variants[style>=0&&style<variants.length?style:0];
+    }
+    private static int returnResource(int speed){
+        return speed==0?0:speed==2?R.anim.mod_return_quick:R.anim.mod_return;
+    }
+    static void previewExit(View view,int style,int speed){
+        view.clearAnimation();
+        int id=exitResource(style,speed);
+        if(id==0||!ValueAnimator.areAnimatorsEnabled())return;
+        view.startAnimation(AnimationUtils.loadAnimation(view.getContext(),id));
+    }
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("home",0); }
     static int speed(Context context) {
         if (!ValueAnimator.areAnimatorsEnabled()) return 0;
@@ -118,16 +138,25 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
         if (pending.remove(a) == null || a.isFinishing() || speed(a)==0) return;
         ViewGroup root=a.findViewById(android.R.id.content);
         if (root!=null && root.getChildCount()>0) enter(root.getChildAt(0),ToolProfiles.choice(a,"style",0));
-        if (Build.VERSION.SDK_INT >= 34)
-            a.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, R.anim.mod_return, R.anim.mod_leave);
     }
     @SuppressWarnings("deprecation")
     @Override public void onActivityPaused(Activity a) {
         FrameProfiler.detach(a);
-        if (Build.VERSION.SDK_INT < 34 && a.isFinishing() && !a.isTaskRoot() && speed(a)!=0)
-            a.overridePendingTransition(R.anim.mod_return,R.anim.mod_leave);
+        if (Build.VERSION.SDK_INT < 34 && a.isFinishing() && !a.isTaskRoot() && ours(a)){
+            int s=speed(a);
+            a.overridePendingTransition(returnResource(s),exitResource(ToolProfiles.choice(a,"style",0),s));
+        }
+    }
+    private static boolean ours(Activity a){
+        return a.getClass().getName().startsWith(BuildConfig.APPLICATION_ID+".");
     }
     @Override public void onActivityResumed(Activity a) {
+        // A recreated activity does not replay its entrance, but still needs the close transition.
+        if(Build.VERSION.SDK_INT>=34&&ours(a)&&!a.isTaskRoot()){
+            int s=speed(a);
+            a.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE,returnResource(s),
+                    exitResource(ToolProfiles.choice(a,"style",0),s));
+        }
         if(a instanceof MainActivity||a instanceof LabActivity)FrameProfiler.update(a);
         FrameProfiler.attach(a);
     }

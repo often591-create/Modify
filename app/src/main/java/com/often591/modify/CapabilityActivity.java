@@ -167,6 +167,7 @@ public final class CapabilityActivity extends Activity {
                     d.dismiss();order=i;sort.setText(orders[i]);limit=12;render();Motion.rows(list);
                 })));
         Desk.secondary(sort);sort.setTag("pa.sort");
+        secondary(Ui.button(root,getString(R.string.perm_pairs),v->jointGrants()));
         secondary(Ui.button(root,getString(R.string.power_permissions),v->distribution()));
         Button cross=Ui.button(root,getString(R.string.matrix_title),v->{
             if(loading||writing||active()||visible.isEmpty()){toast(R.string.pa_empty);return;}
@@ -334,6 +335,26 @@ public final class CapabilityActivity extends Activity {
         show(new AlertDialog.Builder(this).setTitle(R.string.drift_title).setView(scroll)
                 .setNegativeButton(android.R.string.cancel,null));
     }
+    private void jointGrants(){
+        if(loading||writing||active()||visible.isEmpty()){toast(R.string.pa_empty);return;}
+        ArrayList<AccessPolicy.Row> rows=new ArrayList<>();
+        for(AccessStore.Pair p:visible)if(p.now!=null)rows.add(p.now);
+        int[][] counts=PermissionIntersection.joint(rows);
+        ArrayList<int[]> pairs=new ArrayList<>();
+        for(int i=0;i<names.length;i++)for(int k=i+1;k<names.length;k++)
+            if(counts[i][k]>0)pairs.add(new int[]{i,k,counts[i][k]});
+        if(pairs.isEmpty()){toast(R.string.pa_empty);return;}
+        pairs.sort((a,b)->Integer.compare(b[2],a[2]));
+        ArrayList<String> labels=new ArrayList<>();
+        for(int[] p:pairs)labels.add(names[p[0]]+" + "+names[p[1]]+" · "+p[2]+" / "+rows.size());
+        SearchPicker.show(this,R.string.perm_pairs,labels,index->{
+            int[] p=pairs.get(index);
+            ArrayList<String> apps=new ArrayList<>();
+            for(AccessPolicy.Row row:rows)if(row.granted(p[0])&&row.granted(p[1]))
+                apps.add(row.label+"\n"+row.pkg);
+            SearchPicker.show(this,R.string.perm_pairs,apps,i->note(R.string.perm_pairs,labels.get(index)+"\n"+apps.get(i)));
+        });
+    }
     private void distribution(){
         if(loading||writing||active()||visible.isEmpty()){toast(R.string.pa_empty);return;}
         int[][] counts=new int[names.length][3];
@@ -351,7 +372,10 @@ public final class CapabilityActivity extends Activity {
         String[] labels=new String[keys.size()];
         for(int j=0;j<labels.length;j++){
             int i=keys.get(j);
-            labels[j]=getString(R.string.power_permission_line,names[i],counts[i][1],counts[i][0],counts[i][2]);
+            int known=counts[i][0]-counts[i][2];
+            String share=known==0?"—":java.text.NumberFormat.getPercentInstance().format((double)counts[i][1]/known);
+            labels[j]=getString(R.string.power_permission_line,names[i],counts[i][1],counts[i][0],counts[i][2])
+                +"\n"+counts[i][1]+" / "+known+"  ·  "+share;
         }
         show(new AlertDialog.Builder(this).setTitle(R.string.power_permissions).setItems(labels,(d,i)->{
             filter=keys.get(i);reset();Motion.rows(list);

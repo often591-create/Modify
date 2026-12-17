@@ -29,6 +29,11 @@ final class PackageHashes {
                 .setMessage(names.get(i)+"\n\nSHA-256\n"+hashes.get(i))
                 .setNeutralButton(android.R.string.copy,(d,w)->copyReport(a,"SHA-256",hashes.get(i)))
                 .setPositiveButton(android.R.string.ok,null).show())));
+        String manifest=String.join("\n",hashes);
+        if(!manifest.isEmpty()&&manifest.length()<=PackageDigestList.MAX){
+            secondary(Ui.button(box,a.getString(android.R.string.copy)+" · SHA-256 × "+hashes.size(),
+                v->copyReport(a,"SHA-256",manifest)));
+        }
         EditText input=new EditText(a);input.setTag("install.hash.input");
         input.setHint("SHA-256 / SHA256SUMS");input.setMinLines(2);input.setMaxLines(5);
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);

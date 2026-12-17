@@ -13,6 +13,14 @@ final class TransferGraph extends View {
     private final Path trace=new Path();
     private TransferTrace.Window window;
     private double peak;
+    private long left=-1,right=-1;
+    void highlight(int first,int last){
+        left=0;
+        for(int i=0;i<first;i++)left+=window.samples[i].nanos;
+        right=left;
+        for(int i=first;i<=last;i++)right+=window.samples[i].nanos;
+        invalidate();
+    }
     TransferGraph(Context c){
         super(c);
         pen.setStrokeCap(Paint.Cap.ROUND);pen.setStrokeJoin(Paint.Join.ROUND);
@@ -21,6 +29,7 @@ final class TransferGraph extends View {
     }
     String show(TransferTrace.Window data){
         window=data;
+        left=right=-1;
         double[] values=new double[data.samples.length];
         peak=0;
         for(int i=0;i<values.length;i++){
@@ -42,6 +51,13 @@ final class TransferGraph extends View {
         super.onDraw(canvas);
         float gap=Ui.dp(getContext(),5),w=getWidth()-2*gap,h=getHeight()-2*gap;
         if(w<=0||h<=0||window==null||window.duration==0)return;
+        if(left>=0){
+            float a=gap+w*left/window.duration,b=gap+w*right/window.duration;
+            pen.setStyle(Paint.Style.FILL);pen.setAlpha(38);
+            canvas.drawRect(a,gap,b,gap+h,pen);
+            pen.setAlpha(180);pen.setStrokeWidth(Ui.dp(getContext(),1));
+            canvas.drawLine(a,gap,a,gap+h,pen);canvas.drawLine(b,gap,b,gap+h,pen);
+        }
         pen.setStyle(Paint.Style.STROKE);
         pen.setAlpha(42);pen.setStrokeWidth(1f);
         for(int i=0;i<4;i++)canvas.drawLine(gap,gap+h*i/3,gap+w,gap+h*i/3,pen);

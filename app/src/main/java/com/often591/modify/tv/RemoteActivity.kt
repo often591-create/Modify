@@ -46,6 +46,14 @@ class RemoteActivity : Activity() {
         titles.addView(text(device.name, 20f, bold = true))
         status = text(getString(R.string.remote_ui_connecting), 13f, Ui.SUB)
         titles.addView(status)
+        titles.addView(text(getString(R.string.remote_retry), 14f, Ui.SUB).apply {
+            isFocusable = true
+            setOnClickListener {
+                releaseKeys()
+                status.text = getString(R.string.remote_ui_connecting)
+                controller.reconnect()
+            }
+        })
         header.addView(titles, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(key("", Btn.POWER, 56, Ui.RED, 22f, power = true))
         root.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))

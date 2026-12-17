@@ -190,6 +190,13 @@ public class PreinstalledActivity extends Activity {
     }
 
     private void groups(){
+        if(!busy&&rows.isEmpty()&&list!=null){
+            new AlertDialog.Builder(this).setMessage(status.getText()).setNegativeButton(android.R.string.cancel,null)
+                .setPositiveButton(R.string.loaded_reset,(d,w)->{
+                    keyword="";stateFilter=0;onlyInstalled=false;edition=0;filterLabel();refresh();
+                }).show();
+            return;
+        }
         if(busy||rows.isEmpty()){
             new AlertDialog.Builder(this).setMessage(status.getText()).setPositiveButton(android.R.string.ok,null).show();return;
         }
@@ -205,7 +212,7 @@ public class PreinstalledActivity extends Activity {
             for(String key:keys)labels.add(key+" · "+map.get(key).size()+" / "+snapshot.size());
             SearchPicker.show(this,R.string.pre_map,labels,index->{
                 List<String> data=new ArrayList<>();
-                for(Row r:map.get(keys.get(index)))data.add(r.app.name+" · "+r.app.pkg+r.deviceNote()+"\n"+r.app.purpose+"\n"+r.state());
+                for(Row r:map.get(keys.get(index)))data.add(r.app.levelLabel()+" · "+r.app.editionLabel()+"\n"+r.app.name+" · "+r.app.pkg+r.deviceNote()+"\n"+r.app.purpose+"\n"+r.state());
                 SearchPicker.show(this,R.string.pre_map,data,i->new AlertDialog.Builder(this)
                     .setTitle(keys.get(index)).setMessage(data.get(i)+"\n\n"+getString(R.string.pre_note))
                     .setPositiveButton(android.R.string.ok,null).show());

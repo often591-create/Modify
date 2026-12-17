@@ -5,7 +5,7 @@
     <string name="exp_touch">工具按鈕觸覺回饋</string>
     <string name="exp_dense">精簡首頁卡片</string>
     <string name="exp_follow">動效和震動會遵循系統設定。</string>
-    <string-array name="exp_groups"><item>所有工具</item><item>系統管理</item><item>檔案</item><item>網路</item><item>影音</item><item>實用工具</item></string-array>
+    <string-array name="exp_groups"><item>全部分類</item><item>系統管理</item><item>檔案</item><item>網路</item><item>影音</item><item>實用工具</item></string-array>
     <string name="exp_up">長按星號可將收藏移到最前面</string>
     <string name="exp_front">已移到最前面 · %1$s</string>
     <string name="exp_results">找到 %1$d 個工具</string>

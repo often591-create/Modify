@@ -1,0 +1,5 @@
+<resources>
+    <string name="quick_log_help">输入 log:ANR 搜索上次验证的报告，或输入 line:120 跳到第 120 行。</string>
+    <string name="quick_line_invalid">请输入正整数行号，例如 line:120。</string>
+    <string name="quick_line_range">行号超出主报告范围，请输入 1 至 %1$d。</string>
+</resources>

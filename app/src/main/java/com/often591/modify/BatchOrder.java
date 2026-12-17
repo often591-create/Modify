@@ -31,6 +31,17 @@ final class BatchOrder {
         if(rows.size()<=1||index<0||index>=rows.size())return;
         record();rows.remove(index);
     }
+    // Failures refer to source positions, even after sorting or manual moves.
+    int removable(Set<Integer> failed){
+        int count=0;
+        for(int index:rows)if(failed.contains(index))count++;
+        return count==rows.size()?0:count;
+    }
+    void removeFailed(Set<Integer> failed){
+        if(removable(failed)==0)return;
+        record();
+        rows.removeAll(failed);
+    }
     void sort(boolean reverse){
         if(rows.size()<2)return;
         record();

@@ -20,24 +20,46 @@ public final class TransferTrace {
     public static final class Window {
         public final Interval[] samples;
         public final double mean;
-        public final long duration,zero,longest;
+        public final long duration,zero,longest,received;
+        public final int longestStart,longestEnd;
         public final int attempts;
         Window(Interval[] samples){
             this.samples=samples;
             long total=0,idle=0,streak=0,peak=0;
-            int runs=0,prior=-1;
-            double sum=0;
-            for(Interval sample:samples){
+            int runs=0,prior=-1,first=-1,last=-1,streakStart=0;
+            long sum=0;
+            for(int index=0;index<samples.length;index++){
+                Interval sample=samples[index];
                 if(sample.attempt!=prior){prior=sample.attempt;runs++;streak=0;}
                 total+=sample.nanos;
                 sum+=sample.bytes;
                 if(sample.bytes==0){
+                    if(streak==0)streakStart=index;
                     idle+=sample.nanos;streak+=sample.nanos;
-                    peak=Math.max(peak,streak);
+                    if(streak>peak){peak=streak;first=streakStart;last=index;}
                 }else streak=0;
             }
             duration=total;zero=idle;longest=peak;attempts=runs;
+            received=sum;longestStart=first;longestEnd=last;
             mean=total==0?0:sum*1e9/total;
+        }
+        public Window slice(int first,int last){
+            if(first<0||last<first||last>=samples.length)throw new IllegalArgumentException("Sample range");
+            return new Window(java.util.Arrays.copyOfRange(samples,first,last+1));
+        }
+        /** Nearest rank by elapsed receive time, not by number of callbacks. */
+        public double percentile(int percent){
+            if(percent<0||percent>100)throw new IllegalArgumentException("Percentile");
+            if(samples.length==0)return 0;
+            Interval[] sorted=samples.clone();
+            java.util.Arrays.sort(sorted,java.util.Comparator.comparingDouble(Interval::rate));
+            long target=duration/100*percent+(duration%100*percent+99)/100;
+            long elapsed=0;
+            for(Interval row:sorted){
+                elapsed+=row.nanos;
+                if(elapsed>=target)return row.rate();
+            }
+            return sorted[sorted.length-1].rate();
         }
         public String csv(){
             StringBuilder out=new StringBuilder("attempt,active_end_ns,interval_ns,received_bytes,bytes_per_second\r\n");

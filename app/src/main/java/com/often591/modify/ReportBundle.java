@@ -10,6 +10,9 @@ final class ReportBundle {
     static final int MAX_FILES=65536, MAX_SOURCES=4096;
     static final int TEXT=0, OTHER=1, BINARY=2, EMPTY=3, UNREADABLE=4, UNSAFE=5, INDEX=6;
     static final String INDEX_FILE="sources.dat";
+    ReportLineMap lineMap;
+    // For pre-v5 indexes this only covers the current open session, not the time of import.
+    byte[] openedDigest;
     static final class Source {
         final String name;
         long bytes;
@@ -29,11 +32,15 @@ final class ReportBundle {
     boolean verified;
     private static boolean namedMain(String path){
         String name=leaf(path).toLowerCase(Locale.ROOT);
+        if(name.endsWith(".gz"))name=name.substring(0,name.length()-3);
         return name.equals("dumpstate.txt")||name.equals("bugreport.txt")||
                 (name.startsWith("bugreport-")||name.startsWith("bugreport_"))&&name.endsWith(".txt");
     }
     private int visited, textCount;
     int omitted;
+    int distinctMains, duplicateMains, excludedSources;
+    private static final int INDEX_VERSION=0x4d525037;
+    boolean structureAvailable;
     String kind="FILE";
     private String sample=UUID.randomUUID().toString();
     private int nameBytes;
@@ -366,10 +373,14 @@ final class ReportBundle {
                 throw new BugReportFiles.Invalid("invalidMain");
         }
         if(!matched.equals(targets))throw new BugReportFiles.Invalid("invalidMain");
+        // An index resolves ambiguity within its folder, not across independent reports.
+        Set<String> indexedFolders=new HashSet<>(pointers.keySet());
+        for(String target:targets)indexedFolders.add(parent(target));
         List<Source> candidates=new ArrayList<>();
         int best=0;
         for(Source s:sources)if(s.state==TEXT){
-            if(!targets.isEmpty()&&!targets.contains(s.name))continue;
+            if(!targets.isEmpty()&&!targets.contains(s.name)
+                    &&(!namedMain(s.name)||indexedFolders.contains(parent(s.name))))continue;
             if(targets.isEmpty()&&named&&!namedMain(s.name))continue;
             int score=rank(s);
             if(score>=4)candidates.add(s);
@@ -386,6 +397,8 @@ final class ReportBundle {
             candidates.sort(Comparator.comparingInt((Source s)->s==preferred?0:1).thenComparing(s->s.name));
             Map<java.nio.ByteBuffer,Source> distinct=new LinkedHashMap<>();
             for(Source s:candidates)distinct.putIfAbsent(java.nio.ByteBuffer.wrap(s.sha),s);
+            distinctMains=distinct.size();
+            duplicateMains=candidates.size()-distinctMains;
             if(distinct.size()>1){
                 if(picker==null)throw new BugReportFiles.Invalid("multipleMain");
                 List<Source> choices=new ArrayList<>(distinct.values());
@@ -449,7 +462,7 @@ final class ReportBundle {
             boolean remove=other.contains(item)||!item.name.startsWith(base)||prefix!=null&&item.name.startsWith(prefix);
             if(remove){
                 if(item.staged!=null&&!item.staged.delete())throw new IOException();
-                iterator.remove();omitted++;
+                iterator.remove();omitted++;excludedSources++;
             }
         }
     }
@@ -458,8 +471,10 @@ final class ReportBundle {
     }
     private void save()throws IOException{
         try(DataOutputStream out=new DataOutputStream(new BufferedOutputStream(new FileOutputStream(new File(dir,INDEX_FILE))))){
-            out.writeInt(0x4d525035);out.writeUTF(sample);out.writeUTF(kind);out.writeInt(omitted);out.writeInt(sources.size());
+            out.writeInt(INDEX_VERSION);out.writeUTF(sample);out.writeUTF(kind);out.writeInt(omitted);out.writeInt(sources.size());
             out.write(sources.get(0).sha);
+            out.writeInt(distinctMains);out.writeInt(duplicateMains);out.writeInt(excludedSources);
+            for(long line:sources.get(0).evidence.structure)out.writeLong(line);
             for(Source s:sources){
                 check();
                 out.writeUTF(s.name);out.writeLong(s.bytes);out.writeInt(s.state);out.writeBoolean(s.primary);
@@ -492,13 +507,25 @@ final class ReportBundle {
         ReportBundle bundle=new ReportBundle(dir,0);
         try(DataInputStream in=new DataInputStream(new BufferedInputStream(new FileInputStream(f)))){
             int version=in.readInt();
-            if(version<0x4d525033||version>0x4d525035)throw new IOException();
+            if(version<0x4d525033||version>INDEX_VERSION)throw new IOException();
             bundle.sample=in.readUTF();
             bundle.kind=in.readUTF();bundle.omitted=in.readInt();
             int n=in.readInt();
             if(n<=0||n>MAX_SOURCES*2)throw new IOException();
             byte[] hash=null;
-            if(version==0x4d525035){hash=new byte[32];in.readFully(hash);}
+            if(version>=0x4d525035){hash=new byte[32];in.readFully(hash);}
+            if(version>=0x4d525036){
+                int unique=in.readInt(),copies=in.readInt(),excluded=in.readInt();
+                long count=(long)unique+copies;
+                if(unique<0||copies<0||excluded<0||excluded>bundle.omitted||count>MAX_SOURCES||
+                        (unique==0?copies!=0||excluded!=0:count<2||excluded<count-1))throw new IOException();
+                bundle.distinctMains=unique;bundle.duplicateMains=copies;bundle.excludedSources=excluded;
+            }
+            long[] structure=new long[4];
+            if(version>=0x4d525037){
+                for(int i=0;i<structure.length;i++)structure[i]=in.readLong();
+                bundle.structureAvailable=true;
+            }
             for(int j=0;j<n;j++){
                 check();
                 String name=in.readUTF();long size=in.readLong();
@@ -523,26 +550,30 @@ final class ReportBundle {
                 for(int i=0;i<apps;i++)e.affected.put(in.readUTF(),in.readInt());
                 int facts=in.readInt();if(facts<0||facts>64)throw new IOException();
                 for(int i=0;i<facts;i++)e.facts.put(in.readUTF(),in.readUTF());
+                if(s.primary&&bundle.structureAvailable)e.restoreStructure(structure);
             }
             if(in.read()!=-1)throw new IOException();
         }
         Source main=bundle.sources.get(0);
         File report=new File(dir,"report.txt");
         if(!report.isFile()||main.bytes<=0||main.bytes!=report.length())throw new IOException();
-        if(main.sha!=null){
+        bundle.lineMap=new ReportLineMap(main.bytes);
+        try(InputStream input=new FileInputStream(report)){
             java.security.MessageDigest digest=sha256();
-            try(InputStream input=new FileInputStream(report)){
-                byte[] block=new byte[131072];long bytes=0;int last=-1,n;
-                while((n=input.read(block))!=-1){
-                    check();
-                    if(n==0||(bytes+=n)>main.bytes)throw new IOException();
-                    digest.update(block,0,n);
-                    int pct=(int)(bytes*100d/main.bytes);
-                    if(progress!=null&&pct>last){last=pct;progress.accept(pct);}
-                }
-                if(bytes!=main.bytes||!java.security.MessageDigest.isEqual(digest.digest(),main.sha))throw new IOException();
+            byte[] block=new byte[131072];long bytes=0;int last=-1,n;
+            while((n=input.read(block))!=-1){
+                check();
+                if(n==0||(bytes+=n)>main.bytes)throw new IOException();
+                digest.update(block,0,n);
+                bundle.lineMap.append(block,n);
+                int pct=(int)(bytes*100d/main.bytes);
+                if(progress!=null&&pct>last){last=pct;progress.accept(pct);}
             }
+            byte[] actual=digest.digest();
+            if(bytes!=main.bytes||main.sha!=null&&!java.security.MessageDigest.isEqual(actual,main.sha))throw new IOException();
+            bundle.openedDigest=actual;
         }
+        if(bundle.structureAvailable)main.evidence.verifyStructure(report,bundle.lineMap);
         if(!bundle.current())throw new IOException();
         return bundle;
     }
@@ -551,7 +582,7 @@ final class ReportBundle {
     boolean current(){
         try(DataInputStream in=new DataInputStream(new FileInputStream(new File(dir,INDEX_FILE)))){
             int version=in.readInt();
-            return version>=0x4d525033&&version<=0x4d525035&&sample.equals(in.readUTF());
+            return version>=0x4d525033&&version<=INDEX_VERSION&&sample.equals(in.readUTF());
         }catch(IOException missing){return false;}
     }
     // Two lines on either side, bounded even if adjacent records are extremely long.

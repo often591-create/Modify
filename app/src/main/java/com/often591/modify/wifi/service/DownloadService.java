@@ -22,6 +22,7 @@ import android.system.Os;
 import android.system.StructStatVfs;
 import com.often591.modify.R;
 import com.often591.modify.wifi.core.Downloader;
+import com.often591.modify.wifi.core.DownloadCheckpoint;
 import com.often591.modify.wifi.core.Fmt;
 import com.often591.modify.wifi.net.NetInfo;
 import com.often591.modify.wifi.ui.DownloadActivity;
@@ -332,10 +333,12 @@ public class DownloadService extends Service {
                         : getString(R.string.wd_dl_failed, e.getClass().getSimpleName());
                 return new String[]{text, "network"};
             }
-            long[] progress = s.getBoolean("restart", false) ? null : parse(s.getString("progress", ""));
+            boolean hasHash = !s.getString("sha256", "").trim().isEmpty();
+            Downloader.Strategy strategy=Downloader.strategy(info,hasHash);
+            long[] progress = s.getBoolean("restart", false) ? null :
+                    DownloadCheckpoint.decode(s.getString("progress", ""),s.getLong("size",-1));
             String oldTag = s.getString("tag", "");
             if (progress != null) {
-                boolean hasHash = !s.getString("sha256", "").trim().isEmpty();
                 Downloader.Resume r = Downloader.resume(s.getLong("size", -1), info.size, oldTag, info.tag,
                         s.getString("resource", ""), info.resource, hasHash);
                 if (r == Downloader.Resume.CHANGED) throw new Downloader.Fatal(Downloader.CHANGED);
@@ -346,8 +349,7 @@ public class DownloadService extends Service {
             if (file == null) throw new SecurityException();
             FileChannel out = new FileOutputStream(file.getFileDescriptor()).getChannel();
             channel = out;
-            final Downloader d = new Downloader(opener, info, out, progress, cancellation,
-                    !s.getString("sha256", "").trim().isEmpty());
+            final Downloader d = new Downloader(opener, info, out, progress, cancellation,hasHash);
             long have = d.received.get();
             attemptReceived = have;
             total = info.size;
@@ -360,8 +362,10 @@ public class DownloadService extends Service {
             if (have == 0) out.truncate(0);
             // Keep the accepted progress and its identity in one checkpoint. In particular, never
             // pair a new validator/resource with stale progress after a restart or an app upgrade.
-            s.edit().putLong("size", info.size).putString("tag", info.tag).putString("resource", info.resource)
-                    .putString("progress", snapshot(d)).putBoolean("restart", false).apply();
+            SharedPreferences.Editor accepted=s.edit().putLong("size", info.size).putString("tag", info.tag)
+                    .putString("resource", info.resource).putBoolean("ranges",info.ranges)
+                    .putBoolean("restart",false);
+            checkpoint(accepted,strategy.resumable()?DownloadCheckpoint.capture(d.done,info.size):null).apply();
             job = d;
             d.limitBytesPerSecond(LIMITS[limitIndex(this)]);
             speed=0;
@@ -372,7 +376,7 @@ public class DownloadService extends Service {
             // SAF force() can be slow. Keep checkpoints off the main looper so Pause and onTimeout
             // can always stop the network and stopSelf immediately.
             ScheduledExecutorService reports = Executors.newSingleThreadScheduledExecutor();
-            reports.scheduleWithFixedDelay(() -> { if (job == d) report(d); }, 0, 1000, TimeUnit.MILLISECONDS);
+            reports.scheduleWithFixedDelay(() -> { if (job == d) report(d,strategy.resumable()); }, 0, 1000, TimeUnit.MILLISECONDS);
             String error;
             try { error = d.run(s.getInt("threads", 8)); }
             finally {
@@ -394,9 +398,11 @@ public class DownloadService extends Service {
                     invalidateProgress(s);
                     throw new Downloader.Fatal(Downloader.CANNOT_WRITE);
                 }
-            } else if (info.ranges) {
+                if(strategy.resumable()&&hasHash)
+                    checkpoint(s.edit(),DownloadCheckpoint.capture(d.done,info.size)).apply();
+            } else if (strategy.resumable()) {
                 out.force(false);
-                save(d);
+                checkpoint(s.edit(),DownloadCheckpoint.capture(d.done,info.size)).apply();
             }
             if (complete) {
                 long size = d.received.get();
@@ -420,7 +426,8 @@ public class DownloadService extends Service {
             if (d.expiredRedirect(error))
                 return new String[]{Texts.download(this, error), "expired"};
             if (d.networkLost) return new String[]{Texts.download(this, error), "network"};
-            return new String[]{Texts.download(this, error) + getString(R.string.wd_dl_can_resume), "failed"};
+            return new String[]{Texts.download(this, error) + (strategy.resumable()&&d.received.get()>0
+                    ?getString(R.string.wd_dl_can_resume):"\n"+getString(R.string.dl_restart_note)), "failed"};
         } catch (Downloader.Fatal e) {
             return new String[]{Texts.download(this, e.getMessage()), "failed"};
         } catch (SecurityException e) {
@@ -441,7 +448,7 @@ public class DownloadService extends Service {
         }
     }
 
-    private void report(Downloader d) {
+    private void report(Downloader d, boolean resumable) {
         long bytes = d.received.get(), now = System.nanoTime();
         double current = (bytes - lastBytes) / Math.max(1e-3, (now - lastTime) / 1e9);
         if(job==d)trace.record(now,bytes,false);
@@ -449,12 +456,12 @@ public class DownloadService extends Service {
         lastBytes = bytes;
         lastTime = now;
         // Snapshot first: workers may write more while force() runs. Never persist newer, unflushed progress.
-        String saved = snapshot(d);
+        DownloadCheckpoint saved = resumable?DownloadCheckpoint.capture(d.done,total):null;
         try {
             FileChannel c = channel;
-            if (c != null) {
+            if (c != null && saved != null) {
                 c.force(false);
-                state(this).edit().putString("progress", saved).apply();
+                checkpoint(state(this).edit(),saved).apply();
             }
         } catch (IOException ignored) {
         }
@@ -469,31 +476,15 @@ public class DownloadService extends Service {
         }
     }
 
-    private void save(Downloader d) {
-        state(this).edit().putString("progress", snapshot(d)).apply();
+    static SharedPreferences.Editor checkpoint(SharedPreferences.Editor edit,DownloadCheckpoint saved) {
+        if(saved==null)return edit.remove("progress").remove("savedBytes").remove("fullBlocks").remove("blockCount");
+        return edit.putString("progress",saved.encoded).putLong("savedBytes",saved.bytes)
+                .putInt("fullBlocks",saved.complete).putInt("blockCount",saved.blocks);
     }
 
     static void invalidateProgress(SharedPreferences s) {
-        s.edit().remove("progress").putBoolean("restart", true).apply();
+        checkpoint(s.edit(),null).putBoolean("restart", true).apply();
         percent = -1;
-    }
-
-    private static String snapshot(Downloader d) {
-        StringBuilder b = new StringBuilder();
-        for (int i = 0; i < d.done.length(); i++) b.append(i == 0 ? "" : ",").append(d.done.get(i));
-        return b.toString();
-    }
-
-    private static long[] parse(String s) {
-        if (s.isEmpty()) return null;
-        String[] p = s.split(",");
-        long[] out = new long[p.length];
-        try {
-            for (int i = 0; i < p.length; i++) out[i] = Long.parseLong(p[i]);
-        } catch (NumberFormatException e) {
-            return null;
-        }
-        return out;
     }
 
     @Override public void onDestroy() {

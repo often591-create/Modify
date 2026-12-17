@@ -22,6 +22,19 @@ public final class DiagnosticHistoryActivity extends Activity {
     private CheckBox changes;
     private EditText search;
     private int token, page, category;
+    private int desiredPage;
+    private static final class ViewState {
+        String pkg,query;
+        int category,page;
+        boolean changes;
+    }
+    @Override public Object onRetainNonConfigurationInstance(){
+        if(search==null)return null;
+        ViewState state=new ViewState();
+        state.pkg=pkg;state.category=category;state.page=desiredPage;
+        state.query=search.getText().toString();state.changes=changes.isChecked();
+        return state;
+    }
     private DiagnosticRecord current, baseline;
     private boolean broken;
     private List<DiagnosticRecord.Line> lines = Collections.emptyList();
@@ -53,6 +66,9 @@ public final class DiagnosticHistoryActivity extends Activity {
         changes.setTextColor(Desk.ink(this));
         box.addView(changes);
         search = new EditText(this);
+        search.setTag("diagnostic.search");
+        search.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
+        search.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(256)});
         search.setHint(R.string.audit_search);
         search.setSingleLine(true);
         search.setTextColor(Desk.ink(this));
@@ -68,6 +84,15 @@ public final class DiagnosticHistoryActivity extends Activity {
         copy = Ui.button(box, getString(R.string.audit_copy), v -> copyReport());
         body = Ui.text(box, "", 14);
         body.setTextIsSelectable(true);
+        Object retained=getLastNonConfigurationInstance();
+        if(retained instanceof ViewState){
+            ViewState prior=(ViewState)retained;
+            if(pkg.equals(prior.pkg)){
+                category=prior.category;scope.setText(labels[category]);
+                search.setText(prior.query);search.setSelection(search.length());
+                changes.setChecked(prior.changes);desiredPage=prior.page;
+            }
+        }
         changes.setOnCheckedChangeListener((v, checked) -> filter());
         search.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -121,7 +146,7 @@ public final class DiagnosticHistoryActivity extends Activity {
         clear.setEnabled(false);
         save.setEnabled(false);
         changes.setEnabled(false);
-        filter();
+        visible.clear();page=0;render();
     }
     private void failed() {
         header.setText(R.string.audit_failed);
@@ -186,17 +211,19 @@ public final class DiagnosticHistoryActivity extends Activity {
         clear.setEnabled(baseline != null || broken);
         changes.setEnabled(matched);
         if (!matched) changes.setChecked(false);
-        filter();
+        filter(desiredPage);
     }
 
-    private void filter() {
+    private void filter() {filter(0);}
+    private void filter(int requestedPage) {
+        desiredPage=requestedPage;
         visible.clear();
         String query = search.getText().toString().trim().toLowerCase(Locale.ROOT);
         for (DiagnosticRecord.Line line : lines) {
             if (!line.key.startsWith(PREFIX[category]) || changes.isChecked() && !line.changed()) continue;
             if (query.isEmpty() || format(line).toLowerCase(Locale.ROOT).contains(query)) visible.add(line);
         }
-        page = 0;
+        page = Math.min(requestedPage,Math.max(0,(visible.size()-1)/PAGE));
         render();
     }
 
@@ -208,6 +235,7 @@ public final class DiagnosticHistoryActivity extends Activity {
     }
 
     private void render() {
+        if(current!=null)desiredPage=page;
         int start = page*PAGE, end = Math.min(visible.size(), start+PAGE);
         previous.setEnabled(page > 0);
         next.setEnabled(end < visible.size());

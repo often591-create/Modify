@@ -1,0 +1,9 @@
+<resources>
+    <string name="cv_unreadable">%2$d 個檔案中有 %1$d 個無法檢查。請重試或編輯清單後再轉換。</string>
+    <string name="cv_skip_failed">從草稿移除 %1$d 個讀取失敗項目</string>
+    <string name="cv_skip_hint">請核對剩餘順序後再確認。原檔會保留，剩餘檔案會重新檢查。</string>
+    <string name="cv_read_access">沒有存取權</string>
+    <string name="cv_read_missing">找不到檔案或檔案無法開啟</string>
+    <string name="cv_read_error">讀取失敗</string>
+    <string name="cv_read_stalled">讀取意外停滯</string>
+</resources>

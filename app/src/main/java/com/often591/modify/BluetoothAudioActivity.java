@@ -32,7 +32,9 @@ public final class BluetoothAudioActivity extends Activity {
                 getString(R.string.bt_before)+" · "+first.time+"\n"+(old.isEmpty()?"—":old)
                 +"\n\n"+getString(R.string.bt_after)+" · "+last.time+"\n"+(now.isEmpty()?"—":now);
         }
+        final String report=message;
         new android.app.AlertDialog.Builder(this).setTitle(R.string.bt_compare)
+            .setNeutralButton(android.R.string.copy,(d,w)->Desk.copyReport(this,getString(R.string.bt_compare),report))
             .setMessage(message).setPositiveButton(android.R.string.ok,null).show();
     }
     private void selectReadings(){
@@ -108,6 +110,13 @@ public final class BluetoothAudioActivity extends Activity {
         Desk.secondary(Ui.button(page,getString(R.string.bt_clear_log),v->{
             readings.clear();previous=baseline=null;history.setText(R.string.bt_no_change);
             success=changed=unavailable=0;counts();
+        }));
+        Desk.secondary(Ui.button(page,getString(R.string.audio_mark),v->{
+            AudioSnapshot value=previous;
+            if(value==null){Toast.makeText(this,R.string.bt_unavailable,Toast.LENGTH_SHORT).show();return;}
+            new android.app.AlertDialog.Builder(this).setTitle(R.string.audio_mark).setMessage(value.toString())
+                .setPositiveButton(android.R.string.ok,(d,w)->{if(readings.contains(value))baseline=value;})
+                .setNegativeButton(android.R.string.cancel,null).show();
         }));
         Desk.secondary(Ui.button(page,getString(R.string.bt_compare),v->compare(baseline,previous)));
         Desk.secondary(Ui.button(page,getString(R.string.audio_compare_any),v->selectReadings()));

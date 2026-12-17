@@ -1,0 +1,12 @@
+<resources>
+    <string name="trace_range">第 %1$d–%2$d 筆，共 %3$d 筆。已接收 %4$s</string>
+    <string name="trace_begin">起始區間</string>
+    <string name="trace_finish">結束區間</string>
+    <string name="trace_stall">定位最長零接收區間</string>
+    <string name="trace_restore">整份快照</string>
+    <string name="trace_weighted">依時間加權的速度\nP10 %1$s · P50 %2$s · P90 %3$s</string>
+    <string name="trace_active">有接收的時段占 %1$.1f%%，這些時段平均 %2$s</string>
+    <string name="trace_guide">拖動兩條滑桿調整起訖，圖中會標出選取範圍。CSV 只複製選取區間。</string>
+    <string name="trace_row">#%1$d · %2$d 毫秒 · %3$s · %4$s</string>
+    <string name="trace_no_data">所選時段沒有接收到資料</string>
+</resources>

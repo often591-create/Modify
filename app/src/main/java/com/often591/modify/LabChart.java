@@ -13,7 +13,10 @@ final class LabChart extends View {
     private final float scale;
     LabChart(Context c){super(c);scale=c.getResources().getDisplayMetrics().density;}
     private LabRun.Stats stats;
+    boolean hasValues(){return stats!=null&&stats.count>0;}
     private int selected=-1;
+    private LabRanges ranges;
+    void highlight(LabRanges value){ranges=value;invalidate();}
     java.util.function.IntConsumer seek;
     @Override public boolean performClick(){super.performClick();return true;}
     @Override public boolean onTouchEvent(android.view.MotionEvent event){
@@ -42,11 +45,21 @@ final class LabChart extends View {
         super.onDraw(canvas);
         if(data==null||data.rows.isEmpty())return;
         LabRun.Stats s=stats;
-        if(s.count==0)return;
-        double lo=s.min,hi=s.max;
+        double lo=s.count==0?0:s.min,hi=s.count==0?1:s.max;
         if(hi==lo){lo--;hi++;}
         float top=16*scale,h=getHeight()-36*scale,w=getWidth()-8*scale;
         long end=Math.max(1,data.rows.get(data.rows.size()-1).ms);
+        if(ranges!=null){
+            for(int side=0;side<2;side++){
+                float start=4*scale+w*data.rows.get(ranges.at(2*side)).ms/end;
+                float stop=4*scale+w*data.rows.get(ranges.at(2*side+1)).ms/end;
+                paint.setColor(side==0?blue(getContext()):0xffe29425);
+                paint.setAlpha(54);
+                canvas.drawRect(start,top,Math.max(start+2*scale,stop),top+h,paint);
+                paint.setAlpha(255);
+            }
+        }
+        if(s.count==0)return;
         paint.setStrokeWidth(scale);paint.setColor(edge(getContext()));
         for(int i=0;i<=4;i++)canvas.drawLine(0,top+i*h/4,w,top+i*h/4,paint);
         paint.setColor(Ui.muted(getContext()));paint.setTextSize(11*scale);

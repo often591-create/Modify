@@ -30,5 +30,7 @@ else:
         previous = base64.b64decode(result.stdout).decode()
         match = re.search(r"versionCode\s+(\d+)", previous)
         assert match and info["versionCode"] > int(match.group(1)), "versionCode did not increase"
-    subprocess.run(["gh", "release", "create", tag, str(folder / info["file"]), str(folder / "SHA256SUMS.txt"),
+    from release_handoff import make_handoff
+    handoff = make_handoff(folder, info, head)
+    subprocess.run(["gh", "release", "create", tag, str(folder / info["file"]), str(handoff), str(folder / "SHA256SUMS.txt"),
                     "--target", head, "--title", f"Modify {tag}", "--notes-file", str(notes)], check=True)

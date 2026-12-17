@@ -34,6 +34,21 @@ public final class AdbHostActivity extends Activity {
     private LinearLayout deviceList;
     private TextView status, output, keyText;
     private String[] held;
+    private final java.util.ArrayDeque<String> recent=new java.util.ArrayDeque<>();
+    private void browseOutput(){
+        java.util.List<String> copy=new java.util.ArrayList<>(recent);
+        java.util.List<String> labels=new java.util.ArrayList<>();
+        for(String value:copy)labels.add("#"+(labels.size()+1)+"  "+value.substring(0,value.indexOf('\n')));
+        final int session=generation;
+        SearchPicker.show(this,R.string.console_recent,labels,i->{
+            if(session!=generation)return;
+            android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.console_recent).setMessage(copy.get(i))
+                .setPositiveButton(android.R.string.ok,null).create();
+            dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+            dialog.show();
+        });
+    }
     private void compareOutput(){
         String[] current=LineChanges.split(output.getText().toString());
         String message=getString(R.string.console_limit);
@@ -109,10 +124,11 @@ public final class AdbHostActivity extends Activity {
                 new android.app.AlertDialog.Builder(this).setTitle(R.string.pick_console)
                     .setMessage(numbered.get(i)).setPositiveButton(android.R.string.ok,null).show());
         }));
+        Desk.secondary(Ui.button(page,getString(R.string.console_recent),v->browseOutput()));
         Desk.secondary(Ui.button(page,getString(R.string.console_hold),v->compareOutput()));
         Desk.secondary(Ui.button(page,getString(R.string.console_clear),v->{
             if(busy)return;
-            held=null;
+            held=null;recent.clear();
             command.setText("");output.setText("");hostInput.setText("");portInput.setText("");
             status.setText(R.string.console_cleared);
         }));
@@ -140,7 +156,7 @@ public final class AdbHostActivity extends Activity {
 
     private void closeClient() {
         AdbClient c = client; client = null; generation++;
-        activeDevice=null;viaUsb=false;busy=false;
+        activeDevice=null;viaUsb=false;busy=false;recent.clear();held=null;
         if (c != null) io.execute(c::close);
     }
 
@@ -287,6 +303,7 @@ public final class AdbHostActivity extends Activity {
         AdbClient c = client;
         if (c == null) { status.setText(R.string.ad_not_connected); return; }
         if (cmd.isEmpty() || busy) return;
+        final long start=android.os.SystemClock.elapsedRealtime();
         busy = true; refresh(); status.setText(R.string.ad_running);
         final int id = generation;
         io.execute(() -> {
@@ -298,7 +315,13 @@ public final class AdbHostActivity extends Activity {
                 if (isDestroyed() || id != generation) return;
                 busy = false;
                 if (lost) { closeClient(); status.setText(shown); output.setText(""); }
-                else { status.setText(""); output.setText(shown); }
+                else {
+                    String info=java.text.DateFormat.getTimeInstance().format(new java.util.Date())+" · "+
+                        (android.os.SystemClock.elapsedRealtime()-start)+" ms · "+shown.getBytes(java.nio.charset.StandardCharsets.UTF_8).length+" B";
+                    status.setText(info);output.setText(shown);
+                    recent.addFirst(info+"\n"+shown);
+                    if(recent.size()>5)recent.removeLast();
+                }
                 refresh();
             });
         });

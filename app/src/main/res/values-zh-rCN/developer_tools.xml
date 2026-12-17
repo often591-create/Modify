@@ -1,6 +1,6 @@
 <resources>
     <string name="dev_title">离线开发工具</string>
-    <string-array name="dev_modes"><item>整数 · 进制与字节序</item><item>Unix / ISO 8601</item><item>UTF-8 → Base64</item><item>Base64 → UTF-8</item><item>UTF-8 → Base64URL</item><item>Base64URL → UTF-8</item><item>UTF-8 → HEX</item><item>HEX → UTF-8</item><item>百分比编码</item><item>百分比解码</item><item>Unicode 码位</item><item>JSON · 格式化</item><item>JSON · 压缩</item></string-array>
+    <string-array name="dev_modes"><item>整数 · 进制与字节序</item><item>Unix / ISO 8601</item><item>UTF-8 → Base64</item><item>Base64 → UTF-8</item><item>UTF-8 → Base64URL</item><item>Base64URL → UTF-8</item><item>UTF-8 → HEX</item><item>HEX → UTF-8</item><item>百分比编码</item><item>百分比解码</item><item>Unicode 码位</item><item>JSON · 格式化</item><item>JSON · 压缩</item><item>UTF-8 → SHA-256</item><item>UTF-8 → SHA-512</item><item>UTF-8 → CRC32</item><item>Unicode NFC</item><item>Unicode NFD</item><item>Unicode NFKC</item><item>Unicode NFKD</item></string-array>
     <string name="dev_note">只在本机处理。最多 16,384 个 UTF-16 单元，码位检查上限 1,024 个字符。百分比解码保留 +。JSON 保留重复键和数值原文。不记录输入历史。</string>
     <string name="dev_input">输入</string>
     <string name="dev_run">执行转换</string>

@@ -98,6 +98,36 @@ public class DownloadActivityProbeTest {
         } finally { DownloadService.state(context).edit().clear().commit(); }
     }
 
+    @Test public void pausedUsesFlushedBytesAndNeverReportsVerificationAsFinished(){
+        android.content.Context context=ApplicationProvider.getApplicationContext();
+        assertFalse(DownloadService.running);
+        android.content.SharedPreferences prefs=DownloadService.state(context);
+        prefs.edit().clear().putString("uri","content://test/pending").putBoolean("ranges",true)
+                .putString("sha256",new String(new char[64]).replace((char)0,'a')).putLong("size",10)
+                .putString("progress","4").putLong("savedBytes",4).putInt("blockCount",1).putInt("fullBlocks",0).commit();
+        int old=DownloadService.percent;
+        DownloadService.percent=91;
+        try(ActivityScenario<DownloadActivity> screen=ActivityScenario.launch(DownloadActivity.class)){
+            screen.onActivity(a->{
+                assertEquals(a.getString(R.string.wd_dl_resume),((Button)field(a,"start")).getText().toString());
+                assertEquals(40,((android.widget.ProgressBar)field(a,"bar")).getProgress());
+                prefs.edit().putString("progress","10").putLong("savedBytes",10).putInt("fullBlocks",1).apply();
+            });
+            screen.recreate();
+            screen.onActivity(a->{
+                assertEquals(99,((android.widget.ProgressBar)field(a,"bar")).getProgress());
+                assertTrue(((android.widget.TextView)field(a,"checkpoint")).getText().toString()
+                        .contains(a.getString(R.string.dl_pending_hash)));
+                prefs.edit().putBoolean("ranges",false).apply();
+            });
+            screen.recreate();
+            screen.onActivity(a->{
+                assertEquals(0,((android.widget.ProgressBar)field(a,"bar")).getProgress());
+                assertEquals(a.getString(R.string.wd_dl_restart),((Button)field(a,"start")).getText().toString());
+            });
+        }finally{DownloadService.percent=old;prefs.edit().clear().commit();}
+    }
+
     @Test public void cancelButtonDisconnectsTheInitialProbe() throws Exception {
         try (HeaderServer server = new HeaderServer();
              ActivityScenario<DownloadActivity> scenario = ActivityScenario.launch(DownloadActivity.class)) {

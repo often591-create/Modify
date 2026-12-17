@@ -1,0 +1,5 @@
+<resources>
+    <string name="hash_retry_a">Read A again</string>
+    <string name="hash_retry_b">Read B again · Keep the saved hash of A</string>
+    <string name="hash_retry_both">Recalculate hashes for A and B</string>
+</resources>

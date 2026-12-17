@@ -1,0 +1,8 @@
+<resources>
+    <string name="lab_ranges">Compare two time ranges</string>
+    <string name="lab_range_hint">Stop recording to compare two non-overlapping ranges. Blue marks the first and amber the second. Adjust the end of the first or the start of the second to skip a transition. The original recording stays intact.</string>
+    <string-array name="lab_range_handles"><item>First start</item><item>First end</item><item>Second start</item><item>Second end</item></string-array>
+    <string name="lab_range_previous">%1$s · Previous sample</string>
+    <string name="lab_range_next">%1$s · Next sample</string>
+    <string name="lab_range_compare">Compare selections</string>
+</resources>

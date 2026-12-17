@@ -56,8 +56,22 @@ final class FileIntegrity {
         return s.toLowerCase(Locale.ROOT);
     }
     /** Explicit import only. The ordinary expected-digest field still rejects filenames. */
+    static final class Entry {
+        final int number;
+        final String digest,name;
+        final boolean equal;
+        boolean duplicate,conflict;
+        Entry(int number,String[] fields,Result a){
+            this.number=number;
+            digest=fields==null?null:fields[0];
+            name=fields==null?null:fields[1];
+            equal=digest!=null&&matches(a,digest);
+        }
+        String label(){return "SHA-"+(digest.length()*4)+" · "+name;}
+    }
     static final class Review {
-        int valid,invalid;
+        int valid,invalid,duplicates,conflicts;
+        final java.util.List<Entry> rows=new java.util.ArrayList<>();
         final java.util.List<String> matches=new java.util.ArrayList<>();
     }
     static Review review(Result a,String text){
@@ -65,19 +79,32 @@ final class FileIntegrity {
         Review review=new Review();
         String[] lines=text.split("\\r?\\n",502);
         if(lines.length>501||lines.length==501&&!lines[500].isEmpty())return null;
+        java.util.Map<String,java.util.Set<String>> groups=new java.util.HashMap<>();
+        int number=0;
         for(String line:lines){
+            number++;
+            if(number==1&&line.startsWith("\uFEFF"))line=line.substring(1);
             if(line.trim().isEmpty())continue;
-            String[] entry=checksumLine(line);
-            if(entry==null){review.invalid++;continue;}
+            Entry row=new Entry(number,checksumLine(line),a);
+            review.rows.add(row);
+            if(row.digest==null){review.invalid++;continue;}
             review.valid++;
-            if(matches(a,entry[0]))review.matches.add("SHA-"+(entry[0].length()*4)+" · "+entry[1]);
+            java.util.Set<String> seen=groups.computeIfAbsent(row.label(),k->new java.util.HashSet<>());
+            if(!seen.add(row.digest)){row.duplicate=true;review.duplicates++;}
+        }
+        // A later row can invalidate a previously matching entry.
+        for(Entry row:review.rows){
+            if(row.digest==null)continue;
+            if(groups.get(row.label()).size()>1){row.conflict=true;review.conflicts++;}
+            else if(row.equal)review.matches.add(row.label());
         }
         return review;
     }
+    private static final java.util.regex.Pattern CHECKSUM=java.util.regex.Pattern.compile(
+            "^([0-9a-fA-F]{64}|[0-9a-fA-F]{128}) [ *]([^\\p{C}\\p{Zl}\\p{Zp}]{1,512})$");
     static String[] checksumLine(String text){
         if(text==null||text.length()>1024||text.indexOf('\n')>=0||text.indexOf('\r')>=0)return null;
-        java.util.regex.Matcher m=java.util.regex.Pattern.compile(
-                "^([0-9a-fA-F]{64}|[0-9a-fA-F]{128}) [ *]([^\\p{C}\\p{Zl}\\p{Zp}]{1,512})$").matcher(text);
+        java.util.regex.Matcher m=CHECKSUM.matcher(text);
         if(!m.matches()||m.group(2).trim().isEmpty())return null;
         return new String[]{expected(m.group(1)),m.group(2)};
     }

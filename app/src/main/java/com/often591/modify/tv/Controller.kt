@@ -34,6 +34,16 @@ abstract class Controller {
     }
 
     fun connect() = enqueue { ensure() }
+    private val retrying = java.util.concurrent.atomic.AtomicBoolean(false)
+    fun reconnect() {
+        if (!retrying.compareAndSet(false, true)) return
+        enqueue {
+            try {
+                shutdown()
+                if (!closed) ensure()
+            } finally { retrying.set(false) }
+        }
+    }
 
     protected fun ensure(): Boolean {
         if (isOpen()) return true
@@ -49,14 +59,14 @@ abstract class Controller {
         }
     }
 
-    /** Runs [action], reconnecting once if the connection has dropped. */
+    /** Reconnect before sending. A failed send may already have reached the TV. */
     protected fun send(action: () -> Unit) = enqueue {
         if (!ensure() || closed) return@enqueue
         try {
             action()
         } catch (e: Exception) {
             shutdown()
-            if (!closed && ensure()) try { action() } catch (_: Exception) { shutdown() }
+            if (!closed) onStatus?.invoke("連線中斷，請重新連線")
         }
     }
 
@@ -92,7 +102,7 @@ class AppleController(private val d: Device) : Controller() {
         client = c
         c.verify(creds)
         c.startSession(creds, "Android 遙控器")
-        c.onDisconnected = { onStatus?.invoke("連線已斷開，按任意鍵重連") }
+        c.onDisconnected = { enqueue { if(client===c)onStatus?.invoke("連線已斷開，按任意鍵重連") } }
     }
 
     override fun isOpen() = client?.connected == true
@@ -109,9 +119,13 @@ class AppleController(private val d: Device) : Controller() {
 
     override fun down(b: Btn) {
         if (b == Btn.POWER) {
-            val btn = if (asleep) AtvButton.WAKE else AtvButton.SLEEP
-            asleep = !asleep
-            send { client!!.press(btn, true); Thread.sleep(50); client!!.press(btn, false) }
+            send {
+                val target = if (asleep) AtvButton.WAKE else AtvButton.SLEEP
+                client!!.press(target, true)
+                Thread.sleep(50)
+                client!!.press(target, false)
+                asleep = !asleep
+            }
             return
         }
         val m = map(b) ?: return
@@ -133,7 +147,7 @@ class GoogleController(private val ctx: Context, private val d: Device) : Contro
     override fun open() {
         val r = GoogleTvRemote(d.host, IdentityStore.get(ctx), d.credentials ?: error("請重新配對電視"))
         remote = r
-        r.onDisconnected = { onStatus?.invoke("連線已斷開，按任意鍵重連") }
+        r.onDisconnected = { enqueue { if(remote===r)onStatus?.invoke("連線已斷開，按任意鍵重連") } }
         r.connect()
     }
 
@@ -171,7 +185,8 @@ class GoogleController(private val ctx: Context, private val d: Device) : Contro
             if (longActive.remove(b)) {
                 send { remote!!.key(code(b), GKey.END_LONG) }
             } else {
-                pending.remove(b)?.cancel(false)
+                val tap = pending.remove(b) ?: return@enqueue
+                tap.cancel(false)
                 send { remote!!.key(code(b), GKey.SHORT) }
             }
         }

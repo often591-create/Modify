@@ -48,6 +48,7 @@ public class MonitorActivity extends Activity {
     private AlertDialog detailDialog;
     private MonitorLoop.Topic detailTopic;
     private MonitorData.Cpu previous;
+    private long previousCpuTime;
     private NetworkTraffic.Snapshot networkPrevious;
     private final NetworkTraffic.Window networkWindow = new NetworkTraffic.Window();
     private boolean active;
@@ -70,8 +71,11 @@ public class MonitorActivity extends Activity {
         if(getSharedPreferences("home",0).getBoolean("pro",false))
             Ui.button(box,getString(R.string.lab_title),v->startActivity(new Intent(this,LabActivity.class)));
         trend=LiveTrend.attachTo(box);
+        android.widget.CheckBox sourceColumn=new android.widget.CheckBox(this);
+        sourceColumn.setTag("monitor.csv.source");
+        sourceColumn.setText(R.string.trend_export_source);box.addView(sourceColumn);
         Desk.secondary(Ui.button(box,getString(R.string.sample_csv),v->{
-            String csv=trend.csv();
+            String csv=trend.csv(sourceColumn.isChecked());
             if(csv.isEmpty()){showMessage(getString(R.string.sample_csv),getString(R.string.power_wait));return;}
             export("CPU-RAM",csv,true);
         }));
@@ -177,7 +181,8 @@ public class MonitorActivity extends Activity {
     }
 
     private void clearSamples() {
-        previous=null;networkPrevious=null; networkWindow.reset(); latest.clear();trend.reset();
+        previous=null;previousCpuTime=0;networkPrevious=null; networkWindow.reset(); latest.clear();
+        trend.reset(MonitorLoop.Topic.CPU.intervalMillis*multiplier);
         for (MonitorLoop.Topic topic : MonitorLoop.Topic.values()) {
             statuses.get(topic).setText(S.get(R.string.mon_25)); bodies.get(topic).setText(S.get(R.string.mon_9));
         }
@@ -204,15 +209,18 @@ public class MonitorActivity extends Activity {
             }
             networkPrevious=sample.ok?sample.network:null;
         }
-        if(topic==MonitorLoop.Topic.DEVICE)trend.add(1,sample.ok?sample.memoryPercent:null,sampledAt);
+        if(topic==MonitorLoop.Topic.DEVICE)trend.addRam(sample.ok?sample.memoryPercent:null,sampledAt);
         if (topic==MonitorLoop.Topic.CPU) {
             Double point=sample.ok?sample.systemCpuPercent:null;
             if (sample.ok && sample.cpu != null) {
-                Double usage=MonitorData.usage(previous,sample.cpu);point=usage;
+                boolean adjacent=ReadingWindow.connects(previousCpuTime,sampledAt,topic.intervalMillis*multiplier);
+                Double usage=MonitorData.usage(adjacent?previous:null,sample.cpu);point=usage;
                 text=usage==null ? S.get(R.string.mon_30)
                         : String.format(Locale.ROOT,S.get(R.string.mon_31),usage);
             }
-            trend.add(0,point,sampledAt);previous=sample.ok ? sample.cpu : null;
+            int source=sample.ok&&sample.cpu!=null?1:point!=null?2:0;
+            trend.addCpu(point,sampledAt,source);previous=sample.ok ? sample.cpu : null;
+            previousCpuTime=sampledAt;
         }
         String stamp=sampledAt<=0 ? S.get(R.string.mon_32)
                 : (sample.ok ? S.get(R.string.mon_33) : S.get(R.string.mon_34))+time.format(new Date(sampledAt))

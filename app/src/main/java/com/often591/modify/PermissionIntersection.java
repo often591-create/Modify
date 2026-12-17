@@ -1,6 +1,15 @@
 package com.often591.modify;
 
 final class PermissionIntersection {
+    static int[][] joint(java.util.List<AccessPolicy.Row> rows){
+        int n=AccessPolicy.NAMES.length;
+        int[][] counts=new int[n][n];
+        for(AccessPolicy.Row row:rows){
+            for(int i=0;i<n;i++)if(row.granted(i))
+                for(int k=i+1;k<n;k++)if(row.granted(k))counts[i][k]++;
+        }
+        return counts;
+    }
     static int state(AccessPolicy.Row row,int i){
         return !row.has(i)?0:!row.known(i)?1:!row.granted(i)?2:3;
     }

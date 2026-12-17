@@ -1,0 +1,7 @@
+<resources>
+    <string name="scan_folded">Ignore case</string>
+    <string name="scan_earlier">Previous in list</string>
+    <string name="scan_later">Next in list</string>
+    <string-array name="scan_context_size"><item>Up to 2 lines on each side</item><item>Up to 10 lines on each side</item><item>Up to 30 lines on each side</item></string-array>
+    <string name="scan_location">Line %1$d · Byte offset %2$d\nOn this page %3$d / %4$d</string>
+</resources>

@@ -5,7 +5,7 @@
     <string name="exp_touch">工具按钮振动反馈</string>
     <string name="exp_dense">精简首页卡片</string>
     <string name="exp_follow">动效和振动遵循系统设置。</string>
-    <string-array name="exp_groups"><item>所有工具</item><item>系统管理</item><item>文件</item><item>网络</item><item>影音</item><item>实用工具</item></string-array>
+    <string-array name="exp_groups"><item>全部分类</item><item>系统管理</item><item>文件</item><item>网络</item><item>影音</item><item>实用工具</item></string-array>
     <string name="exp_up">长按星标可将收藏移到最前面</string>
     <string name="exp_front">已移到最前面 · %1$s</string>
     <string name="exp_results">找到 %1$d 个工具</string>

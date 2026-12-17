@@ -10,6 +10,90 @@ import org.junit.rules.TemporaryFolder;
 import static org.junit.Assert.*;
 
 public class ReportBundleTest {
+    @Test public void structureLinesAreVerifiedAndV6ReportsStayReadable()throws Exception{
+        ReportBundle bundle=new ReportBundle(tmp.newFolder(),65536);
+        String text="\ufeff  == dumpstate: 2026-12-16\r\n\nBuild: test\nDUMP OF SERVICE power\n"
+                +"DUMP OF SERVICE battery\n------ SYSTEM LOG\nend";
+        bundle.input(new ByteArrayInputStream(utf(text)),"bugreport.txt");
+        bundle.finish();
+        ReportBundle loaded=ReportBundle.load(bundle.dir);
+        assertTrue(loaded.verified);
+        assertTrue(loaded.structureAvailable);
+        assertArrayEquals(new long[]{1,3,4,6},loaded.sources.get(0).evidence.structure);
+        File index=new File(bundle.dir,ReportBundle.INDEX_FILE);
+        try(RandomAccessFile f=new RandomAccessFile(index,"rw")){
+            f.readInt();f.readUTF();f.readUTF();f.skipBytes(52);
+            long offset=f.getFilePointer();
+            for(long bad:new long[]{-1,2,3,7,8}){
+                f.seek(offset);f.writeLong(bad);
+                assertThrows(IOException.class,()->ReportBundle.load(bundle.dir));
+            }
+            f.seek(0);f.writeInt(0x4d525036);
+            byte[] tail=new byte[(int)(f.length()-offset-32)];
+            f.seek(offset+32);f.readFully(tail);f.seek(offset);f.write(tail);f.setLength(offset+tail.length);
+        }
+        ReportBundle old=ReportBundle.load(bundle.dir);
+        assertTrue(old.verified);
+        assertFalse(old.structureAvailable);
+    }
+    @Test public void legacyDigestDoesNotClaimVerificationSinceImport()throws Exception{
+        ReportBundle b=new ReportBundle(tmp.newFolder(),65536);
+        b.input(new ByteArrayInputStream(utf(MAIN)),"report.txt");
+        File text=b.finish(),index=new File(b.dir,ReportBundle.INDEX_FILE);
+        byte[] data=Files.readAllBytes(index.toPath());
+        try(RandomAccessFile f=new RandomAccessFile(index,"rw")){
+            f.writeInt(0x4d525034);
+            f.readUTF();f.readUTF();f.skipBytes(8);
+            int start=(int)f.getFilePointer();
+            f.write(data,start+76,data.length-start-76);
+            f.setLength(data.length-76);
+        }
+        ReportBundle legacy=ReportBundle.load(b.dir);
+        assertNull(legacy.sources.get(0).sha);
+        assertArrayEquals(java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(text.toPath())),legacy.openedDigest);
+        assertTrue(legacy.lineMap.lines()>0);
+        byte[] raw=Files.readAllBytes(text.toPath());raw[0]^=1;
+        assertThrows(IOException.class,()->LogLookup.verifiedScan(new ByteArrayInputStream(raw),"android",false,legacy.openedDigest));
+    }
+    @Test public void indexDoesNotHideIndependentNamedReport()throws Exception{
+        Map<String,String> entries=new LinkedHashMap<>();
+        entries.put("first/main_entry.txt","vendor.txt");
+        entries.put("first/vendor.txt",MAIN+"first");
+        entries.put("first/bugreport-decoy.txt",MAIN+"decoy");
+        entries.put("second/bugreport-valid.txt",MAIN+"second");
+        ReportBundle b=new ReportBundle(tmp.newFolder(),1<<20);
+        b.input(new ByteArrayInputStream(pack(entries)),"both.zip");
+        File selected=b.finish(options->{
+            assertEquals(2,options.size());
+            assertEquals("first/vendor.txt",options.get(0).name);
+            assertEquals("second/bugreport-valid.txt",options.get(1).name);
+            return 1;
+        });
+        assertArrayEquals(utf(MAIN+"second"),Files.readAllBytes(selected.toPath()));
+        assertEquals(1,ReportBundle.load(b.dir).sources.size());
+    }
+    @Test public void invalidSelectionCountsRejectedAndV5StillChecksDigest()throws Exception{
+        ReportBundle b=new ReportBundle(tmp.newFolder(),65536);
+        b.input(new ByteArrayInputStream(utf(MAIN)),"report.txt");
+        File report=b.finish(),index=new File(b.dir,ReportBundle.INDEX_FILE);
+        int offset;
+        try(RandomAccessFile f=new RandomAccessFile(index,"rw")){
+            assertEquals(0x4d525037,f.readInt());
+            f.readUTF();f.readUTF();f.skipBytes(40);
+            offset=(int)f.getFilePointer();
+            f.writeInt(2);
+        }
+        assertThrows(IOException.class,()->ReportBundle.load(b.dir));
+        byte[] data=Files.readAllBytes(index.toPath());
+        try(DataOutputStream out=new DataOutputStream(new FileOutputStream(index))){
+            out.writeInt(0x4d525035);
+            out.write(data,4,offset-4);
+            out.write(data,offset+44,data.length-offset-44);
+        }
+        assertTrue(ReportBundle.load(b.dir).verified);
+        data=Files.readAllBytes(report.toPath());data[0]^=1;Files.write(report.toPath(),data);
+        assertThrows(IOException.class,()->ReportBundle.load(b.dir));
+    }
     @Test public void cacheRejectsSameLengthChangeAndMissingPrimary()throws Exception{
         ReportBundle b=new ReportBundle(tmp.newFolder(),65536);
         b.input(new ByteArrayInputStream(utf(MAIN)),"report.txt");
@@ -39,6 +123,9 @@ public class ReportBundleTest {
         });
         assertArrayEquals(utf(MAIN+"second"),Files.readAllBytes(main.toPath()));
         ReportBundle loaded=ReportBundle.load(bundle.dir);
+        assertEquals(2,loaded.distinctMains);
+        assertEquals(0,loaded.duplicateMains);
+        assertEquals(3,loaded.excludedSources);
         assertTrue(loaded.sources.stream().allMatch(src->src.name.startsWith("second/")));
         assertArrayEquals(utf("ANR in demo.second"),Files.readAllBytes(new File(bundle.dir,"FS/data/anr/anr_1").toPath()));
     }
@@ -51,7 +138,11 @@ public class ReportBundleTest {
             ReportBundle bundle=new ReportBundle(tmp.newFolder(),1<<20);
             bundle.input(new ByteArrayInputStream(pack(entries)),"both.zip");
             bundle.finish(options->{assertFalse(same);return 0;});
-            assertEquals(same?2:1,ReportBundle.load(bundle.dir).sources.size());
+            ReportBundle result=ReportBundle.load(bundle.dir);
+            assertEquals(same?2:1,result.sources.size());
+            assertEquals(same?1:2,result.distinctMains);
+            assertEquals(same?1:0,result.duplicateMains);
+            assertEquals(same?1:2,result.excludedSources);
         }
     }
     @Test public void emptyPointerCannotFallThroughToAnotherDump()throws Exception{
@@ -190,6 +281,19 @@ public class ReportBundleTest {
         byte[] other=pack(Collections.singletonMap("app.log","ANR in demo.game\n"));
         b.file("attachments.zip",new ByteArrayInputStream(other),false);
         assertThrows(IOException.class,b::finish);
+    }
+    @Test public void gzipReportBesideIndexedFolderRemainsSelectable()throws Exception{
+        ReportBundle bundle=new ReportBundle(tmp.newFolder(),1<<20);
+        bundle.file("one/main_entry.txt",new ByteArrayInputStream(utf("vendor.txt")),false);
+        bundle.file("one/vendor.txt",new ByteArrayInputStream(utf(MAIN+"one")),false);
+        bundle.file("two/dumpstate.txt.GZ",new ByteArrayInputStream(gzipText(MAIN+"two")),false);
+        File selected=bundle.finish(options->{
+            assertEquals(2,options.size());
+            assertEquals("two/dumpstate.txt.GZ",options.get(1).name);
+            return 1;
+        });
+        assertArrayEquals(utf(MAIN+"two"),Files.readAllBytes(selected.toPath()));
+        assertEquals(2,ReportBundle.load(bundle.dir).excludedSources);
     }
     @Test public void compressedDumpInsideFolderOrArchive()throws Exception{
         byte[] encoded=gzipText(MAIN);

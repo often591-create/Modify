@@ -11,6 +11,7 @@ final class ToolProfiles {
     private static final Map<Class<?>,Module> pages=new HashMap<>();
     static {
         for(Module module:Module.values())pages.put(module.screen(),module);
+        register(Module.MONITOR,LabActivity.class,SensorScopeActivity.class);
         register(Module.BUG_REPORT,ReportOverviewActivity.class,LogReportActivity.class,ReportShareActivity.class);
         register(Module.APPS,AppDiagnosticsActivity.class,DiagnosticHistoryActivity.class,BatchAuditActivity.class);
         register(Module.CAPABILITIES,SpecialAccessActivity.class,PermissionsActivity.class);
@@ -25,6 +26,10 @@ final class ToolProfiles {
     }
     static Module owner(Context context){
         for(int depth=0;context!=null&&depth<12;depth++){
+            if(context instanceof DeveloperToolsActivity){
+                Intent intent=((Activity)context).getIntent();
+                return intent!=null&&intent.getBooleanExtra("time",false)?Module.CLOCK:Module.CONVERT;
+            }
             Module module=pages.get(context.getClass());
             if(module!=null)return module;
             if(!(context instanceof ContextWrapper)||context instanceof Activity)return null;
@@ -56,12 +61,12 @@ final class ToolProfiles {
     }
     static void show(Activity a){
         List<String> rows=new ArrayList<>();
+        String[] effects=styles(a),speeds=a.getResources().getStringArray(R.array.exp_choices);
         for(Tool t:ToolCatalog.ALL){
             int n=slot(a,t),style=prefs(a).getInt(key(t.module,"style"),-1);
             int speed=prefs(a).getInt(key(t.module,"motion"),-1);
             String label=a.getString(t.title)+(n==0?"":"   Ctrl + "+n);
-            if(style>=0&&style<styles(a).length)label+=" · "+styles(a)[style];
-            String[] speeds=a.getResources().getStringArray(R.array.exp_choices);
+            if(style>=0&&style<effects.length)label+=" · "+effects[style];
             if(speed>=0&&speed<speeds.length)label+=" · "+speeds[speed];
             rows.add(label);
         }
@@ -88,6 +93,11 @@ final class ToolProfiles {
             Motion.enter(v,e<0?p.getInt("style",0):e,s<0?p.getInt("motion",1):s);
         });
         sample.setTag("profiles.preview");
+        Button returning=Ui.button(box,a.getString(R.string.profile_return_preview),v->{
+            int s=speed.getSelectedItemPosition()-1,e=effect.getSelectedItemPosition()-1;
+            Motion.previewExit(sample,e<0?p.getInt("style",0):e,s<0?p.getInt("motion",1):s);
+        });
+        returning.setTag("profiles.return");secondary(returning);
         String[] slots=new String[9];
         int previous=slot(a,t);
         for(int i=1;i<=9;i++){

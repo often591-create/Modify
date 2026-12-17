@@ -1,0 +1,4 @@
+<resources>
+    <string name="rep_manual_selection">Selected manually · Distinct reports %1$d · Files excluded %3$d (duplicates %2$d)</string>
+    <string name="rep_auto_duplicate">Duplicates removed automatically · Reports kept %1$d · Files excluded %3$d (duplicates %2$d)</string>
+</resources>

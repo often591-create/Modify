@@ -4,6 +4,33 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class TransferTraceTest {
+    @Test public void weightedRatesRespectLongSamplesWithoutReorderingCsv(){
+        TransferTrace t=new TransferTrace();
+        t.start(0,0);t.record(S,800,false);t.record(9*S,1600,false);t.record(10*S,1600,true);
+        TransferTrace.Window w=t.window(60);
+        String before=w.csv();
+        assertEquals(0,w.percentile(10),0);
+        assertEquals(100,w.percentile(50),0);
+        assertEquals(100,w.percentile(90),0);
+        assertEquals(800,w.percentile(91),0);
+        assertEquals(before,w.csv());
+        assertEquals(1600,w.received);
+        assertEquals(800,w.slice(1,2).received);
+        assertEquals(9*S,w.slice(1,2).duration);
+    }
+    @Test public void selectsLongestContiguousStallWithinOneAttempt(){
+        TransferTrace t=new TransferTrace();
+        t.start(0,0);t.record(S,4,false);t.record(2*S,4,false);t.record(4*S,4,true);
+        t.start(9*S,4);t.record(11*S,4,true);
+        TransferTrace.Window w=t.window(60);
+        assertEquals(1,w.longestStart);assertEquals(2,w.longestEnd);
+        assertEquals(3*S,w.slice(w.longestStart,w.longestEnd).zero);
+        assertEquals(-1,w.slice(0,0).longestStart);
+        assertEquals(0,w.slice(1,1).percentile(100),0);
+    }
+    @Test(expected=IllegalArgumentException.class) public void rejectsEmptySlice(){
+        new TransferTrace().window(60).slice(0,0);
+    }
     private static final long S=1_000_000_000L;
     @Test public void retriesExcludeWaitAndSplitZeroRuns(){
         TransferTrace t=new TransferTrace();

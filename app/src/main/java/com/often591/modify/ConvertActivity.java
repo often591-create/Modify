@@ -41,6 +41,10 @@ public final class ConvertActivity extends Activity {
     private Button choose,convert,cancel;
     private volatile AtomicBoolean job;
     private ConvertPolicy.Mode pending;
+    // A result from a picker can arrive before a recreated activity finishes sniffing.
+    // Hold it in memory only, and never replay it on another selection or recreation.
+    private Uri waitingTarget;
+    private ConvertPolicy.Mode waitingMode;
     private boolean busy;
     private int picker;
     private boolean detecting;
@@ -51,7 +55,7 @@ public final class ConvertActivity extends Activity {
     private Button favorites;
     private Button arrange,retry;
     private final List<String> sourceNames=new ArrayList<>();
-    private int failedInput=-1;
+    private final java.util.Map<Integer,Integer> readErrors=new java.util.LinkedHashMap<>();
     private TextView outcome;
     private void help(){
         if(prompt!=null)prompt.dismiss();
@@ -145,6 +149,7 @@ public final class ConvertActivity extends Activity {
         state.putStringArrayList("uris",values);
         if(pending!=null)state.putString("pending",pending.name());
         if(selected!=null)state.putString("selected",selected.name());
+        else if(restoreChoice!=null)state.putString("selected",restoreChoice);
         state.putInt("picker",picker);state.putParcelable("result",resultUri);state.putBoolean("folder",resultIsFolder);
         super.onSaveInstanceState(state);
     }
@@ -160,9 +165,13 @@ public final class ConvertActivity extends Activity {
         List<Uri> original=new ArrayList<>(sources);
         List<String> names=new ArrayList<>(sourceNames);
         BatchOrder draft=new BatchOrder(names);
+        java.util.Map<Integer,Integer> errors=new java.util.LinkedHashMap<>(readErrors);
         android.widget.ListView list=new android.widget.ListView(this);
         LinearLayout head=Desk.line(this,false);Desk.pad(head,14,6);list.addHeaderView(head,null,false);
         Ui.text(head,getString(R.string.draft_hint),14);
+        if(!errors.isEmpty())Ui.text(head,getString(R.string.cv_skip_hint),14);
+        Button skip=Ui.button(head,"",null);
+        skip.setTag("convert.skipFailed");Desk.secondary(skip);
         LinearLayout first=Desk.line(this,true),second=Desk.line(this,true);
         head.addView(first);head.addView(second);
         Button sort=Ui.button(first,getString(R.string.draft_sort),null);
@@ -174,10 +183,15 @@ public final class ConvertActivity extends Activity {
         list.setAdapter(rows);
         Runnable update=()->{
             rows.setNotifyOnChange(false);rows.clear();int number=0;
-            for(int index:draft.indices())rows.add((++number)+"   "+(index==failedInput?"⚠ ":"")+names.get(index));
+            for(int index:draft.indices())rows.add((++number)+"   "+(errors.containsKey(index)?
+                    "⚠ "+getString(errors.get(index))+" · ":"")+names.get(index));
+            int count=draft.removable(errors.keySet());
+            skip.setVisibility(count>0?View.VISIBLE:View.GONE);
+            skip.setText(getString(R.string.cv_skip_failed,count));
             rows.notifyDataSetChanged();undo.setEnabled(draft.canUndo());redo.setEnabled(draft.canRedo());
             sort.setEnabled(rows.getCount()>1);reverse.setEnabled(rows.getCount()>1);
         };
+        skip.setOnClickListener(v->{draft.removeFailed(errors.keySet());update.run();});
         sort.setOnClickListener(v->{draft.sort(false);update.run();});
         reverse.setOnClickListener(v->{draft.sort(true);update.run();});
         undo.setOnClickListener(v->{draft.restore(false);update.run();});
@@ -206,7 +220,8 @@ public final class ConvertActivity extends Activity {
         Motion.rows(head);
     }
     private void clearSelection(){
-        failedInput=-1;sourceNames.clear();
+        clearWaitingTarget();
+        readErrors.clear();sourceNames.clear();
         generation++;detecting=false;sources.clear();offered.clear();selected=null;pending=null;restoreChoice=null;
         choices.removeAllViews();detected.setText("");resultUri=null;bar.setProgress(0);
     }
@@ -260,6 +275,19 @@ public final class ConvertActivity extends Activity {
         }
         for(Uri source:sources)if(sameDocument(source,target)){
             state.setText(R.string.desk_cv_same);refresh();return;
+        }
+        if(detecting){
+            waitingTarget=target;waitingMode=choice;refresh();return;
+        }
+        startIfCurrent(target,choice);
+    }
+    private void clearWaitingTarget(){
+        waitingTarget=null;waitingMode=null;
+    }
+    private void startIfCurrent(Uri target,ConvertPolicy.Mode choice){
+        clearWaitingTarget();
+        if(busy||detecting||picker!=0||!readErrors.isEmpty()||selected!=choice||!offered.contains(choice)){
+            state.setText(R.string.desk_cv_changed);refresh();return;
         }
         start(target,choice);
     }
@@ -327,6 +355,7 @@ public final class ConvertActivity extends Activity {
         },"modify-converter").start();
     }
     private void askCancel(){
+        if(waitingTarget!=null){clearWaitingTarget();refresh();}
         if(prompt!=null)prompt.dismiss();
         if(busy){
             final AtomicBoolean active=job;
@@ -362,11 +391,12 @@ public final class ConvertActivity extends Activity {
     /** Sniff every chosen file off the UI thread, then show only the conversions that can really run. */
     private void analyze(){
         if(busy||sources.isEmpty())return;
-        failedInput=-1;sourceNames.clear();
+        readErrors.clear();sourceNames.clear();
         detecting=true;final int mine=++generation;final List<Uri> input=new ArrayList<>(sources);
         offered.clear();selected=null;choices.removeAllViews();detected.setText(getString(R.string.cv_detecting));refresh();
         new Thread(()->{
             List<String> names=new ArrayList<>();
+            java.util.Map<Integer,Integer> errors=new java.util.LinkedHashMap<>();
             int checking=-1;
             try {
             for(int i=0;i<input.size()&&mine==generation;i++)
@@ -378,9 +408,14 @@ public final class ConvertActivity extends Activity {
                 Uri uri=input.get(i);String name=names.get(i);
                 byte[] head=new byte[FileDetector.HEAD*8];int n=0;
                 try(InputStream in=getContentResolver().openInputStream(uri)){
-                    if(in==null)throw new IOException(getString(R.string.cv_open_fail));
-                    while(n<head.length){int c=in.read(head,n,head.length-n);if(c<=0)break;n+=c;}
-                }catch(IOException|RuntimeException e){throw new IllegalStateException(e);}
+                    if(in==null)throw new java.io.FileNotFoundException();
+                    n=FileDetector.readPrefix(in,head);
+                }catch(IOException|RuntimeException e){
+                    errors.put(i,e instanceof SecurityException?R.string.cv_read_access:
+                            e instanceof java.io.FileNotFoundException?R.string.cv_read_missing:
+                            e instanceof java.io.InterruptedIOException?R.string.cv_read_stalled:R.string.cv_read_error);
+                    continue;
+                }
                 String mime;try{mime=getContentResolver().getType(uri);}catch(RuntimeException e){mime=null;}
                 FileDetector.Result r=FileDetector.detect(head,Math.min(n,FileDetector.HEAD),mime,name);
                 if((r.kind==FileDetector.Kind.TEXT||r.kind==FileDetector.Kind.CSV||r.kind==FileDetector.Kind.JSON)
@@ -403,6 +438,23 @@ public final class ConvertActivity extends Activity {
                 if(i<8)text.append(name).append("  →  ").append(ConvertLabels.detected(this,r.label)).append('\n');
             }
             checking=-1;
+            if(mine!=generation)return;
+            if(!errors.isEmpty()){
+                StringBuilder details=new StringBuilder();
+                for(int index:errors.keySet()){
+                    if(details.length()>0)details.append('\n');
+                    details.append('#').append(index+1).append(" · ").append(getString(errors.get(index)))
+                            .append(" · ").append(names.get(index));
+                }
+                runOnUiThread(()->{
+                    if(mine!=generation||isDestroyed()||isFinishing())return;
+                    clearWaitingTarget();
+                    sourceNames.addAll(names);readErrors.putAll(errors);
+                    detecting=false;detected.setText(details);
+                    state.setText(getString(R.string.cv_unreadable,errors.size(),input.size()));refresh();
+                });
+                return;
+            }
             if(input.size()>8)text.append(getString(R.string.cv_more,input.size()-8));
             final List<ConvertPolicy.Mode> modes=mine==generation?FileDetector.options(results,facts):null;
             final String shown=text.toString().trim();
@@ -410,12 +462,15 @@ public final class ConvertActivity extends Activity {
             runOnUiThread(()->{
                 if(mine!=generation||isDestroyed()||isFinishing()||modes==null)return;
                 sourceNames.addAll(names);detecting=false;showChoices(shown,modes,mixed);refresh();
+                if(waitingTarget!=null)startIfCurrent(waitingTarget,waitingMode);
             });
             }catch(RuntimeException failure){
                 int failed=checking;
                 runOnUiThread(()->{
                     if(mine!=generation||isDestroyed()||isFinishing())return;
-                    sourceNames.addAll(names);failedInput=failed;
+                    clearWaitingTarget();
+                    sourceNames.addAll(names);readErrors.putAll(errors);
+                    readErrors.put(failed,R.string.cv_read_error);
                     detecting=false;detected.setText("");
                     if(failed>=0&&failed<names.size())state.setText(getString(R.string.draft_problem,failed+1,names.get(failed)));
                     else state.setText(R.string.cv_open_fail);
@@ -553,10 +608,10 @@ public final class ConvertActivity extends Activity {
     private void refresh(){
         if(summary==null)return;
         summary.setText(sources.isEmpty()?getString(R.string.cv_none):getString(R.string.cv_selected_n,sources.size()));
-        boolean idle=!busy&&picker==0;
+        boolean idle=!busy&&picker==0&&waitingTarget==null;
         boolean has=!sources.isEmpty();
         arrange.setVisibility(idle&&!detecting&&sources.size()>1&&sourceNames.size()==sources.size()?View.VISIBLE:View.GONE);
-        retry.setVisibility(idle&&!detecting&&failedInput>=0?View.VISIBLE:View.GONE);
+        retry.setVisibility(idle&&!detecting&&!readErrors.isEmpty()?View.VISIBLE:View.GONE);
         Desk.stage(steps,busy||resultUri!=null||picker==SAVE||picker==TREE?2:has?1:0);
         intro.setVisibility(has?View.GONE:View.VISIBLE);
         summary.setVisibility(has?View.VISIBLE:View.GONE);detected.setVisibility(has&&!busy?View.VISIBLE:View.GONE);

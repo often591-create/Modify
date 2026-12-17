@@ -47,6 +47,9 @@ public class MainActivity extends Activity {
     private final List<TextView> filters=new ArrayList<>();
     private TextView resultCount;
     private boolean compact,launching;
+    private Bundle beforeSearch;
+    private List<Tool> searchResults;
+    private int scrollGeneration;
     private AlertDialog popup;
     private Set<String> stars;
     private FeedbackPolicy.Category feedbackCategory=FeedbackPolicy.Category.GENERAL;
@@ -104,17 +107,38 @@ public class MainActivity extends Activity {
             TextView t=label(this,getString(names[i]),14,ink(this),true);
             t.setTag("home.tab."+i);t.setMinHeight(dp(this,50));t.setGravity(Gravity.CENTER);
             Motion.press(t);
-            t.setOnClickListener(v->{Motion.tap(v);int dir=n-tab;tab=n;endInput();render();Motion.page(grid,dir);});
+            t.setOnClickListener(v->{
+                Motion.tap(v);int dir=n-tab;tab=n;
+                if(n==0){category=0;categories.scrollTo(0,0);}
+                endInput();render();Motion.page(grid,dir);
+            });
             tabs[i]=t;tools.addView(t,flex());
         }
         buildCategories();
         resultCount=Ui.text(page,"",13);
         grid=line(this,false);page.addView(grid,lp(-1,-2));
         for(Tool t:ToolCatalog.ALL)index(t);
+        if(saved!=null){
+            query.setText(saved.getString("query",""));
+            String value=query.getText().toString();
+            query.setSelection(HomeAnchor.cursor(value,saved.getInt("queryStart",-1)),
+                    HomeAnchor.cursor(value,saved.getInt("queryEnd",-1)));
+            beforeSearch=saved.getBundle("beforeSearch");
+        }
         query.addTextChangedListener(new android.text.TextWatcher(){
             @Override public void beforeTextChanged(CharSequence s,int a,int b,int c){}
             @Override public void onTextChanged(CharSequence s,int a,int b,int c){}
-            @Override public void afterTextChanged(android.text.Editable s){render();}
+            @Override public void afterTextChanged(android.text.Editable s){
+                boolean searching=!s.toString().trim().isEmpty();
+                if(searching&&searchResults==null){
+                    scrollGeneration++;
+                    if(beforeSearch==null)beforeSearch=position();
+                }
+                render();
+                if(!searching&&beforeSearch!=null){
+                    restorePosition(beforeSearch);beforeSearch=null;
+                }
+            }
         });
         query.setOnEditorActionListener((v,i,e)->{
             if(e!=null&&e.getAction()!=android.view.KeyEvent.ACTION_DOWN)return true;
@@ -122,13 +146,47 @@ public class MainActivity extends Activity {
             if(matches.size()==1)launch(matches.get(0));else endInput();
             return true;
         });
-        if(saved!=null)query.setText(saved.getString("query",""));
         refresh();render();
         if(saved==null)Motion.rows(grid);
-        int initialY=saved==null?0:saved.getInt("y",0);
-        scroll.post(()->{if(!query.hasFocus())scroll.scrollTo(0,initialY);});
+        else restorePosition(saved.getBundle("viewport"));
         ToolArtwork.refreshOldPins(this);
         if(saved==null)shortcut(getIntent());
+    }
+    private Bundle position(){
+        Bundle state=new Bundle();
+        int y=scroll.getScrollY();state.putInt("y",y);
+        if(y<=0)return state;
+        HomeAnchor anchor=new HomeAnchor();
+        android.graphics.Rect rect=new android.graphics.Rect();
+        for(Tool tool:ToolCatalog.ALL){
+            String tag="tool."+tool.module.name();
+            View card=grid.findViewWithTag(tag);
+            if(card==null||card.getHeight()==0)continue;
+            card.getDrawingRect(rect);scroll.offsetDescendantRectToMyCoords(card,rect);
+            anchor.consider(tag,rect.top-y,rect.bottom-y,scroll.getHeight());
+        }
+        state.putString("tag",anchor.tool);state.putFloat("fraction",anchor.fraction);
+        return state;
+    }
+    private void restorePosition(Bundle state){
+        if(state==null)return;
+        int generation=++scrollGeneration;
+        scroll.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener(){
+            @Override public boolean onPreDraw(){
+                scroll.getViewTreeObserver().removeOnPreDrawListener(this);
+                if(generation!=scrollGeneration||isDestroyed())return true;
+                int y=state.getInt("y");
+                String tag=state.getString("tag");
+                View card=tag==null?null:grid.findViewWithTag(tag);
+                if(card!=null){
+                    android.graphics.Rect rect=new android.graphics.Rect();
+                    card.getDrawingRect(rect);scroll.offsetDescendantRectToMyCoords(card,rect);
+                    y=HomeAnchor.target(rect.top,rect.height(),scroll.getHeight(),state.getFloat("fraction"),y);
+                }
+                scroll.scrollTo(0,y);return true;
+            }
+        });
+        scroll.invalidate();
     }
     private void buildCategories(){
         categories=new android.widget.HorizontalScrollView(this);
@@ -142,14 +200,16 @@ public class MainActivity extends Activity {
             TextView chip=label(this,labels[i],13,ink(this),true);
             chip.setTag("home.category."+i);
             chip.setGravity(Gravity.CENTER);
-            chip.setMinHeight(dp(this,42));
+            chip.setMinHeight(dp(this,48));
             Motion.press(chip);
             chip.setOnClickListener(v->{
                 Motion.tap(v);int dir=index-category;category=index;render();Motion.page(grid,dir);
                 int to=v.getLeft()-(categories.getWidth()-v.getWidth())/2;
                 if(Motion.speed(this)==0)categories.scrollTo(to,0);else categories.smoothScrollTo(to,0);
             });
-            row.addView(chip);gap(row,7);filters.add(chip);
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-2,-2);
+            params.setMarginEnd(dp(this,7));
+            row.addView(chip,params);filters.add(chip);
         }
         if(category<0||category>=filters.size()||!pro&&category==1)category=0;
         categories.post(()->categories.scrollTo(Math.max(0,filters.get(category).getLeft()-dp(this,18)),0));
@@ -234,7 +294,9 @@ public class MainActivity extends Activity {
         if(!on){FrameProfiler.stop();FrameProfiler.update(this);}
         pro=on;prefs.edit().putBoolean("pro",on).apply();expanded=on&&!Shell.ready();tab=0;category=0;
         categories.scrollTo(0,0);
-        query.setText("");endInput();refresh();render();
+        beforeSearch=null;scrollGeneration++;
+        if(query.length()>0)query.setText("");else render();
+        endInput();refresh();scroll.scrollTo(0,0);
     }
     private void metrics(){
         show(new AlertDialog.Builder(this).setTitle(R.string.desk_device).setView(device.trafficDetail()).setOnDismissListener(d->device.dismissDetail())
@@ -283,6 +345,10 @@ public class MainActivity extends Activity {
         scroll.requestFocus();
     }
     @Override public boolean onKeyShortcut(int code,android.view.KeyEvent event){
+        if(event.hasModifiers(android.view.KeyEvent.META_CTRL_ON)&&code==android.view.KeyEvent.KEYCODE_F){
+            if(searchResults==null&&beforeSearch==null)beforeSearch=position();
+            query.requestFocus();query.selectAll();return true;
+        }
         if(pro&&event.hasModifiers(android.view.KeyEvent.META_CTRL_ON)&&code>=android.view.KeyEvent.KEYCODE_1&&code<=android.view.KeyEvent.KEYCODE_9){
             Tool bound=ToolProfiles.bound(this,code-android.view.KeyEvent.KEYCODE_1+1);
             if(bound!=null){launch(bound);return true;}
@@ -373,6 +439,8 @@ public class MainActivity extends Activity {
         List<Tool> visible=new ArrayList<>();
         if(searching){
             visible.addAll(ToolCatalog.ranked(this,indexes,q));
+            if(visible.equals(searchResults))return;
+            searchResults=new ArrayList<>(visible);
         }else if(tab>0){
             String raw=prefs.getString(tab==1?"pinOrder":"recent","");
             for(String name:raw.split(",")){
@@ -384,13 +452,20 @@ public class MainActivity extends Activity {
             if(pro)for(Tool t:ToolCatalog.ALL)if(t.advanced)visible.add(t);
             for(Tool t:ToolCatalog.ALL)if(!t.advanced)visible.add(t);
         }
+        if(!searching)searchResults=null;
         categories.setVisibility(!searching&&tab==0?View.VISIBLE:View.GONE);
         tasks.entry.setVisibility(searching||tab!=0?View.GONE:View.VISIBLE);
         if(!searching&&tab==0){
+            int[] counts=new int[filters.size()];
+            counts[0]=visible.size();
+            for(Tool tool:visible)counts[group(tool.module)]++;
+            if(counts[category]==0)category=0;
             if(category!=0)visible.removeIf(t->group(t.module)!=category);
+            String[] names=getResources().getStringArray(R.array.exp_groups);
             for(int i=0;i<filters.size();i++){
                 TextView chip=filters.get(i);
-                chip.setVisibility(i==1&&!pro?View.GONE:View.VISIBLE);
+                chip.setVisibility(counts[i]==0?View.GONE:View.VISIBLE);
+                chip.setText(getString(R.string.home_group_count,names[i],counts[i]));
                 boolean chosen=i==category;
                 chip.setSelected(chosen);
                 surface(chip,chosen?bright(this):paper(this),21,!chosen);
@@ -406,7 +481,7 @@ public class MainActivity extends Activity {
             LinearLayout empty=panel(grid);gap(empty,16);
             TextView msg=label(this,getString(searching?R.string.desk_empty:tab==1?R.string.desk_no_pins:R.string.desk_no_history),15,Ui.muted(this),false);
             msg.setGravity(Gravity.CENTER);empty.addView(msg,lp(-1,-2));gap(empty,16);
-            if(!searching){Button all=Ui.button(empty,getString(R.string.desk_all),v->{tab=0;render();});secondary(all);}
+            if(!searching){Button all=Ui.button(empty,getString(R.string.desk_all),v->tabs[0].performClick());secondary(all);}
             return;
         }
         Tool bench=ToolCatalog.byName("WORKBENCH");
@@ -609,13 +684,16 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy(){if(tasks!=null)tasks.close();if(popup!=null)popup.dismiss();super.onDestroy();}
     @Override protected void onSaveInstanceState(Bundle out){
         super.onSaveInstanceState(out);out.putString("query",query.getText().toString());out.putInt("tab",tab);
-        out.putBoolean("expanded",expanded);out.putInt("y",scroll.getScrollY());
+        out.putBoolean("expanded",expanded);out.putBundle("viewport",position());
+        out.putInt("queryStart",query.getSelectionStart());out.putInt("queryEnd",query.getSelectionEnd());
+        if(beforeSearch!=null)out.putBundle("beforeSearch",beforeSearch);
         out.putInt("category",category);
     }
     @Override public void onBackPressed(){
         if(query.length()>0){query.setText("");endInput();}
-        else if(tab!=0){tab=0;render();}
-        else if(category!=0){category=0;categories.scrollTo(0,0);render();Motion.rows(grid);}
+        else if(beforeSearch!=null){endInput();restorePosition(beforeSearch);beforeSearch=null;}
+        else if(tab!=0){int old=tab;tab=0;render();Motion.page(grid,-old);}
+        else if(category!=0){int old=category;category=0;categories.scrollTo(0,0);render();Motion.page(grid,-old);}
         else super.onBackPressed();
     }
 }

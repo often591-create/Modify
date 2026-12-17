@@ -15,6 +15,8 @@ final class LiveTrend extends View {
     private static final int N=60;
     private final float[][] levels=new float[2][N];
     private final long[][] times=new long[2][N];
+    private final int[] cpuSources=new int[N];
+    private int referenceSource;
     private final int[] colors;
     private final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path stroke=new Path();
@@ -23,13 +25,15 @@ final class LiveTrend extends View {
     private TextView stats;
     private float[] reference;
     private android.widget.Button mark;
+    private android.app.AlertDialog inspection;
     private final float scale;
+    private long intervalMs;
     public LiveTrend(Context c){
         super(c);scale=c.getResources().getDisplayMetrics().density;
         captions=new String[]{"CPU",c.getString(R.string.desk_ram)};
         colors=new int[]{blue(c),Ui.dark(c)?0xff65e4c4:0xff00846d};
         for(int i=0;i<names.length;i++)names[i]=label(c,"",14,colors[i],true);
-        reset();
+        reset(MonitorLoop.Topic.CPU.intervalMillis);
     }
     static LiveTrend attachTo(LinearLayout parent) {
         Context c=parent.getContext();
@@ -49,6 +53,7 @@ final class LiveTrend extends View {
                     android.widget.Toast.makeText(c,R.string.power_wait,android.widget.Toast.LENGTH_SHORT).show();return;
                 }
                 chart.reference=new float[]{cpu,ram};
+                chart.referenceSource=chart.cpuSources[N-1];
             }else chart.reference=null;
             ((android.widget.Button)v).setText(chart.reference==null?R.string.power_mark:R.string.power_mark_clear);
             chart.stats.setText(chart.summary());Motion.reveal(chart.stats,6,0);
@@ -60,17 +65,25 @@ final class LiveTrend extends View {
     }
     private void inspect(){
         Context c=getContext();
-        ReadingWindow[] frozen={new ReadingWindow(levels[0],times[0]),new ReadingWindow(levels[1],times[1])};
+        ReadingWindow[] frozen={new ReadingWindow(levels[0],times[0],cpuSources),new ReadingWindow(levels[1],times[1])};
+        final long cadence=intervalMs;
         android.widget.ScrollView scroll=new android.widget.ScrollView(c);
         LinearLayout body=line(c,false);pad(body,16,6);scroll.addView(body);
         Ui.text(body,c.getString(R.string.trend_hint),13);
+        Ui.text(body,c.getString(R.string.trend_boundaries,2*cadence/1000),13);
         TextView title=Ui.text(body,"",16);
         android.widget.SeekBar limit=new android.widget.SeekBar(c);
         limit.setMax(100);limit.setProgress(80);body.addView(limit);
         android.widget.CheckBox only=new android.widget.CheckBox(c);only.setText(R.string.trend_only);body.addView(only);
         android.widget.CheckBox high=new android.widget.CheckBox(c);high.setText(R.string.trend_high);body.addView(high);
+        android.widget.CheckBox segments=new android.widget.CheckBox(c);
+        segments.setText(R.string.trend_segments);body.addView(segments);
         TextView stats=Ui.text(body,"",14),details=Ui.text(body,"",14);details.setTextIsSelectable(true);
         java.text.DateFormat clock=java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM);
+        java.util.Map<Long,String> labels=new java.util.HashMap<>();
+        boolean mixedCpu=frozen[0].recent.stream().map(p->p.source).distinct().count()>1;
+        for(ReadingWindow sample:frozen)for(ReadingWindow.Point p:sample.recent)
+            labels.put(p.time,clock.format(new java.util.Date(p.time)));
         Runnable update=()->{
             int cut=limit.getProgress();
             title.setText(c.getString(R.string.trend_amount,cut));limit.setContentDescription(title.getText());
@@ -79,17 +92,37 @@ final class LiveTrend extends View {
                 ReadingWindow samples=frozen[i];
                 totals.append(captions[i]).append(" · ");
                 totals.append(c.getString(R.string.sample_missing,samples.missing())).append('\n');
+                ReadingWindow.Runs runs=samples.runs(cut,cadence);
+                if(runs.sourceBreaks>0)
+                    totals.append(c.getString(R.string.trend_source_break,runs.sourceBreaks)).append('\n');
+                if(i==0&&mixedCpu)
+                    totals.append(c.getString(R.string.lab_cpu)).append('\n');
+                if(runs.delays+runs.clockBreaks>0)
+                    totals.append(c.getString(R.string.trend_breaks,runs.delays,runs.clockBreaks)).append('\n');
                 if(samples.recent.isEmpty()){totals.append("—\n");continue;}
-                ReadingWindow.Runs runs=samples.runs(cut);
+                totals.append(c.getString(R.string.trend_spans,runs.aboveMs/1000.0,runs.observedMs/1000.0)).append('\n');
                 if(runs.longest>0)totals.append(c.getString(R.string.sample_streak,runs.count,runs.longest,
-                    clock.format(new java.util.Date(runs.start)),clock.format(new java.util.Date(runs.end)))).append('\n');
+                    labels.get(runs.start),labels.get(runs.end))).append('\n');
                 totals.append(c.getString(R.string.trend_values,samples.recent.size(),samples.percentile(50),
                     samples.percentile(95),samples.atLeast(cut))).append('\n');
+                if(segments.isChecked()){
+                    rows.append(captions[i]).append(" · ").append(c.getString(R.string.trend_newest)).append('\n');
+                    if(runs.count==0)rows.append(c.getString(R.string.trend_none)).append('\n');
+                    for(int n=runs.count-1;n>=0;n--){
+                        ReadingWindow.Segment s=runs.segments.get(n);
+                        if(i==0)rows.append(ReadingWindow.cpuLabel(s.source)).append(" · ");
+                        rows.append(c.getString(R.string.trend_segment,labels.get(s.start),labels.get(s.end),
+                                s.samples,(s.end-s.start)/1000.0,s.peak)).append('\n');
+                    }
+                    rows.append('\n');continue;
+                }
                 rows.append(captions[i]).append(" · ").append(c.getString(high.isChecked()?R.string.trend_high:R.string.trend_newest)).append('\n');
+                if(only.isChecked()&&runs.count==0)rows.append(c.getString(R.string.trend_none)).append('\n');
                 for(ReadingWindow.Point point:high.isChecked()?samples.highest:samples.recent){
                     if(only.isChecked()&&point.percent<cut)continue;
-                    rows.append(clock.format(new java.util.Date(point.time))).append("   ")
-                        .append(Math.round(point.percent*10)/10f).append('%').append(point.percent>=cut?"  ●\n":"\n");
+                    rows.append(labels.get(point.time)).append("   ");
+                    if(i==0)rows.append(ReadingWindow.cpuLabel(point.source)).append("   ");
+                    rows.append(Math.round(point.percent*10)/10f).append('%').append(point.percent>=cut?"  ●\n":"\n");
                 }
                 rows.append('\n');
             }
@@ -101,10 +134,18 @@ final class LiveTrend extends View {
             public void onStopTrackingTouch(android.widget.SeekBar bar){}
         });
         only.setOnCheckedChangeListener((v,on)->update.run());high.setOnCheckedChangeListener((v,on)->update.run());
+        segments.setOnCheckedChangeListener((v,on)->{
+            only.setEnabled(!on);high.setEnabled(!on);update.run();Motion.reveal(details,6,0);
+        });
         update.run();
-        new android.app.AlertDialog.Builder(c).setTitle(R.string.trend_replay).setView(scroll)
+        inspection=new android.app.AlertDialog.Builder(c).setTitle(R.string.trend_replay).setView(scroll)
+            .setOnDismissListener(dialog->{if(inspection==dialog)inspection=null;})
             .setPositiveButton(android.R.string.ok,null).show();
         Motion.rows(body);
+    }
+    @Override protected void onDetachedFromWindow(){
+        if(inspection!=null)inspection.dismiss();
+        super.onDetachedFromWindow();
     }
     String summary(){
         StringBuilder text=new StringBuilder();
@@ -114,13 +155,21 @@ final class LiveTrend extends View {
             if(count==0)continue;
             if(text.length()>0)text.append('\n');
             text.append(getContext().getString(R.string.mon_stats,captions[i],count,min,sum/count,max));
-            if(reference!=null&&!Float.isNaN(reference[i])&&!Float.isNaN(levels[i][N-1]))
+            if(i==0){
+                int sources=0;
+                for(int n=0;n<N;n++)if(!Float.isNaN(levels[0][n]))sources|=cpuSources[n];
+                if(sources==3)text.append('\n').append(getContext().getString(R.string.lab_cpu));
+            }
+            if(reference!=null&&!Float.isNaN(reference[i])&&!Float.isNaN(levels[i][N-1])
+                    &&(i!=0||referenceSource==cpuSources[N-1]))
                 text.append('\n').append(getContext().getString(R.string.power_delta,captions[i],reference[i],
                         levels[i][N-1],levels[i][N-1]-reference[i]));
         }
         return text.toString();
     }
-    void reset(){
+    void reset(long cadence){
+        intervalMs=cadence;
+        Arrays.fill(cpuSources,0);
         reference=null;
         if(mark!=null)mark.setText(R.string.power_mark);
         for(int i=0;i<levels.length;i++){
@@ -132,13 +181,19 @@ final class LiveTrend extends View {
         if(stats!=null)stats.setText(summary());
         invalidate();
     }
-    String csv(){return ReadingWindow.csv(levels,times);}
-    void add(int idx,Number input,long at){
+    String csv(boolean includeSource){return ReadingWindow.csv(levels,times,includeSource?cpuSources:null);}
+    void addCpu(Number input,long at,int source){
+        System.arraycopy(cpuSources,1,cpuSources,0,N-1);cpuSources[N-1]=source;
+        add(0,input,at);
+    }
+    void addRam(Number input,long at){add(1,input,at);}
+    private void add(int idx,Number input,long at){
         float v=input==null?Float.NaN:input.floatValue();
         if(!(v>=0&&v<=100))v=Float.NaN;
         float[] a=levels[idx];System.arraycopy(a,1,a,0,N-1);a[N-1]=v;
         long[] t=times[idx];System.arraycopy(t,1,t,0,N-1);t[N-1]=at>0?at:System.currentTimeMillis();
         String s="●  "+captions[idx]+"   "+(Float.isNaN(v)?"—":Math.round(v)+"%");
+        if(idx==0&&cpuSources[N-1]!=0)s+=" · "+ReadingWindow.cpuLabel(cpuSources[N-1]);
         if(!s.contentEquals(names[idx].getText()))names[idx].setText(s);
         if(stats!=null)stats.setText(summary());
         invalidate();
@@ -151,7 +206,7 @@ final class LiveTrend extends View {
             stroke.reset();boolean connect=false;
             pen.setColor(colors[j]);pen.setStrokeWidth(scale*2.3f);pen.setStrokeCap(Paint.Cap.ROUND);
             pen.setStrokeJoin(Paint.Join.ROUND);pen.setStyle(Paint.Style.STROKE);
-            if(reference!=null&&!Float.isNaN(reference[j])){
+            if(reference!=null&&!Float.isNaN(reference[j])&&(j!=0||referenceSource==cpuSources[N-1])){
                 float y=top+h*(1-reference[j]/100);
                 pen.setAlpha(150);pen.setStrokeWidth(scale);
                 for(float x=left;x<left+w;x+=8*scale)c.drawLine(x,y,Math.min(x+scale*4,left+w),y,pen);
@@ -160,6 +215,8 @@ final class LiveTrend extends View {
             for(int n=0;n<N;n++){
                 float value=levels[j][n];
                 if(Float.isNaN(value)){connect=false;continue;}
+                if(connect&&!ReadingWindow.connects(times[j][n-1],times[j][n],intervalMs))connect=false;
+                if(connect&&j==0&&cpuSources[n-1]!=cpuSources[n])connect=false;
                 float x=left+w*n/(N-1),y=top+h*(1f-value/100);
                 if(connect)stroke.lineTo(x,y);else stroke.moveTo(x,y);
                 if(!connect||n==N-1)c.drawCircle(x,y,n==N-1?scale*2:scale*.6f,pen);

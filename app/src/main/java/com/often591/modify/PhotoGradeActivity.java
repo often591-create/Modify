@@ -11,17 +11,16 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /** User-selected document in, new PNG out; no storage or network permission. */
 public final class PhotoGradeActivity extends Activity {
     @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Appearance.wrap(base)); }
 
     private static final int PICK = 71, SAVE = 72;
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private int pendingPicker;
+    private PhotoDocumentJob job;
+    private LinearLayout extra;
+    private Button advanced;
     private final int[] presetLabels = {R.string.photo_original, R.string.photo_warm, R.string.photo_cool,
             R.string.photo_vivid, R.string.photo_mono};
     private Spinner presets;
@@ -32,12 +31,20 @@ public final class PhotoGradeActivity extends Activity {
         Bitmap image;
         Uri uri;
         java.util.ArrayList<String> history;
-        int index;
+        int index,picker,divider;
+        Uri output;
+        String saved,current;
+        boolean compare,wipe,advanced;
+        PhotoDocumentJob job;
     }
     @Override public Object onRetainNonConfigurationInstance(){
-        if(busy||edited==null)return null;
         Draft d=new Draft();
         d.image=edited;d.uri=source;d.history=new java.util.ArrayList<>(edits);d.index=position;
+        d.current=values();d.picker=pendingPicker;d.job=job;
+        d.output=savedFile;d.saved=savedValues;
+        d.compare=compare.isChecked();d.wipe=wipe.isChecked();d.divider=divider.getProgress();
+        d.advanced=extra.getVisibility()==android.view.View.VISIBLE;
+        if(job!=null)job.detach(this,true);
         return d;
     }
     private TextView status;
@@ -211,8 +218,8 @@ public final class PhotoGradeActivity extends Activity {
         strength=slider(box,100,100,R.string.grade_strength);
         light=slider(box,160,80,R.string.grade_light);
         contrast=slider(box,120,60,R.string.grade_contrast);
-        LinearLayout extra=Desk.line(this,false);
-        Button advanced=Ui.button(box,getString(R.string.grade_more)+"  ▾",v->{
+        extra=Desk.line(this,false);
+        advanced=Ui.button(box,getString(R.string.grade_more)+"  ▾",v->{
             boolean expand=extra.getVisibility()!=android.view.View.VISIBLE;
             extra.setVisibility(expand?android.view.View.VISIBLE:android.view.View.GONE);
             ((Button)v).setText(getString(R.string.grade_more)+(expand?"  ▴":"  ▾"));
@@ -252,11 +259,17 @@ public final class PhotoGradeActivity extends Activity {
             Draft d=(Draft)prior;
             edited=d.image;source=d.uri;edits.clear();edits.addAll(d.history);position=d.index;
             preview.setImageBitmap(edited);original.setImageBitmap(edited);
-            if(position>=0)restoreEdit(edits.get(position));
+            savedFile=d.output;savedValues=d.saved;pendingPicker=d.picker;job=d.job;
+            busy=pendingPicker!=0||job!=null;
+            restoreEdit(d.current);
+            compare.setChecked(d.compare);wipe.setChecked(d.wipe);divider.setProgress(d.divider);
+            if(d.advanced)advanced.performClick();
         }else if(state==null&&getIntent().getData()!=null){
+            pendingPicker=PICK;
             setBusy(true);acceptDocument(PICK,RESULT_OK,getIntent());
         }
         refresh();remember();
+        if(job!=null){status.setText(R.string.photo_working);job.attach(this);}
     }
     private android.widget.SeekBar slider(LinearLayout box,int max,int value,int title){
         Ui.text(box,getString(title),13);
@@ -289,11 +302,11 @@ public final class PhotoGradeActivity extends Activity {
                 saturation.getProgress(),warmth.getProgress()-100,tint.getProgress()-100);
     }
     private void refresh(){
-        if(save==null)return;
+        if(save==null||restoring)return;
         settings.setText(getString(R.string.grade_settings,strength.getProgress(),light.getProgress()-80,contrast.getProgress()+40)
             +"\n"+colors(saturation.getProgress(),warmth.getProgress(),tint.getProgress()));
         if(compare.isChecked())preview.clearColorFilter();else preview.setColorFilter(filter());
-        if(edited!=null)status.setText(getString(R.string.photo_ready,getString(presetLabels[compare.isChecked()?0:
+        if(edited!=null&&!busy)status.setText(getString(R.string.photo_ready,getString(presetLabels[compare.isChecked()?0:
                 Math.max(0,presets.getSelectedItemPosition())]),edited.getWidth(),edited.getHeight()));
         updateButtons();
     }
@@ -305,110 +318,81 @@ public final class PhotoGradeActivity extends Activity {
         strength.setEnabled(!busy&&!compare.isChecked());light.setEnabled(strength.isEnabled());
         contrast.setEnabled(strength.isEnabled());presets.setEnabled(strength.isEnabled());
         saturation.setEnabled(strength.isEnabled());warmth.setEnabled(strength.isEnabled());tint.setEnabled(strength.isEnabled());
-        wipe.setEnabled(edited!=null&&strength.isEnabled());split();
+        wipe.setEnabled(edited!=null&&strength.isEnabled());divider.setEnabled(wipe.isEnabled());split();
         enlarge.setEnabled(!busy&&edited!=null);stage.setEnabled(enlarge.isEnabled());
         tones.setEnabled(enlarge.isEnabled());
         variations.setEnabled(enlarge.isEnabled());
         save.setEnabled(!busy && edited != null&&!compare.isChecked());
-        if(nextTool!=null)nextTool.setVisibility(!busy&&savedFile!=null&&values().equals(savedValues)
+        if(nextTool!=null)nextTool.setVisibility(!busy&&!compare.isChecked()&&savedFile!=null&&values().equals(savedValues)
             ?android.view.View.VISIBLE:android.view.View.GONE);
     }
     private void setBusy(boolean value) { busy=value; updateButtons(); }
     private boolean alive() { return !isDestroyed() && !isFinishing(); }
     private void pick() {
         if (busy) return;
+        pendingPicker=PICK;
         setBusy(true);
         try {
             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType("image/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/jpeg","image/png"}), PICK);
-        } catch (RuntimeException e) { setBusy(false); status.setText(R.string.photo_failed); }
+        } catch (RuntimeException e) { pendingPicker=0;setBusy(false); status.setText(R.string.photo_failed); }
     }
     private void save() {
-        if (busy || edited==null) return;
+        if (busy || edited==null || compare.isChecked()) return;
+        pendingPicker=SAVE;
         setBusy(true);
         try {
             startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType("image/png").putExtra(Intent.EXTRA_TITLE,"Modify-graded.png"), SAVE);
-        } catch (RuntimeException e) { setBusy(false); status.setText(R.string.photo_failed); }
+        } catch (RuntimeException e) { pendingPicker=0;setBusy(false); status.setText(R.string.photo_failed); }
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request,result,data);
         acceptDocument(request,result,data);
     }
     private void acceptDocument(int request,int result,Intent data){
-        if (request!=PICK && request!=SAVE) return;
-        if (!alive()) return;
-        savedFile=null;
+        if(!alive()||!busy||job!=null||pendingPicker!=request||(request!=PICK&&request!=SAVE))return;
+        pendingPicker=0;
         Uri uri=data==null?null:data.getData();
-        if (result!=RESULT_OK || uri==null || !"content".equals(uri.getScheme())) {
+        if(result!=RESULT_OK||uri==null||!"content".equals(uri.getScheme())){
             setBusy(false);
-            if (result==RESULT_OK) status.setText(R.string.photo_failed);
+            if(result==RESULT_OK)status.setText(request==SAVE?R.string.photo_save_failed:R.string.photo_failed);
             return;
         }
-        if (request==PICK) {
-            // A restored activity has no in-flight selection; require a fresh explicit pick.
-            if (!busy) { status.setText(R.string.photo_initial); return; }
-            edited=null; source=null; preview.setImageDrawable(null);original.setImageDrawable(null);setBusy(true);
-            compare.setChecked(false);
-            status.setText(R.string.photo_working);
-            worker.execute(() -> {
-                Bitmap output=null;
-                try (InputStream input=getContentResolver().openInputStream(uri)) {
-                    output=PhotoGrade.edit(PhotoGrade.read(input),PhotoGrade.Preset.values()[0]);
-                } catch (Exception | OutOfMemoryError failure) {
-                    if (output!=null) output.recycle();
-                    output=null;
-                }
-                final Bitmap done=output;
-                runOnUiThread(() -> {
-                    if (!alive()) { if (done!=null) done.recycle(); return; }
-                    edited=done;
-                    if (done==null) status.setText(R.string.photo_failed);
-                    else {
-                        source=uri; preview.setImageBitmap(done);original.setImageBitmap(done);Motion.reveal(stage,8,0);
-                        refresh();
-                    }
-                    setBusy(false);
-                });
-            });
-        } else {
-            if (!busy || edited==null || uri.equals(source)) {
-                setBusy(false); status.setText(R.string.photo_save_failed); return;
+        if(request==PICK){
+            job=new PhotoDocumentJob(this,uri,null,null,null);
+        }else{
+            if(edited==null||source==null||compare.isChecked()||ConvertActivity.sameDocument(uri,source)){
+                setBusy(false);status.setText(R.string.photo_save_failed);return;
             }
-            final Bitmap image=edited;
-            final android.graphics.ColorMatrixColorFilter effect=filter();
-            status.setText(R.string.photo_working);
-            worker.execute(() -> {
-                boolean ok=false;
-                Bitmap rendered=null;
-                try {
-                    PhotoGrade.checkInterrupted();
-                    rendered=Bitmap.createBitmap(image.getWidth(),image.getHeight(),Bitmap.Config.ARGB_8888);
-                    android.graphics.Paint paint=new android.graphics.Paint();
-                    paint.setColorFilter(effect);
-                    new android.graphics.Canvas(rendered).drawBitmap(image,0f,0f,paint);
-                    try (OutputStream output=getContentResolver().openOutputStream(uri,"wt")) {
-                        if (output==null || !rendered.compress(Bitmap.CompressFormat.PNG,100,output))
-                            throw new java.io.IOException("PNG write failed");
-                        output.flush();
-                    }
-                    PhotoGrade.checkInterrupted();
-                    ok=true;
-                } catch (Exception | OutOfMemoryError failure) { /* no sensitive path in UI */ }
-                finally{if(rendered!=null)rendered.recycle();}
-                final boolean success=ok;
-                runOnUiThread(() -> {
-                    if (alive()) {
-                        savedFile=success?uri:null;savedValues=values();
-                        setBusy(false);status.setText(success?R.string.photo_saved:R.string.photo_save_failed);
-                    }
-                });
-            });
+            // Writing over an earlier export could truncate it even when the new write fails.
+            if(savedFile!=null&&ConvertActivity.sameDocument(uri,savedFile)){
+                savedFile=null;savedValues=null;
+            }
+            job=new PhotoDocumentJob(this,uri,edited,filter(),values());
+        }
+        status.setText(R.string.photo_working);
+        job.start();
+    }
+    void documentReady(PhotoDocumentJob completed){
+        if(job!=completed||!alive())return;
+        job=null;
+        setBusy(false);
+        if(completed.settings==null){
+            if(!completed.success){status.setText(R.string.photo_failed);return;}
+            savedFile=null;savedValues=null;
+            edited=completed.decoded;source=completed.uri;
+            preview.setImageBitmap(edited);original.setImageBitmap(edited);
+            compare.setChecked(false);refresh();Motion.reveal(stage,8,0);
+        }else{
+            if(completed.success){savedFile=completed.uri;savedValues=completed.settings;}
+            updateButtons();
+            status.setText(completed.success?R.string.photo_saved:R.string.photo_save_failed);
         }
     }
     @Override protected void onDestroy() {
         if(focus!=null)focus.dismiss();
-        worker.shutdownNow();
+        if(job!=null)job.detach(this,false);
         if (preview!=null) preview.setImageDrawable(null);
         if (original!=null) original.setImageDrawable(null);
         edited=null; source=null;

@@ -430,6 +430,11 @@ public final class AppsActivity extends Activity {
         Ui.text(body,getString(R.string.foot_hint),14);
         footprintGroup(body,rows,getString(R.string.foot_total),data.all,data.all.bytes);
         if(data.all.bytes>0)footprintGroup(body,rows,getString(R.string.foot_largest),data.largest,data.all.bytes);
+        for(int b:data.bands.keySet()){
+            int[] limits=ApkFootprint.MIB;
+            String label=b<0?"APK · ?":limits[b]+(b+1==limits.length?" +":" – <"+limits[b+1])+" MiB";
+            footprintGroup(body,rows,label,data.bands.get(b),data.all.bytes);
+        }
         for(int sdk:data.targets.keySet()){
             footprintGroup(body,rows,"Target SDK "+(sdk==0?"?":sdk),data.targets.get(sdk),data.all.bytes);
         }

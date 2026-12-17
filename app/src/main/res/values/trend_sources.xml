@@ -1,0 +1,4 @@
+<resources>
+    <string name="trend_source_break">CPU source breaks %1$d</string>
+    <string name="trend_export_source">Include CPU source in CSV (proc / cpuinfo)</string>
+</resources>

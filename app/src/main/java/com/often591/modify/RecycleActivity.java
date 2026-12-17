@@ -27,7 +27,7 @@ public class RecycleActivity extends Activity {
             String size = i.size >= 0 ? InstallCheck.bytes(i.size) : getString(R.string.rb_size_unknown);
             return ("directory".equals(i.type) ? getString(R.string.rb_tag_dir) : i.unavailable ? getString(R.string.rb_tag_unavail) : "") + i.name
                     + getString(R.string.rb_orig,(i.original != null ? i.original : getString(R.string.rb_orig_unknown,i.packageDir())))
-                    + getString(R.string.rb_deleted,RecycleBin.date(i.deleted),size)
+                    + getString(R.string.rb_deleted,RecycleBin.date(i.deleted),size)+"\n#"+FilePolicy.name(i.slot)
                     + (i.reason.isEmpty() ? "" : "\n" + i.reason);
         }
     }
@@ -61,14 +61,17 @@ public class RecycleActivity extends Activity {
         refresh = button(row, getString(R.string.rb_refresh), this::load);
         capButton = button(row, getString(R.string.rb_cap_btn), this::chooseCap);
         empty = button(row, getString(R.string.rb_empty_btn), this::confirmEmpty);
+        empty.setTag("recycle.empty");
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setIndeterminate(true); progress.setVisibility(View.GONE); box.addView(progress);
         status = Ui.text(box, "", 13);
         list = new ListView(this);
-        filter=new LoadedFilter<>(box,rows,r->r.item.name+" "+r.item.packageDir(),r->r.item.size,r->r.item.packageDir(),
+        filter=new LoadedFilter<>(box,rows,r->r.item.name+" "+r.item.packageDir()+" #"+FilePolicy.name(r.item.slot)+" "+(r.item.original==null?"":r.item.original),r->r.item.size,r->r.item.packageDir(),
             r->r.item.deleted,R.string.time_deleted,()->{
             filter.update();adapter.notifyDataSetChanged();list.setSelection(0);updateButtons();
         });
+        if(getLastNonConfigurationInstance() instanceof LoadedViewState)
+            filter.restore((LoadedViewState)getLastNonConfigurationInstance());
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, filter.visible);
         list.setAdapter(adapter);
         list.setOnItemClickListener((parent, v, position, id) -> { if (!busy) actions(adapter.getItem(position)); });
@@ -77,7 +80,10 @@ public class RecycleActivity extends Activity {
     }
     @Override protected void onResume() { super.onResume(); Shell.listen(connection); Shell.connect(); if (!busy) load(); }
     @Override protected void onPause() { Shell.unlisten(connection); super.onPause(); }
-    @Override protected void onDestroy() { ++generation; if (dialog != null) { dialog.dismiss(); dialog = null; } super.onDestroy(); }
+    @Override public Object onRetainNonConfigurationInstance(){
+        return filter.snapshot(list,r->r.item.slot);
+    }
+    @Override protected void onDestroy() { ++generation;filter.close(); if (dialog != null) { dialog.dismiss(); dialog = null; } super.onDestroy(); }
 
     private Button button(LinearLayout row, String title, Runnable click) {
         Button b = new Button(this); b.setText(title); b.setAllCaps(false);
@@ -118,6 +124,7 @@ public class RecycleActivity extends Activity {
                 last=null;
                 if (done != null) { last = done; for (RecycleBin.Item item : done.items) rows.add(new Row(item)); }
                 filter.update();adapter.notifyDataSetChanged();
+                if(done!=null)filter.align(list,r->r.item.slot);
                 status.setText(failure != null ? failure : rows.isEmpty() ? getString(R.string.rb_is_empty) : getString(R.string.rb_hint));
                 showSummary(); updateButtons();
             });

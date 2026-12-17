@@ -1,0 +1,4 @@
+<resources>
+    <string name="rep_manual_selection">從 %1$d 份不同主報告中手動選取。已排除 %3$d 個檔案，其中有 %2$d 份重複報告。</string>
+    <string name="rep_auto_duplicate">已自動去重，保留 %1$d 份主報告。已排除 %3$d 個檔案，其中有 %2$d 份重複報告。</string>
+</resources>

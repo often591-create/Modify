@@ -3,7 +3,11 @@ package com.often591.modify;
 import java.util.*;
 
 final class ReadingWindow {
+    static String cpuLabel(int source){return source==1?"proc":source==2?"cpuinfo":"";}
     static String csv(float[][] values,long[][] times){
+        return csv(values,times,null);
+    }
+    static String csv(float[][] values,long[][] times,int[] cpuSources){
         StringBuilder data=new StringBuilder();
         for(int series=0;series<2;series++)for(int i=0;i<times[series].length;i++){
             long time=times[series][i];
@@ -11,39 +15,72 @@ final class ReadingWindow {
             float value=values[series][i];
             data.append(time).append(series==0?",CPU,":",RAM,");
             if(value>=0&&value<=100)data.append(value);
+            if(cpuSources!=null)data.append(',').append(series==0?cpuLabel(cpuSources[i]):"");
             data.append("\r\n");
         }
-        return data.length()==0?"":"unix_ms,metric,percent\r\n"+data;
+        return data.length()==0?"":"unix_ms,metric,percent"+(cpuSources==null?"":",cpu_source")+"\r\n"+data;
     }
     static final class Point {
         final long time;
         final float percent;
-        Point(long time,float percent){this.time=time;this.percent=percent;}
+        final int source;
+        Point(long time,float percent,int source){this.time=time;this.percent=percent;this.source=source;}
     }
     final List<Point> recent=new ArrayList<>(),highest=new ArrayList<>();
     private final List<Point> attempts=new ArrayList<>();
     int missing(){return attempts.size()-recent.size();}
-    static final class Runs {
-        int count,longest;
-        long start,end;
+    static boolean connects(long earlier,long later,long intervalMs){
+        return earlier>0&&later>earlier&&later-earlier<=2*intervalMs;
     }
-    Runs runs(int threshold){
+    static final class Segment {
+        final long start;
+        final int source;
+        long end;
+        int samples;
+        float peak;
+        Segment(Point first){start=first.time;source=first.source;}
+        void include(Point p){
+            end=p.time;samples++;peak=Math.max(peak,p.percent);
+        }
+    }
+    static final class Runs {
+        int count,longest,delays,clockBreaks,sourceBreaks;
+        long start,end,observedMs,aboveMs;
+        final List<Segment> segments=new ArrayList<>();
+    }
+    Runs runs(int threshold,long intervalMs){
         Runs out=new Runs();
-        int length=0;
-        long first=0,previous=0;
+        Segment active=null;
+        Point previous=null;
         for(Point p:attempts){
-            if(p.time<=previous)length=0;
-            previous=p.time;
-            if(!(p.percent>=threshold&&p.percent<=100)){length=0;continue;}
-            if(length++==0){out.count++;first=p.time;}
-            if(length>=out.longest){out.longest=length;out.start=first;out.end=p.time;}
+            boolean valid=p.percent>=0&&p.percent<=100;
+            if(previous!=null){
+                if(!connects(previous.time,p.time,intervalMs)){
+                    if(p.time<=previous.time)out.clockBreaks++;else out.delays++;
+                    active=null;
+                }else if(previous.source!=p.source&&previous.source!=0&&p.source!=0){
+                    out.sourceBreaks++;active=null;
+                }else if(valid&&previous.percent>=0&&previous.percent<=100){
+                    out.observedMs+=p.time-previous.time;
+                }
+            }
+            previous=p;
+            if(!valid||p.percent<threshold){active=null;continue;}
+            if(active==null){
+                active=new Segment(p);out.segments.add(active);out.count++;
+            }else out.aboveMs+=p.time-active.end;
+            active.include(p);
+            if(active.samples>=out.longest){out.longest=active.samples;out.start=active.start;out.end=p.time;}
         }
         return out;
     }
     ReadingWindow(float[] levels,long[] times){
+        this(levels,times,null);
+    }
+    ReadingWindow(float[] levels,long[] times,int[] sources){
         for(int i=0;i<levels.length;i++){
             if(times[i]<=0)continue;
-            Point p=new Point(times[i],levels[i]);
+            Point p=new Point(times[i],levels[i],sources==null?0:sources[i]);
             attempts.add(p);
             if(levels[i]>=0&&levels[i]<=100)recent.add(p);
         }

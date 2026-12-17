@@ -27,6 +27,17 @@ final class LocalCodec {
             case 10:return points(input);
             case 11:return JsonLayout.apply(input,true);
             case 12:return JsonLayout.apply(input,false);
+            case 13:case 14:
+                try{return FileIntegrity.hex(java.security.MessageDigest.getInstance(mode==13?"SHA-256":"SHA-512").digest(raw));}
+                catch(java.security.NoSuchAlgorithmException unavailable){throw new IllegalStateException(unavailable);}
+            case 15:
+                java.util.zip.CRC32 crc=new java.util.zip.CRC32();
+                crc.update(raw);
+                return String.format(Locale.ROOT,"%08x",crc.getValue());
+            case 16:return java.text.Normalizer.normalize(input,java.text.Normalizer.Form.NFC);
+            case 17:return java.text.Normalizer.normalize(input,java.text.Normalizer.Form.NFD);
+            case 18:return java.text.Normalizer.normalize(input,java.text.Normalizer.Form.NFKC);
+            case 19:return java.text.Normalizer.normalize(input,java.text.Normalizer.Form.NFKD);
             default:throw new IllegalArgumentException();
         }
     }

@@ -32,6 +32,7 @@ public final class WorkbenchActivity extends Activity {
     private ProgressBar bar;
     private TextView status;
     private boolean picking,ordering;
+    private AlertDialog recoveryDialog;
     @Override protected void attachBaseContext(Context c){super.attachBaseContext(Appearance.wrap(c));}
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
@@ -67,6 +68,7 @@ public final class WorkbenchActivity extends Activity {
         session.refresh=null;session.progress=null;super.onStop();
     }
     @Override protected void onDestroy(){
+        if(recoveryDialog!=null)recoveryDialog.dismiss();
         if(!isChangingConfigurations())session.cancel();
         super.onDestroy();
     }
@@ -263,6 +265,45 @@ public final class WorkbenchActivity extends Activity {
         });
         update.run();Motion.rows(form);
     }
+    private String issue(BenchSession.Item item){
+        switch(item.issue){
+            case DENIED:return getString(R.string.batch_denied);
+            case MISSING:return getString(R.string.batch_missing);
+            case SIZE:return getString(R.string.batch_size);
+            case PENDING:return getString(R.string.batch_pending);
+            default:return getString(R.string.bench_error);
+        }
+    }
+    private void recovery(BatchRecovery<Uri> plan,ArrayList<Uri> files){
+        if(session.busy()||!files.equals(selected()))return;
+        BenchManifest manifest=session.reference;
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+        LinearLayout content=line(this,false);pad(content,16,8);scroll.addView(content);
+        if(manifest!=null)Ui.text(content,getString(R.string.batch_fresh,files.size()),14);
+        else Ui.text(content,getString(R.string.batch_plan,plan.retry.size(),plan.retained,
+                size(plan.knownBytes),plan.unknown),14);
+        for(Uri uri:plan.retry){
+            BenchSession.Item item=session.items.get(uri);
+            gap(content,9);
+            Ui.text(content,"#"+(files.indexOf(uri)+1)+"  "+name(item),15);
+            Ui.text(content,issue(item),13);
+        }
+        recoveryDialog=new AlertDialog.Builder(this).setTitle(R.string.batch_issues).setView(scroll)
+                .setNegativeButton(android.R.string.cancel,null)
+                .setPositiveButton(manifest!=null?R.string.batch_reverify:R.string.batch_resume,(d,w)->{
+                    if(session.busy()||!files.equals(selected())||manifest!=session.reference)return;
+                    if(manifest!=null)session.scan(files,true,manifest);
+                    else session.scan(plan.retry,plan.hash);
+                    toTop();
+                }).create();
+        if(plan.retained>0&&manifest==null)recoveryDialog.setButton(AlertDialog.BUTTON_NEUTRAL,
+                getString(R.string.batch_skip),(d,w)->{
+                    if(session.busy()||!files.equals(selected()))return;
+                    session.picked.removeAll(plan.retry);session.notice=0;
+                    render();toTop();Motion.rows(body);
+                });
+        recoveryDialog.show();Motion.rows(content);
+    }
     private void render(){
         body.removeAllViews();status=null;bar=null;
         if(!session.busy()){
@@ -296,9 +337,11 @@ public final class WorkbenchActivity extends Activity {
         ArrayList<String> names=new ArrayList<>();
         ArrayList<FileIntegrity.Result> hashes=new ArrayList<>();
         boolean images=true,packages=true,ok=true,complete=true;
+        BatchRecovery<Uri> recovery=new BatchRecovery<>();
         long total=0;
         for(Uri u:files){
             BenchSession.Item i=session.items.get(u);
+            recovery.add(u,i.issue,i.full,i.size,i.batch);
             names.add(i.exactName?i.name:null);
             hashes.add(i.digest);complete&=i.digest!=null;
             ok&=i.type!=null;images&=i.type!=null&&i.type.kind==FileDetector.Kind.IMAGE;
@@ -333,6 +376,11 @@ public final class WorkbenchActivity extends Activity {
         TextView count=label(this,getString(R.string.bench_selection,files.size(),session.items.size(),size(total)),18,ink(this),true);
         actions.addView(count);count.setTag("bench.count");
         if(session.notice!=0)Ui.text(actions,getString(session.notice),14);
+        if(!recovery.retry.isEmpty()){
+            Button retry=Ui.button(actions,getString(R.string.batch_check,recovery.retry.size()),v->recovery(recovery,files));
+            retry.setTag("bench.retry");
+        }
+        if(recovery.mixed)Ui.text(actions,getString(R.string.batch_mixed),14);
         BenchManifest.Review review=session.reference==null?null:session.reference.review(names,hashes);
         if(review!=null){
             gap(actions,6);
@@ -418,7 +466,7 @@ public final class WorkbenchActivity extends Activity {
             LinearLayout labels=line(this,false);row.addView(labels,flex());
             TextView title=label(this,name(i),15,ink(this),true);title.setMaxLines(2);
             title.setEllipsize(android.text.TextUtils.TruncateAt.END);labels.addView(title);
-            String meta=i.type==null?getString(R.string.bench_error):ConvertLabels.detected(this,i.type.label)+"  ·  "+size(i.size);
+            String meta=i.type==null?issue(i):ConvertLabels.detected(this,i.type.label)+"  ·  "+size(i.size);
             labels.addView(label(this,meta,13,Ui.muted(this),false));
             if(n>=0&&review!=null){
                 BenchManifest.Status verdict=review.rows[n];

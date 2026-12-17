@@ -13,7 +13,7 @@ final class TransformChain {
     boolean lines;
     TransformChain(){}
     TransformChain(String stored){
-        if(!stored.matches("[01](,[0-9]|,1[0-2]){0,8}"))throw new IllegalArgumentException();
+        if(!stored.matches("[01](,[0-9]|,1[0-9]){0,8}"))throw new IllegalArgumentException();
         String[] parts=stored.split(",");
         lines=parts[0].equals("1");
         for(int i=1;i<parts.length;i++)steps.add(Integer.parseInt(parts[i]));

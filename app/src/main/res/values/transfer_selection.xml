@@ -1,0 +1,12 @@
+<resources>
+    <string name="trace_range">Intervals %1$d–%2$d of %3$d · Received %4$s</string>
+    <string name="trace_begin">First interval</string>
+    <string name="trace_finish">Last interval</string>
+    <string name="trace_stall">Longest zero-receive period</string>
+    <string name="trace_restore">Entire snapshot</string>
+    <string name="trace_weighted">Time-weighted rates\nP10 %1$s · P50 %2$s · P90 %3$s</string>
+    <string name="trace_active">Time receiving data %1$.1f%% · Mean while receiving %2$s</string>
+    <string name="trace_guide">Drag either slider to select intervals. The graph highlights your selection. Only selected intervals are copied to CSV.</string>
+    <string name="trace_row">#%1$d · %2$d ms · %3$s · %4$s</string>
+    <string name="trace_no_data">No bytes received during this selection</string>
+</resources>

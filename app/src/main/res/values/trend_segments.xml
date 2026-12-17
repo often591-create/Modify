@@ -1,0 +1,8 @@
+<resources>
+    <string name="trend_boundaries">Intervals over %1$d s, missing readings and non-increasing timestamps split runs. Durations sum adjacent valid pairs. Both endpoints must meet the threshold to count toward the high span. Values between readings are unknown.</string>
+    <string name="trend_segments">Show threshold runs with peaks</string>
+    <string name="trend_breaks">Long gaps %1$d · Clock repeats or reversals %2$d</string>
+    <string name="trend_spans">High span %1$.2f s · Valid span %2$.2f s</string>
+    <string name="trend_none">No readings reached this threshold</string>
+    <string name="trend_segment">%1$s – %2$s\nSamples %3$d · Span %4$.2f s · Peak %5$.1f%%</string>
+</resources>

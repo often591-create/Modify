@@ -1,0 +1,8 @@
+<resources>
+    <string name="dl_restart_note">沒有可續傳的進度，下次會從頭下載。</string>
+    <string name="dl_checkpoint">已保存 %1$s，共 %2$s。完整區塊 %3$d / %4$d</string>
+    <string name="dl_recheck">續傳前會重新核對來源及本機檔案長度。</string>
+    <string name="dl_pending_hash">所有區塊已保存，尚待完成 SHA-256 核對。</string>
+    <string name="dl_recheck_action">檢查並繼續</string>
+    <string name="dl_legacy">先前的進度需要重新檢查。無法沿用時會從頭下載。</string>
+</resources>

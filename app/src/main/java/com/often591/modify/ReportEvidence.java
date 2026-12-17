@@ -54,12 +54,28 @@ final class ReportEvidence {
         owners[type]=pkg;
     }
 
-    private void parse(String s){
-        if(s.startsWith("== dumpstate:"))markers|=1;
-        if(s.startsWith("Build fingerprint:")||s.startsWith("Build: "))markers|=2;
-        if(s.startsWith("DUMP OF SERVICE "))markers|=4;
+    final long[] structure=new long[4];
+    int structureCount(){
+        int count=0;
+        for(long number:structure)if(number>0)count++;
+        return count;
+    }
+    int extraFields(){return facts.size()-(facts.containsKey("captured")?1:0);}
+    private void mark(int index){
+        markers|=1<<index;
+        if(structure[index]==0)structure[index]=lines;
+    }
+    private static int section(String s){
+        if(s.startsWith("== dumpstate:"))return 0;
+        if(s.startsWith("Build fingerprint:")||s.startsWith("Build: "))return 1;
+        if(s.startsWith("DUMP OF SERVICE "))return 2;
         if(s.startsWith("------ SYSTEM LOG")||s.startsWith("------ EVENT LOG")||
-                s.startsWith("------ SYSTEM PROPERTIES")||s.startsWith("------ DUMPSYS"))markers|=8;
+                s.startsWith("------ SYSTEM PROPERTIES")||s.startsWith("------ DUMPSYS"))return 3;
+        return -1;
+    }
+    private void parse(String s){
+        int index=section(s);
+        if(index>=0)mark(index);
         if(s.startsWith("== dumpstate:")){
             Matcher m=CAPTURE.matcher(s);
             if(m.find())facts.putIfAbsent("captured",m.group(1));
@@ -166,12 +182,48 @@ final class ReportEvidence {
     void finish(){
         if(used!=0||overlong)accept(line,used,overlong);
         line=null;
-        int signals=Integer.bitCount(markers);
-        if(facts.size()>(facts.containsKey("captured")?1:0))signals++;
-        dump=markers!=0&&signals>=2&&readable>=2&&readable>=skipped;
-        // A standalone fingerprint in a tombstone does not identify a bug report.
-        if((markers&~2)==0&&!(facts.containsKey("MemTotal")&&facts.containsKey("ro.product.model")))dump=false;
+        dump=sufficientStructure(markers)&&readable>=2&&readable>=skipped;
         binary=readable==0||controls*10>cursor||padding>0&&(!dump||padding*4>cursor);
         if(binary)dump=false;
+    }
+    private boolean sufficientStructure(int bits){
+        int signals=Integer.bitCount(bits);
+        if(extraFields()>0)signals++;
+        // A standalone fingerprint in a tombstone does not identify a bug report.
+        return bits!=0&&signals>=2&&((bits&~2)!=0||
+                facts.containsKey("MemTotal")&&facts.containsKey("ro.product.model"));
+    }
+    void restoreStructure(long[] saved)throws IOException{
+        int bits=0;
+        for(int i=0;i<structure.length;i++){
+            long number=saved[i];
+            if(number<0||number>lines)throw new IOException();
+            if(number==0)continue;
+            for(int j=0;j<i;j++)if(saved[j]==number)throw new IOException();
+            bits|=1<<i;
+        }
+        if(dump&&!sufficientStructure(bits))throw new IOException();
+        System.arraycopy(saved,0,structure,0,structure.length);
+    }
+    void verifyStructure(File source,ReportLineMap map)throws IOException{
+        if(map.lines()!=lines)throw new IOException();
+        try(RandomAccessFile file=new RandomAccessFile(source,"r")){
+            byte[] data=new byte[MAX_LINE+1];
+            for(int i=0;i<structure.length;i++){
+                long number=structure[i];
+                if(number==0)continue;
+                long pos=map.offset(file,number);
+                file.seek(pos);
+                int size=(int)Math.min(data.length,file.length()-pos);
+                file.readFully(data,0,size);
+                int n=0;
+                while(n<size&&data[n]!='\n')n++;
+                if(n>MAX_LINE)throw new IOException();
+                ReportEvidence check=new ReportEvidence();
+                check.lines=number-1;
+                check.accept(data,n,false);
+                if(check.structure[i]!=number)throw new IOException();
+            }
+        }
     }
 }

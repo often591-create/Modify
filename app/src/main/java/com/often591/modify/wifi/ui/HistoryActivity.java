@@ -19,10 +19,16 @@ public class HistoryActivity extends BaseActivity {
             R.string.wd_kind_diagnose, R.string.wd_kind_speed};
     private LinearLayout list;
     private final Button[] filters = new Button[KINDS.length];
-    private int filter;
+    private int filter, generation;
+    private Button find;
+    @Override protected void onSaveInstanceState(Bundle out){
+        out.putInt("kind",filter);
+        super.onSaveInstanceState(out);
+    }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if(b!=null)filter=Math.max(0,Math.min(KINDS.length-1,b.getInt("kind")));
         LinearLayout page = Ui.page(this);
         LinearLayout row1 = Ui.row(this), row2 = Ui.row(this);
         for (int i = 0; i < KINDS.length; i++) {
@@ -32,6 +38,8 @@ public class HistoryActivity extends BaseActivity {
         }
         page.addView(row1);
         page.addView(row2);
+        find=Ui.button(this,getString(R.string.net_lookup),v->{});
+        page.addView(find);
         page.addView(Ui.note(this, getString(R.string.wd_history_hint)));
         list = Ui.column(this);
         page.addView(list);
@@ -46,10 +54,21 @@ public class HistoryActivity extends BaseActivity {
     private void load() {
         for (int i = 0; i < filters.length; i++) filters[i].setTextColor(getColor(i == filter ? R.color.wd_accent : R.color.wd_text));
         final String kind = KINDS[filter];
+        final int request=++generation;
+        find.setEnabled(false);
+        list.removeAllViews();
         new Thread(() -> {
             final List<Store.Session> shown = Store.sessions(this, kind, 500);
             runOnUiThread(() -> {
-                list.removeAllViews();
+                if(request!=generation||isDestroyed()||isFinishing())return;
+                find.setEnabled(!shown.isEmpty());
+                find.setOnClickListener(v->{
+                    List<String> labels=new java.util.ArrayList<>();
+                    for(Store.Session s:shown)labels.add(Fmt.dateTime(s.started)+" · "+kindName(this,s.kind)
+                        +"\n"+(s.title==null?"":s.title)+"  #"+s.id);
+                    com.often591.modify.SearchPicker.show(this,R.string.net_lookup,labels,i->
+                        startActivity(new Intent(this,SessionActivity.class).putExtra(SessionActivity.ID,shown.get(i).id)));
+                });
                 if (shown.isEmpty()) list.addView(Ui.note(this, getString(R.string.wd_no_sessions)));
                 for (Store.Session s : shown) {
                     View v = item(this, s);

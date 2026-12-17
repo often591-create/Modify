@@ -54,6 +54,17 @@ final class ToneReview {
                 ToneBins bins=pair[i];
                 Ui.section(graphs,a.getString(i==0?R.string.photo_original:R.string.tone_after));
                 if(bins.pixels==0){Ui.text(graphs,a.getString(R.string.tone_none),14);continue;}
+                Sample sample=i==0?before:after;
+                Ui.text(graphs,a.getString(R.string.grade_scope),13);
+                for(boolean parade:new boolean[]{false,true}){
+                    int[] plot=Waveform.raster(sample.colors,sample.width,channel,parade);
+                    ImageView trace=new ImageView(a);
+                    trace.setBackgroundColor(0xff101621);
+                    trace.setScaleType(ImageView.ScaleType.FIT_XY);
+                    trace.setImageBitmap(Bitmap.createBitmap(plot,plot.length/256,256,Bitmap.Config.ARGB_8888));
+                    trace.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                    graphs.addView(trace,Desk.lp(-1,Ui.dp(a,112)));
+                }
                 View graph=new View(a){
                     final Paint pen=new Paint();
                     @Override protected void onDraw(Canvas canvas){

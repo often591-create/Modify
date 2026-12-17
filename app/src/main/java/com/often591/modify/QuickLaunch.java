@@ -14,8 +14,9 @@ final class QuickLaunch {
         EditText search=new EditText(a);
         search.setTag("quick.search");
         search.setSingleLine();search.setHint(R.string.desk_search);
-        search.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(128)});
-        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
+        search.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(144)});
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO|
+                android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         search.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         search.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         LinearLayout entry=searchBox(box,search);
@@ -25,6 +26,7 @@ final class QuickLaunch {
         box.addView(list,new LinearLayout.LayoutParams(-1,dp(a,Math.min(410,Math.max(145,a.getResources().getConfiguration().screenHeightDp-280)))));
         TextView hint=label(a,a.getString(R.string.quick_help)+"\ncase:com.example.app · "+a.getString(R.string.case_owner),13,Ui.muted(a),false);pad(hint,10,6);
         list.addHeaderView(hint,null,false);
+        hint.append("\n"+a.getString(R.string.quick_log_help));
         Button settings=new Button(a);settings.setText(R.string.profile_title);settings.setAllCaps(false);
         list.addHeaderView(settings,null,false);
         List<Runnable> targets=new ArrayList<>();
@@ -33,7 +35,9 @@ final class QuickLaunch {
         AlertDialog dialog=new AlertDialog.Builder(a).setTitle(R.string.quick_title).setView(box)
             .setNegativeButton(android.R.string.cancel,null).create();
         Runnable update=()->{
-            String q=search.getText().toString().trim().replace('：',':');
+            String raw=search.getText().toString().trim();
+            String q=raw.replace('：',':');
+            ReportShortcut shortcut=ReportShortcut.parse(raw);
             selection[0]=-1;list.clearChoices();
             hint.setVisibility(q.isEmpty()?View.VISIBLE:View.GONE);
             settings.setVisibility(q.isEmpty()?View.VISIBLE:View.GONE);
@@ -42,7 +46,19 @@ final class QuickLaunch {
             int colon=q.indexOf(':');
             String prefix=colon>0?q.substring(0,colon).toLowerCase(Locale.ROOT):"";
             String value=colon>0?q.substring(colon+1).trim():"";
-            if(prefix.equals("case")){
+            if(shortcut!=null){
+                if(shortcut.valid()){
+                    rows.add(a.getString(shortcut.kind==ReportShortcut.Kind.LINE?R.string.scan_line_jump:R.string.lookup_title)
+                            +"\n"+shortcut.value);
+                    targets.add(()->{
+                        if(!new java.io.File(a.getCacheDir(),"report-current/"+ReportBundle.INDEX_FILE).isFile()){
+                            Toast.makeText(a,R.string.case_absent,Toast.LENGTH_LONG).show();
+                            a.startActivity(new Intent(a,BugReportActivity.class));return;
+                        }
+                        a.startActivity(new Intent(a,ReportOverviewActivity.class).putExtra(ReportShortcut.EXTRA,raw));
+                    });
+                }
+            }else if(prefix.equals("case")){
                 if(Guard.validPackage(value)){
                     rows.add(a.getString(R.string.case_owner)+"\n"+value);
                     targets.add(()->{
@@ -88,7 +104,8 @@ final class QuickLaunch {
                     rows.add(a.getString(t.title)+"  ·  "+t.module.name());targets.add(()->open.accept(t));
                 }
             }
-            if(targets.isEmpty())rows.add(a.getString(R.string.quick_no));
+            if(targets.isEmpty())rows.add(a.getString(shortcut==null?R.string.quick_no:
+                    shortcut.kind==ReportShortcut.Kind.LINE?R.string.quick_line_invalid:R.string.scan_length));
             rows.notifyDataSetChanged();list.setSelection(q.isEmpty()?0:list.getHeaderViewsCount());
         };
         java.util.function.IntConsumer choose=i->{
@@ -117,6 +134,7 @@ final class QuickLaunch {
         list.setOnItemClickListener((p,v,i,id)->choose.accept(i-list.getHeaderViewsCount()));
         settings.setOnClickListener(v->{dialog.dismiss();ToolProfiles.show(a);});
         update.run();dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.show();search.requestFocus();Motion.reveal(box,8,0);
         return dialog;
     }

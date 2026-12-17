@@ -18,6 +18,10 @@ final class LabRun {
         }
     }
     static final class Stats {
+        int cpuSources;
+        boolean comparableCpu(Stats other){
+            return (cpuSources==1||cpuSources==2)&&cpuSources==other.cpuSources;
+        }
         final int count,missing,above;
         String share(){return count==0?"—":above+"/"+count+" ("+fmt(100d*above/count)+"%)";}
         final double min,max,mean,median,p95;
@@ -28,6 +32,7 @@ final class LabRun {
                 if(phase>=0&&r.phase!=phase)continue;
                 double v=r.values[column];
                 if(!Double.isFinite(v)){gaps++;continue;}
+                if(column==0)cpuSources|=r.source==0?4:r.source;
                 sorted[n++]=v;sum+=v;
                 if(v>=threshold)high++;
             }

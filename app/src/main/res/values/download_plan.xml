@@ -1,0 +1,8 @@
+<resources>
+    <string name="dl_plan_single">One connection. This file fits in one block and can resume.</string>
+    <string name="dl_plan_limit">Requested connections %1$d · Effective limit %2$d · Blocks up to 8 MiB each %3$d</string>
+    <string name="dl_plan_tag">Resume requires the same resource and strong ETag. No final SHA-256 comparison.</string>
+    <string name="dl_plan_hash">The complete file will be checked against your SHA-256 before success.</string>
+    <string name="dl_plan_unknown">Size unavailable or zero. One connection, restart on interruption.</string>
+    <string name="dl_plan_large">Above the 2 TiB block limit. One connection, restart on interruption.</string>
+</resources>

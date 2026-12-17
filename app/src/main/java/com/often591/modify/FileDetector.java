@@ -7,6 +7,16 @@ import java.util.Locale;
 
 /** Plain Java content sniffing and "only what is really possible" format lists for the converter. */
 final class FileDetector {
+    static int readPrefix(java.io.InputStream in,byte[] buffer)throws java.io.IOException{
+        int size=0;
+        while(size<buffer.length){
+            int count=in.read(buffer,size,buffer.length-size);
+            if(count<0)break;
+            if(count==0)throw new java.io.InterruptedIOException("No progress");
+            size+=count;
+        }
+        return size;
+    }
     enum Kind {
         IMAGE("图片"),PDF("PDF 文档"),DOCX("Word 文档"),PPTX("PowerPoint"),XLSX("Excel 表格"),AUDIO("音频"),VIDEO("视频"),CSV("CSV 表格"),JSON("JSON 数据"),
         TEXT("纯文本"),ARCHIVE("压缩包"),OTHER("其他文件");

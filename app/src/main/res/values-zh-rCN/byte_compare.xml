@@ -2,6 +2,6 @@
     <string name="byte_compare">逐字节比较</string>
     <string name="byte_note">重新读取两份文件并核对 SHA-256。按相同偏移比较，插入内容可能使后续位置全部错开。显示前 128 段，每段最多列出 16 个不同的字节。·· 代表已到文件尾。十六进制内容可能包含私人数据。</string>
     <string name="byte_summary">不同字节 %1$d · 连续区段 %2$d · 变更的 64 KiB 块 %3$d</string>
-    <string name="byte_fail">读取失败，或文件自计算哈希后已变化。请重新选择两份文件。</string>
+    <string name="byte_fail">读取失败，或文件自计算哈希后已变化。请重读或重新选择两份文件。</string>
     <string name="byte_last">最后差异位置，从 0 起算</string>
 </resources>

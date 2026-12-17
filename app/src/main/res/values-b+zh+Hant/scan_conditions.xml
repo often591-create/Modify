@@ -1,0 +1,8 @@
+<resources>
+    <string name="scan_include">同一行還要包含（選填）</string>
+    <string name="scan_exclude">排除含有此文字的行（選填）</string>
+    <string name="scan_conflict">要排除的文字已包含在必找的內容中。</string>
+    <string name="scan_length">請輸入 2 至 128 個字元。</string>
+    <string name="scan_required">同時包含「%1$s」</string>
+    <string name="scan_excluded">排除「%1$s」</string>
+</resources>

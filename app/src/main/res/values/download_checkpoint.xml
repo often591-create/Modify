@@ -1,0 +1,8 @@
+<resources>
+    <string name="dl_restart_note">No reusable progress. The next attempt starts from the beginning.</string>
+    <string name="dl_checkpoint">Saved %1$s of %2$s · Complete blocks %3$d / %4$d</string>
+    <string name="dl_recheck">The source and local file length will be checked before resuming.</string>
+    <string name="dl_pending_hash">All blocks saved. The final SHA-256 check is still pending.</string>
+    <string name="dl_recheck_action">Check and continue</string>
+    <string name="dl_legacy">Saved progress needs a new check. If it cannot be reused, the transfer will restart.</string>
+</resources>

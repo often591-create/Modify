@@ -39,6 +39,7 @@ public class FilesActivity extends Activity {
 
     private String current = FilePolicy.DATA, copied;
     private int nextOffset = -1, loadGeneration;
+    private int folderDirection;
     private boolean busy, loading;
     private TextView location, status;
     private ProgressBar progress;
@@ -47,6 +48,7 @@ public class FilesActivity extends Activity {
     private ArrayAdapter<Entry> adapter;
     private final List<Entry> shown = new ArrayList<>();
     private LoadedFilter<Entry> filter;
+    private LoadedViewState.Folders folders=new LoadedViewState.Folders();
     private final Runnable connection = () -> {
         if (isFinishing() || isDestroyed()) return;
         updateButtons();
@@ -89,6 +91,10 @@ public class FilesActivity extends Activity {
             getString(R.string.storage_directory):StorageProfile.suffix(e.name),e->e.modified,R.string.time_modified,()->{
             filter.update();adapter.notifyDataSetChanged();list.setSelection(0);
         });
+        if(getLastNonConfigurationInstance() instanceof LoadedViewState.Folders){
+            folders=(LoadedViewState.Folders)getLastNonConfigurationInstance();
+            filter.restore(folders.get(current));
+        }
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, filter.visible);
         list.setAdapter(adapter);
         list.setOnItemClickListener((parent,v,position,id) -> {
@@ -111,7 +117,10 @@ public class FilesActivity extends Activity {
         if (!busy) load(false);
     }
     @Override protected void onPause() { Shell.unlisten(connection); super.onPause(); }
-    @Override protected void onDestroy() { ++loadGeneration; super.onDestroy(); }
+    @Override public Object onRetainNonConfigurationInstance(){
+        folders.put(current,filter.snapshot(list,e->e.path));return folders;
+    }
+    @Override protected void onDestroy() { ++loadGeneration;filter.close();super.onDestroy(); }
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putString("path",current); state.putString("copied",copied); super.onSaveInstanceState(state);
     }
@@ -125,10 +134,17 @@ public class FilesActivity extends Activity {
         button.setOnClickListener(v -> { if (!busy && !loading) click.run(); });
         row.addView(button,new LinearLayout.LayoutParams(0,-2,1)); return button;
     }
+    @Override public void onBackPressed(){
+        String parent=FilePolicy.parent(current);
+        if(parent!=null&&!busy&&!loading&&Shell.ready()){navigate(parent);return;}
+        super.onBackPressed();
+    }
     private void navigate(String path) {
         if (busy || loading || !FilePolicy.allowed(path,true)) return;
         if(!path.equals(current)){
-            shown.clear();filter.reset();filter.update();adapter.notifyDataSetChanged();nextOffset=-1;updateButtons();
+            folderDirection=path.equals(FilePolicy.parent(current))?-1:1;
+            folders.put(current,filter.snapshot(list,e->e.path));
+            shown.clear();filter.restore(folders.get(path));adapter.notifyDataSetChanged();nextOffset=-1;updateButtons();
         }
         current = path; location.setText(path); copied = copied != null && FilePolicy.allowed(copied,false) ? copied : null;
         load(false);
@@ -176,9 +192,12 @@ public class FilesActivity extends Activity {
                 } else {
                     if (!append) shown.clear();
                     shown.addAll(entries);filter.update();adapter.notifyDataSetChanged(); nextOffset = nextPage;
+                    boolean waiting=filter.align(list,e->e.path,nextPage>=0);
+                    if(!append&&folderDirection!=0)Motion.page(list,folderDirection);
                     status.setText(S.get(R.string.files_16, shown.size(), count, (hidden > 0 ? S.get(R.string.files_17, hidden) : ""), (copied != null ? S.get(R.string.files_18, FilePolicy.name(copied)) : "")));
+                    if(waiting)status.append("\n"+getString(R.string.folder_more));
                 }
-                updateButtons();
+                folderDirection=0;updateButtons();
             });
         });
     }

@@ -28,6 +28,9 @@ final class BenchSession {
         FileDetector.Result type;
         boolean packageCandidate,exactName;
         FileIntegrity.Result digest;
+        BatchRecovery.Issue issue=BatchRecovery.Issue.PENDING;
+        boolean full;
+        long batch;
         Item(Uri uri){this.uri=uri;}
     }
     final LinkedHashMap<Uri,Item> items=new LinkedHashMap<>();
@@ -35,6 +38,7 @@ final class BenchSession {
     private final ContentResolver resolver;
     private final Handler main=new Handler(Looper.getMainLooper());
     private Job active;
+    private long batch;
     Runnable refresh,progress;
     int index,total,notice;
     long bytes;
@@ -75,11 +79,13 @@ final class BenchSession {
     void scan(List<Uri> input,boolean full,BenchManifest check){
         if(input.isEmpty()||busy())return;
         reference=check;
+        batch++;
         for(Uri uri:input){
             if(!items.containsKey(uri))picked.add(uri);
             // A cancelled recheck must not leave old hashes attached to potentially changed data.
             Item next=new Item(uri),old=items.get(uri);
-            if(old!=null)next.name=old.name;
+            if(old!=null){next.name=old.name;next.size=old.size;}
+            next.full=full;next.batch=batch;
             items.put(uri,next);
         }
         hashing=full;index=1;total=input.size();bytes=0;notice=0;
@@ -93,7 +99,8 @@ final class BenchSession {
         job.stopped.set(true);
         job.interrupt();
         // Some providers implement cancellation with blocking IPC. Keep it off the UI thread.
-        reference=null;
+        // Never show a successful review if cancellation raced the last UI callback.
+        if(job.files.stream().noneMatch(uri->items.get(uri).issue==BatchRecovery.Issue.PENDING))reference=null;
         new Thread(()->{
             AssetFileDescriptor fd=job.reading;
             if(fd!=null)try{fd.close();}catch(IOException|RuntimeException ignored){}
@@ -117,14 +124,17 @@ final class BenchSession {
             for(int n=0;n<files.size()&&!stopped.get();n++){
                 Item item=new Item(files.get(n));
                 int pos=n+1;publish(pos,0);
-                try{read(item,pos);}
+                try{read(item,pos);item.issue=BatchRecovery.Issue.NONE;}
                 catch(IOException|RuntimeException e){
+                    item.issue=BatchRecovery.failure(e);
                     item.type=null;item.digest=null;item.packageCandidate=false;failed++;
                 }
                 if(stopped.get())return;
                 main.post(()->{
                     if(active!=this)return;
-                    if(item.name.isEmpty())item.name=items.get(item.uri).name;
+                    Item prior=items.get(item.uri);
+                    if(item.name.isEmpty())item.name=prior.name;
+                    item.full=full;item.batch=prior.batch;
                     items.put(item.uri,item);
                 });
             }
@@ -182,7 +192,7 @@ final class BenchSession {
                     if(full){
                         stream.reset();
                         FileIntegrity.Result r=FileIntegrity.read(stream,stopped::get,b->publish(pos,b));
-                        if(item.size>=0&&r.bytes!=item.size)throw new IOException();
+                        BatchRecovery.verifyLength(item.size,r.bytes);
                         item.size=r.bytes;item.digest=r;
                     }
                 }

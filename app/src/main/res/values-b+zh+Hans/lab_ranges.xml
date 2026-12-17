@@ -1,0 +1,8 @@
+<resources>
+    <string name="lab_ranges">比较自定义区间</string>
+    <string name="lab_range_hint">停止录制后可选两段不重叠的数据。蓝色为第一段，橙色为第二段。缩短第一段或推迟第二段，可跳过切换过程。原始记录会保留。</string>
+    <string-array name="lab_range_handles"><item>第一段起点</item><item>第一段终点</item><item>第二段起点</item><item>第二段终点</item></string-array>
+    <string name="lab_range_previous">%1$s · 上一条</string>
+    <string name="lab_range_next">%1$s · 下一条</string>
+    <string name="lab_range_compare">比较所选区间</string>
+</resources>

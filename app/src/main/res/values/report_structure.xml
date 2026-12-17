@@ -1,0 +1,11 @@
+<resources>
+    <string name="structure_title">Why this report was selected</string>
+    <string-array name="structure_labels"><item>Dumpstate header</item><item>Build information</item><item>System service dump</item><item>System log or diagnostic section</item></string-array>
+    <string name="structure_link">Line %1$d · %2$s</string>
+    <string name="structure_info">The report passed structural checks. Tap a heading to inspect its first occurrence. A valid structure cannot guarantee that every section is present.</string>
+    <string name="structure_partial">Insufficient evidence for a full Android report. Only text and log fragments are available. Deep analysis stays disabled.</string>
+    <string name="structure_detail">Structural signals %1$d / 4 · Extra system fields %2$d · Lines %3$d</string>
+    <string name="structure_hash">SHA-256 of the imported main text after conversion and cleanup</string>
+    <string name="structure_old">This older import has no section locations. Import the original report again to enable direct links.</string>
+    <string name="structure_device">Model %1$s · Android %2$s</string>
+</resources>

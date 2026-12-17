@@ -157,10 +157,9 @@ public class ModuleActivity extends Activity {
         List<String> keys=new ArrayList<>(counts.keySet());
         keys.sort((a,b)->Integer.compare(counts.get(b),counts.get(a)));
         if(keys.isEmpty()){message(status.getText().toString());return;}
-        String[] rows=new String[Math.min(10,keys.size())];
+        String[] rows=new String[keys.size()];
         for(int i=0;i<rows.length;i++)rows[i]=keys.get(i)+"  × "+counts.get(keys.get(i));
-        new AlertDialog.Builder(this).setTitle(R.string.power_packages).setItems(rows,(d,i)->query.setText(keys.get(i)))
-                .setNegativeButton(android.R.string.cancel,null).show();
+        SearchPicker.show(this,R.string.power_packages,java.util.Arrays.asList(rows),i->query.setText(keys.get(i)));
     }
     private void confirmAll(boolean restore){
         if(busy||!ready)return;
@@ -188,7 +187,7 @@ public class ModuleActivity extends Activity {
             if(mode==1&&!"applied".equals(s)||mode==2&&(closed||"applied".equals(s)||"restored".equals(s))
                     ||mode==3&&!"restored".equals(s)||mode==4&&!closed||mode==5&&(o==null||!o.optBoolean("irreversible")))continue;
             String label=labels.get(i);
-            if(!q.matches(label+" "+s+" "+(o==null?"":o.optString("result"))))continue;
+            if(!q.matches(label+" "+s+" "+(o==null?"":o.optString("result")+" "+o.optString("package"))))continue;
             indices.add(index);adapter.add(label);
         }
         adapter.notifyDataSetChanged();

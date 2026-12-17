@@ -1,0 +1,8 @@
+<resources>
+    <string name="dl_plan_single">單一連線，檔案只需一個區塊，可續傳。</string>
+    <string name="dl_plan_limit">設定 %1$d 條連線，實際最多 %2$d 條。共 %3$d 個區塊，每塊最多 8 MiB。</string>
+    <string name="dl_plan_tag">續傳需確認來源和強式 ETag 一致。完成後不會比對 SHA-256。</string>
+    <string name="dl_plan_hash">完成前會以你提供的 SHA-256 核對整份檔案。</string>
+    <string name="dl_plan_unknown">大小未知或為零。使用單一連線，中斷後從頭下載。</string>
+    <string name="dl_plan_large">超過 2 TiB 分段上限。使用單一連線，中斷後從頭下載。</string>
+</resources>

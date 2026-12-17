@@ -76,6 +76,13 @@ public final class OfflineSmokeTest {
             history.onActivity(a->{
                 assertPage(a);
                 assertNotNull(button(a.getWindow().getDecorView(),a.getString(R.string.audit_save)));
+                android.widget.EditText search=a.getWindow().getDecorView().findViewWithTag("diagnostic.search");
+                search.setText("Build/version");
+            });
+            history.recreate();
+            history.onActivity(a->{
+                android.widget.EditText search=a.getWindow().getDecorView().findViewWithTag("diagnostic.search");
+                assertEquals("Build/version",search.getText().toString());
             });
         }
         try(ActivityScenario<AppDiagnosticsActivity> scenario=ActivityScenario.launch(intent(AppDiagnosticsActivity.class)
@@ -217,14 +224,23 @@ public final class OfflineSmokeTest {
                 View root=page.getWindow().getDecorView();
                 assertNotNull(root.findViewWithTag("tool.DOWNLOAD"));
                 assertNull(root.findViewWithTag("tool.APPS"));
+                android.widget.TextView allGroups=root.findViewWithTag("home.category.0");
+                int normal=0;
+                for(ToolCatalog.Tool t:ToolCatalog.ALL)if(!t.advanced)normal++;
+                assertEquals(page.getString(R.string.home_group_count,page.getResources().getStringArray(R.array.exp_groups)[0],normal),allGroups.getText().toString());
+                assertEquals(View.GONE,root.findViewWithTag("home.category.1").getVisibility());
                 root.findViewWithTag("home.category.3").performClick();
                 assertNotNull(root.findViewWithTag("tool.DOWNLOAD"));
                 assertNull(root.findViewWithTag("tool.CLOCK"));
-                root.findViewWithTag("home.category.0").performClick();
+                root.findViewWithTag("home.tab.0").performClick();
+                assertTrue(allGroups.isSelected());
                 assertNotNull(root.findViewWithTag("tool.CLOCK"));
                 android.widget.EditText q=root.findViewWithTag("home.query");
                 q.setText("ＳＨＡ-５１２");
                 assertNotNull(root.findViewWithTag("tool.INTEGRITY"));
+                View retained=root.findViewWithTag("tool.INTEGRITY");
+                q.setText("sha-512");
+                assertSame(retained,root.findViewWithTag("tool.INTEGRITY"));
                 assertNull(root.findViewWithTag("tool.CLOCK"));
                 root.findViewWithTag("pin.INTEGRITY").performClick();
                 assertTrue(root.findViewWithTag("pin.INTEGRITY").isSelected());
@@ -244,6 +260,20 @@ public final class OfflineSmokeTest {
                 q.setText("shizuku");
                 assertNotNull(root.findViewWithTag("tool.APPS"));
                 assertFalse(prefs.getBoolean("pro",false));
+                q.setSelection(1,5);
+            });
+            screen.recreate();
+            screen.onActivity(page->{
+                View root=page.getWindow().getDecorView();
+                android.widget.EditText q=root.findViewWithTag("home.query");
+                assertEquals("shizuku",q.getText().toString());
+                assertEquals(1,q.getSelectionStart());assertEquals(5,q.getSelectionEnd());
+                assertTrue(page.onKeyShortcut(android.view.KeyEvent.KEYCODE_F,
+                    new android.view.KeyEvent(0,0,android.view.KeyEvent.ACTION_DOWN,
+                        android.view.KeyEvent.KEYCODE_F,0,android.view.KeyEvent.META_CTRL_ON)));
+                assertEquals(0,q.getSelectionStart());assertEquals(q.length(),q.getSelectionEnd());
+                q.setText("");
+                assertNotNull(root.findViewWithTag("tool.CLOCK"));
             });
         } finally {prefs.edit().putBoolean("pro",pro).putStringSet("stars",pins).putString("pinOrder",order).apply();}
     }
@@ -390,8 +420,41 @@ public final class OfflineSmokeTest {
                     assertNull(a.get(page));
                     assertNull(b.get(page));
                     assertFalse(button(root, page.getString(R.string.integrity_copy256)).isEnabled());
+                    assertEquals(View.GONE, root.findViewWithTag("hash.retry").getVisibility());
                     assertTrue(contents(root).contains(page.getString(R.string.integrity_failed)));
                 } catch (Exception e) { throw new AssertionError(e); }
+            });
+        }
+    }
+
+    @Test public void failedContentReadRetainsRetryUntilReset() throws Exception {
+        try (ActivityScenario<Activity> screen = ActivityScenario.launch(intent(IntegrityActivity.class))) {
+            screen.onActivity(activity -> {
+                IntegrityActivity page = (IntegrityActivity) activity;
+                try {
+                    java.lang.reflect.Field pending = IntegrityActivity.class.getDeclaredField("pendingPicker");
+                    pending.setAccessible(true);
+                    pending.setInt(page, 301);
+                    page.onActivityResult(301, Activity.RESULT_OK, new Intent()
+                            .setData(Uri.parse("content://example.invalid.modify/no-provider")));
+                } catch (Exception e) { throw new AssertionError(e); }
+            });
+            java.util.concurrent.atomic.AtomicBoolean ready = new java.util.concurrent.atomic.AtomicBoolean();
+            for (int i = 0; i < 50 && !ready.get(); i++) {
+                android.os.SystemClock.sleep(100);
+                screen.onActivity(activity -> ready.set(activity.getWindow().getDecorView()
+                        .findViewWithTag("hash.retry").getVisibility() == View.VISIBLE));
+            }
+            assertTrue(ready.get());
+            screen.recreate();
+            screen.onActivity(activity -> {
+                View root = activity.getWindow().getDecorView();
+                View retry = root.findViewWithTag("hash.retry");
+                assertEquals(View.VISIBLE, retry.getVisibility());
+                assertTrue(retry.isEnabled());
+                assertFalse(button(root, activity.getString(R.string.integrity_copy256)).isEnabled());
+                button(root, activity.getString(R.string.hash_reset)).performClick();
+                assertEquals(View.GONE, retry.getVisibility());
             });
         }
     }
@@ -433,6 +496,60 @@ public final class OfflineSmokeTest {
         assertEquals(1,denied);assertEquals(2,invalid);assertEquals(1,anr);
     }
 
+    private static java.lang.reflect.Field photoField(String name){
+        try{
+            java.lang.reflect.Field field=PhotoGradeActivity.class.getDeclaredField(name);
+            field.setAccessible(true);return field;
+        }catch(ReflectiveOperationException e){throw new AssertionError(e);}
+    }
+    @Test public void photoDraftSurvivesRotationCancellationAndUnreadableReplacement()throws Exception{
+        Uri output=Uri.parse("content://example.invalid.modify/saved");
+        android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(16,10,android.graphics.Bitmap.Config.ARGB_8888);
+        try(ActivityScenario<PhotoGradeActivity> screen=ActivityScenario.launch(intent(PhotoGradeActivity.class))){
+            screen.onActivity(a->{
+                try{
+                    photoField("edited").set(a,image);
+                    photoField("source").set(a,Uri.parse("content://example.invalid.modify/source"));
+                    photoField("savedFile").set(a,output);
+                    java.lang.reflect.Method values=PhotoGradeActivity.class.getDeclaredMethod("values");
+                    values.setAccessible(true);photoField("savedValues").set(a,values.invoke(a));
+                    ((android.widget.CheckBox)photoField("wipe").get(a)).setChecked(true);
+                    ((android.widget.SeekBar)photoField("divider").get(a)).setProgress(71);
+                    ((Button)photoField("advanced").get(a)).performClick();
+                    photoField("busy").setBoolean(a,true);photoField("pendingPicker").setInt(a,71);
+                }catch(ReflectiveOperationException e){throw new AssertionError(e);}
+            });
+            screen.recreate();
+            screen.onActivity(a->{
+                try{
+                    assertSame(image,photoField("edited").get(a));
+                    assertTrue(((android.widget.CheckBox)photoField("wipe").get(a)).isChecked());
+                    assertEquals(71,((android.widget.SeekBar)photoField("divider").get(a)).getProgress());
+                    assertEquals(View.VISIBLE,((View)photoField("extra").get(a)).getVisibility());
+                    a.onActivityResult(72,Activity.RESULT_OK,new Intent().setData(output));
+                    assertEquals(71,photoField("pendingPicker").getInt(a));
+                    a.onActivityResult(71,Activity.RESULT_CANCELED,null);
+                    assertEquals(View.VISIBLE,((View)photoField("nextTool").get(a)).getVisibility());
+                    photoField("busy").setBoolean(a,true);photoField("pendingPicker").setInt(a,71);
+                    a.onActivityResult(71,Activity.RESULT_OK,new Intent().setData(Uri.parse("content://example.invalid.modify/bad")));
+                }catch(ReflectiveOperationException e){throw new AssertionError(e);}
+            });
+            AtomicBoolean done=new AtomicBoolean();
+            for(int i=0;i<50&&!done.get();i++){
+                Thread.sleep(100);
+                screen.onActivity(a->{
+                    try{
+                        if(photoField("busy").getBoolean(a))return;
+                        assertSame(image,photoField("edited").get(a));
+                        assertEquals(output,photoField("savedFile").get(a));
+                        assertEquals(View.VISIBLE,((View)photoField("nextTool").get(a)).getVisibility());
+                        done.set(true);
+                    }catch(ReflectiveOperationException e){throw new AssertionError(e);}
+                });
+            }
+            assertTrue(done.get());
+        }
+    }
     @Test public void photoFocusCanOpenAndCloseWithoutEditingSource(){
         try(ActivityScenario<PhotoGradeActivity> screen=ActivityScenario.launch(intent(PhotoGradeActivity.class))){
             screen.onActivity(a->{
@@ -463,7 +580,23 @@ public final class OfflineSmokeTest {
                         Button open=a.getWindow().getDecorView().findViewWithTag("reports.explore");
                         if(open==null)return;
                         assertNotNull(a.getWindow().getDecorView().findViewWithTag("reports.sections"));
-                        if(!opened.get()){assertTrue(open.isEnabled());opened.set(open.performClick());}
+                        if(!opened.get()){
+                            View inspect=a.getWindow().getDecorView().findViewWithTag("reports.structure");
+                            assertNotNull(inspect);
+                            assertTrue(inspect.performClick());
+                            try{
+                                java.lang.reflect.Field dialog=ReportOverviewActivity.class.getDeclaredField("queryDialog");
+                                dialog.setAccessible(true);
+                                android.app.Dialog sheet=(android.app.Dialog)dialog.get(a);
+                                View root=sheet.getWindow().getDecorView();
+                                assertNotNull(root.findViewWithTag("reports.structure.0"));
+                                assertNotNull(root.findViewWithTag("reports.structure.3"));
+                                assertNull(root.findViewWithTag("reports.structure.2"));
+                                assertTrue(contents(root).contains(a.getString(R.string.structure_info)));
+                                sheet.dismiss();
+                            }catch(ReflectiveOperationException ex){throw new AssertionError(ex);}
+                            assertTrue(open.isEnabled());opened.set(open.performClick());
+                        }
                         else done.set(open.getText().toString().endsWith("1"));
                     });
                     if(!done.get())Thread.sleep(100);
@@ -495,6 +628,7 @@ public final class OfflineSmokeTest {
                             assertTrue(text.contains("FixtureDevice"));assertTrue(text.contains("com.example.fixture"));
                             assertTrue(text.contains(a.getString(R.string.rep_fragment)));
                             assertFalse(root.findViewWithTag("reports.deep").isEnabled());
+                            assertTrue(root.findViewWithTag("reports.structure").isEnabled());
                             assertNull(root.findViewWithTag("reports.explore"));
                             assertNotNull(button(root,a.getString(R.string.rep_context)));
                             ready.set(true);
@@ -572,6 +706,29 @@ public final class OfflineSmokeTest {
         }
         assertEquals(before,ChangeLog.all(context).toString());
     }
+    @Test public void converterListsAllUnreadableInputsAfterRotation() throws Exception {
+        java.util.ArrayList<Uri> sources=new java.util.ArrayList<>();
+        sources.add(Uri.parse("content://example.invalid.modify/a"));
+        sources.add(Uri.parse("content://example.invalid.modify/b"));
+        Intent batch=intent(ConvertActivity.class).setAction(Intent.ACTION_SEND_MULTIPLE)
+                .setType("*/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM,sources);
+        try(ActivityScenario<ConvertActivity> page=ActivityScenario.launch(batch)){
+            page.recreate();
+            java.util.concurrent.atomic.AtomicBoolean ready=new java.util.concurrent.atomic.AtomicBoolean();
+            for(int i=0;i<50&&!ready.get();i++){
+                android.os.SystemClock.sleep(100);
+                page.onActivity(a->ready.set(a.getWindow().getDecorView()
+                        .findViewWithTag("convert.retry").getVisibility()==View.VISIBLE));
+            }
+            assertTrue(ready.get());
+            page.onActivity(a->{
+                View root=a.getWindow().getDecorView();
+                assertTrue(contents(root).contains(a.getString(R.string.cv_unreadable,2,2)));
+                assertFalse(button(root,a.getString(R.string.cv_convert)).isEnabled());
+            });
+        }
+    }
+
     @Test public void converterAcceptsContentSharesButRejectsRemoteSchemes() throws Exception {
         Intent bad=intent(ConvertActivity.class).setAction(Intent.ACTION_SEND).setType("image/png")
                 .putExtra(Intent.EXTRA_STREAM,Uri.parse("https://example.invalid/remote.png"));
@@ -595,6 +752,14 @@ public final class OfflineSmokeTest {
         }
     }
     @Test public void unavailablePrivilegeActionsStayDisabledAndExplained()throws Exception {
+        try(ActivityScenario<RecycleActivity> bin=ActivityScenario.launch(intent(RecycleActivity.class))){
+            bin.recreate();
+            bin.onActivity(activity->{
+                View root=activity.getWindow().getDecorView();
+                assertNotNull(root.findViewWithTag("loaded.filter"));
+                assertFalse(root.findViewWithTag("recycle.empty").isEnabled());
+            });
+        }
         try(ActivityScenario<Activity> files=ActivityScenario.launch(intent(FilesActivity.class))){
             files.onActivity(activity->{View decor=activity.getWindow().getDecorView();assertTrue(contents(decor).contains(activity.getString(R.string.files_2)));
                 Button paste=button(decor,activity.getString(R.string.files_8));assertNotNull(paste);assertFalse(paste.isEnabled());});
@@ -630,6 +795,14 @@ public final class OfflineSmokeTest {
         try(ActivityScenario<MonitorActivity> screen=ActivityScenario.launch(intent(MonitorActivity.class))){
             MonitorUiTestSupport.awaitAutomaticUpdates(screen,2,false,14);
             screen.onActivity(activity->{
+                android.widget.CheckBox source=activity.getWindow().getDecorView().findViewWithTag("monitor.csv.source");
+                assertFalse(source.isChecked());source.performClick();assertTrue(source.isChecked());
+                LiveTrend chart=new LiveTrend(activity);
+                chart.addCpu(81,1000,1);chart.addCpu(98,2000,2);chart.addRam(40,3000);
+                assertTrue(chart.summary().contains(activity.getString(R.string.lab_cpu)));
+                assertTrue(chart.csv(true).contains("2000,CPU,98.0,cpuinfo"));
+                assertFalse(chart.csv(false).contains("cpu_source"));
+                chart.reset(5000);assertEquals("",chart.csv(true));
                 for(MonitorLoop.Topic topic:MonitorLoop.Topic.values())if(topic!=MonitorLoop.Topic.DEVICE&&topic!=MonitorLoop.Topic.NETWORK)
                     assertTrue("Missing privilege must be explained for "+topic,
                             MonitorUiTestSupport.text(activity,topic,"body").contains("Shizuku"));
@@ -766,6 +939,16 @@ public final class OfflineSmokeTest {
                 screen.onActivity(a->{
                     assertEquals(5,ToolProfiles.choice(a,"style",0));
                     assertEquals(6,ToolProfiles.styles(a).length);
+                    java.util.Set<Integer> resources=new java.util.HashSet<>();
+                    for(int style=0;style<6;style++){
+                        assertEquals(0,Motion.exitResource(style,0));
+                        for(int speed=1;speed<=2;speed++){
+                            int id=Motion.exitResource(style,speed);
+                            assertTrue(resources.add(id));
+                            android.view.animation.Animation anim=android.view.animation.AnimationUtils.loadAnimation(a,id);
+                            assertEquals(speed==1?180L:110L,anim.computeDurationHint());
+                        }
+                    }
                     assertFalse(a.getWindow().getDecorView().findViewWithTag("photo.variations").isEnabled());
                 });
             }
@@ -830,10 +1013,12 @@ public final class OfflineSmokeTest {
     @Test public void labAndScopeCanOpenWithoutSensorPermissions(){
         try(ActivityScenario<SensorScopeActivity> screen=ActivityScenario.launch(intent(SensorScopeActivity.class))){
             screen.onActivity(a->assertFalse(a.isFinishing()));screen.recreate();
+            screen.onActivity(a->assertEquals(Module.MONITOR,ToolProfiles.owner(a)));
         }
         try(ActivityScenario<LabActivity> screen=ActivityScenario.launch(intent(LabActivity.class))){
             screen.onActivity(a->{
                 assertNotNull(a.getWindow().getDecorView().findViewWithTag("lab.frames"));
+                assertEquals(Module.MONITOR,ToolProfiles.owner(a));
                 try{FrameProfiler.start(a);assertTrue(FrameProfiler.running());}
                 finally{FrameProfiler.stop();}
                 assertFalse(FrameProfiler.running());
@@ -854,6 +1039,7 @@ public final class OfflineSmokeTest {
                 assertFalse(root.findViewWithTag("lab.csv").isEnabled());
                 assertFalse(root.findViewWithTag("lab.store").isEnabled());
                 assertFalse(root.findViewWithTag("lab.signals").isEnabled());
+                assertFalse(root.findViewWithTag("lab.ranges").isEnabled());
                 root.findViewWithTag("lab.split").performClick();
                 assertFalse(root.findViewWithTag("lab.split").isEnabled());
                 root.findViewWithTag("lab.start").performClick();
@@ -861,6 +1047,8 @@ public final class OfflineSmokeTest {
                 assertEquals(View.VISIBLE,root.findViewWithTag("lab.cursor").getVisibility());
                 assertTrue(root.findViewWithTag("lab.store").isEnabled());
                 assertTrue(root.findViewWithTag("lab.signals").isEnabled());
+                android.widget.SeekBar cursor=root.findViewWithTag("lab.cursor");
+                assertEquals(cursor.getMax()>0,root.findViewWithTag("lab.ranges").isEnabled());
             });
             screen.recreate();
             screen.onActivity(a->assertTrue(a.getWindow().getDecorView().findViewWithTag("lab.csv").isEnabled()));

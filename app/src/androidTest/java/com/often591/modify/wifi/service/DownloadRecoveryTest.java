@@ -95,10 +95,16 @@ public class DownloadRecoveryTest {
             assertEquals("failed", attempt(service)[1]);
             assertTrue(state.getBoolean("restart", false));
             assertFalse(state.contains("progress"));
+            assertFalse(state.contains("savedBytes"));
+            assertFalse(state.contains("fullBlocks"));
+            assertFalse(state.contains("blockCount"));
             assertEquals("The failed hash must be tested against the saved complete file", 1, server.requests.get());
 
             assertEquals("ok", attempt(service)[1]);
             assertFalse(state.getBoolean("restart", true));
+            assertEquals(FileServer.DATA.length,state.getLong("savedBytes",-1));
+            assertEquals(1,state.getInt("fullBlocks",-1));
+            assertEquals(1,state.getInt("blockCount",-1));
             assertTrue("Retry must transfer again, not just rehash the same saved bytes", server.requests.get() >= 3);
             assertTrue("Expected SHA-256 permits signed redirect URLs whose token changes each time", server.redirects.get() >= 3);
             assertArrayEquals(FileServer.DATA, Files.readAllBytes(file.toPath()));

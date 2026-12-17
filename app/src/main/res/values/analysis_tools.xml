@@ -1,0 +1,9 @@
+<resources>
+    <string name="remote_retry">Reconnect</string>
+    <string name="audio_mark">Use last valid snapshot as baseline</string>
+    <string name="console_recent">Recent output · view only</string>
+    <string name="grade_scope">Waveform and RGB parade · horizontal position × level</string>
+    <string name="net_lookup">Find in latest 500 sessions</string>
+    <string name="perm_pairs">Joint grants · visible apps</string>
+    <string name="folder_more">Previous item not loaded yet. Load more to locate it.</string>
+</resources>

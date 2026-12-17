@@ -30,6 +30,21 @@ public final class IntegrityActivity extends Activity {
     private Button reset;
     private Button differences;
     private Button binary;
+    private Button retryButton;
+    private Retry retry;
+    private static final class Retry {
+        final int request,message;
+        final Uri source,follow;
+        Retry(int request,Uri source,Uri follow,int message){
+            this.request=request;this.source=source;this.follow=follow;this.message=message;
+        }
+    }
+    @Override public Object onRetainNonConfigurationInstance(){
+        Job job=active;
+        if(job!=null&&job.request!=0)
+            return new Retry(job.request,job.source,job.follow,R.string.integrity_cancelled);
+        return retry;
+    }
     private Uri sourceA,sourceB;
     private Uri queued;
     private FileIntegrity.Result a, b;
@@ -88,10 +103,21 @@ public final class IntegrityActivity extends Activity {
         progress.setMax(100);
         box.addView(progress, new LinearLayout.LayoutParams(-1, -2));
         status = Ui.text(box, getString(R.string.integrity_ready), 14);
+        retryButton=Ui.button(box,"",v->{
+            Retry attempt=retry;
+            if(attempt==null||active!=null||pendingPicker!=0)return;
+            queued=attempt.follow;begin(attempt.request,attempt.source);
+        });
+        retryButton.setTag("hash.retry");Desk.secondary(retryButton);
+        if(getLastNonConfigurationInstance() instanceof Retry){
+            retry=(Retry)getLastNonConfigurationInstance();
+            if(retry.request==PICK_B&&a==null)retry=null;
+            if(retry!=null)status.setText(retry.message);
+        }else if(a!=null)status.setText(R.string.integrity_done);
         cancel = Ui.button(box, getString(R.string.integrity_cancel), v -> cancelActive());
         reset=Ui.button(box,getString(R.string.hash_reset),v->{
             if(active==null&&pendingPicker==0){
-                a=b=null;sourceA=sourceB=null;expected.setText("");progress.setProgress(0);status.setText(R.string.integrity_ready);render();
+                a=b=null;retry=null;queued=sourceA=sourceB=null;expected.setText("");progress.setProgress(0);status.setText(R.string.integrity_ready);render();
             }
         });
         Desk.secondary(reset);
@@ -110,21 +136,76 @@ public final class IntegrityActivity extends Activity {
             begin(PICK_A, getIntent().getData());
         }
     }
+    private android.app.AlertDialog auditInput,auditResults,auditDetail;
     private void manifest(){
+        if(active!=null||pendingPicker!=0)return;
         if(a==null){status.setText(R.string.integrity_wait_a);android.widget.Toast.makeText(this,R.string.integrity_wait_a,android.widget.Toast.LENGTH_SHORT).show();return;}
         EditText text=new EditText(this);text.setMaxLines(6);
         text.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         text.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        new android.app.AlertDialog.Builder(this).setTitle(R.string.hash_list).setMessage(R.string.hash_list_hint)
+        auditInput=new android.app.AlertDialog.Builder(this).setTitle(R.string.hash_list).setMessage(R.string.hash_list_hint)
                 .setView(text).setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->{
                     if(a==null)return;
                     FileIntegrity.Review report=FileIntegrity.review(a,text.getText().toString());
                     if(report==null){android.widget.Toast.makeText(this,R.string.hash_large,android.widget.Toast.LENGTH_LONG).show();return;}
-                    new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.hash_list_stats,
-                            report.matches.size(),report.valid,report.invalid))
-                            .setMessage(android.text.TextUtils.join("\n",report.matches))
-                            .setPositiveButton(android.R.string.ok,null).show();
-                }).show();
+                    audit(report,a);
+                }).create();
+        auditInput.setOnDismissListener(d->{if(auditInput==d)auditInput=null;});
+        showPrivate(auditInput);
+    }
+    private static void showPrivate(android.app.AlertDialog dialog){
+        dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.show();
+    }
+    private void audit(FileIntegrity.Review report,FileIntegrity.Result file){
+        String[] labels=getResources().getStringArray(R.array.checksum_audit_filters);
+        LinearLayout body=Desk.line(this,false);Desk.pad(body,16,6);
+        android.widget.Spinner filter=new android.widget.Spinner(this);
+        filter.setAdapter(new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels));
+        body.addView(filter);
+        android.widget.ListView list=new android.widget.ListView(this);
+        TextView summary=new TextView(this);
+        summary.setText(android.text.TextUtils.concat(
+                getString(R.string.hash_list_stats,report.matches.size(),report.valid,report.invalid),"\n",
+                getString(R.string.checksum_audit_note,report.conflicts,report.duplicates)));
+        list.addHeaderView(summary,null,false);
+        TextView empty=new TextView(this);empty.setText(R.string.checksum_audit_empty);
+        list.addFooterView(empty,null,false);
+        body.addView(list,new LinearLayout.LayoutParams(-1,0,1));
+        java.util.List<FileIntegrity.Entry> visible=new java.util.ArrayList<>();
+        android.widget.ArrayAdapter<String> adapter=new android.widget.ArrayAdapter<>(this,android.R.layout.simple_list_item_1);
+        list.setAdapter(adapter);
+        filter.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent){}
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent,View v,int choice,long id){
+                visible.clear();adapter.setNotifyOnChange(false);adapter.clear();
+                for(FileIntegrity.Entry row:report.rows){
+                    int kind=row.digest==null?3:row.conflict?4:row.equal?1:2;
+                    if(choice!=0&&choice!=kind&&!(choice==5&&row.duplicate))continue;
+                    visible.add(row);
+                    adapter.add("#"+row.number+" · "+labels[kind]+(row.duplicate?" · "+labels[5]:"")
+                            +(row.digest==null?"":"\n"+row.label()));
+                }
+                empty.setVisibility(visible.isEmpty()?View.VISIBLE:View.GONE);
+                adapter.notifyDataSetChanged();list.setSelection(0);
+            }
+        });
+        list.setOnItemClickListener((parent,v,position,id)->{
+            int index=position-list.getHeaderViewsCount();
+            if(index<0||index>=visible.size())return;
+            FileIntegrity.Entry row=visible.get(index);
+            String message=row.digest==null?getString(R.string.checksum_audit_bad,row.number):
+                    getString(R.string.checksum_audit_values,row.digest.length()==64?file.sha256:file.sha512,row.digest);
+            auditDetail=new android.app.AlertDialog.Builder(this).setTitle(R.string.hash_list)
+                    .setMessage(adapter.getItem(index)+"\n\n"+message).setPositiveButton(android.R.string.ok,null).create();
+            auditDetail.setOnDismissListener(d->{if(auditDetail==d)auditDetail=null;});
+            showPrivate(auditDetail);
+        });
+        auditResults=new android.app.AlertDialog.Builder(this).setView(body)
+                .setPositiveButton(android.R.string.ok,null).create();
+        auditResults.setOnDismissListener(d->{if(auditResults==d)auditResults=null;});
+        showPrivate(auditResults);
+        auditResults.getWindow().setLayout(-1,-1);
     }
     private void checksum(){
         EditText in=new EditText(this);in.setHint(R.string.hash_hint);
@@ -162,7 +243,7 @@ public final class IntegrityActivity extends Activity {
     private void begin(int request, Uri uri) {
         // A cancelled picker preserves the previous selection. A replacement invalidates it
         // immediately, even if the provider returned no usable URI.
-        Uri follow=queued;queued=null;
+        Uri follow=queued;queued=null;retry=null;
         if (request == PICK_A){a=null;sourceA=null;}
         sourceB=null;
         b = null;
@@ -196,9 +277,17 @@ public final class IntegrityActivity extends Activity {
                         runOnUiThread(() -> updateProgress(job, done, length));
                     }
                 });
-                if (length >= 0 && result.bytes != length) throw new IOException("Length mismatch");
+                BatchRecovery.verifyLength(length,result.bytes);
             }
-        } catch (IOException | RuntimeException e) { result = null; }
+        } catch (IOException | RuntimeException e) {
+            result=null;
+            switch(BatchRecovery.failure(e)){
+                case DENIED:job.failure=R.string.batch_denied;break;
+                case MISSING:job.failure=R.string.batch_missing;break;
+                case SIZE:job.failure=R.string.batch_size;break;
+                default:job.failure=R.string.integrity_failed;
+            }
+        }
         final FileIntegrity.Result completed = result;
         runOnUiThread(() -> finish(job, completed));
     }
@@ -213,8 +302,11 @@ public final class IntegrityActivity extends Activity {
         if (active != job || isDestroyed() || isFinishing()) return;
         active = null;
         progress.setIndeterminate(false);
-        if (job.cancelled.get()) { progress.setProgress(0); status.setText(R.string.integrity_cancelled); }
-        else if (completed == null) { progress.setProgress(0); status.setText(R.string.integrity_failed); }
+        if (job.cancelled.get()||completed==null) {
+            int message=job.cancelled.get()?R.string.integrity_cancelled:job.failure;
+            retry=new Retry(job.request,job.source,job.follow,message);
+            progress.setProgress(0);status.setText(message);
+        }
         else {
             if (job.request == PICK_A){a=completed;sourceA=job.source;}else{b=completed;sourceB=job.source;}
             if(job.request==PICK_A&&job.follow!=null){begin(PICK_B,job.follow);return;}
@@ -233,7 +325,11 @@ public final class IntegrityActivity extends Activity {
     }
     private void render() {
         boolean idle = active == null && pendingPicker == 0;
-        reset.setEnabled(idle&&(a!=null||b!=null||expected.length()!=0));
+        reset.setEnabled(idle&&(a!=null||b!=null||retry!=null||expected.length()!=0));
+        retryButton.setVisibility(retry==null?View.GONE:View.VISIBLE);
+        retryButton.setEnabled(idle&&retry!=null);
+        if(retry!=null)retryButton.setText(retry.follow!=null?R.string.hash_retry_both:
+                retry.request==PICK_B?R.string.hash_retry_b:R.string.hash_retry_a);
         selectA.setEnabled(idle); selectB.setEnabled(idle && a != null);
         cancel.setEnabled(active != null && !active.cancelled.get());
         copy256.setEnabled(a != null); copy512.setEnabled(a != null);
@@ -281,6 +377,7 @@ public final class IntegrityActivity extends Activity {
                 active=null;progress.setIndeterminate(false);
                 if(job.cancelled.get()){progress.setProgress(0);status.setText(R.string.integrity_cancelled);}
                 else if(data==null){
+                    retry=new Retry(PICK_A,first,second,R.string.byte_fail);
                     a=b=null;sourceA=sourceB=null;progress.setProgress(0);status.setText(R.string.byte_fail);
                 }else{
                     progress.setProgress(100);status.setText(R.string.integrity_done);showRanges(data);
@@ -349,7 +446,12 @@ public final class IntegrityActivity extends Activity {
         status.setText(Desk.copy(this,"SHA",value)?R.string.integrity_copied:R.string.desk_copy_error);
     }
     @Override protected void onStop() { cancelActive(); super.onStop(); }
-    @Override protected void onDestroy() { cancelActive(); super.onDestroy(); }
+    @Override protected void onDestroy() {
+        if(auditDetail!=null)auditDetail.dismiss();
+        if(auditResults!=null)auditResults.dismiss();
+        if(auditInput!=null)auditInput.dismiss();
+        cancelActive();super.onDestroy();
+    }
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         save(out, "a", a); save(out, "b", b);
@@ -368,6 +470,7 @@ public final class IntegrityActivity extends Activity {
         return new FileIntegrity.Result(in.getLong(key + "_bytes"), s, l);
     }
     private static final class Job {
+        int failure=R.string.integrity_failed;
         final int request;
         final CancellationSignal signal = new CancellationSignal();
         final AtomicBoolean cancelled = new AtomicBoolean();

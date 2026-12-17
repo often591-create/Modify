@@ -41,12 +41,13 @@ public class DownloadActivity extends BaseActivity {
     private Button review;
     private Button cap;
     private Button profiles;
-    private TextView status, resultTitle;
+    private TextView status, resultTitle, checkpoint;
     private LinearLayout result;
     private Button install, detach;
     private DownloadService.Completed shown,rendered;
     private boolean probing;
     private AlertDialog probeDialog;
+    private AlertDialog traceDialog;
     private String editingDestination="";
     private Downloader.Cancellation probeCancellation;
     private static final String PICK_DOWNLOAD = "download-destination";
@@ -110,6 +111,9 @@ public class DownloadActivity extends BaseActivity {
         box.addView(bar, Ui.match(Ui.dp(this, 24)));
         status = Ui.body(this, "");
         box.addView(status);
+        checkpoint=Ui.note(this,"");
+        checkpoint.setTag("download.checkpoint");
+        box.addView(checkpoint);
         graph=new TransferGraph(this);
         box.addView(graph,Ui.match(Ui.dp(this,86)));
         chartLabel=Ui.note(this,"");box.addView(chartLabel);
@@ -203,6 +207,7 @@ public class DownloadActivity extends BaseActivity {
     @Override protected void onDestroy() {
         stopProbe();
         if(probeDialog!=null)probeDialog.dismiss();
+        if(traceDialog!=null)traceDialog.dismiss();
         ui.removeCallbacksAndMessages(null);
         super.onDestroy();
     }
@@ -310,19 +315,45 @@ public class DownloadActivity extends BaseActivity {
         profiles.setEnabled(configurable());
         start.setEnabled(!probing && !deleting && !documentsPending());
         cancel.setEnabled(!deleting);
-        start.setText(running ? R.string.wd_dl_pause : kept
-                ? s.getBoolean("restart", false) ? R.string.wd_dl_restart : R.string.wd_dl_resume : R.string.wd_dl_start);
+        boolean stopped=kept&&!running&&!probing;
+        int action=running?R.string.wd_dl_pause:R.string.wd_dl_start;
+        checkpoint.setVisibility(stopped?View.VISIBLE:View.GONE);
+        int p = DownloadService.percent;
+        if(stopped){
+            long size=s.getLong("size",-1),saved=s.getLong("savedBytes",-1);
+            int complete=s.getInt("fullBlocks",0),count=s.getInt("blockCount",0);
+            boolean restart=s.getBoolean("restart",false);
+            boolean hasHash=!s.getString("sha256","").isEmpty();
+            String note;
+            p=0;
+            if(restart){
+                action=R.string.wd_dl_restart;
+                note=getString(R.string.dl_restart_note);
+            }else if(!s.contains("ranges")||saved<0&&s.contains("progress")){
+                action=R.string.dl_recheck_action;
+                note=getString(R.string.dl_legacy);
+            }else{
+                Downloader.Info info=new Downloader.Info();
+                info.size=size;info.tag=s.getString("tag","");info.ranges=s.getBoolean("ranges",false);
+                if(!Downloader.strategy(info,hasHash).resumable()){
+                    action=R.string.wd_dl_restart;
+                    note=describePlan(info,hasHash);
+                }else if(saved>0&&saved<=size&&count==Downloader.blocks(info)
+                        &&complete>=0&&complete<=count&&s.contains("progress")){
+                    action=R.string.wd_dl_resume;
+                    p=(int)Math.min(99,saved*100d/size);
+                    note=getString(R.string.dl_checkpoint,Fmt.size(saved),Fmt.size(size),complete,count)
+                            +"\n"+getString(saved==size&&hasHash?R.string.dl_pending_hash:R.string.dl_recheck);
+                }else{
+                    action=R.string.wd_dl_restart;
+                    note=getString(R.string.dl_restart_note);
+                }
+            }
+            if(!note.contentEquals(checkpoint.getText()))checkpoint.setText(note);
+        }
+        start.setText(action);
         cancel.setVisibility(probing || running || kept ? View.VISIBLE : View.GONE);
         cancel.setText(probing ? R.string.wd_cancel : R.string.wd_dl_cancel);
-        int p = DownloadService.percent;
-        if (p < 0 && kept && !running) {
-            long done = 0, size = s.getLong("size", -1);
-            try {
-                for (String x : s.getString("progress", "").split(","))
-                    if (!x.isEmpty()) done = Math.addExact(done, Math.max(0, Long.parseLong(x)));
-            } catch (NumberFormatException | ArithmeticException e) { done = 0; }
-            p = size > 0 ? (int) Math.min(99, done * 100d / size) : 0;
-        }
         TransferTrace.Window points=DownloadService.transferWindow(visibleSamples);
         boolean draw=points.samples.length>0&&(running||available||kept);
         review.setVisibility(draw?View.VISIBLE:View.GONE);
@@ -399,13 +430,28 @@ public class DownloadActivity extends BaseActivity {
         if (cancellation != null) cancellation.stop();
     }
 
+    String describePlan(Downloader.Info info, boolean hasHash) {
+        Downloader.Strategy strategy=Downloader.strategy(info,hasHash);
+        String note;
+        switch(strategy){
+            case NO_RANGES: note=getString(R.string.wd_dl_no_ranges);break;
+            case UNKNOWN_SIZE: note=getString(R.string.dl_plan_unknown);break;
+            case TOO_LARGE: note=getString(R.string.dl_plan_large);break;
+            case UNVERIFIED: note=getString(R.string.wd_dl_unverified_ranges);break;
+            default:
+                int blocks=Downloader.blocks(info);
+                int requested=chosenThreads();
+                note=getString(blocks==1?R.string.dl_plan_single:R.string.wd_dl_ranges)
+                        +"\n"+getString(R.string.dl_plan_limit,requested,Downloader.workers(requested,blocks),blocks);
+                if(!hasHash)note+="\n"+getString(R.string.dl_plan_tag);
+        }
+        return hasHash?note+"\n"+getString(R.string.dl_plan_hash):note;
+    }
+
     private void confirm(final Downloader.Info info, final String sha) {
         DownloadService.status = "";
-        boolean resumable = info.ranges && Downloader.resume(info.size, info.size, info.tag, info.tag,
-                !sha.isEmpty()) == Downloader.Resume.RESUME;
         String msg = getString(R.string.wd_dl_size, info.size < 0 ? getString(R.string.wd_unknown) : Fmt.size(info.size))
-                + "\n" + getString(!info.ranges ? R.string.wd_dl_no_ranges
-                        : resumable ? R.string.wd_dl_ranges : R.string.wd_dl_unverified_ranges)
+                + "\n" + describePlan(info,!sha.isEmpty())
                 + (info.insecure ? "\n\n" + getString(R.string.wd_dl_insecure) : "");
         int limit=DownloadService.limitIndex(this);
         long seconds=TrafficPeriod.floorSeconds(info.size,DownloadService.LIMITS[limit]);
@@ -417,6 +463,7 @@ public class DownloadActivity extends BaseActivity {
                     request.putString("url", info.url);
                     request.putString("name", info.name);
                     request.putLong("size", info.size);
+                    request.putBoolean("ranges",info.ranges);
                     request.putString("tag", info.tag);
                     request.putString("resource", info.resource);
                     request.putString("sha256", sha);
@@ -442,6 +489,7 @@ public class DownloadActivity extends BaseActivity {
                 .putString("url", request.getString("url", ""))
                 .putString("name", request.getString("name", ""))
                 .putLong("size", request.getLong("size", -1))
+                .putBoolean("ranges",request.getBoolean("ranges",false))
                 .putString("tag", request.getString("tag", ""))
                 .putString("resource", request.getString("resource", ""))
                 .putString("sha256", request.getString("sha256", ""))
@@ -479,31 +527,24 @@ public class DownloadActivity extends BaseActivity {
                 }));
     }
     private void displaySamples(TransferTrace.Window window){
-        chartLabel.setText(graph.show(window)+"\n"+getString(R.string.sample_window,visibleSamples)+" ▾");
+        String label=graph.show(window)+"\n"+getString(R.string.sample_window,visibleSamples)+" ▾";
+        if(!label.contentEquals(chartLabel.getText()))chartLabel.setText(label);
     }
     private void reviewTransfer(){
         TransferTrace.Window data=DownloadService.transferWindow(visibleSamples);
         if(data.samples.length==0)return;
-        StringBuilder text=new StringBuilder(getString(R.string.transfer_explain));
-        text.append("\n\n").append(getString(R.string.transfer_elapsed,data.attempts,data.duration/1e9,Fmt.rate(data.mean)))
-            .append("\n").append(getString(R.string.transfer_idle,data.zero/1e9,data.longest/1e9));
-        int attempt=-1;
-        for(TransferTrace.Interval row:data.samples){
-            if(attempt!=row.attempt){
-                attempt=row.attempt;text.append("\n\n").append(getString(R.string.transfer_attempt,attempt));
-            }
-            text.append('\n').append(Math.round(row.nanos/1e6)).append(" ms · ")
-                .append(Fmt.size(row.bytes)).append(" · ").append(Fmt.rate(row.rate()));
-        }
-        new AlertDialog.Builder(this).setTitle(R.string.transfer_detail).setMessage(text)
+        TransferReview review=new TransferReview(this,data);
+        traceDialog=new AlertDialog.Builder(this).setTitle(R.string.transfer_detail).setView(review.view)
             .setPositiveButton(android.R.string.ok,null).setNeutralButton(R.string.transfer_copy,(d,w)->{
                 try{
                     ClipboardManager cb=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-                    cb.setPrimaryClip(ClipData.newPlainText("transfer.csv",data.csv()));
+                    cb.setPrimaryClip(ClipData.newPlainText("transfer.csv",review.selected().csv()));
                     if(Build.VERSION.SDK_INT<33)android.widget.Toast.makeText(this,R.string.desk_copy_done,android.widget.Toast.LENGTH_SHORT).show();
                 }catch(RuntimeException unavailable){
                     android.widget.Toast.makeText(this,R.string.desk_copy_error,android.widget.Toast.LENGTH_SHORT).show();
                 }
-            }).show();
+            }).create();
+        traceDialog.setOnDismissListener(d->{if(traceDialog==d)traceDialog=null;});
+        traceDialog.show();
     }
 }

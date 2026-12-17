@@ -22,6 +22,8 @@ final class LoadedFilter<T> {
     private final ToLongFunction<T> timestamp;
     private final String[] windows;
     private int window;
+    private LoadedViewState pending;
+    private AlertDialog open;
     LoadedFilter(LinearLayout parent,List<T> loaded,Function<T,String> name,ToLongFunction<T> size,Function<T,String> category,
                  ToLongFunction<T> timestamp,int title,Runnable apply){
         this.timestamp=timestamp;windows=parent.getResources().getStringArray(R.array.time_windows);
@@ -42,6 +44,7 @@ final class LoadedFilter<T> {
             Spinner sort=new Spinner(c);form.addView(sort);
             sort.setAdapter(new ArrayAdapter<>(c,android.R.layout.simple_spinner_dropdown_item,modes));sort.setSelection(order);
             Runnable use=()->{
+                pending=null;
                 query=field.getText().toString().trim();order=Math.max(0,sort.getSelectedItemPosition());
                 window=Math.max(0,time.getSelectedItemPosition());apply.run();
             };
@@ -52,11 +55,43 @@ final class LoadedFilter<T> {
             Desk.secondary(Ui.button(form,c.getString(R.string.storage_profile),tap->{
                 dialog.dismiss();use.run();profile(apply);
             }));
-            dialog.show();
+            open=dialog;dialog.show();
         });
+        button.setTag("loaded.filter");
         Desk.secondary(button);update();
     }
-    void reset(){query="";group=null;window=0;}
+    void close(){if(open!=null){open.dismiss();open=null;}}
+    LoadedViewState snapshot(ListView list,Function<T,String> id){
+        int first=list.getFirstVisiblePosition();
+        android.view.View row=list.getChildAt(0);
+        String anchor=row!=null&&first>=0&&first<visible.size()?id.apply(visible.get(first)):null;
+        int top=row==null?0:row.getTop()-list.getPaddingTop();
+        if(pending!=null){anchor=pending.anchor;top=pending.top;}
+        int groupIndex=byBand?Arrays.asList(bands).indexOf(group):-1;
+        if(!byBand&&group!=null){
+            if(group.equals(button.getContext().getString(R.string.storage_directory)))groupIndex=-2;
+            else if(group.equals(button.getContext().getString(R.string.storage_other)))groupIndex=-3;
+        }
+        return new LoadedViewState(query,order,window,group,byBand,groupIndex,anchor,top);
+    }
+    void restore(LoadedViewState state){
+        pending=state;
+        if(state==null){reset();update();return;}
+        query=state.query;order=state.order;window=state.window;byBand=state.byBand;
+        group=state.groupFor(bands,button.getContext().getString(R.string.storage_directory),
+                button.getContext().getString(R.string.storage_other));update();
+    }
+    void align(ListView list,Function<T,String> id){align(list,id,false);}
+    boolean align(ListView list,Function<T,String> id,boolean more){
+        if(pending==null)return false;
+        int index=pending.locate(visible,id);
+        if(index>=0)list.setSelectionFromTop(index,pending.top);
+        else if(more&&pending.anchor!=null)return true;
+        else list.setSelection(0);
+        pending=null;
+        return false;
+    }
+    void reset(){query="";group=null;window=0;pending=null;}
     boolean active(){return !query.isEmpty()||group!=null||window!=0;}
     private String key(T item,boolean band){
         if(band)return bands[StorageProfile.band(size.applyAsLong(item))];
@@ -110,6 +145,7 @@ final class LoadedFilter<T> {
         AlertDialog dialog=new AlertDialog.Builder(c).setTitle(R.string.storage_profile).setView(table)
             .setNeutralButton(R.string.storage_every,(d,w)->{group=null;apply.run();})
             .setNegativeButton(android.R.string.cancel,null).show();
+        open=dialog;
         table.setOnItemClickListener((p,v,pos,id)->{
             int i=pos-table.getHeaderViewsCount();if(i<0||i>=data.size())return;
             byBand=mode.getSelectedItemPosition()==1;group=data.get(i).key;

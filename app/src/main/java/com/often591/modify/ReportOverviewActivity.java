@@ -24,6 +24,7 @@ public final class ReportOverviewActivity extends Activity {
     private Button eventButton;
     private android.app.AlertDialog incidentDialog;
     private android.app.AlertDialog progress;
+    private android.app.AlertDialog matchDialog,contextDialog,queryDialog;
     private int filter,page,event=-1;
     private String[] kinds,states,modes;
     private final List<ReportBundle.Source> found=new ArrayList<>();
@@ -51,7 +52,19 @@ public final class ReportOverviewActivity extends Activity {
                     notes=old instanceof CaseNotes&&((CaseNotes)old).sample.equals(data.sampleId())?
                         (CaseNotes)old:new CaseNotes(data.sampleId());
                     bind(saved);
-                    if(getIntent().hasExtra("case.pkg")){
+                    if(getIntent().hasExtra(ReportShortcut.EXTRA)){
+                        ReportShortcut command=ReportShortcut.parse(getIntent().getStringExtra(ReportShortcut.EXTRA));
+                        getIntent().removeExtra(ReportShortcut.EXTRA);
+                        if(!data.verified)Toast.makeText(this,R.string.case_absent,Toast.LENGTH_LONG).show();
+                        else if(command!=null&&command.valid()){
+                            if(command.kind==ReportShortcut.Kind.TEXT)runLookup(command.value,false,null,0);
+                            else if(command.line<=data.lineMap.lines())showHit(null,command.line-1,false,null);
+                            else{
+                                Toast.makeText(this,getString(R.string.quick_line_range,data.lineMap.lines()),Toast.LENGTH_LONG).show();
+                                jumpToLine();
+                            }
+                        }
+                    }else if(getIntent().hasExtra("case.pkg")){
                         if(data.verified)explore(false);
                         else Toast.makeText(this,R.string.case_absent,Toast.LENGTH_LONG).show();
                     }
@@ -70,29 +83,56 @@ public final class ReportOverviewActivity extends Activity {
     @Override protected void onDestroy(){
         reader.interrupt();if(lookup!=null)lookup.interrupt();
         if(incidentDialog!=null)incidentDialog.dismiss();
+        if(contextDialog!=null)contextDialog.dismiss();
+        if(matchDialog!=null)matchDialog.dismiss();
+        if(queryDialog!=null)queryDialog.dismiss();
         if(progress!=null)progress.dismiss();super.onDestroy();
     }
-    private void findText(){
-        EditText term=new EditText(this);term.setSingleLine();term.setHint(R.string.lookup_tip);
+    private void findText(){findText(null);}
+    private EditText lookupField(int hint){
+        EditText term=new EditText(this);term.setSingleLine();term.setHint(hint);
         term.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         term.setFilters(new InputFilter[]{new InputFilter.LengthFilter(128)});
+        term.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        term.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        return term;
+    }
+    private void findText(LogLookup previousQuery){
+        EditText term=lookupField(R.string.lookup_tip);
+        EditText required=lookupField(R.string.scan_include),excluded=lookupField(R.string.scan_exclude);
+        ScrollView form=new ScrollView(this);
         LinearLayout fields=Desk.line(this,false);Desk.pad(fields,16,4);fields.addView(term);
+        form.addView(fields);
+        fields.addView(required);fields.addView(excluded);
         CheckBox exact=new CheckBox(this);exact.setText(R.string.scan_case);fields.addView(exact);
+        if(previousQuery!=null){
+            term.setText(previousQuery.term());term.selectAll();exact.setChecked(previousQuery.matchCase());
+            required.setText(previousQuery.filter().required);excluded.setText(previousQuery.filter().excluded);
+        }
         String[] markers={"FATAL EXCEPTION","ANR in ","am_crash","am_anr","Fatal signal","Watchdog","OutOfMemoryError","lowmemorykiller","thermal","BatteryService","tombstone","reboot"};
         Desk.secondary(Ui.button(fields,getString(R.string.scan_shortcuts),v->
                 new android.app.AlertDialog.Builder(this).setTitle(R.string.scan_shortcuts)
                     .setItems(markers,(d,index)->{term.setText(markers[index]);term.setSelection(term.length());}).show()));
         android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(R.string.lookup_title)
-                .setMessage(R.string.rep_private).setView(fields).setNegativeButton(android.R.string.cancel,null)
+                .setMessage(R.string.rep_private).setView(form).setNegativeButton(android.R.string.cancel,null)
                 .setPositiveButton(android.R.string.ok,null).create();
+        queryDialog=dialog;
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
         dialog.getButton(-1).setOnClickListener(v->{
             String q=term.getText().toString().trim();
             if(q.length()<2){term.setError(getString(R.string.lookup_tip));return;}
-            dialog.dismiss();runLookup(q,exact.isChecked(),null,0);
+            LogLookup.Filter filter=new LogLookup.Filter(q,exact.isChecked(),required.getText().toString(),excluded.getText().toString());
+            if(filter.contradictory()){excluded.setError(getString(R.string.scan_conflict));return;}
+            dialog.dismiss();runLookup(filter,null,0);
         });
     }
     private void runLookup(String q,boolean exact,LogLookup index,long first){
+        if(index==null&&(q==null||q.trim().length()<2||q.trim().length()>128)){
+            Toast.makeText(this,R.string.scan_length,Toast.LENGTH_LONG).show();return;
+        }
+        runLookup(index==null?new LogLookup.Filter(q,exact,"",""):index.filter(),index,first);
+    }
+    private void runLookup(LogLookup.Filter filter,LogLookup index,long first){
         if(lookup!=null)return;
         if(index!=null&&first==0){showMatches(index,index,0,false);return;}
         progress=new android.app.AlertDialog.Builder(this).setMessage(R.string.bug_working)
@@ -117,7 +157,7 @@ public final class ReportOverviewActivity extends Activity {
                     }
                     private long inPosition()throws IOException{return ((FileInputStream)this.in).getChannel().position();}
                 };
-                LogLookup result=index==null?LogLookup.scan(measured,q,exact):index.page(in,first);
+                LogLookup result=index==null?LogLookup.verifiedScan(measured,filter,bundle.openedDigest):index.page(in,first);
                 if(file.length()!=length)throw new IOException();
                 runOnUiThread(()->finishLookup(task,result,index,first));
             }catch(IOException error){runOnUiThread(()->finishLookup(task,null,index,first));}
@@ -130,6 +170,58 @@ public final class ReportOverviewActivity extends Activity {
         lookup=null;progress.dismiss();
         if(result==null||!bundle.current()){Toast.makeText(this,R.string.rep_failed,Toast.LENGTH_SHORT).show();return;}
         showMatches(index==null?result:index,result,first,false);
+    }
+    private void explainMain(){
+        if(!bundle.current()){Toast.makeText(this,R.string.rep_failed,Toast.LENGTH_SHORT).show();return;}
+        ReportBundle.Source source=bundle.sources.get(0);
+        ReportEvidence e=source.evidence;
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+        LinearLayout body=Desk.line(this,false);
+        Desk.pad(body,18,10);scroll.addView(body);
+        Ui.text(body,source.name,15);
+        Ui.text(body,getString(bundle.verified?R.string.structure_info:R.string.structure_partial),14);
+        if(e.facts.containsKey("ro.product.model")||e.facts.containsKey("ro.build.version.release"))
+            Ui.text(body,getString(R.string.structure_device,e.facts.getOrDefault("ro.product.model","—"),
+                    e.facts.getOrDefault("ro.build.version.release","—")),14);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.structure_title).setView(scroll).setPositiveButton(android.R.string.ok,null).create();
+        if(bundle.structureAvailable){
+            Ui.text(body,getString(R.string.structure_detail,e.structureCount(),e.extraFields(),e.lines),14);
+            String[] headings=getResources().getStringArray(R.array.structure_labels);
+            for(int i=0;i<e.structure.length;i++){
+                long line=e.structure[i];
+                if(line==0)continue;
+                Button link=Ui.button(body,getString(R.string.structure_link,line,headings[i]),v->{
+                    dialog.dismiss();
+                    if(bundle.current())showHit(null,line-1,false,null);
+                    else Toast.makeText(this,R.string.rep_failed,Toast.LENGTH_SHORT).show();
+                });
+                link.setTag("reports.structure."+i);Desk.secondary(link);
+            }
+        }else Ui.text(body,getString(R.string.structure_old),14);
+        if(source.sha!=null){
+            Ui.text(body,getString(R.string.structure_hash),13);
+            Ui.text(body,FileIntegrity.hex(source.sha),14).setTextIsSelectable(true);
+        }
+        queryDialog=dialog;
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
+    }
+    private void jumpToLine(){
+        long max=bundle.lineMap.lines();
+        EditText input=new EditText(this);
+        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(18)});
+        input.setHint("1 – "+max);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(R.string.scan_line_jump)
+                .setView(input).setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,null).create();
+        queryDialog=dialog;
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
+        dialog.getButton(-1).setOnClickListener(v->{
+            long line=0;
+            try{line=Long.parseLong(input.getText().toString());}catch(NumberFormatException ignored){}
+            if(line<1||line>max){input.setError(input.getHint());return;}
+            dialog.dismiss();showHit(null,line-1,false,null);
+        });
     }
     private void jump(LogLookup index,android.app.AlertDialog list){
         EditText input=new EditText(this);
@@ -148,11 +240,14 @@ public final class ReportOverviewActivity extends Activity {
         String[] labels=new String[result.lines.size()];
         for(int i=0;i<labels.length;i++)labels[i]=getString(R.string.rep_line,result.number(i,tail))+"\n"+result.snippet(i,tail);
         LinearLayout header=Desk.line(this,false);Desk.pad(header,14,6);
+        Ui.text(header,index.term()+" · "+getString(index.matchCase()?R.string.scan_case:R.string.scan_folded),14);
+        if(!index.filter().required.isEmpty())Ui.text(header,getString(R.string.scan_required,index.filter().required),13);
+        if(!index.filter().excluded.isEmpty())Ui.text(header,getString(R.string.scan_excluded,index.filter().excluded),13);
         if(first==0)Ui.text(header,getString(tail?R.string.lookup_tail_stats:R.string.lookup_stats,index.count,index.lines.size(),index.continued),13);
         ListView rows=new ListView(this);
         rows.addHeaderView(header,null,false);
         android.app.AlertDialog.Builder dialog=new android.app.AlertDialog.Builder(this)
-                .setView(rows).setNeutralButton(R.string.lookup_title,(d,i)->findText())
+                .setView(rows).setNeutralButton(R.string.lookup_title,(d,i)->findText(index))
                 .setNegativeButton(android.R.string.cancel,null);
         if(labels.length==0)Ui.text(header,getString(R.string.scan_empty),15);
         rows.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,labels){
@@ -178,11 +273,11 @@ public final class ReportOverviewActivity extends Activity {
             });
             next.setEnabled(begin+labels.length<index.count);next.setLayoutParams(Desk.flex());
         }
+        matchDialog=list;
         list.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);list.show();
         rows.setOnItemClickListener((parent,v,pos,id)->{
             int i=pos-rows.getHeaderViewsCount();
-            if(i>=0&&i<labels.length)excerpt(getString(R.string.rep_line,result.number(i,tail)),result.offset(i,tail),
-                    result.number(i,tail),result.snippet(i,tail)+"\n\n");
+            if(i>=0&&i<labels.length)showHit(result,i,tail,rows);
         });
         if(index.count>LogLookup.LIMIT){
             Button more=new Button(this);
@@ -193,6 +288,82 @@ public final class ReportOverviewActivity extends Activity {
             rows.addFooterView(more,null,false);
         }
         Motion.rows(header);
+    }
+    private void showHit(LogLookup result,long selected,boolean tail,ListView list){
+        boolean byLine=result==null;
+        long total=byLine?bundle.lineMap.lines():result.lines.size();
+        LinearLayout panel=Desk.line(this,false);Desk.pad(panel,14,6);
+        TextView title=Ui.text(panel,"",14);
+        Spinner radius=new Spinner(this);
+        radius.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
+                getResources().getStringArray(R.array.scan_context_size)));
+        panel.addView(radius);
+        LinearLayout nav=Desk.line(this,true);panel.addView(nav);
+        long[] row={selected};
+        int[] radii={2,10,30};
+        Button back=Ui.button(nav,getString(byLine?R.string.scan_line_back:R.string.scan_earlier),null);
+        back.setLayoutParams(Desk.flex());Desk.gap(nav,6);
+        Button forward=Ui.button(nav,getString(byLine?R.string.scan_line_next:R.string.scan_later),null);
+        forward.setLayoutParams(Desk.flex());
+        ScrollView scroll=new ScrollView(this);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        TextView text=new TextView(this);text.setTextSize(14);Desk.pad(text,6,10);scroll.addView(text);
+        text.setTypeface(android.graphics.Typeface.MONOSPACE);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setView(panel)
+                .setPositiveButton(android.R.string.ok,null).create();
+        contextDialog=dialog;
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        long[] requested={-1,-1,0};
+        Runnable render=()->{
+            if(!dialog.isShowing())return;
+            long i=row[0];
+            int window=radii[Math.max(0,radius.getSelectedItemPosition())];
+            if(requested[0]==i&&requested[1]==window)return;
+            requested[0]=i;requested[1]=window;
+            long generation=++requested[2];
+            back.setEnabled(false);forward.setEnabled(false);
+            title.setText(R.string.bug_working);text.setText("");
+            Shell.background(()->{
+                final LogExcerpt context;
+                try(RandomAccessFile file=new RandomAccessFile(new File(bundle.dir,"report.txt"),"r")){
+                    if(!bundle.current()||file.length()!=bundle.sources.get(0).bytes)throw new IOException();
+                    context=byLine?new LogExcerpt(file,i+1,bundle.lineMap.offset(file,i+1),window)
+                            :new LogExcerpt(file,result,(int)i,tail,window);
+                    if(!bundle.current())throw new IOException();
+                }catch(IOException error){
+                    runOnUiThread(()->{
+                        if(isDestroyed()||!dialog.isShowing()||requested[2]!=generation)return;
+                        dialog.dismiss();Toast.makeText(this,R.string.cache_mismatch,Toast.LENGTH_LONG).show();
+                    });
+                    return;
+                }
+                SpannableString value=new SpannableString(context.text);
+                value.setSpan(new android.text.style.BackgroundColorSpan(0xffffd661),context.from,context.to,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                value.setSpan(new android.text.style.ForegroundColorSpan(0xff161616),context.from,context.to,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                runOnUiThread(()->{
+                    if(isDestroyed()||isFinishing()||!dialog.isShowing()||requested[2]!=generation)return;
+                    title.setText(byLine?getString(R.string.scan_line_location,i+1,total,context.byteOffset):
+                            getString(R.string.scan_location,result.number((int)i,tail),context.byteOffset,i+1,total));
+                    back.setEnabled(i>0);forward.setEnabled(i+1<total);
+                    if(!byLine)list.setSelection((int)i+list.getHeaderViewsCount());
+                    text.setText(value);Motion.reveal(text,4,0);
+                    text.post(()->{
+                        if(!dialog.isShowing()||requested[2]!=generation)return;
+                        Layout layout=text.getLayout();if(layout==null)return;
+                        int y=layout.getLineTop(layout.getLineForOffset(context.from));
+                        scroll.scrollTo(0,Math.max(0,y-scroll.getHeight()/3));
+                    });
+                });
+            });
+        };
+        back.setOnClickListener(v->{if(row[0]>0){Motion.tap(v);row[0]--;render.run();}});
+        forward.setOnClickListener(v->{if(row[0]+1<total){Motion.tap(v);row[0]++;render.run();}});
+        radius.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            public void onNothingSelected(AdapterView<?> parent){}
+            public void onItemSelected(AdapterView<?> parent,View v,int pos,long id){render.run();}
+        });
+        dialog.show();
+        dialog.getWindow().setLayout(-1,(int)(getResources().getDisplayMetrics().heightPixels*.85f));
+        render.run();
     }
     private void explore(boolean sections){
         if(lookup!=null)return;
@@ -534,6 +705,10 @@ public final class ReportOverviewActivity extends Activity {
         Ui.text(hero,label,18);
         Ui.text(hero,coverage,15).setTag("reports.coverage");
         if(main.name.contains("!/"))Ui.text(hero,getString(R.string.rep_inner_ready),15);
+        if(bundle.distinctMains>0){
+            Ui.text(hero,getString(bundle.distinctMains>1?R.string.rep_manual_selection:R.string.rep_auto_duplicate,
+                    bundle.distinctMains,bundle.duplicateMains,bundle.excludedSources),15).setTag("reports.selection");
+        }
         Ui.text(hero,getString(bundle.verified?R.string.rep_validated:R.string.rep_fragment),15);
         if(main.sha==null)Ui.text(hero,getString(R.string.cache_legacy),13);
         else Desk.secondary(Ui.button(hero,getString(R.string.cache_digest),v->new android.app.AlertDialog.Builder(this)
@@ -541,6 +716,8 @@ public final class ReportOverviewActivity extends Activity {
             .setNeutralButton(android.R.string.copy,(d,w)->Desk.copyReport(this,"SHA-256",FileIntegrity.hex(main.sha)))
             .setPositiveButton(android.R.string.ok,null).show()));
         Ui.text(hero,getString(bundle.verified?R.string.rep_main:R.string.rep_piece)+" · "+main.name,13);
+        Button structure=Ui.button(hero,getString(R.string.structure_title),v->explainMain());
+        structure.setTag("reports.structure");Desk.secondary(structure);
         if(main.evidence.padding>0||main.evidence.damaged>0||main.evidence.skipped>0)
             Ui.text(hero,getString(R.string.rep_cleaned,main.evidence.padding,main.evidence.damaged,main.evidence.skipped),13);
         Button full=Ui.button(hero,getString(R.string.rep_more),v->{
@@ -562,6 +739,7 @@ public final class ReportOverviewActivity extends Activity {
             eventButton.setTag("reports.explore");eventButton.setEnabled(total>0);
         }
         Desk.secondary(Ui.button(hero,getString(R.string.lookup_title),v->findText()));
+        Desk.secondary(Ui.button(hero,getString(R.string.scan_line_jump),v->jumpToLine()));
         if(bundle.verified)Desk.secondary(Ui.button(hero,getString(R.string.marker_title),v->compareCounts()));
         if(bundle.verified)Ui.text(hero,getString(R.string.rep_deep_hint),13);
         Desk.secondary(Ui.button(hero,getString(R.string.rep_jump),v->

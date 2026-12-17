@@ -1,6 +1,6 @@
-# Modify 1.11.0
+# Modify 1.11.1
 
-套件 com.often591.modify，版本碼 123。安裝請選 APK。交接 ZIP 包含相同的 APK、此提交完整原始碼、建置說明、提交編號及逐檔摘要。
+套件 com.often591.modify，版本碼 124。安裝請選 APK。交接 ZIP 包含相同的 APK、此提交完整原始碼、建置說明、提交編號及逐檔摘要。
 
 ## 19 項工具操作與驗收表
 
@@ -36,3 +36,7 @@
 ## 硬體與測試界線
 
 簽章版自動驗收使用 API 26、35 模擬器。模擬器以測試資料驗證讀數、演算法、界面與離線分支，另透過 Shizuku 在隔離目錄確認操作前後結果。無法證明所有廠商 ROM、實體電視、藍牙裝置、USB ADB、網路服務或第三方文件供應者的相容性。請勿在未備份的資料上進行破壞性測試。
+
+## Android 17 權限驗收
+
+1.11.0 為未發布的候選版。Android 17 加測發現，系統在原有 INTERNET 權限下為較舊目標 SDK 隱含授予區域網路存取。1.11.1 的驗收會檢查 SDK 條件及系統的隱含授權標記，明確宣告同名權限仍會失敗。應用程式的 AndroidManifest.xml 沒有新增權限。詳見 [Android 區域網路權限說明](https://developer.android.com/privacy-and-security/local-network-permission)。

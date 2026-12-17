@@ -1,0 +1,331 @@
+package com.often591.modify;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.os.Build;
+import android.view.*;
+import android.widget.*;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import com.often591.modify.wifi.data.Store;
+import org.json.*;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import java.io.File;
+import java.lang.reflect.*;
+import java.util.*;
+import static org.junit.Assert.*;
+
+/** Android integration tests using isolated inputs. Never issue remote commands or transmit IR. */
+@RunWith(AndroidJUnit4.class)
+public final class DepthDeviceTest {
+    private final Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+    private static Field field(Object target,String name){
+        try{
+            Field f=target.getClass().getDeclaredField(name);f.setAccessible(true);return f;
+        }catch(Exception ex){throw new AssertionError(ex);}
+    }
+    @SuppressWarnings("unchecked") private static <T> T get(Object target,String name){
+        try{return (T)field(target,name).get(target);}catch(Exception ex){throw new AssertionError(ex);}
+    }
+    private static void set(Object target,String name,Object value){
+        try{field(target,name).set(target,value);}catch(Exception ex){throw new AssertionError(ex);}
+    }
+    private static void call(Object target,String name,Class<?>[] types,Object... args){
+        try{
+            Method m=target.getClass().getDeclaredMethod(name,types);
+            m.setAccessible(true);m.invoke(target,args);
+        }catch(Exception ex){throw new AssertionError(ex);}
+    }
+    private static void call(Object target,String name){call(target,name,new Class<?>[0]);}
+
+    // API 26 has no public WindowInspector. This compatibility path is confined to the test APK.
+    @SuppressWarnings("unchecked") private static List<View> roots(){
+        if(Build.VERSION.SDK_INT>=29)return android.view.inspector.WindowInspector.getGlobalWindowViews();
+        try{
+            Class<?> cls=Class.forName("android.view.WindowManagerGlobal");
+            Object manager=cls.getMethod("getInstance").invoke(null);
+            return new ArrayList<>((List<View>)get(manager,"mViews"));
+        }catch(Exception ex){throw new AssertionError(ex);}
+    }
+    private static View top(){
+        List<View> all=roots();
+        for(int i=all.size()-1;i>=0;i--)if(all.get(i).getVisibility()==View.VISIBLE)return all.get(i);
+        throw new AssertionError("Missing active window");
+    }
+    private static <T extends View> void collect(View v,Class<T> type,List<T> result){
+        if(type.isInstance(v))result.add(type.cast(v));
+        if(v instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)v;
+            for(int i=0;i<group.getChildCount();i++)collect(group.getChildAt(i),type,result);
+        }
+    }
+    private static <T extends View> List<T> all(Class<T> type){
+        List<T> result=new ArrayList<>();collect(top(),type,result);return result;
+    }
+    private static String texts(){
+        StringBuilder text=new StringBuilder();
+        for(TextView t:all(TextView.class))text.append(t.getText()).append('\n');
+        return text.toString();
+    }
+    private static void click(Activity a,int label){
+        String title=a.getString(label);
+        for(Button b:all(Button.class))if(b.getText().toString().startsWith(title)&&b.isEnabled()){
+            assertTrue(b.performClick());return;
+        }
+        throw new AssertionError("No enabled button "+title);
+    }
+    private static void ok(){View v=top().findViewById(android.R.id.button1);assertNotNull(v);assertTrue(v.performClick());}
+    private static ListView table(){
+        List<ListView> lists=all(ListView.class);assertFalse(lists.isEmpty());return lists.get(0);
+    }
+    private static void select(int n){
+        ListView v=table();int pos=n+v.getHeaderViewsCount();
+        assertTrue(v.getCount()>pos);assertTrue(v.performItemClick(v.getChildAt(pos),pos,v.getItemIdAtPosition(pos)));
+    }
+    private void settle(){
+        inst.waitForIdleSync();
+        java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);
+        Shell.background(()->Shell.ui(done::countDown));
+        try{assertTrue(done.await(15,java.util.concurrent.TimeUnit.SECONDS));}
+        catch(InterruptedException e){throw new AssertionError(e);}
+        inst.waitForIdleSync();
+    }
+    @SafeVarargs private final <T extends Activity> void screen(Class<T> type,ActivityScenario.ActivityAction<T>... steps){
+        try(ActivityScenario<T> scenario=ActivityScenario.launch(new Intent(inst.getTargetContext(),type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))){
+            settle();
+            for(ActivityScenario.ActivityAction<T> step:steps){scenario.onActivity(step);settle();}
+            scenario.onActivity(a->{
+                List<View> windows=roots();
+                for(int i=windows.size()-1;i>=0;i--){
+                    View root=windows.get(i);
+                    if(root==a.getWindow().getDecorView())break;
+                    root.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_BACK));
+                    root.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_BACK));
+                }
+            });
+        }
+    }
+    @Test public void workbenchChangesOnlySelection(){
+        screen(WorkbenchActivity.class,a->{
+            BenchSession s=get(a,"session");
+            for(int i=0;i<2;i++){
+                Uri u=Uri.parse("content://test/"+i);
+                BenchSession.Item item=new BenchSession.Item(u);item.name="file"+i;
+                item.exactName=true;item.digest=new FileIntegrity.Result(1,repeat("1",64),repeat("2",128));
+                s.items.put(u,item);s.picked.add(u);
+            }
+            call(a,"render");click(a,R.string.depth_keep);
+        },a->{assertEquals(2,all(RadioButton.class).size());all(RadioButton.class).get(1).performClick();ok();},
+        a->{BenchSession s=get(a,"session");assertEquals(2,s.items.size());assertEquals(Collections.singleton(Uri.parse("content://test/1")),s.picked);});
+    }
+    private static String repeat(String s,int n){return String.join("",Collections.nCopies(n,s));}
+    @Test public void installLineMapsToExactPastedRange()throws Exception{
+        File apk=new File(inst.getTargetContext().getApplicationInfo().sourceDir);
+        ReviewedApk digest=ReviewedApk.capture(apk,()->false,n->{});
+        ArchiveReader.InstallSet set=new ArchiveReader.InstallSet("com.often591.modify");
+        set.parts.add(new ArchiveReader.Part(apk,ApkManifest.read(apk),digest));
+        screen(InstallActivity.class,a->PackageHashes.show(a,Collections.singletonList(set)),a->{
+            EditText input=top().findViewWithTag("install.hash.input");input.setText("bad\n"+digest.sha256);
+            assertTrue(top().findViewWithTag("install.hash.check").performClick());
+        },a->click(a,R.string.depth_part_detail),a->{assertEquals(2,table().getCount());select(1);},a->{
+            EditText input=top().findViewWithTag("install.hash.input");assertEquals(4,input.getSelectionStart());assertEquals(68,input.getSelectionEnd());
+        });
+    }
+    @Test public void convertPreviewCanBeCancelled(){
+        screen(ConvertActivity.class,a->{
+            List<Uri> sources=get(a,"sources");List<String> names=get(a,"sourceNames");
+            for(int i=1;i<=3;i++){sources.add(Uri.parse("content://test/"+i));names.add("item"+i);}
+            call(a,"arrangeInputs");
+        },a->click(a,R.string.depth_order),a->{all(EditText.class).get(0).setText("3-1");ok();},
+        a->{String preview=texts();assertTrue(preview.contains("item1"));assertTrue(preview.indexOf("item3")<preview.indexOf("item1"));
+            assertEquals("content://test/1",DepthDeviceTest.<List<Uri>>get(a,"sources").get(0).toString());});
+    }
+    @Test public void integrityShowsConflictingAlgorithms(){
+        String hash=repeat("a",64),other=repeat("b",128);
+        FileIntegrity.Result f=new FileIntegrity.Result(4,hash,other);
+        FileIntegrity.Review r=FileIntegrity.review(f,hash+"  same\n"+other+"  same\n"+hash+"  partial\n"+repeat("c",128)+"  partial");
+        screen(IntegrityActivity.class,a->call(a,"audit",new Class<?>[]{FileIntegrity.Review.class,FileIntegrity.Result.class},r,f),
+            a->click(a,R.string.depth_both),a->{assertEquals(2,table().getCount());
+                assertTrue(table().getItemAtPosition(0).toString().contains(a.getString(R.string.depth_dual)));
+                assertTrue(table().getItemAtPosition(1).toString().contains(a.getString(R.string.depth_mismatch)));});
+    }
+    @Test public void photoCenterAndResetChangePopulation(){
+        Bitmap image=Bitmap.createBitmap(16,16,Bitmap.Config.ARGB_8888);image.eraseColor(0xff112233);
+        screen(PhotoGradeActivity.class,a->ToneReview.show(a,image,null),a->click(a,R.string.depth_roi),a->{
+            assertTrue(texts().contains("n 256"));click(a,R.string.depth_roi_center);
+            assertTrue(texts().contains("n 64"));click(a,R.string.depth_roi_reset);assertTrue(texts().contains("n 256"));
+        });
+    }
+    @Test public void networkCoverageLinksConcurrentSessions(){
+        Store.Session x=new Store.Session(),y=new Store.Session();
+        x.started=1000;x.ended=4000;x.kind=Store.WIFI;x.title="wifi";x.id=1;
+        y.started=2000;y.ended=5000;y.kind=Store.SPEED;y.title="speed";y.id=2;
+        screen(com.often591.modify.wifi.ui.HistoryActivity.class,
+            a->call(a,"showCoverage",new Class<?>[]{List.class},Arrays.asList(x,y)),
+            a->{assertEquals(4,table().getCount());select(0);},a->assertEquals(2,table().getCount()));
+    }
+    @Test public void bluetoothChangesAndUnavailableReadStaySeparate(){
+        screen(BluetoothAudioActivity.class,a->{
+            AudioTimeline t=get(a,"timeline");t.clear();
+            t.add(10,new AudioSnapshot("A","SBC"));t.add(210,new AudioSnapshot("B","SBC"));t.add(220,null);
+            click(a,R.string.depth_audio);
+        },a->{assertTrue(table().getCount()>=2);boolean found=false;
+            for(int i=0;i<table().getCount();i++)found|=table().getItemAtPosition(i).toString().contains("200 ms");
+            assertTrue(found);});
+    }
+    @Test public void incidentEvidenceKeepsSourceOffsets(){
+        List<IncidentIndex.Event> rows=new ArrayList<>();
+        for(int i=0;i<2;i++)for(int k=0;k<2;k++){
+            int n=2*i+k;
+            rows.add(new IncidentIndex.Event(k,n+1,n*100,"2026-01-01 12:0"+i+":07","org.example.app:worker"));
+        }
+        IncidentWindows windows=new IncidentWindows(rows,60,true);
+        List<IncidentWindows.Pair> result=IncidentWindows.recurring(windows.buckets);
+        assertEquals(1,result.size());assertEquals(2,result.get(0).hits.size());
+        assertEquals(300,result.get(0).hits.get(1).events.get(1).offset);
+        assertTrue(IncidentWindows.recurring(new IncidentWindows(rows,300,true).buckets).isEmpty());
+    }
+    @Test public void tvOfflinePulseDetailsWithoutEmitter(){
+        screen(com.often591.modify.tv.MainActivity.class,a->click(a,R.string.depth_ir),
+            a->{assertTrue(table().getCount()>12);select(0);},a->{assertTrue(texts().contains("Hz"));assertTrue(texts().contains("ON / OFF"));});
+    }
+    @Test public void clockRunsMultipleRoundsAndRetainsOnRotation(){
+        try(ActivityScenario<ClockActivity> scenario=ActivityScenario.launch(ClockActivity.class)){
+            scenario.onActivity(a->call(a,"timer"));settle();
+            scenario.onActivity(a->{
+                List<EditText> fields=all(EditText.class);assertEquals(4,fields.size());
+                for(int i=0;i<4;i++)fields.get(i).setText(new String[]{"0","30","3","5"}[i]);ok();
+            });settle();scenario.recreate();
+            scenario.onActivity(a->{SessionClock clock=get(a,"session");assertEquals(100000,clock.duration);assertEquals(3,clock.rounds);assertTrue(clock.running);});
+        }
+    }
+    @Test public void permissionsExcludeGrantedAndUnknownSeparately(){
+        List<AccessStore.Pair> src=new ArrayList<>();
+        for(int i=0;i<3;i++){
+            AccessPolicy.Row row=new AccessPolicy.Row("org.example.p"+i,"test",10005+i,33,false,5,5,7,i==2?3:7,i==0?7:3);
+            src.add(new AccessStore.Pair(null,row,false));
+        }
+        screen(CapabilityActivity.class,a->{
+            PermissionMatrix m=new PermissionMatrix(a,a.getResources().getStringArray(R.array.pa_names),src);
+            m.show();set(m,"excluded",4L);
+            Spinner mode=get(m,"mode");mode.setSelection(0);call(m,"refresh");
+            List<AccessPolicy.Row> hits=get(m,"hits");
+            assertEquals(1,hits.size());assertEquals("org.example.p1",hits.get(0).pkg);
+            CheckBox strict=get(m,"strict");strict.setChecked(false);assertEquals(2,hits.size());
+        });
+    }
+    @Test public void appsMatrixPresentsAllThreeConstraints(){
+        screen(AppsActivity.class,a->call(a,"footprint"),a->click(a,R.string.depth_target),
+            a->{assertEquals(3,table().getCount());assertTrue(table().getItemAtPosition(2).toString().contains(a.getString(R.string.depth_uid)));});
+    }
+    @Test public void monitorIntersectsStaggeredSamples(){
+        screen(MonitorActivity.class,a->{
+            LinearLayout host=new LinearLayout(a);LiveTrend chart=LiveTrend.attachTo(host);chart.reset(1000);
+            chart.addCpu(85,1000,1);chart.addCpu(90,2000,1);
+            chart.addRam(81,1500);chart.addRam(90,2500);
+            call(chart,"inspect");
+        },a->{assertTrue(texts().contains("500 ms"));all(SeekBar.class).get(0).setProgress(99);
+            assertFalse(texts().contains("500 ms"));});
+    }
+    @Test public void filesRejectIncompleteSnapshot(){
+        screen(FilesActivity.class,a->{
+            call(a,"compareFolder");
+        },a->{assertTrue(texts().contains(a.getString(R.string.depth_incomplete)));assertNull(get(a,"baseline"));});
+    }
+    @Test public void historyDetectsBlockerOutsideFilter()throws Exception{
+        JSONArray log=new JSONArray();
+        for(String pkg:new String[]{"org.sample.app","org.sample.other","org.sample.app"}){
+            log.put(new JSONObject().put("package",pkg).put("state","applied").put("title","review")
+                .put("undo",new JSONArray().put("pm").put("enable").put(pkg)));
+        }
+        assertEquals(Collections.singletonList(2),ChangeLog.blockers(log,0));
+        assertTrue(ChangeLog.canRestore(log,1));assertFalse(ChangeLog.canRestore(log,0));
+        screen(ModuleActivity.class,a->{
+            set(a,"records",log);set(a,"ready",true);
+            List<Integer> selected=get(a,"indices");selected.clear();selected.add(0);selected.add(1);
+            call(a,"dependencies");
+        },a->{
+            assertTrue(texts().contains(a.getString(R.string.depth_locked)+" · 1"));
+            assertTrue(texts().contains(a.getString(R.string.depth_open)+" · 1"));
+            assertEquals("applied",log.optJSONObject(0).optString("state"));
+        });
+        log.getJSONObject(2).put("state","restored");assertTrue(ChangeLog.canRestore(log,0));
+    }
+    @Test public void recycleNoResultsNeverEnablesEmptyAction(){
+        screen(RecycleActivity.class,a->{
+            set(a,"last",new RecycleBin.Scan());call(a,"collisions");
+        },a->{assertTrue(texts().contains("× 0 / 0"));Button empty=a.getWindow().getDecorView().findViewWithTag("recycle.empty");assertFalse(empty.isEnabled());});
+    }
+    @Test public void recycleSameDestinationNewestFirst(){
+        screen(RecycleActivity.class,a->{
+            RecycleBin.Scan scan=new RecycleBin.Scan();
+            for(int i=1;i<=3;i++){
+                RecycleBin.Item item=new RecycleBin.Item();item.name="image.jpg";
+                item.slot=FilePolicy.DATA+"/org.demo.test/.modify-recycle/slot"+i;
+                item.original=FilePolicy.DATA+"/org.demo.test/"+(i==3?"other/":"files/")+item.name;
+                item.type="file";item.deleted=i*1000L;item.size=i;
+                scan.items.add(item);
+            }
+            call(a,"applyScan",new Class<?>[]{RecycleBin.Scan.class},scan);call(a,"collisions");
+        },a->{assertTrue(texts().contains("× 1 / 3"));ok();},
+        a->{assertEquals(1,table().getCount());select(0);},
+        a->{assertEquals(2,table().getCount());assertTrue(table().getItemAtPosition(0).toString().contains("slot2"));});
+    }
+    @Test public void vendorCatalogDrillsDownWithoutShell(){
+        screen(PreinstalledActivity.class,a->click(a,R.string.depth_brands),a->{assertTrue(table().getCount()>0);select(0);},
+            a->{assertEquals(5,table().getCount());assertTrue(texts().contains(a.getString(R.string.depth_brand_note)));});
+    }
+    @Test public void adbReviewDoesNotConnectOrReplay(){
+        screen(AdbHostActivity.class,a->{
+            Deque<String> recent=get(a,"recent");recent.addFirst("first\nalpha\nbeta");recent.addFirst("second\nbeta\nalpha");
+            click(a,R.string.depth_ordered);
+        },a->select(0),a->select(0),a->{
+            assertTrue(texts().contains(a.getString(R.string.console_diff,1,1)));
+            assertNull(get(a,"client"));assertFalse((Boolean)get(a,"busy"));
+        });
+    }
+    @Test public void labSelectsOriginalResidualSample(){
+        screen(LabActivity.class,a->{
+            LabRun run=new LabRun(0,1000);
+            for(int i=0;i<5;i++)run.append(new LabRun.Row(1000*i,0,1,20,i==2?90:30,0,0,0,0,0,0,0));
+            set(a,"run",run);set(a,"column",1);call(a,"render");
+            click(a,R.string.depth_fit);
+        },a->{assertTrue(table().getItemAtPosition(1).toString().contains("#3"));select(0);},
+            a->{SeekBar seek=get(a,"cursor");assertEquals(2,seek.getProgress());});
+    }
+    @Test public void developerBitEditCommitsOnlyOnConfirmation(){
+        screen(DeveloperToolsActivity.class,a->{
+            EditText input=get(a,"input");input.setText("0x10");click(a,R.string.depth_bits);
+        },a->{
+            View bit=top().findViewWithTag("dev.bit.0");assertNotNull(bit);bit.performClick();
+            EditText input=get(a,"input");assertEquals("0x10",input.getText().toString());ok();
+        },a->{EditText input=get(a,"input");assertEquals("0x11",input.getText().toString());});
+    }
+    @Test public void downloadSlowSelectionUsesOnlyTheChosenAttempt(){
+        com.often591.modify.wifi.service.TransferTrace trace=new com.often591.modify.wifi.service.TransferTrace();
+        Class<?>[] record={long.class,long.class,boolean.class};
+        call(trace,"start",new Class<?>[]{long.class,long.class},0L,0L);
+        call(trace,"record",record,1000000000L,0L,false);
+        call(trace,"record",record,2000000000L,1024000L,true);
+        screen(com.often591.modify.wifi.ui.DownloadActivity.class,a->{
+            try{
+                Method method=trace.getClass().getDeclaredMethod("window",int.class);method.setAccessible(true);
+                Object data=method.invoke(trace,60);
+                Constructor<?> ctor=Class.forName("com.often591.modify.wifi.ui.TransferReview")
+                    .getDeclaredConstructor(android.content.Context.class,data.getClass());
+                ctor.setAccessible(true);Object review=ctor.newInstance(a,data);
+                View content=get(review,"view");
+                new android.app.AlertDialog.Builder(a).setView(content).show();
+            }catch(Exception e){throw new AssertionError(e);}
+        },a->click(a,R.string.depth_slow),a->{all(EditText.class).get(0).setText("0");ok();},
+        a->{assertEquals(1,table().getCount());select(0);},a->{
+            List<SeekBar> sliders=all(SeekBar.class);assertEquals(2,sliders.size());
+            assertEquals(0,sliders.get(0).getProgress());assertEquals(0,sliders.get(1).getProgress());
+        });
+    }
+}

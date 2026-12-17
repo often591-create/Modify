@@ -78,6 +78,8 @@ final class LiveTrend extends View {
         android.widget.CheckBox high=new android.widget.CheckBox(c);high.setText(R.string.trend_high);body.addView(high);
         android.widget.CheckBox segments=new android.widget.CheckBox(c);
         segments.setText(R.string.trend_segments);body.addView(segments);
+        TextView joint=Ui.text(body,"",14);
+        Ui.text(body,c.getString(R.string.depth_joint_note),13);
         TextView stats=Ui.text(body,"",14),details=Ui.text(body,"",14);details.setTextIsSelectable(true);
         java.text.DateFormat clock=java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM);
         java.util.Map<Long,String> labels=new java.util.HashMap<>();
@@ -87,6 +89,11 @@ final class LiveTrend extends View {
         Runnable update=()->{
             int cut=limit.getProgress();
             title.setText(c.getString(R.string.trend_amount,cut));limit.setContentDescription(title.getText());
+            ReadingWindow.Joint both=new ReadingWindow.Joint(frozen[0].runs(cut,cadence),frozen[1].runs(cut,cadence));
+            StringBuilder overlap=new StringBuilder(c.getString(R.string.depth_joint)).append(" · ").append(both.invalidClock?"—":both.total+" ms");
+            for(long[] span:both.spans)overlap.append('\n').append(ReadingWindow.cpuLabel((int)span[2])).append("  ")
+                .append(labels.get(span[0])).append(" → ").append(labels.get(span[1])).append(" · ").append(span[1]-span[0]).append(" ms");
+            joint.setText(overlap);
             StringBuilder totals=new StringBuilder(),rows=new StringBuilder();
             for(int i=0;i<frozen.length;i++){
                 ReadingWindow samples=frozen[i];

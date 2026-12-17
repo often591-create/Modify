@@ -33,6 +33,9 @@ public final class ClockActivity extends Activity {
             Ui.text(form,getString(R.string.session_help)+"\n"+getString(R.string.timer_range),14);
             android.widget.EditText minutes=durationInput(form,R.string.timer_min,25);
             android.widget.EditText seconds=durationInput(form,R.string.timer_sec,0);
+            android.widget.EditText rounds=durationInput(form,R.string.depth_rounds,1);
+            android.widget.EditText rest=durationInput(form,R.string.depth_rest,0);
+            Ui.text(form,getString(R.string.depth_session_limit),13);
             LinearLayout presets=Desk.line(this,true);form.addView(presets);
             for(int total:new int[]{30,300,1500}){
                 android.widget.Button b=Ui.button(presets,String.format(java.util.Locale.ROOT,"%02d:%02d",total/60,total%60),v->{
@@ -48,8 +51,9 @@ public final class ClockActivity extends Activity {
                 try{
                     int m=number(minutes),s=number(seconds);
                     if(m==0&&s==0)throw new IllegalArgumentException();
-                    startTimer(m,s);dialog.dismiss();
-                }catch(IllegalArgumentException invalid){seconds.setError(getString(R.string.timer_range));}
+                    session=new SessionClock(m,s,number(rounds),number(rest));
+                    session.toggle(now());redraw();Motion.reveal(time,8,0);dialog.dismiss();
+                }catch(IllegalArgumentException invalid){seconds.setError(getString(R.string.timer_range)+"\n"+getString(R.string.depth_session_limit));}
             });return;
         }
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);
@@ -265,8 +269,13 @@ public final class ClockActivity extends Activity {
             long left=session.shown(now());
             boolean done=session.duration>0&&left==0;
             world.setVisibility(View.GONE);date.setVisibility(View.VISIBLE);
-            time.setText(SessionClock.label(left));
+            long elapsed=session.duration-left;
+            time.setText(SessionClock.label(session.rounds>1?session.phaseLeft(elapsed):left));
             if(done)date.setText(R.string.session_done);
+            else if(session.rounds>1)date.setText(String.format(Locale.ROOT,"%s%s  %d / %d  ·  ↓ %s",
+                session.running?"":getString(R.string.session_paused)+" · ",
+                getString(session.resting(elapsed)?R.string.depth_break:R.string.depth_active),session.round(elapsed),
+                session.rounds,SessionClock.label(left)));
             else if(!session.running)date.setText(R.string.session_paused);
             else if(!session.history.isEmpty())date.setText(session.history.getFirst());
             else date.setText(session.duration==0?getString(R.string.session_watch):"↓ "+SessionClock.label(session.duration));

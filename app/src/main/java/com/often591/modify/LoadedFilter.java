@@ -24,6 +24,9 @@ final class LoadedFilter<T> {
     private int window;
     private LoadedViewState pending;
     private AlertDialog open;
+    private int extraLabel;
+    private Runnable extra;
+    void review(int label,Runnable action){extraLabel=label;extra=action;}
     LoadedFilter(LinearLayout parent,List<T> loaded,Function<T,String> name,ToLongFunction<T> size,Function<T,String> category,
                  ToLongFunction<T> timestamp,int title,Runnable apply){
         this.timestamp=timestamp;windows=parent.getResources().getStringArray(R.array.time_windows);
@@ -54,6 +57,9 @@ final class LoadedFilter<T> {
                     .setPositiveButton(android.R.string.ok,(d,i)->use.run()).create();
             Desk.secondary(Ui.button(form,c.getString(R.string.storage_profile),tap->{
                 dialog.dismiss();use.run();profile(apply);
+            }));
+            if(extra!=null)Desk.secondary(Ui.button(form,c.getString(extraLabel),tap->{
+                dialog.dismiss();extra.run();
             }));
             open=dialog;dialog.show();
         });

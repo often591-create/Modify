@@ -21,7 +21,7 @@ import org.json.JSONObject;
 public class FilesActivity extends Activity {
     @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Appearance.wrap(base)); }
 
-    private static final class Entry {
+    static final class Entry {
         final String name, type, path, reason;
         final long size,modified;
         Entry(JSONObject object, String directory) {
@@ -91,6 +91,7 @@ public class FilesActivity extends Activity {
             getString(R.string.storage_directory):StorageProfile.suffix(e.name),e->e.modified,R.string.time_modified,()->{
             filter.update();adapter.notifyDataSetChanged();list.setSelection(0);
         });
+        filter.review(R.string.depth_folders,this::compareFolder);
         if(getLastNonConfigurationInstance() instanceof LoadedViewState.Folders){
             folders=(LoadedViewState.Folders)getLastNonConfigurationInstance();
             filter.restore(folders.get(current));
@@ -144,7 +145,7 @@ public class FilesActivity extends Activity {
         if(!path.equals(current)){
             folderDirection=path.equals(FilePolicy.parent(current))?-1:1;
             folders.put(current,filter.snapshot(list,e->e.path));
-            shown.clear();filter.restore(folders.get(path));adapter.notifyDataSetChanged();nextOffset=-1;updateButtons();
+            complete=false;shown.clear();filter.restore(folders.get(path));adapter.notifyDataSetChanged();nextOffset=-1;updateButtons();
         }
         current = path; location.setText(path); copied = copied != null && FilePolicy.allowed(copied,false) ? copied : null;
         load(false);
@@ -158,6 +159,45 @@ public class FilesActivity extends Activity {
         list.setEnabled(enabled); progress.setVisibility(busy || loading ? View.VISIBLE : View.GONE);
     }
 
+    static RecordDiff metadata(List<Entry> entries){
+        RecordDiff out=new RecordDiff();
+        for(Entry e:entries){
+            if("unavailable".equals(e.type)||e.modified<0||e.size<0)throw new IllegalArgumentException();
+            out.put(e.name,e.type+" · "+e.size+" B · "+e.modified);
+        }
+        return out;
+    }
+    private RecordDiff baseline;
+    private String baselinePath;
+    private boolean complete;
+    private int expectedCount;
+    private boolean consistent;
+    private void compareFolder(){
+        if(busy||loading||!complete||!Shell.ready()){
+            message(getString(R.string.depth_folders),getString(R.string.depth_incomplete));return;
+        }
+        int revision=loadGeneration;
+        final String folder=current;
+        RecordDiff now;
+        try{
+            now=metadata(shown);
+        }catch(IllegalArgumentException invalid){
+            message(getString(R.string.depth_folders),getString(R.string.depth_incomplete));return;
+        }
+        boolean comparable=baseline!=null&&folder.equals(baselinePath);
+        List<String> diff=comparable?baseline.compare(now,false):new java.util.ArrayList<>();
+        String detail=getString(R.string.depth_folder_note)+"\n\nA  "+(baseline==null?"—":baselinePath+" × "+baseline.rows.size())+
+            "\nB  "+folder+" × "+now.rows.size()+(comparable?"\nΔ "+diff.size():"");
+        android.app.AlertDialog.Builder builder=new android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.depth_folders).setMessage(detail)
+            .setPositiveButton(R.string.power_mark,(d,w)->{
+                if(revision==loadGeneration&&!busy&&!loading&&folder.equals(current)){baseline=now;baselinePath=folder;}
+            }).setNegativeButton(android.R.string.cancel,null);
+        if(!diff.isEmpty())builder.setNeutralButton(R.string.depth_changes,(d,w)->
+            SearchPicker.show(this,R.string.depth_changes,diff,i->message(getString(R.string.depth_changes),diff.get(i))));
+        else if(baseline!=null)builder.setNeutralButton(R.string.power_mark_clear,(d,w)->{baseline=null;baselinePath=null;});
+        builder.show();
+    }
     private void load(boolean append) {
         if (busy || loading) return;
         if (!ChangeLog.primaryUser()) { status.setText(S.get(R.string.files_10)); return; }
@@ -165,6 +205,7 @@ public class FilesActivity extends Activity {
         if (append && nextOffset < 0) return;
         final String requested = current;
         final int offset = append ? nextOffset : 0, token = ++loadGeneration;
+        complete=false;
         loading = true; status.setText(S.get(R.string.files_11)); updateButtons();
         Shell.background(() -> {
             Shell.Result result = Shell.fileListNow(requested,offset);
@@ -192,6 +233,9 @@ public class FilesActivity extends Activity {
                 } else {
                     if (!append) shown.clear();
                     shown.addAll(entries);filter.update();adapter.notifyDataSetChanged(); nextOffset = nextPage;
+                    if(!append){expectedCount=count;consistent=true;}
+                    consistent&=expectedCount==count&&hidden==0;
+                    complete=consistent&&nextPage<0&&shown.size()==count;
                     boolean waiting=filter.align(list,e->e.path,nextPage>=0);
                     if(!append&&folderDirection!=0)Motion.page(list,folderDirection);
                     status.setText(S.get(R.string.files_16, shown.size(), count, (hidden > 0 ? S.get(R.string.files_17, hidden) : ""), (copied != null ? S.get(R.string.files_18, FilePolicy.name(copied)) : "")));

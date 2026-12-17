@@ -165,6 +165,35 @@ public final class WorkbenchActivity extends Activity {
             row.addView(label(this,getString(text[i]),14,ink(this),false),flex());
         }
     }
+    private void chooseKeepers(List<Uri> files,BenchPolicy.Groups groups){
+        int[] keep=BenchPolicy.keepers(groups);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+        LinearLayout box=Desk.line(this,false);Desk.pad(box,16,8);scroll.addView(box);
+        Ui.text(box,getString(R.string.depth_keep_note),14);
+        for(int n=1;n<=groups.sets;n++){
+            final int g=n;
+            BenchSession.Item example=session.items.get(files.get(keep[g]));
+            Ui.section(box,getString(R.string.bench_group,g)+" · "+size(example.digest.bytes));
+            Ui.text(box,"SHA-256  "+example.digest.sha256.substring(0,16)+"…",13);
+            android.widget.RadioGroup options=new android.widget.RadioGroup(this);box.addView(options);
+            for(int i=0;i<files.size();i++)if(groups.group[i]==g){
+                android.widget.RadioButton option=new android.widget.RadioButton(this);
+                option.setId(android.view.View.generateViewId());option.setTag(i);
+                option.setText(String.format(java.util.Locale.ROOT,"#%d  %s",i+1,name(session.items.get(files.get(i)))));
+                options.addView(option);option.setChecked(keep[g]==i);
+            }
+            options.setOnCheckedChangeListener((group,id)->{
+                if(id!=-1)keep[g]=(Integer)group.findViewById(id).getTag();
+            });
+        }
+        new AlertDialog.Builder(this).setTitle(R.string.depth_keep).setView(scroll)
+            .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->{
+                if(session.busy()||!selected().equals(files))return;
+                boolean[] remove=BenchPolicy.deselect(groups,keep);
+                for(int i=0;i<remove.length;i++)if(remove[i])session.picked.remove(files.get(i));
+                session.reference=null;session.notice=R.string.bench_kept;render();
+            }).show();
+    }
     private void groups(int mode){
         java.util.Map<String,List<BenchSession.Item>> groups=new java.util.TreeMap<>();
         for(BenchSession.Item item:session.items.values()){
@@ -401,6 +430,7 @@ public final class WorkbenchActivity extends Activity {
                 TextView result=label(this,getString(R.string.bench_sets,groups.sets,groups.copies,size(groups.bytes)),
                         15,Ui.dark(this)?0xff7ae6d5:0xff006e68,true);
                 actions.addView(result);result.setTag("bench.result");gap(actions,5);
+                secondary(Ui.button(actions,getString(R.string.depth_keep),v->chooseKeepers(files,groups)));
                 Ui.button(actions,getString(R.string.bench_unique),v->{
                     for(int n=0;n<files.size();n++)if(groups.extra[n])session.picked.remove(files.get(n));
                     session.reference=null;session.notice=R.string.bench_kept;render();

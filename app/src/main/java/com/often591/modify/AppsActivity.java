@@ -428,6 +428,33 @@ public final class AppsActivity extends Activity {
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);
         LinearLayout body=Desk.line(this,false);scroll.addView(body);Desk.pad(body,16,6);
         Ui.text(body,getString(R.string.foot_hint),14);
+        Desk.secondary(Ui.button(body,getString(R.string.depth_target),tap->{
+            int[] flags=new int[rows.size()];
+            for(int i=0;i<rows.size();i++){
+                App app=rows.get(i);
+                flags[i]=(app.splits>0?1:0)|(app.enabled?0:2)|(app.shared?4:0);
+            }
+            boolean[] choices=new boolean[3];
+            String[] filters={getString(R.string.depth_split),getString(R.string.depth_disabled),getString(R.string.depth_uid)};
+            new AlertDialog.Builder(this).setTitle(R.string.depth_target).setMultiChoiceItems(filters,choices,(d,i,on)->choices[i]=on)
+                .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->{
+                    int required=(choices[0]?1:0)|(choices[1]?2:0)|(choices[2]?4:0);
+                    java.util.Map<Integer,ApkFootprint.Group> groups=ApkFootprint.matrix(sizes,targets,flags,required);
+                    android.widget.ScrollView page=new android.widget.ScrollView(this);
+                    LinearLayout sheet=Desk.line(this,false);Desk.pad(sheet,14,6);page.addView(sheet);
+                    if(groups.isEmpty())Ui.text(sheet,getString(R.string.depth_none),14);
+                    long total=0;
+                    for(ApkFootprint.Group group:groups.values())total+=group.bytes;
+                    for(int key:groups.keySet()){
+                        int b=key%10-1;
+                        int[] bounds=ApkFootprint.MIB;
+                        String band=b<0?"?":bounds[b]+(b+1==bounds.length?"+":" – <"+bounds[b+1])+" MiB";
+                        footprintGroup(sheet,rows,"Target SDK "+(key/10==0?"?":key/10)+" · "+band,groups.get(key),total);
+                    }
+                    new AlertDialog.Builder(this).setTitle(R.string.depth_target).setView(page)
+                        .setPositiveButton(android.R.string.ok,null).show();
+                }).show();
+        }));
         footprintGroup(body,rows,getString(R.string.foot_total),data.all,data.all.bytes);
         if(data.all.bytes>0)footprintGroup(body,rows,getString(R.string.foot_largest),data.largest,data.all.bytes);
         for(int b:data.bands.keySet()){

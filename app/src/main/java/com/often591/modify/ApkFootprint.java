@@ -22,6 +22,19 @@ final class ApkFootprint {
         while(bucket+1<MIB.length&&bytes>=MIB[bucket+1]*1048576L)bucket++;
         return bucket;
     }
+    static Map<Integer,Group> matrix(long[] sizes,int[] sdk,int[] flags,int required){
+        if(sizes.length!=sdk.length||sdk.length!=flags.length)throw new IllegalArgumentException();
+        Map<Integer,Group> result=new TreeMap<>();
+        for(int i=0;i<sizes.length;i++){
+            if((flags[i]&required)!=required)continue;
+            int target=Math.max(0,sdk[i]);
+            if(target>Integer.MAX_VALUE/10-1)target=0;
+            int key=target*10+band(sizes[i])+1;
+            result.computeIfAbsent(key,k->new Group()).add(i,sizes[i]);
+        }
+        for(Group group:result.values())group.rows.sort((a,b)->Long.compare(sizes[b],sizes[a]));
+        return result;
+    }
     ApkFootprint(long[] sizes,int[] sdk){
         if(sizes.length!=sdk.length)throw new IllegalArgumentException();
         for(int i=0;i<sizes.length;i++)all.add(i,sizes[i]);

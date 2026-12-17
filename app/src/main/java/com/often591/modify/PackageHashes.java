@@ -46,6 +46,8 @@ final class PackageHashes {
         box.addView(input,lp(-1,-2));
         Button check=Ui.button(box,a.getString(R.string.parts_compare),null);
         check.setEnabled(false);check.setTag("install.hash.check");
+        Button trace=Ui.button(box,a.getString(R.string.depth_part_detail),null);
+        secondary(trace);trace.setVisibility(View.GONE);
         TextView verdict=Ui.text(box,"",15);verdict.setTag("install.hash.status");
         AlertDialog dialog=new AlertDialog.Builder(a).setTitle(R.string.parts_title)
             .setView(scroll).setPositiveButton(android.R.string.ok,null).create();
@@ -54,7 +56,7 @@ final class PackageHashes {
         input.addTextChangedListener(new TextWatcher(){
             public void beforeTextChanged(CharSequence text,int start,int count,int after){}
             public void onTextChanged(CharSequence text,int start,int before,int count){
-                revision[0]++;verdict.setText("");check.setEnabled(text.length()!=0);
+                revision[0]++;trace.setVisibility(View.GONE);trace.setOnClickListener(null);verdict.setText("");check.setEnabled(text.length()!=0);
             }
             public void afterTextChanged(Editable text){}
         });
@@ -69,6 +71,25 @@ final class PackageHashes {
                     StringBuilder text=new StringBuilder(a.getString(result.complete()?R.string.parts_ok:R.string.parts_no));
                     text.append("\n").append(a.getString(R.string.parts_counts,result.matches,hashes.size(),result.extra,result.invalid));
                     for(int i:result.unlisted)text.append("\n\n").append(names.get(i));
+                    trace.setVisibility(result.byLine.isEmpty()?View.GONE:View.VISIBLE);
+                    trace.setOnClickListener(click->{
+                        List<String> rows=new ArrayList<>();
+                        String[] lines=raw.split("\\r?\\n");
+                        for(Map.Entry<Integer,Integer> entry:result.byLine.entrySet()){
+                            int id=entry.getValue();
+                            rows.add("#"+entry.getKey()+"  "+(id<0?a.getString(id==-1?R.string.depth_extra:R.string.depth_invalid):
+                                "→ #"+(id+1)+"  "+names.get(id)));
+                        }
+                        List<Integer> numbers=new ArrayList<>(result.byLine.keySet());
+                        SearchPicker.show(a,R.string.depth_part_detail,rows,i->{
+                            int line=numbers.get(i);
+                            int start=0;
+                            for(int n=1;n<line;n++)start=raw.indexOf('\n',start)+1;
+                            if(request==revision[0]&&dialog.isShowing()){
+                                input.requestFocus();input.setSelection(start,start+lines[line-1].length());
+                            }
+                        });
+                    });
                     verdict.setText(text);Motion.reveal(verdict,6,0);
                 });
             });

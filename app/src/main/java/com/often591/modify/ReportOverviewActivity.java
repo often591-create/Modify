@@ -443,6 +443,31 @@ public final class ReportOverviewActivity extends Activity {
         TextView total=Ui.text(header,"",14);
         list.addHeaderView(header,null,false);
         List<IncidentWindows.Bucket> buckets=new ArrayList<>();
+        Ui.text(header,getString(R.string.depth_co_note),13);
+        Desk.secondary(Ui.button(header,getString(R.string.depth_co),v->{
+            List<IncidentWindows.Pair> pairs=IncidentWindows.recurring(buckets);
+            if(pairs.isEmpty()){android.widget.Toast.makeText(this,R.string.depth_none,android.widget.Toast.LENGTH_SHORT).show();return;}
+            List<String> rows=new ArrayList<>();
+            for(IncidentWindows.Pair p:pairs)rows.add(kinds[p.a]+" + "+kinds[p.b]+"  × "+p.hits.size());
+            SearchPicker.show(this,R.string.depth_co,rows,i->{
+                IncidentWindows.Pair pair=pairs.get(i);
+                List<String> times=new ArrayList<>();
+                for(IncidentWindows.Bucket b:pair.hits)times.add(b.range()+"  #"+b.events.get(0).line+
+                    "\n"+kinds[pair.a]+" × "+b.counts[pair.a]+" · "+kinds[pair.b]+" × "+b.counts[pair.b]+
+                    "\n"+android.text.TextUtils.join(", ",b.packages));
+                SearchPicker.show(this,R.string.depth_co,times,k->{
+                    List<String> events=new ArrayList<>();
+                    List<IncidentIndex.Event> refs=new ArrayList<>();
+                    for(IncidentIndex.Event e:pair.hits.get(k).events)if(e.kind==pair.a||e.kind==pair.b){
+                        events.add(eventLabel(e));refs.add(e);
+                    }
+                    SearchPicker.show(this,R.string.depth_co,events,n->{
+                        IncidentIndex.Event e=refs.get(n);
+                        excerpt(kinds[e.kind],e.offset,e.line,times.get(k)+"\n\n",e.owner.split(":",2)[0]);
+                    });
+                });
+            });
+        }));
         ArrayAdapter<String> labels=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1);
         list.setAdapter(labels);
         android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(R.string.window_title)

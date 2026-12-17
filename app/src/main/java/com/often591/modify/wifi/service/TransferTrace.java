@@ -61,6 +61,20 @@ public final class TransferTrace {
             }
             return sorted[sorted.length-1].rate();
         }
+        /** Inclusive source offsets sorted by duration. Never splice attempts. */
+        public java.util.List<int[]> slow(double bytesPerSecond){
+            if(!Double.isFinite(bytesPerSecond)||bytesPerSecond<0)throw new IllegalArgumentException();
+            java.util.List<int[]> out=new java.util.ArrayList<>();
+            for(int i=0;i<samples.length;i++){
+                if(samples[i].rate()>bytesPerSecond)continue;
+                int start=i;
+                while(i+1<samples.length&&samples[i+1].attempt==samples[i].attempt
+                        &&samples[i+1].rate()<=bytesPerSecond)i++;
+                out.add(new int[]{start,i});
+            }
+            out.sort((a,b)->Long.compare(slice(b[0],b[1]).duration,slice(a[0],a[1]).duration));
+            return out;
+        }
         public String csv(){
             StringBuilder out=new StringBuilder("attempt,active_end_ns,interval_ns,received_bytes,bytes_per_second\r\n");
             long elapsed=0;

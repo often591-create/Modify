@@ -26,6 +26,29 @@ final class IncidentWindows {
             if(!e.owner.isEmpty())packages.add(e.owner.split(":",2)[0]);
         }
     }
+    static final class Pair {
+        final int a,b;
+        final List<Bucket> hits=new ArrayList<>();
+        Pair(int a,int b){this.a=a;this.b=b;}
+    }
+    static List<Pair> recurring(List<Bucket> windows){
+        int n=ReportEvidence.KINDS;
+        Map<Integer,Pair> pairs=new TreeMap<>();
+        for(Bucket bucket:windows){
+            long[] min=new long[n],max=new long[n];
+            Arrays.fill(min,Long.MAX_VALUE);
+            for(IncidentIndex.Event e:bucket.events){
+                min[e.kind]=Math.min(min[e.kind],e.line);max[e.kind]=Math.max(max[e.kind],e.line);
+            }
+            for(int i=0;i<n;i++)if(bucket.counts[i]>0)for(int k=i+1;k<n;k++)if(bucket.counts[k]>0){
+                if(min[i]==max[k]&&min[k]==max[i])continue;
+                pairs.computeIfAbsent(i*n+k,key->new Pair(key/n,key%n)).hits.add(bucket);
+            }
+        }
+        List<Pair> out=new ArrayList<>();
+        for(Pair p:pairs.values())if(p.hits.size()>1)out.add(p);
+        out.sort((a,b)->Integer.compare(b.hits.size(),a.hits.size()));return out;
+    }
     final List<Bucket> buckets=new ArrayList<>();
     int missing;
     IncidentWindows(Collection<IncidentIndex.Event> input,int seconds,boolean sameApp){

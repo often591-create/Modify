@@ -50,7 +50,7 @@ final class LocalCodec {
         for(int i=0;i<data.length;i++)data[i]=(byte)Integer.parseInt(value.substring(i*2,i*2+2),16);
         return data;
     }
-    static String integer(String raw,int width){
+    static BigInteger bits(String raw,int width){
         if(width!=8&&width!=16&&width!=32&&width!=64)throw new IllegalArgumentException();
         String value=raw.toLowerCase(Locale.ROOT);
         boolean negative=value.startsWith("-");
@@ -61,7 +61,15 @@ final class LocalCodec {
         BigInteger n=new BigInteger(value,radix),mod=BigInteger.ONE.shiftLeft(width);
         if(negative)n=n.negate();
         if(n.compareTo(mod)>=0||n.compareTo(mod.shiftRight(1).negate())<0)throw new IllegalArgumentException();
-        BigInteger bits=n.mod(mod);
+        return n.mod(mod);
+    }
+    static BigInteger field(BigInteger word,int low,int high,int width){
+        if(low<0||high<low||high>=width||width>64||word.signum()<0||word.bitLength()>width)
+            throw new IllegalArgumentException();
+        return word.shiftRight(low).and(BigInteger.ONE.shiftLeft(high-low+1).subtract(BigInteger.ONE));
+    }
+    static String integer(String raw,int width){
+        BigInteger bits=bits(raw,width),mod=BigInteger.ONE.shiftLeft(width);
         String hex=bits.toString(16).toUpperCase(Locale.ROOT),binary=bits.toString(2);
         String zeros="0000000000000000000000000000000000000000000000000000000000000000";
         hex=zeros.substring(0,width/4-hex.length())+hex;

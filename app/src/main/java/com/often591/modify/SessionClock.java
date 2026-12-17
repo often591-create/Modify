@@ -3,7 +3,14 @@ package com.often591.modify;
 import java.util.*;
 /** Elapsed realtime, independent of wall-clock or time-zone changes. */
 final class SessionClock {
-    final long duration;
+    final long duration,work,rest;
+    final int rounds;
+    int round(long elapsed){return rounds==1?1:Math.min(rounds,1+(int)(elapsed/(work+rest)));}
+    boolean resting(long elapsed){return rounds>1&&elapsed<duration&&elapsed%(work+rest)>=work;}
+    long phaseLeft(long elapsed){
+        if(elapsed>=duration)return 0;
+        return (resting(elapsed)?work+rest:work)-elapsed%(work+rest);
+    }
     long base,started,previous;
     int laps;
     boolean running;
@@ -22,12 +29,18 @@ final class SessionClock {
     SessionClock(int minutes){
         this(minutes,0);
     }
-    SessionClock(int minutes,int seconds){
+    SessionClock(int minutes,int seconds){this(minutes,seconds,1,0);}
+    SessionClock(int minutes,int seconds,int rounds,int restSeconds){
         if(minutes<0||minutes>1440||seconds<0||seconds>=60||minutes==1440&&seconds>0)
             throw new IllegalArgumentException();
-        duration=minutes*60000L+seconds*1000L;
+        work=minutes*60000L+seconds*1000L;
+        if(rounds<1||rounds>99||restSeconds<0||restSeconds>3600||
+                rounds>1&&work==0||rounds==1&&restSeconds!=0)throw new IllegalArgumentException();
+        this.rounds=rounds;rest=restSeconds*1000L;
+        duration=work*rounds+rest*(rounds-1);
+        if(duration>86400000L)throw new IllegalArgumentException();
     }
-    SessionClock reset(){return new SessionClock((int)(duration/60000),(int)(duration/1000%60));}
+    SessionClock reset(){return new SessionClock((int)(work/60000),(int)(work/1000%60),rounds,(int)(rest/1000));}
     long[] bestWindow(int count){
         if(count<1||count>splits.size())return null;
         long best=Long.MAX_VALUE,total=0;

@@ -35,6 +35,49 @@ public final class AdbHostActivity extends Activity {
     private TextView status, output, keyText;
     private String[] held;
     private final java.util.ArrayDeque<String> recent=new java.util.ArrayDeque<>();
+    private int outputRevision;
+    private boolean calculating;
+    private void ordered(){
+        if(calculating)return;
+        java.util.List<String> values=new java.util.ArrayList<>(recent);
+        if(values.size()<2){android.widget.Toast.makeText(this,R.string.depth_diff_limit,android.widget.Toast.LENGTH_LONG).show();return;}
+        java.util.Collections.reverse(values);
+        int token=outputRevision;
+        java.util.List<String> labels=new java.util.ArrayList<>();
+        for(String value:values)labels.add("#"+(labels.size()+1)+" · "+value.substring(0,value.indexOf('\n')));
+        SearchPicker.show(this,R.string.depth_ordered,labels.subList(0,values.size()-1),a->{
+            if(token!=outputRevision)return;
+            SearchPicker.show(this,R.string.depth_ordered,labels.subList(a+1,values.size()),offset->{
+                if(token!=outputRevision||calculating)return;
+                int b=a+1+offset;
+                calculating=true;
+                Shell.background(()->{
+                    String x=values.get(a),y=values.get(b);
+                    String[] left=LineChanges.split(x.substring(x.indexOf('\n')+1));
+                    String[] right=LineChanges.split(y.substring(y.indexOf('\n')+1));
+                    OrderedDiff result=left==null||right==null?null:new OrderedDiff(left,right);
+                    Shell.ui(()->{
+                        calculating=false;
+                        if(isFinishing()||isDestroyed()||token!=outputRevision)return;
+                        String text="A "+labels.get(a)+"\nB "+labels.get(b)+"\n\n"+(result==null?getString(R.string.depth_diff_limit):
+                            getString(R.string.console_diff,result.added,result.removed));
+                        android.app.AlertDialog.Builder menu=new android.app.AlertDialog.Builder(this)
+                            .setTitle(R.string.depth_ordered).setMessage(text).setNegativeButton(android.R.string.cancel,null);
+                        if(result!=null&&!result.edits.isEmpty())menu.setPositiveButton(R.string.depth_changes,(d,w)->{
+                            if(token!=outputRevision)return;
+                            SearchPicker.show(this,R.string.depth_ordered,result.edits,i->{
+                                if(token!=outputRevision)return;
+                                android.app.AlertDialog detail=new android.app.AlertDialog.Builder(this)
+                                    .setMessage(result.edits.get(i)).setPositiveButton(android.R.string.ok,null).create();
+                                detail.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);detail.show();
+                            });
+                        });
+                        menu.show();
+                    });
+                });
+            });
+        });
+    }
     private void browseOutput(){
         java.util.List<String> copy=new java.util.ArrayList<>(recent);
         java.util.List<String> labels=new java.util.ArrayList<>();
@@ -124,11 +167,12 @@ public final class AdbHostActivity extends Activity {
                 new android.app.AlertDialog.Builder(this).setTitle(R.string.pick_console)
                     .setMessage(numbered.get(i)).setPositiveButton(android.R.string.ok,null).show());
         }));
+        Desk.secondary(Ui.button(page,getString(R.string.depth_ordered),v->ordered()));
         Desk.secondary(Ui.button(page,getString(R.string.console_recent),v->browseOutput()));
         Desk.secondary(Ui.button(page,getString(R.string.console_hold),v->compareOutput()));
         Desk.secondary(Ui.button(page,getString(R.string.console_clear),v->{
             if(busy)return;
-            held=null;recent.clear();
+            held=null;recent.clear();outputRevision++;
             command.setText("");output.setText("");hostInput.setText("");portInput.setText("");
             status.setText(R.string.console_cleared);
         }));
@@ -156,7 +200,7 @@ public final class AdbHostActivity extends Activity {
 
     private void closeClient() {
         AdbClient c = client; client = null; generation++;
-        activeDevice=null;viaUsb=false;busy=false;recent.clear();held=null;
+        activeDevice=null;viaUsb=false;busy=false;recent.clear();held=null;outputRevision++;
         if (c != null) io.execute(c::close);
     }
 

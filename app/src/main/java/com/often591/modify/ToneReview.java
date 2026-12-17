@@ -23,6 +23,67 @@ final class ToneReview {
             return new Sample(pixels,w,h);
         }finally{small.recycle();}
     }
+    private static void region(Activity a,Sample before,Sample after){
+        ScrollView scroll=new ScrollView(a);
+        LinearLayout box=Desk.line(a,false);Desk.pad(box,16,6);scroll.addView(box);
+        Ui.text(box,a.getString(R.string.depth_roi_note),13);
+        ImageView preview=new ImageView(a);
+        Bitmap base=Bitmap.createBitmap(after.colors,after.width,after.height,Bitmap.Config.ARGB_8888);
+        Bitmap display=base.copy(Bitmap.Config.ARGB_8888,true);
+        preview.setImageBitmap(display);box.addView(preview,Desk.lp(-1,Ui.dp(a,150)));
+        Canvas canvas=new Canvas(display);
+        Paint stroke=new Paint();stroke.setStyle(Paint.Style.STROKE);stroke.setColor(0xffffc348);
+        TextView result=Ui.text(box,"",14);
+        LinearLayout presets=Desk.line(a,true);box.addView(presets);
+        SeekBar[] bars=new SeekBar[4];
+        String[] names={"X₁","X₂","Y₁","Y₂"};
+        for(int i=0;i<4;i++){
+            LinearLayout row=Desk.line(a,true);box.addView(row);
+            Ui.text(row,names[i],14);
+            bars[i]=new SeekBar(a);bars[i].setMax(100);bars[i].setContentDescription(names[i]);
+            bars[i].setProgress(i%2==0?0:100);row.addView(bars[i],new LinearLayout.LayoutParams(0,Ui.dp(a,44),1));
+        }
+        Runnable render=()->{
+            RegionStats s=new RegionStats(before.colors,after.colors,after.width,bars[0].getProgress(),
+                bars[1].getProgress(),bars[2].getProgress(),bars[3].getProgress());
+            canvas.drawColor(Color.TRANSPARENT,PorterDuff.Mode.CLEAR);
+            canvas.drawBitmap(base,0,0,null);
+            canvas.drawRect(s.rect[0]+.5f,s.rect[1]+.5f,s.rect[2]-.5f,s.rect[3]-.5f,stroke);
+            preview.invalidate();
+            StringBuilder out=new StringBuilder("X "+bars[0].getProgress()+"–"+bars[1].getProgress()+"% · Y "+
+                bars[2].getProgress()+"–"+bars[3].getProgress()+"% · n "+s.count);
+            if(s.count==0)out.append("\n").append(a.getString(R.string.depth_none));
+            else for(int k=0;k<4;k++)out.append(String.format(java.util.Locale.ROOT,
+                "\n%c  %.1f → %.1f  Δ %+.1f   (0/255) %d → %d","YRGB".charAt(k),s.mean(0,k),s.mean(1,k),
+                s.mean(1,k)-s.mean(0,k),s.clipped[0][k],s.clipped[1][k]));
+            result.setText(out);
+        };
+        for(int i=0;i<4;i++){
+            int pos=i;
+            bars[i].setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+                public void onStartTrackingTouch(SeekBar b){}
+                public void onStopTrackingTouch(SeekBar b){}
+                public void onProgressChanged(SeekBar bar,int value,boolean user){
+                    int other=bars[pos^1].getProgress();
+                    int bounded=pos%2==0?Math.min(value,other-1):Math.max(value,other+1);
+                    if(value!=bounded){bar.setProgress(bounded);return;}
+                    render.run();
+                }
+            });
+        }
+        for(int margin:new int[]{0,25}){
+            Button b=Ui.button(presets,a.getString(margin==0?R.string.depth_roi_reset:R.string.depth_roi_center),v->{
+                bars[0].setProgress(0);bars[2].setProgress(0);
+                bars[1].setProgress(100-margin);bars[3].setProgress(100-margin);
+                bars[0].setProgress(margin);bars[2].setProgress(margin);
+            });
+            Desk.secondary(b);b.setLayoutParams(Desk.flex());
+        }
+        render.run();
+        new AlertDialog.Builder(a).setTitle(R.string.depth_roi).setView(scroll)
+            .setNeutralButton(android.R.string.copy,(d,i)->Desk.copyReport(a,"RGB",result.getText().toString()))
+            .setPositiveButton(android.R.string.ok,null).show();
+    }
     static void show(Activity a,Bitmap source,ColorFilter filter){
         Sample before=sample(source,null),after=sample(source,filter);
         ToneBins[] pair={new ToneBins(before.colors),new ToneBins(after.colors)};
@@ -30,6 +91,7 @@ final class ToneReview {
         ScrollView scroll=new ScrollView(a);LinearLayout body=Desk.line(a,false);scroll.addView(body);Desk.pad(body,16,6);
         Ui.text(body,a.getString(R.string.tone_note),13);
         Desk.secondary(Ui.button(body,a.getString(R.string.pixel_title),v->PixelScope.show(a,source,filter)));
+        Desk.secondary(Ui.button(body,a.getString(R.string.depth_roi),v->region(a,before,after)));
         Spinner channels=new Spinner(a);body.addView(channels);
         channels.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,
             a.getResources().getStringArray(R.array.tone_channels)));

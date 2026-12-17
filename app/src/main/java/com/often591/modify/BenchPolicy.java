@@ -5,6 +5,23 @@ import java.util.List;
 /** Selection order determines which copy to keep. Unknown and failed reads are never equal. */
 final class BenchPolicy {
     private BenchPolicy() {}
+    static int[] keepers(Groups groups){
+        int[] keep=new int[groups.sets+1];
+        java.util.Arrays.fill(keep,-1);
+        for(int i=0;i<groups.group.length;i++){
+            int g=groups.group[i];
+            if(g>0&&keep[g]<0)keep[g]=i;
+        }
+        return keep;
+    }
+    static boolean[] deselect(Groups groups,int[] keep){
+        if(keep.length!=groups.sets+1)throw new IllegalArgumentException();
+        for(int g=1;g<keep.length;g++)
+            if(keep[g]<0||keep[g]>=groups.group.length||groups.group[keep[g]]!=g)throw new IllegalArgumentException();
+        boolean[] remove=new boolean[groups.group.length];
+        for(int i=0;i<remove.length;i++)remove[i]=groups.group[i]!=0&&keep[groups.group[i]]!=i;
+        return remove;
+    }
     static final class Groups {
         final int[] group;
         final boolean[] extra;

@@ -48,6 +48,26 @@ final class ReadingWindow {
         long start,end,observedMs,aboveMs;
         final List<Segment> segments=new ArrayList<>();
     }
+    static final class Joint {
+        final List<long[]> spans=new ArrayList<>();
+        long total;
+        final boolean invalidClock;
+        Joint(Runs cpu,Runs ram){
+            invalidClock=cpu.clockBreaks!=0||ram.clockBreaks!=0;
+            if(invalidClock)return;
+            for(Segment a:cpu.segments)for(Segment b:ram.segments){
+                long start=Math.max(a.start,b.start),end=Math.min(a.end,b.end);
+                if(a.source==0||end<=start)continue;
+                spans.add(new long[]{start,end,a.source});
+            }
+            spans.sort(Comparator.comparingLong(p->p[0]));
+            long prior=0;
+            for(long[] span:spans){
+                total+=Math.max(0,span[1]-Math.max(prior,span[0]));
+                prior=Math.max(prior,span[1]);
+            }
+        }
+    }
     Runs runs(int threshold,long intervalMs){
         Runs out=new Runs();
         Segment active=null;

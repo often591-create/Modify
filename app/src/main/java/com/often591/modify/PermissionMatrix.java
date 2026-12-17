@@ -9,7 +9,9 @@ final class PermissionMatrix {
     private final Activity a;
     private final String[] names,states;
     private final List<AccessPolicy.Row> source=new ArrayList<>(),hits=new ArrayList<>();
-    private long mask=3;
+    private long mask=3,excluded;
+    private CheckBox strict;
+    private Button veto;
     private Button pick,browse,compare;
     private CheckBox all;
     private Spinner mode;
@@ -41,6 +43,20 @@ final class PermissionMatrix {
                 }).setNegativeButton(android.R.string.cancel,null).show();
         });
         secondary(pick);
+        veto=Ui.button(sheet,"",v->{
+            boolean[] checked=new boolean[names.length];
+            for(int i=0;i<checked.length;i++)checked[i]=(excluded&(1L<<i))!=0;
+            new AlertDialog.Builder(a).setTitle(R.string.depth_veto).setMultiChoiceItems(names,checked,(d,i,on)->checked[i]=on)
+                .setPositiveButton(android.R.string.ok,(d,w)->{
+                    excluded=0;
+                    for(int i=0;i<checked.length;i++)if(checked[i])excluded|=1L<<i;
+                    refresh();
+                }).setNeutralButton(R.string.loaded_reset,(d,i)->{excluded=0;refresh();})
+                .setNegativeButton(android.R.string.cancel,null).show();
+        });
+        secondary(veto);
+        strict=new CheckBox(a);strict.setText(R.string.depth_veto_unknown);strict.setChecked(true);
+        sheet.addView(strict);strict.setOnCheckedChangeListener((b,on)->refresh());
         browse=Ui.button(sheet,"",v->choose(false));
         compare=Ui.button(sheet,a.getString(R.string.matrix_compare),v->choose(true));
         secondary(compare);
@@ -58,8 +74,12 @@ final class PermissionMatrix {
         List<String> active=new ArrayList<>();
         for(int i=0;i<names.length;i++)if((mask&(1L<<i))!=0)active.add(names[i]);
         pick.setText(a.getString(R.string.session_picked,a.getString(R.string.matrix_pick,active.size()),String.join(" · ",active)));
+        active.clear();
+        for(int i=0;i<names.length;i++)if((excluded&(1L<<i))!=0)active.add(names[i]);
+        veto.setText(String.format(java.util.Locale.getDefault(),"%s · %d  %s",a.getString(R.string.depth_veto),active.size(),String.join(" · ",active)));
+        strict.setEnabled(excluded!=0);
         hits.clear();
-        for(AccessPolicy.Row row:source)if(PermissionIntersection.matches(row,mask,mode.getSelectedItemPosition(),all.isChecked()))hits.add(row);
+        for(AccessPolicy.Row row:source)if(!PermissionIntersection.excludes(row,excluded,strict.isChecked())&&PermissionIntersection.matches(row,mask,mode.getSelectedItemPosition(),all.isChecked()))hits.add(row);
         browse.setText(a.getString(R.string.matrix_hits,hits.size(),source.size()));
         browse.setEnabled(!hits.isEmpty());compare.setEnabled(source.size()>1);
         Motion.reveal(browse,4,0);

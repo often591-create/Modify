@@ -69,6 +69,23 @@ final class FileIntegrity {
         }
         String label(){return "SHA-"+(digest.length()*4)+" · "+name;}
     }
+    static final class Identity {
+        final java.util.List<Entry> entries=new java.util.ArrayList<>();
+        int mask;
+        boolean mismatch,conflict;
+        // Conflicts take precedence over a matching digest, even across algorithms.
+        int state(){return conflict?3:mismatch?2:mask==3?0:1;}
+    }
+    static java.util.Map<String,Identity> identities(Review review){
+        java.util.Map<String,Identity> groups=new java.util.LinkedHashMap<>();
+        for(Entry row:review.rows)if(row.digest!=null){
+            Identity id=groups.computeIfAbsent(row.name,k->new Identity());
+            id.entries.add(row);
+            id.mask|=row.digest.length()==64?1:2;
+            id.mismatch|=!row.equal;id.conflict|=row.conflict;
+        }
+        return groups;
+    }
     static final class Review {
         int valid,invalid,duplicates,conflicts;
         final java.util.List<Entry> rows=new java.util.ArrayList<>();

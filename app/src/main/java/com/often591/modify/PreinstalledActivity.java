@@ -92,6 +92,7 @@ public class PreinstalledActivity extends Activity {
         if(saved!=null){keyword=saved.getString("keyword","");stateFilter=saved.getInt("stateFilter");}
         search=Ui.button(box,"",v->pickFilter());Desk.secondary(search);filterLabel();
         Desk.secondary(Ui.button(box,getString(R.string.pre_map),v->groups()));
+        if(list!=null)Desk.secondary(Ui.button(box,getString(R.string.depth_brands),v->compareBrands()));
         view.setItemsCanFocus(true);
         view.addHeaderView(box,null,false);
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, rows);
@@ -189,6 +190,45 @@ public class PreinstalledActivity extends Activity {
         });
     }
 
+    private RecordDiff catalog(int index){
+        RecordDiff out=new RecordDiff();
+        for(PreinstalledList.App item:list.brands.get(index).apps)
+            out.rows.merge(item.pkg,item.name+" · "+item.levelLabel()+" · "+item.editionLabel()+"\n"+item.purpose,(a,b)->a+"\n"+b);
+        return out;
+    }
+    private void compareBrands(){
+        int a=brand;
+        List<String> options=new ArrayList<>();
+        List<Integer> ids=new ArrayList<>();
+        for(int i=0;i<list.brands.size();i++)if(i!=a){
+            ids.add(i);options.add(list.brands.get(i).name+" · "+list.brands.get(i).apps.size());
+        }
+        SearchPicker.show(this,R.string.depth_brands,options,choice->{
+            int b=ids.get(choice);
+            RecordDiff left=catalog(a),right=catalog(b);
+            List<String> rows=left.compare(right,true);
+            String[] keys={"+ ","− ","Δ ","= "};
+            String[] labels={"B − A","A − B",getString(R.string.depth_changes),getString(R.string.depth_same)};
+            List<List<String>> groups=new ArrayList<>();
+            for(int i=0;i<keys.length;i++){
+                List<String> items=new ArrayList<>();
+                for(String text:rows)if(text.startsWith(keys[i]))items.add(text);
+                groups.add(items);labels[i]+=" · "+items.size();
+            }
+            android.widget.ListView table=new android.widget.ListView(this);
+            TextView note=new TextView(this);Desk.pad(note,16,8);
+            note.setText(android.text.TextUtils.concat(getString(R.string.depth_brand_note),"\nA  ",list.brands.get(a).name,"\nB  ",list.brands.get(b).name));
+            table.addHeaderView(note,null,false);
+            table.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,labels));
+            table.setOnItemClickListener((p,v,pos,id)->{
+                int n=pos-table.getHeaderViewsCount();if(n<0||n>=groups.size())return;
+                List<String> group=groups.get(n);
+                SearchPicker.show(this,R.string.depth_brands,group,i->new AlertDialog.Builder(this)
+                    .setTitle(R.string.depth_brands).setMessage(group.get(i)).setPositiveButton(android.R.string.ok,null).show());
+            });
+            new AlertDialog.Builder(this).setTitle(R.string.depth_brands).setView(table).setPositiveButton(android.R.string.ok,null).show();
+        });
+    }
     private void groups(){
         if(!busy&&rows.isEmpty()&&list!=null){
             new AlertDialog.Builder(this).setMessage(status.getText()).setNegativeButton(android.R.string.cancel,null)

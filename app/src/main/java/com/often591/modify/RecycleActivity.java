@@ -70,6 +70,7 @@ public class RecycleActivity extends Activity {
             r->r.item.deleted,R.string.time_deleted,()->{
             filter.update();adapter.notifyDataSetChanged();list.setSelection(0);updateButtons();
         });
+        filter.review(R.string.depth_collisions,this::collisions);
         if(getLastNonConfigurationInstance() instanceof LoadedViewState)
             filter.restore((LoadedViewState)getLastNonConfigurationInstance());
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, filter.visible);
@@ -120,17 +121,48 @@ public class RecycleActivity extends Activity {
             RecycleBin.Scan done = scan; String failure = error;
             Shell.ui(() -> {
                 if (isDestroyed() || isFinishing() || token != generation) return;
-                busy = false; rows.clear();
-                last=null;
-                if (done != null) { last = done; for (RecycleBin.Item item : done.items) rows.add(new Row(item)); }
-                filter.update();adapter.notifyDataSetChanged();
-                if(done!=null)filter.align(list,r->r.item.slot);
+                busy=false;applyScan(done);
                 status.setText(failure != null ? failure : rows.isEmpty() ? getString(R.string.rb_is_empty) : getString(R.string.rb_hint));
                 showSummary(); updateButtons();
             });
         });
     }
 
+    private void applyScan(RecycleBin.Scan done){
+        rows.clear();last=done;
+        if(done!=null)for(RecycleBin.Item item:done.items)rows.add(new Row(item));
+        filter.update();adapter.notifyDataSetChanged();
+        if(done!=null)filter.align(list,r->r.item.slot);
+    }
+    private void collisions(){
+        if(busy||last==null){show(new AlertDialog.Builder(this).setMessage(status.getText()).setPositiveButton(android.R.string.ok,null));return;}
+        int revision=generation;
+        List<String> paths=new ArrayList<>(),groups=new ArrayList<>();
+        int unknown=0;
+        for(Row row:rows){
+            String path=row.item.empty?null:row.item.original;
+            if(path==null||path.isEmpty())unknown++;
+            paths.add(path);
+        }
+        List<List<Integer>> groupsByIndex=new ArrayList<>();
+        RecordDiff.collisions(paths).forEach((path,ids)->{
+            ids.sort((a,b)->Long.compare(rows.get(b).item.deleted,rows.get(a).item.deleted));
+            groups.add("× "+ids.size()+"  "+path);groupsByIndex.add(ids);
+        });
+        AlertDialog.Builder review=new AlertDialog.Builder(this).setTitle(R.string.depth_collisions)
+            .setMessage(getString(R.string.depth_collision_note)+(last.truncated?getString(R.string.rb_truncated):"")+"\n\n× "+groups.size()+" / "+paths.size()+"   ? "+unknown)
+            .setNegativeButton(android.R.string.cancel,null);
+        if(!groups.isEmpty())review.setPositiveButton(R.string.depth_collisions,(d,w)->
+            SearchPicker.show(this,R.string.depth_collisions,groups,i->{
+                if(busy||generation!=revision)return;
+                List<String> items=new ArrayList<>();
+                for(int id:groupsByIndex.get(i))items.add(rows.get(id).toString());
+                SearchPicker.show(this,R.string.depth_collisions,items,n->{
+                    if(!busy&&generation==revision)actions(rows.get(groupsByIndex.get(i).get(n)));
+                });
+            }));
+        show(review);
+    }
     private void actions(Row row) {
         if (row == null) return;
         RecycleBin.Item item = row.item;

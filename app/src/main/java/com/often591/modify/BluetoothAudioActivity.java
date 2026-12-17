@@ -24,6 +24,25 @@ public final class BluetoothAudioActivity extends Activity {
     private TextView output;
     private final java.util.ArrayDeque<AudioSnapshot> readings=new java.util.ArrayDeque<>();
     private AudioSnapshot previous,baseline;
+    private final AudioTimeline timeline=new AudioTimeline();
+    private void timeline(){
+        java.util.List<AudioTimeline.Span> data=timeline.spans();
+        if(data.isEmpty()){Toast.makeText(this,R.string.depth_none,Toast.LENGTH_SHORT).show();return;}
+        java.util.List<String> labels=new java.util.ArrayList<>();
+        for(AudioTimeline.Span span:data){
+            AudioSnapshot sample=span.first.sample;
+            labels.add("× "+span.count+" · "+(span.end-span.first.at)+" ms\n"+
+                (sample==null?getString(R.string.bt_unavailable):sample.toString()));
+        }
+        SearchPicker.show(this,R.string.depth_audio,labels,i->{
+            AudioSnapshot sample=data.get(i).first.sample;
+            android.app.AlertDialog.Builder b=new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.depth_audio).setMessage(getString(R.string.depth_audio_note)+"\n\n"+labels.get(i))
+                .setPositiveButton(android.R.string.ok,null);
+            if(sample!=null&&baseline!=null)b.setNeutralButton(R.string.bt_compare,(d,w)->compare(baseline,sample));
+            b.show();
+        });
+    }
     private void compare(AudioSnapshot first,AudioSnapshot last){
         String message=getString(R.string.bt_unavailable);
         if(first!=null&&last!=null){
@@ -105,10 +124,11 @@ public final class BluetoothAudioActivity extends Activity {
             }
         });
         Ui.section(page,getString(R.string.bt_history));
+        Desk.secondary(Ui.button(page,getString(R.string.depth_audio),v->timeline()));
         Ui.text(page,getString(R.string.bt_log_tip),13);
         history=Ui.text(page,getString(R.string.bt_no_change),14);history.setTextIsSelectable(true);
         Desk.secondary(Ui.button(page,getString(R.string.bt_clear_log),v->{
-            readings.clear();previous=baseline=null;history.setText(R.string.bt_no_change);
+            readings.clear();timeline.clear();previous=baseline=null;history.setText(R.string.bt_no_change);
             success=changed=unavailable=0;counts();
         }));
         Desk.secondary(Ui.button(page,getString(R.string.audio_mark),v->{
@@ -134,6 +154,7 @@ public final class BluetoothAudioActivity extends Activity {
     }
 
     @Override protected void onStop() {
+        timeline.pause();
         visible = false;
         generation++;
         if (audio != null) {
@@ -178,6 +199,7 @@ public final class BluetoothAudioActivity extends Activity {
                     output.setText(message);
                     if(message.equals(getString(R.string.bt_unavailable)))unavailable++;else success++;
                     AudioSnapshot reading=new AudioSnapshot(java.text.DateFormat.getTimeInstance().format(new java.util.Date()),message);
+                    timeline.add(android.os.SystemClock.elapsedRealtime(),message.equals(getString(R.string.bt_unavailable))?null:reading);
                     if(!message.equals(getString(R.string.bt_unavailable))&&!reading.same(previous)){
                         if(previous!=null)changed++;
                         readings.addFirst(reading);
@@ -191,7 +213,7 @@ public final class BluetoothAudioActivity extends Activity {
             });
         } catch (RejectedExecutionException busy) {
             // Another Activity may own the only queued slot. Manual refresh is available.
-            unavailable++;counts();
+            timeline.add(android.os.SystemClock.elapsedRealtime(),null);unavailable++;counts();
             output.setText(R.string.bt_timeout);
             return;
         }
@@ -199,7 +221,7 @@ public final class BluetoothAudioActivity extends Activity {
             if (!visible || generation != id) return;
             generation++;
             cancelRead();
-            unavailable++;counts();
+            timeline.add(android.os.SystemClock.elapsedRealtime(),null);unavailable++;counts();
             output.setText(R.string.bt_timeout);
         };
         main.postDelayed(timeout, 5000);

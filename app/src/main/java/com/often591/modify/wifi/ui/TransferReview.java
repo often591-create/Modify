@@ -40,6 +40,30 @@ final class TransferReview {
         stall.setTag("trace.stall");
         stall.setEnabled(source.longestStart>=0);
         body.addView(stall);
+        body.addView(Ui.button(context,context.getString(R.string.depth_slow),tap->{
+            android.widget.EditText limit=new android.widget.EditText(context);
+            limit.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+            limit.setText(String.format(java.util.Locale.ROOT,"%d",128));limit.selectAll();
+            android.app.AlertDialog prompt=new android.app.AlertDialog.Builder(context)
+                .setTitle(R.string.depth_slow).setMessage(R.string.depth_slow_tip).setView(limit)
+                .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,null).show();
+            prompt.getButton(-1).setOnClickListener(go->{
+                String raw=limit.getText().toString().trim().replace(',','.');
+                if(!raw.matches("[0-9]{1,10}(?:\\.[0-9]{1,4})?")){limit.setError("0 – 9999999999 KiB/s");return;}
+                java.util.List<int[]> found=source.slow(Double.parseDouble(raw)*1024);
+                if(found.isEmpty()){limit.setError(context.getString(R.string.depth_none));return;}
+                String[] labels=new String[found.size()];
+                for(int i=0;i<labels.length;i++){
+                    int[] span=found.get(i);
+                    TransferTrace.Window w=source.slice(span[0],span[1]);
+                    labels[i]="#"+(span[0]+1)+" – "+(span[1]+1)+" · "+context.getString(R.string.transfer_attempt,w.samples[0].attempt)
+                        +"\n"+Math.round(w.duration/1e6)+" ms · "+Fmt.rate(w.mean)+" · "+Fmt.size(w.received);
+                }
+                prompt.dismiss();
+                new android.app.AlertDialog.Builder(context).setTitle(R.string.depth_slow)
+                    .setItems(labels,(d,i)->select(found.get(i)[0],found.get(i)[1])).show();
+            });
+        }));
         body.addView(Ui.button(context,context.getString(R.string.trace_restore),
                 v->select(0,source.samples.length-1)));
         stats=Ui.body(context,"");body.addView(stats);

@@ -328,6 +328,12 @@ public final class ShizukuInstallTest {
             if (name.equals(entries.getJSONObject(i).getString("name"))) return entries.getJSONObject(i).getLong("size");
         return -1;
     }
+    private static RecordDiff snapshot(String listing,String dir)throws Exception{
+        JSONArray entries=new JSONObject(listing).getJSONArray("entries");
+        java.util.List<FilesActivity.Entry> rows=new java.util.ArrayList<>();
+        for(int i=0;i<entries.length();i++)rows.add(new FilesActivity.Entry(entries.getJSONObject(i),dir));
+        return FilesActivity.metadata(rows);
+    }
     private static RecycleBin.Item binItem(RecycleBin.Scan scan, String original) {
         for (RecycleBin.Item item : scan.items) if (original.equals(item.original)) return item;
         return null;
@@ -341,7 +347,18 @@ public final class ShizukuInstallTest {
         String source = dir + "/note.txt"; sized(source, 5); String slot = null;
         try {
             assertEquals("Test file was not created through the shell", 5L, listedSize(dir, "note.txt"));
+            Shell.Result listingBefore=io(()->Shell.fileListNow(dir));
+            assertTrue(listingBefore.output,listingBefore.ok);
+            RecordDiff before=snapshot(listingBefore.output,dir);
+            assertTrue(before.rows.get("note.txt").contains("5 B"));
             Shell.Result moved = await(cb -> RecycleBin.moveIn(app, source, cb));
+            Shell.Result listingAfter=io(()->Shell.fileListNow(dir));
+            assertTrue(listingAfter.output,listingAfter.ok);
+            RecordDiff afterMove=snapshot(listingAfter.output,dir);
+            if(moved.ok){
+                assertEquals(1,before.compare(afterMove,false).size());
+                assertTrue(before.compare(afterMove,false).get(0).startsWith("− note.txt"));
+            }else assertTrue(before.compare(afterMove,false).isEmpty());
             if (!moved.ok && moved.output.contains("不支持原子且不覆盖的重命名")) {
                 // Kernels/filesystems without RENAME_NOREPLACE (e.g. sdcardfs on older Android):
                 // the bin must fail closed, leave the file in place and leave no slot behind.

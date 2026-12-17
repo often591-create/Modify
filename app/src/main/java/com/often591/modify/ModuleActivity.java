@@ -99,7 +99,7 @@ public class ModuleActivity extends Activity {
     private void manageAll(){
         if(busy)return;
         if(!ready){load();return;}
-        String[] menu={getString(R.string.module_7),getString(R.string.module_2),getString(R.string.module_9),getString(R.string.power_history),getString(R.string.day_history)};
+        String[] menu={getString(R.string.module_7),getString(R.string.module_2),getString(R.string.module_9),getString(R.string.power_history),getString(R.string.day_history),getString(R.string.depth_history)};
         new AlertDialog.Builder(this).setTitle(R.string.hist_options).setItems(menu,(dialog,index)->{
             if(busy)return;
             if(index==0){
@@ -110,8 +110,47 @@ public class ModuleActivity extends Activity {
             }
             if(index==3){summarize();return;}
             if(index==4){days();return;}
+            if(index==5){dependencies();return;}
             if(index==1)load();else confirmAll(false);
         }).setNegativeButton(android.R.string.cancel,null).show();
+    }
+    private boolean reviewing;
+    private void dependencies(){
+        if(reviewing||!ready||busy)return;
+        JSONArray snapshot=records;
+        List<Integer> selected=new ArrayList<>(indices);
+        reviewing=true;
+        Shell.background(()->{
+            List<String> rows=new ArrayList<>();
+            List<Integer> pending=new ArrayList<>();
+            int blocked=0;
+            for(int id:selected){
+                JSONObject item=snapshot.optJSONObject(id);
+                if(!ChangeLog.outstanding(item))continue;
+                boolean open=ChangeLog.canRestore(snapshot,id);
+                if(!open)blocked++;
+                pending.add(id);
+                rows.add("#"+(id+1)+" · "+getString(open?R.string.depth_open:R.string.depth_locked)+
+                    "\n"+item.optString("package")+" · "+item.optString("title"));
+            }
+            int locked=blocked;
+            Shell.ui(()->{
+                reviewing=false;
+                if(isDestroyed()||isFinishing()||busy||records!=snapshot||!indices.equals(selected))return;
+                AlertDialog.Builder summary=new AlertDialog.Builder(this).setTitle(R.string.depth_history)
+                    .setMessage(getString(R.string.depth_history_note)+"\n\n"+getString(R.string.depth_open)+" · "+(pending.size()-locked)+
+                        "\n"+getString(R.string.depth_locked)+" · "+locked+"\nΣ "+pending.size()+" / "+selected.size())
+                    .setNegativeButton(android.R.string.cancel,null);
+                if(!rows.isEmpty())summary.setPositiveButton(R.string.depth_history,(d,w)->
+                    SearchPicker.show(this,R.string.depth_history,rows,i->{
+                        if(busy||records!=snapshot)return;
+                        int index=pending.get(i);
+                        if(!ChangeLog.canRestore(snapshot,index))conflicts(index);
+                        else message(rows.get(i)+"\n\n"+snapshot.optJSONObject(index).optString("result"));
+                    }));
+                summary.show();
+            });
+        });
     }
     private void days(){
         java.util.Map<String,List<JSONObject>> calendar=new java.util.TreeMap<>(java.util.Collections.reverseOrder());

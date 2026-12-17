@@ -153,6 +153,10 @@ public final class IntegrityActivity extends Activity {
         auditInput.setOnDismissListener(d->{if(auditInput==d)auditInput=null;});
         showPrivate(auditInput);
     }
+    private void showPrivate(String detail){
+        showPrivate(new android.app.AlertDialog.Builder(this).setTitle(R.string.depth_both)
+            .setMessage(detail).setPositiveButton(android.R.string.ok,null).create());
+    }
     private static void showPrivate(android.app.AlertDialog dialog){
         dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         dialog.show();
@@ -163,6 +167,20 @@ public final class IntegrityActivity extends Activity {
         android.widget.Spinner filter=new android.widget.Spinner(this);
         filter.setAdapter(new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels));
         body.addView(filter);
+        Desk.secondary(Ui.button(body,getString(R.string.depth_both),v->{
+            int[] states={R.string.depth_dual,R.string.depth_partial,R.string.depth_mismatch,R.string.depth_conflict};
+            java.util.List<String> names=new java.util.ArrayList<>(),details=new java.util.ArrayList<>();
+            FileIntegrity.identities(report).forEach((name,id)->{
+                String title=getString(states[id.state()])+" · "+name;
+                names.add(title);
+                StringBuilder detail=new StringBuilder(title);
+                for(FileIntegrity.Entry e:id.entries)detail.append("\n\n#").append(e.number)
+                    .append(" SHA-").append(e.digest.length()*4).append(e.conflict?" ⚠":e.equal?" ✓":" ×").append('\n').append(e.digest);
+                details.add(detail.toString());
+            });
+            if(names.isEmpty()){showPrivate(getString(R.string.depth_none));return;}
+            SearchPicker.show(this,R.string.depth_both,names,i->showPrivate(details.get(i)));
+        }));
         android.widget.ListView list=new android.widget.ListView(this);
         TextView summary=new TextView(this);
         summary.setText(android.text.TextUtils.concat(

@@ -191,6 +191,30 @@ public final class ConvertActivity extends Activity {
             rows.notifyDataSetChanged();undo.setEnabled(draft.canUndo());redo.setEnabled(draft.canRedo());
             sort.setEnabled(rows.getCount()>1);reverse.setEnabled(rows.getCount()>1);
         };
+        Desk.secondary(Ui.button(head,getString(R.string.depth_order),tap->{
+            LinearLayout form=Desk.line(this,false);Desk.pad(form,16,8);
+            Ui.text(form,getString(R.string.depth_order_tip),14);
+            android.widget.EditText spec=new android.widget.EditText(this);
+            spec.setHint("3-1,5");spec.setSingleLine(true);form.addView(spec);
+            AlertDialog entryDialog=new AlertDialog.Builder(this).setTitle(R.string.depth_order).setView(form)
+                .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,null)
+                 .create();
+            entryDialog.setOnShowListener(dialog->{
+                    AlertDialog entry=(AlertDialog)dialog;
+                    entry.getButton(-1).setOnClickListener(action->{
+                        String text=spec.getText().toString();
+                        try{
+                            StringBuilder preview=new StringBuilder();
+                            int index=0;
+                            for(int id:draft.preview(text))preview.append(++index).append("  ").append(names.get(id)).append('\n');
+                            new AlertDialog.Builder(this).setTitle(R.string.depth_order).setMessage(preview)
+                                .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->{
+                                    draft.arrange(text);update.run();entry.dismiss();
+                                }).show();
+                        }catch(IllegalArgumentException invalid){spec.setError(getString(R.string.depth_order_bad));}
+                    });
+                });entryDialog.show();
+        }));
         skip.setOnClickListener(v->{draft.removeFailed(errors.keySet());update.run();});
         sort.setOnClickListener(v->{draft.sort(false);update.run();});
         reverse.setOnClickListener(v->{draft.sort(true);update.run();});

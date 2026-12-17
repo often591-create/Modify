@@ -10,6 +10,9 @@ final class PermissionIntersection {
         }
         return counts;
     }
+    static boolean excludes(AccessPolicy.Row row,long mask,boolean unknown){
+        return row==null||(row.granted&mask)!=0||unknown&&((row.declared&~row.known)&mask)!=0;
+    }
     static int state(AccessPolicy.Row row,int i){
         return !row.has(i)?0:!row.known(i)?1:!row.granted(i)?2:3;
     }

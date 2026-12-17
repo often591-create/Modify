@@ -20,7 +20,39 @@ public class HistoryActivity extends BaseActivity {
     private LinearLayout list;
     private final Button[] filters = new Button[KINDS.length];
     private int filter, generation;
-    private Button find;
+    private Button find,coverage;
+    private void showCoverage(List<Store.Session> shown){
+        long[] start=new long[shown.size()],end=new long[shown.size()];
+        for(int i=0;i<shown.size();i++){
+            Store.Session s=shown.get(i);start[i]=s.started;end[i]=s.ended;
+        }
+        com.often591.modify.SessionCoverage model=new com.often591.modify.SessionCoverage(start,end);
+        String summary=getString(R.string.depth_coverage)+"\n"+Fmt.clock(model.union/1000)+" / "+
+            Fmt.clock(model.overlap/1000)+" / "+model.peak+" / "+model.excluded;
+        String[] labels=new String[model.spans.size()];
+        java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS",java.util.Locale.ROOT);
+        for(int i=0;i<labels.length;i++){
+            com.often591.modify.SessionCoverage.Span s=model.spans.get(i);
+            labels[i]="× "+s.rows.size()+" · "+(s.end-s.start)+" ms\n"+fmt.format(s.start)+" → "+fmt.format(s.end);
+        }
+        android.widget.ListView table=new android.widget.ListView(this);
+        table.addHeaderView(Ui.note(this,summary),null,false);
+        table.setAdapter(new android.widget.ArrayAdapter<>(this,android.R.layout.simple_list_item_1,labels));
+        table.setOnItemClickListener((p,v,pos,id)->{
+            int index=pos-table.getHeaderViewsCount();
+            if(index<0||index>=labels.length)return;
+            List<Integer> rows=model.spans.get(index).rows;
+            List<String> titles=new java.util.ArrayList<>();
+            for(int row:rows){
+                Store.Session s=shown.get(row);
+                titles.add("#"+s.id+" · "+kindName(this,s.kind)+"\n"+(s.title==null?"":s.title));
+            }
+            com.often591.modify.SearchPicker.show(this,R.string.depth_sessions,titles,i->
+                startActivity(new Intent(this,SessionActivity.class).putExtra(SessionActivity.ID,shown.get(rows.get(i)).id)));
+        });
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.depth_sessions).setView(table)
+            .setPositiveButton(android.R.string.ok,null).show();
+    }
     @Override protected void onSaveInstanceState(Bundle out){
         out.putInt("kind",filter);
         super.onSaveInstanceState(out);
@@ -40,6 +72,8 @@ public class HistoryActivity extends BaseActivity {
         page.addView(row2);
         find=Ui.button(this,getString(R.string.net_lookup),v->{});
         page.addView(find);
+        coverage=Ui.button(this,getString(R.string.depth_sessions),v->{});
+        page.addView(coverage);
         page.addView(Ui.note(this, getString(R.string.wd_history_hint)));
         list = Ui.column(this);
         page.addView(list);
@@ -55,13 +89,14 @@ public class HistoryActivity extends BaseActivity {
         for (int i = 0; i < filters.length; i++) filters[i].setTextColor(getColor(i == filter ? R.color.wd_accent : R.color.wd_text));
         final String kind = KINDS[filter];
         final int request=++generation;
-        find.setEnabled(false);
+        find.setEnabled(false);coverage.setEnabled(false);
         list.removeAllViews();
         new Thread(() -> {
             final List<Store.Session> shown = Store.sessions(this, kind, 500);
             runOnUiThread(() -> {
                 if(request!=generation||isDestroyed()||isFinishing())return;
                 find.setEnabled(!shown.isEmpty());
+                coverage.setEnabled(!shown.isEmpty());coverage.setOnClickListener(v->showCoverage(shown));
                 find.setOnClickListener(v->{
                     List<String> labels=new java.util.ArrayList<>();
                     for(Store.Session s:shown)labels.add(Fmt.dateTime(s.started)+" · "+kindName(this,s.kind)

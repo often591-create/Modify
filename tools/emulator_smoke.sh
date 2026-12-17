@@ -179,6 +179,7 @@ PY
   stage "$result_name: all configured assertions passed"
 }
 run_suite instrumentation -e class 'com.often591.modify.OfficialSignatureTest,com.often591.modify.OfflineSmokeTest,com.often591.modify.NativeSmokeTest,com.often591.modify.InstallerCacheTest,com.often591.modify.ExtendedArchiveTest,com.often591.modify.ArchiveCompressionTest,com.often591.modify.ConvertDeviceTest,com.often591.modify.ExtendedConvertDeviceTest,com.often591.modify.PublicSampleTest,com.often591.modify.PhotoGradeDeviceTest'
+run_suite depth-instrumentation -e class com.often591.modify.DepthDeviceTest
 run_suite download-instrumentation -e class 'com.often591.modify.wifi.ui.DownloadActivityProbeTest,com.often591.modify.wifi.service.DownloadRecoveryTest'
 run_stage 'Initialize official Shizuku' 600s bash tools/start_ci_shizuku.sh
 run_suite shizuku-instrumentation -e class com.often591.modify.ShizukuInstallTest -e shizuku true

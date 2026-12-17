@@ -76,6 +76,38 @@ class MainActivity : Activity() {
     private fun forgetLabel(id: String) {
         labels.edit().remove("alias_$id").remove("pin_$id").remove("room_$id").apply()
     }
+    private fun inspectIr() {
+        val samples = listOf(IrKind.SONY_TV, IrKind.ONKYO_AMP).flatMap { kind ->
+            val layout = IrLayouts.of(kind)
+            (listOf(IrKey(getString(R.string.remote_power_key), layout.power),
+                IrKey("▲",layout.up),IrKey("▼",layout.down),IrKey("◀",layout.left),
+                IrKey("▶",layout.right),IrKey("OK",layout.ok)) + layout.rows.flatten())
+                .map { Pair(kind.name+" · "+it.label,it.signal) }
+        }
+        val ranges = try {
+            val manager = getSystemService(android.hardware.ConsumerIrManager::class.java)
+            if (manager?.hasIrEmitter()==true) manager.carrierFrequencies?.toList().orEmpty() else emptyList()
+        } catch (_: RuntimeException) { emptyList() }
+        com.often591.modify.SearchPicker.show(this,R.string.depth_ir,samples.map { it.first }) { index ->
+            val (name,signal)=samples[index]
+            val train=com.often591.modify.PulseTrain(signal.pattern)
+            val summary=buildString {
+                append(getString(R.string.depth_ir_note)).append("\n")
+                if(ranges.isEmpty())append(getString(R.string.remote_ui_missing))
+                for(range in ranges){
+                    val ok=com.often591.modify.PulseTrain.supported(signal.frequency,range.minFrequency,range.maxFrequency)
+                    append(if(ok)"✓ " else "× ").append(range.minFrequency).append("–").append(range.maxFrequency).append(" Hz\n")
+                }
+                append("\n\n").append(signal.frequency).append(" Hz · n ").append(signal.pattern.size)
+                append("\nΣ ").append(train.total).append(" μs · ON ").append(train.on).append(" μs")
+                append("\nmin / max  ").append(train.shortest).append(" / ").append(train.longest).append(" μs")
+                append("\n\nON / OFF (μs)\n")
+                signal.pattern.toList().chunked(2).forEachIndexed { i,p -> append(i+1).append("   ").append(p.joinToString(" / ")).append("\n") }
+            }
+            AlertDialog.Builder(this).setTitle(name).setMessage(summary).setPositiveButton(android.R.string.ok,null).show()
+        }
+    }
+
     private fun rooms(){
         val devices = DeviceStore.all(this)
         val infrared = IrStore.all(this)
@@ -125,6 +157,12 @@ class MainActivity : Activity() {
             setTextColor(Ui.TEXT)
             background = Ui.rounded(Ui.KEY, dp(12).toFloat())
             setOnClickListener { rooms() }
+        })
+        root.addView(Button(this).apply {
+            setText(R.string.depth_ir)
+            setTextColor(Ui.TEXT)
+            background = Ui.rounded(Ui.KEY, dp(12).toFloat())
+            setOnClickListener { inspectIr() }
         })
         savedList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(savedList)

@@ -65,6 +65,8 @@ public final class DeveloperToolsActivity extends Activity {
             if(i==11||i==12)mode.setSelection(23-i);
         });
         secondary(next);
+        bitsButton=Ui.button(card,getString(R.string.depth_bits),v->editBits());
+        bitsButton.setTag("dev.bits");secondary(bitsButton);
         Button chainButton=Ui.button(card,getString(R.string.chain_title),v->pipeline());
         secondary(chainButton);chainButton.setTag("dev.chain");
         Ui.text(page,getString(R.string.dev_note),13);
@@ -90,9 +92,62 @@ public final class DeveloperToolsActivity extends Activity {
         version++;result=null;output.setText("");copy.setEnabled(false);next.setEnabled(false);
         int op=mode.getSelectedItemPosition();
         previousMode=op;previousWidth=width.getSelectedItemPosition();
+        bitsButton.setVisibility(op==0?View.VISIBLE:View.GONE);
         width.setVisibility(op==0?View.VISIBLE:View.GONE);now.setVisibility(op==1?View.VISIBLE:View.GONE);
         input.setHint(op==0?"-1   0xFF   0b1010   0o77":op==1?"1700000000s   1700000000000ms\n2026-01-01T08:00:00+08:00":getString(R.string.dev_input));
         length.setText(getString(R.string.dev_length,input.length(),input.getText().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length));
+    }
+    private Button bitsButton;
+    private void editBits(){
+        int n=8<<width.getSelectedItemPosition();
+        java.math.BigInteger[] word=new java.math.BigInteger[1];
+        try{word[0]=LocalCodec.bits(input.getText().toString().trim(),n);}
+        catch(IllegalArgumentException invalid){input.setError(getString(R.string.depth_bits_bad));return;}
+        ScrollView pane=new ScrollView(this);
+        LinearLayout form=line(this,false);pad(form,14,8);pane.addView(form);
+        Ui.text(form,getString(R.string.depth_bits_note),14);
+        TextView report=Ui.text(form,"",14);report.setTextIsSelectable(true);
+        SeekBar lo=new SeekBar(this),hi=new SeekBar(this);
+        lo.setContentDescription("LSB");hi.setContentDescription("MSB");
+        lo.setMax(n-1);hi.setMax(n-1);hi.setProgress(n-1);
+        form.addView(lo,lp(-1,dp(this,44)));form.addView(hi,lp(-1,dp(this,44)));
+        Button[] cells=new Button[n];
+        Runnable refresh=()->{
+            int l=lo.getProgress(),h=hi.getProgress();
+            java.math.BigInteger value=LocalCodec.field(word[0],l,h,n);
+            java.math.BigInteger signed=value.testBit(h-l)?value.subtract(java.math.BigInteger.ONE.shiftLeft(h-l+1)):value;
+            report.setText(String.format(java.util.Locale.ROOT,"0x%x  [%d:%d]  0x%x\nuint%d  %s    int%d  %s",
+                word[0],h,l,value,h-l+1,value,h-l+1,signed));
+            for(int i=0;i<n;i++){
+                cells[i].setText(String.format(java.util.Locale.ROOT,"%d\n%d",i,word[0].testBit(i)?1:0));
+                cells[i].setAlpha(i>=l&&i<=h?1f:.65f);
+            }
+        };
+        LinearLayout row=null;
+        for(int i=n-1;i>=0;i--){
+            if(i%4==3){row=line(this,true);form.addView(row);}
+            int bit=i;
+            Button cell=Ui.button(row,"",v->{word[0]=word[0].flipBit(bit);refresh.run();});
+            cell.setTag("dev.bit."+bit);cell.setLayoutParams(flex());secondary(cell);
+            cell.setSingleLine(false);cells[i]=cell;
+        }
+        SeekBar.OnSeekBarChangeListener listener=new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar bar,int progress,boolean user){
+                if(lo.getProgress()>hi.getProgress()){
+                    if(bar==lo)hi.setProgress(progress);else lo.setProgress(progress);
+                }
+                refresh.run();
+            }
+            public void onStartTrackingTouch(SeekBar bar){}
+            public void onStopTrackingTouch(SeekBar bar){}
+        };
+        lo.setOnSeekBarChangeListener(listener);hi.setOnSeekBarChangeListener(listener);refresh.run();
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(R.string.depth_bits)
+            .setView(pane).setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton(R.string.depth_word,(d,w)->input.setText(String.format(java.util.Locale.ROOT,"0x%x",word[0])))
+            .setNeutralButton(R.string.depth_extract,(d,w)->input.setText(String.format(java.util.Locale.ROOT,"0x%x",
+                LocalCodec.field(word[0],lo.getProgress(),hi.getProgress(),n)))).create();
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
     }
     private void pipeline(){
         TransformChain chain=new TransformChain(getPreferences(0).getString("chain","0"));

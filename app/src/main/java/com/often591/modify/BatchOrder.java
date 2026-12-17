@@ -42,6 +42,28 @@ final class BatchOrder {
         record();
         rows.removeAll(failed);
     }
+    List<Integer> preview(String spec){
+        if(spec.length()>256)throw new IllegalArgumentException();
+        List<Integer> next=new ArrayList<>();
+        for(String raw:spec.replace('，',',').replace('–','-').split(",",-1)){
+            String term=raw.trim();
+            if(!term.matches("[1-9][0-9]?(?:\\s*-\\s*[1-9][0-9]?)?"))throw new IllegalArgumentException();
+            String[] pair=term.split("\\s*-\\s*");
+            int a=Integer.parseInt(pair[0]),b=Integer.parseInt(pair[pair.length-1]);
+            if(Math.max(a,b)>rows.size())throw new IllegalArgumentException();
+            for(int i=a;;i+=Integer.compare(b,a)){
+                int id=rows.get(i-1);
+                if(next.contains(id))throw new IllegalArgumentException();
+                next.add(id);
+                if(i==b)break;
+            }
+        }
+        return next;
+    }
+    void arrange(String spec){
+        List<Integer> next=preview(spec);
+        if(!rows.equals(next)){record();rows.clear();rows.addAll(next);}
+    }
     void sort(boolean reverse){
         if(rows.size()<2)return;
         record();

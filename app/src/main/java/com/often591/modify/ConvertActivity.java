@@ -32,7 +32,7 @@ public final class ConvertActivity extends Activity {
     private volatile int generation;
     private final ArrayList<ConvertPolicy.Mode> offered=new ArrayList<>();
     private ConvertPolicy.Mode selected;
-    private Button openPlace;
+    private Button openPlace,nextTool;
     private Uri resultUri;private boolean resultIsFolder;
     private volatile Uri createdOutput;
     private volatile boolean deleteOnCancel;
@@ -48,6 +48,8 @@ public final class ConvertActivity extends Activity {
     private LinearLayout intro;
     private AlertDialog prompt;
     private String restoreChoice;
+    private Button favorites;
+    private TextView outcome;
     private void help(){
         if(prompt!=null)prompt.dismiss();
         prompt=new AlertDialog.Builder(this).setTitle(R.string.desk_show_guide)
@@ -65,10 +67,14 @@ public final class ConvertActivity extends Activity {
         choose=Ui.button(page,getString(R.string.cv_choose),v -> pick());
         summary=Ui.text(page,getString(R.string.cv_none),14);
         detected=Ui.text(page,"",14);detected.setTextIsSelectable(true);
+        favorites=Ui.button(page,getString(R.string.cv_favorites),v->favorites());
+        Desk.secondary(favorites);
+        outcome=Ui.text(page,"",14);
         choices=new LinearLayout(this);choices.setOrientation(LinearLayout.VERTICAL);page.addView(choices);
         convert=Ui.button(page,getString(R.string.cv_convert),v -> save());
         cancel=Ui.button(page,getString(R.string.cv_cancel),v->askCancel());
         openPlace=Ui.button(page,getString(R.string.cv_open_place),v->openSavedPlace());
+        nextTool=Ui.button(page,getString(R.string.handoff_output),v->DocumentNext.show(this,resultUri,false,true));
         bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         bar.setMax(1000);page.addView(bar);
         state=Ui.text(page,getString(R.string.cv_waiting),14);state.setTextIsSelectable(true);
@@ -375,6 +381,44 @@ public final class ConvertActivity extends Activity {
         }catch(IOException|RuntimeException ignored){}
         finally{extractor.release();}
     }
+    private java.util.Set<String> pinned(){
+        return new java.util.HashSet<>(getSharedPreferences("conversion",0).getStringSet("favorites",java.util.Collections.emptySet()));
+    }
+    private void favorites(){
+        if(detecting||busy||offered.isEmpty())return;
+        List<ConvertPolicy.Mode> snapshot=new ArrayList<>(offered);
+        java.util.Set<String> saved=pinned();
+        List<ConvertPolicy.Mode> quick=new ArrayList<>();
+        String[] labels=new String[snapshot.size()];boolean[] checked=new boolean[labels.length];
+        for(int i=0;i<labels.length;i++){
+            ConvertPolicy.Mode mode=snapshot.get(i);
+            labels[i]=ConvertLabels.mode(this,mode)+" · "+mode.mime;
+            checked[i]=saved.contains(mode.name());if(checked[i])quick.add(mode);
+        }
+        AlertDialog.Builder menu=new AlertDialog.Builder(this).setTitle(R.string.cv_favorites)
+            .setMultiChoiceItems(labels,checked,(d,i,on)->checked[i]=on)
+            .setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton(android.R.string.ok,(d,w)->{
+                for(int i=0;i<checked.length;i++){
+                    String key=snapshot.get(i).name();if(checked[i])saved.add(key);else saved.remove(key);
+                }
+                getSharedPreferences("conversion",0).edit().putStringSet("favorites",saved).apply();refresh();
+            });
+        if(!quick.isEmpty())menu.setNeutralButton(getString(R.string.cv_quick,quick.size()),(d,w)->{
+            List<String> names=new ArrayList<>();
+            for(ConvertPolicy.Mode mode:quick)names.add(ConvertLabels.mode(this,mode));
+            SearchPicker.show(this,R.string.cv_favorites,names,index->{
+                if(busy||detecting||!offered.contains(quick.get(index)))return;
+                for(int i=0;i<choices.getChildCount();i++){
+                    View child=choices.getChildAt(i);
+                    if(child instanceof RadioButton&&child.getTag()==quick.get(index)){
+                        child.performClick();Motion.reveal(outcome,6,0);break;
+                    }
+                }
+            });
+        });
+        prompt=menu.show();
+    }
     private void showChoices(String shown,List<ConvertPolicy.Mode> modes,boolean mixed){
         offered.clear();offered.addAll(modes);selected=null;choices.removeAllViews();
         detected.setText(getString(R.string.cv_detected,shown+(mixed?getString(R.string.cv_mixed):"")));
@@ -442,6 +486,14 @@ public final class ConvertActivity extends Activity {
         intro.setVisibility(has?View.GONE:View.VISIBLE);
         summary.setVisibility(has?View.VISIBLE:View.GONE);detected.setVisibility(has&&!busy?View.VISIBLE:View.GONE);
         choices.setVisibility(has&&!busy?View.VISIBLE:View.GONE);
+        favorites.setVisibility(has&&idle&&!detecting&&!offered.isEmpty()?View.VISIBLE:View.GONE);
+        java.util.Set<String> pins=pinned();
+        int count=0;
+        for(ConvertPolicy.Mode mode:offered)if(pins.contains(mode.name()))count++;
+        favorites.setText(getString(R.string.cv_pinned_total,count));
+        outcome.setVisibility(selected!=null&&has&&!busy&&!detecting?View.VISIBLE:View.GONE);
+        if(selected!=null)outcome.setText(getString(R.string.cv_outcome,ConvertLabels.mode(this,selected),sources.size(),
+            selected.folder()?getString(R.string.cv_folder_result):ConvertPolicy.filename(selected,sources.size())));
         bar.setVisibility(busy||detecting?View.VISIBLE:View.GONE);
         if(detecting)bar.setIndeterminate(true);
         choose.setVisibility(busy?View.GONE:View.VISIBLE);choose.setEnabled(idle);
@@ -451,6 +503,7 @@ public final class ConvertActivity extends Activity {
         cancel.setEnabled(picker==0&&(busy||has));
         cancel.setVisibility(busy||has?View.VISIBLE:View.GONE);
         openPlace.setVisibility(!busy&&resultUri!=null?View.VISIBLE:View.GONE);
+        nextTool.setVisibility(!busy&&resultUri!=null&&!resultIsFolder?View.VISIBLE:View.GONE);
     }
     @Override protected void onDestroy(){
         generation++;if(prompt!=null)prompt.dismiss();

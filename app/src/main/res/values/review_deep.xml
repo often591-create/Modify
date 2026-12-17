@@ -1,0 +1,13 @@
+<resources>
+    <string name="day_history">Daily change history</string>
+    <string name="day_summary">%1$s · total %2$d · irreversible %3$d · restored %4$d</string>
+    <string name="day_unknown">No recorded date</string>
+    <string name="day_note">Based on current filters, local time and up to 1,000 recent records. Counts can overlap. This view is read-only.</string>
+    <string name="pre_map">Browse catalog by group</string>
+    <string-array name="pre_groups"><item>Catalog classification</item><item>Edition</item><item>Current status</item></string-array>
+    <string name="pre_note">Only entries in the current results. The catalog is not a complete list of installed software. Classification alone cannot determine whether disabling is appropriate.</string>
+    <string name="digest_detail">Inspect checksum differences</string>
+    <string name="digest_hint">Highlighted characters differ. The location is within the hash, not the original file. Matching a reference does not verify its publisher.</string>
+    <string name="digest_result">%1$s · differing characters %2$d / %3$d</string>
+    <string name="digest_expected">Reference</string>
+</resources>

@@ -1,0 +1,18 @@
+<resources>
+    <string name="compare_installed">比較兩個已安裝應用</string>
+    <string name="compare_shared">兩者共用 UID，部分系統統計可能涵蓋整個 UID。</string>
+    <string name="compare_perms">追蹤權限差異</string>
+    <string-array name="compare_fields"><item>APK 容量</item><item>版本碼</item><item>目標 SDK</item><item>UID</item><item>分割 APK 數</item><item>宣告權限數</item><item>追蹤範圍內已授權數</item></string-array>
+    <string name="compare_again">更換第二個應用</string>
+    <string name="bench_conflicts">檢視同名檔案 · %1$d 組</string>
+    <string name="bench_conflict_note">以 Unicode 正規化後的檔名比對，忽略大小寫。匯出前請核對容量和摘要，此檢視不會重新命名或刪除。</string>
+    <string-array name="bench_outcomes"><item>內容不同</item><item>內容相同</item><item>需要掃描</item></string-array>
+    <string name="bench_choose_set">只勾選這組</string>
+    <string name="tone_title">比較色階分布</string>
+    <string name="tone_note">只取預覽樣本的不透明像素，左暗右亮。圖表呈現相對頻率，不代表畫質。</string>
+    <string name="tone_values">%1$d 像素 · P05 / P50 / P95  %2$d / %3$d / %4$d</string>
+    <string name="tone_clip">暗部 0–5  %1$.1f%% · 亮部 250–255  %2$.1f%%</string>
+    <string-array name="tone_channels"><item>亮度</item><item>紅</item><item>綠</item><item>藍</item></string-array>
+    <string name="tone_after">調色後</string>
+    <string name="tone_none">樣本沒有不透明像素</string>
+</resources>

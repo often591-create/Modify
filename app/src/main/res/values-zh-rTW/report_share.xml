@@ -1,0 +1,8 @@
+<resources>
+    <string name="share_diagnostic">Modify · 日誌診斷</string>
+    <string name="share_note">要在本機讀取這份分享檔案嗎？不會上傳。匯入成功後會取代上次快取，請只分析有權查看的報告。</string>
+    <string name="share_open">匯入並檢查</string>
+    <string name="share_denied">分享檔案未提供有效讀取權限，請在 Modify 選取原檔。</string>
+    <string name="share_instructions">可在檔案管理器分享單一 ZIP 或文字檔至「Modify · 日誌診斷」。已解壓縮的資料夾請使用下方選擇器。</string>
+    <string name="share_prior">開啟上次成功匯入的報告</string>
+</resources>

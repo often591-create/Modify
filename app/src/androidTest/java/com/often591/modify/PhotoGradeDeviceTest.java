@@ -13,6 +13,12 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public final class PhotoGradeDeviceTest {
+    @Test public void lumaAndChannelThresholdsAreIndependent(){
+        ToneBins data=new ToneBins(new int[]{Color.RED,Color.BLACK,Color.WHITE,Color.TRANSPARENT});
+        assertEquals(3,data.pixels);
+        assertEquals(54,data.percentile(0,50));assertEquals(255,data.percentile(1,50));
+        assertEquals(0,data.percentile(2,50));
+    }
     @Test public void advancedControlsRenderWithoutChangingSource(){
         Bitmap in=Bitmap.createBitmap(1,1,Bitmap.Config.ARGB_8888);
         Bitmap out=Bitmap.createBitmap(1,1,Bitmap.Config.ARGB_8888);

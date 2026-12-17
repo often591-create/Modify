@@ -1,0 +1,19 @@
+package com.often591.modify;
+
+final class PermissionIntersection {
+    static int state(AccessPolicy.Row row,int i){
+        return !row.has(i)?0:!row.known(i)?1:!row.granted(i)?2:3;
+    }
+    static boolean matches(AccessPolicy.Row row,long mask,int mode,boolean all){
+        if(mask==0||row==null)return false;
+        long relevant;
+        switch(mode){
+            case 0:relevant=row.granted;break;
+            case 1:relevant=row.declared;break;
+            case 2:relevant=row.known&~row.granted;break;
+            case 3:relevant=row.declared&~row.known;break;
+            default:return false;
+        }
+        return all?(mask&relevant)==mask:(mask&relevant)!=0;
+    }
+}

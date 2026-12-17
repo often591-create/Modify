@@ -13,14 +13,13 @@ public final class SearchPicker {
         search.setHint(android.R.string.search_go);
         search.setSingleLine(true);
         search.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        box.addView(search);
+        Desk.pad(box,12,4);
+        LinearLayout entry=Desk.searchBox(box,search);
+        Desk.action(entry,R.drawable.desk_clear,a.getString(R.string.desk_clear),v->search.setText(""));
+        TextView count=Ui.text(box,"",13);
         ListView list=new ListView(a);
-        box.addView(list,new LinearLayout.LayoutParams(-1,Ui.dp(a,320)));
-        TextView empty=new TextView(a);
-        empty.setGravity(android.view.Gravity.CENTER);
-        empty.setText("0 / "+labels.size());
-        box.addView(empty);
-        list.setEmptyView(empty);
+        int height=Math.max(96,Math.min(390,a.getResources().getConfiguration().screenHeightDp-240));
+        box.addView(list,new LinearLayout.LayoutParams(-1,Ui.dp(a,height)));
         ArrayAdapter<String> results=new ArrayAdapter<>(a,android.R.layout.simple_list_item_1);
         list.setAdapter(results);
         List<Integer> indices=new ArrayList<>();
@@ -35,15 +34,19 @@ public final class SearchPicker {
                     results.add(labels.get(i));indices.add(i);
                 }
                 results.notifyDataSetChanged();list.setSelection(0);
+                String summary=indices.size()+" / "+labels.size();
+                count.setText(summary);
             }
         });
         search.setText("");
         AlertDialog dialog=new AlertDialog.Builder(a).setTitle(title).setView(box)
                 .setNegativeButton(android.R.string.cancel,null).create();
         list.setOnItemClickListener((parent,v,pos,id)->{
+            if(pos<0||pos>=indices.size())return;
             int original=indices.get(pos);
             dialog.dismiss();choose.accept(original);
         });
-        dialog.show();
+        dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        dialog.show();Motion.reveal(box,8,0);
     }
 }

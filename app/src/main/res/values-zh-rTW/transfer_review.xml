@@ -1,0 +1,15 @@
+<resources>
+    <string name="ins_packages">逐一檢視安裝包</string>
+    <string name="ins_usage">APK %1$s · OBB %2$s · 預估所需 %3$s</string>
+    <string name="ins_note">此處僅供查閱，安裝仍會處理完整選取清單。請再檢查整體空間及警告。</string>
+    <string name="cv_favorites">收藏相容格式</string>
+    <string name="cv_quick">套用收藏 · %1$d 項相容</string>
+    <string name="cv_outcome">%1$s · %2$d 個來源檔 → %3$s</string>
+    <string name="cv_folder_result">資料夾</string>
+    <string name="console_hold">比對本機輸出</string>
+    <string name="console_diff">新增 %1$d 行 · 移除 %2$d 行。忽略排列順序，重複行按次數計算，最多顯示 100 筆。參考輸出僅保留於記憶體，取代、清除或關閉頁面即移除。</string>
+    <string name="console_limit">請使用非空白、最多 128 KiB 且不超過 4,000 行的輸出。</string>
+    <string name="tv_room">依房間分組</string>
+    <string name="tv_room_set">設定房間 · 留白可移除</string>
+    <string name="tv_other_room">未分組</string>
+</resources>

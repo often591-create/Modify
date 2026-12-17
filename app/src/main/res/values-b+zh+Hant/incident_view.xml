@@ -1,0 +1,11 @@
+<resources>
+    <string name="inc_button">瀏覽主報告事件</string>
+    <string name="inc_help">依檔案順序排列。標記是排查線索，無法單獨證明原因，同一事件可能重複出現。可瀏覽最後 4,096 筆，超長或損壞行可能略過。</string>
+    <string name="inc_hint">程序、例外、時間或行號</string>
+    <string name="inc_order">從檔尾開始</string>
+    <string name="inc_head">顯示 %1$d 筆 · 共 %2$d 個標記 · 略過 %3$d 行</string>
+    <string name="inc_group">目前結果最常出現的已知程序</string>
+    <string name="inc_near">前後 40 行的其他標記</string>
+    <string name="inc_all">全部標記</string>
+    <string name="inc_summary">主報告 · %1$d 個標記，涵蓋 %2$d 類</string>
+</resources>

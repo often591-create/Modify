@@ -87,6 +87,7 @@ public class PreinstalledActivity extends Activity {
         status = Ui.text(box, "", 13);
         if(saved!=null){keyword=saved.getString("keyword","");stateFilter=saved.getInt("stateFilter");}
         search=Ui.button(box,"",v->pickFilter());Desk.secondary(search);filterLabel();
+        Desk.secondary(Ui.button(box,getString(R.string.pre_map),v->groups()));
         view = new ListView(this);
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, rows);
         view.setAdapter(adapter);
@@ -175,6 +176,29 @@ public class PreinstalledActivity extends Activity {
         });
     }
 
+    private void groups(){
+        if(busy||rows.isEmpty()){
+            new AlertDialog.Builder(this).setMessage(status.getText()).setPositiveButton(android.R.string.ok,null).show();return;
+        }
+        List<Row> snapshot=new ArrayList<>(rows);
+        new AlertDialog.Builder(this).setTitle(R.string.pre_map).setItems(R.array.pre_groups,(d,mode)->{
+            java.util.Map<String,List<Row>> map=new java.util.TreeMap<>();
+            for(Row row:snapshot){
+                String group=mode==0?row.app.levelLabel():mode==1?row.app.editionLabel():row.state();
+                map.computeIfAbsent(group,key->new ArrayList<>()).add(row);
+            }
+            List<String> keys=new ArrayList<>(map.keySet()),labels=new ArrayList<>();
+            keys.sort((a,b)->Integer.compare(map.get(b).size(),map.get(a).size()));
+            for(String key:keys)labels.add(key+" · "+map.get(key).size()+" / "+snapshot.size());
+            SearchPicker.show(this,R.string.pre_map,labels,index->{
+                List<String> data=new ArrayList<>();
+                for(Row r:map.get(keys.get(index)))data.add(r.app.name+" · "+r.app.pkg+"\n"+r.app.purpose+"\n"+r.state());
+                SearchPicker.show(this,R.string.pre_map,data,i->new AlertDialog.Builder(this)
+                    .setTitle(keys.get(index)).setMessage(data.get(i)+"\n\n"+getString(R.string.pre_note))
+                    .setPositiveButton(android.R.string.ok,null).show());
+            });
+        }).show();
+    }
     private void actions(Row row) {
         if (row == null) return;
         PreinstalledList.App app = row.app;

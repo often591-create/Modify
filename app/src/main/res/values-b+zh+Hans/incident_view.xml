@@ -1,0 +1,11 @@
+<resources>
+    <string name="inc_button">浏览主报告事件</string>
+    <string name="inc_help">按文件顺序排列。标记是排查线索，无法单独证明原因，同一事件可能重复出现。可浏览最后 4,096 条，超长或损坏行可能跳过。</string>
+    <string name="inc_hint">进程、异常、时间或行号</string>
+    <string name="inc_order">从文件末尾开始</string>
+    <string name="inc_head">显示 %1$d 条 · 共 %2$d 个标记 · 跳过 %3$d 行</string>
+    <string name="inc_group">当前结果最常出现的已知进程</string>
+    <string name="inc_near">前后 40 行的其他标记</string>
+    <string name="inc_all">全部标记</string>
+    <string name="inc_summary">主报告 · %1$d 个标记，涵盖 %2$d 类</string>
+</resources>

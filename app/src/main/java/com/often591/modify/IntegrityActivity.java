@@ -28,6 +28,7 @@ public final class IntegrityActivity extends Activity {
     private TextView status, resultA, resultB, verdict;
     private ProgressBar progress;
     private Button reset;
+    private Button differences;
     private FileIntegrity.Result a, b;
     private Job active;
     private int pendingPicker;
@@ -72,6 +73,8 @@ public final class IntegrityActivity extends Activity {
         selectB = Ui.button(box, getString(R.string.integrity_pick_b), v -> pick(PICK_B));
         resultB = Ui.text(box, "", 14); resultB.setTextIsSelectable(true);
         verdict = Ui.text(box, "", 16); verdict.setTextIsSelectable(true);
+        differences=Ui.button(box,getString(R.string.digest_detail),v->differences());
+        Desk.secondary(differences);
         Ui.section(box, getString(R.string.integrity_progress));
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100);
@@ -232,6 +235,40 @@ public final class IntegrityActivity extends Activity {
             message.append(getString(a.sameContent(b) ? R.string.integrity_same : R.string.integrity_different));
         }
         verdict.setText(message.toString());
+        differences.setEnabled(idle&&a!=null&&(b!=null||FileIntegrity.expected(raw)!=null));
+    }
+    private void differences(){
+        if(a==null)return;
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+        LinearLayout body=Desk.line(this,false);scroll.addView(body);Desk.pad(body,16,8);
+        Ui.text(body,getString(R.string.digest_hint),14);
+        String ref=FileIntegrity.expected(expected.getText().toString());
+        if(ref!=null)digestRows(body,ref.length()==64?a.sha256:a.sha512,ref,getString(R.string.digest_expected));
+        if(b!=null){
+            digestRows(body,a.sha256,b.sha256,"B");
+            digestRows(body,a.sha512,b.sha512,"B");
+        }
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.digest_detail).setView(scroll)
+            .setPositiveButton(android.R.string.ok,null).show();
+        Motion.rows(body);
+    }
+    private void digestRows(LinearLayout body,String left,String right,String target){
+        android.text.SpannableStringBuilder text=new android.text.SpannableStringBuilder();
+        int changed=0;
+        for(int i=0;i<left.length();i+=16){
+            text.append("\n").append(String.valueOf(i+1)).append("–").append(String.valueOf(i+16)).append("\n");
+            int start=text.length();text.append(left,i,i+16).append("\n");
+            int end=text.length();text.append(right,i,i+16).append("\n");
+            for(int j=0;j<16;j++)if(left.charAt(i+j)!=right.charAt(i+j)){
+                changed++;
+                for(int at:new int[]{start+j,end+j}){
+                    text.setSpan(new android.text.style.BackgroundColorSpan(0xff932744),at,at+1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    text.setSpan(new android.text.style.ForegroundColorSpan(0xffffffff),at,at+1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+            }
+        }
+        Ui.section(body,getString(R.string.digest_result,"SHA-"+left.length()*4+" · A / "+target,changed,left.length()));
+        TextView raw=Ui.text(body,"",14);raw.setTypeface(android.graphics.Typeface.MONOSPACE);raw.setText(text);raw.setTextIsSelectable(true);
     }
     private String format(FileIntegrity.Result value) {
         return value == null ? getString(R.string.integrity_no_result)

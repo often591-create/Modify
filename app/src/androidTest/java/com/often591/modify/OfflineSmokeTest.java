@@ -300,6 +300,10 @@ public final class OfflineSmokeTest {
                 assertTrue(((TextView)root.findViewWithTag("bench.pos.1")).getText().toString().contains("fixture.apk"));
                 root.findViewWithTag("bench.move.2.-1").performClick();
                 assertTrue(((TextView)root.findViewWithTag("bench.pos.1")).getText().toString().contains("copy.apk"));
+                root.findViewWithTag("bench.undo").performClick();
+                assertTrue(((TextView)root.findViewWithTag("bench.pos.1")).getText().toString().contains("fixture.apk"));
+                root.findViewWithTag("bench.redo").performClick();
+                assertTrue(((TextView)root.findViewWithTag("bench.pos.1")).getText().toString().contains("copy.apk"));
                 root.findViewWithTag("bench.done").performClick();
                 root.findViewWithTag("bench.scan").performClick();
             });
@@ -431,6 +435,32 @@ public final class OfflineSmokeTest {
             });
         }
     }
+    @Test public void verifiedMainOpensEventIndex()throws Exception{
+        java.io.File dir=new java.io.File(context.getCacheDir(),"report-current");
+        org.junit.Assume.assumeTrue("Do not replace an existing cache",dir.mkdir());
+        try{
+            ReportBundle scan=new ReportBundle(dir,65536);
+            String body="== dumpstate: 2026-10-20 10:00:00\n------ SYSTEM LOG ------\nANR in com.example.test\n";
+            scan.input(new java.io.ByteArrayInputStream(body.getBytes(java.nio.charset.StandardCharsets.UTF_8)),"bugreport-test.txt");
+            scan.finish();assertTrue(scan.verified);
+            try(ActivityScenario<ReportOverviewActivity> screen=ActivityScenario.launch(intent(ReportOverviewActivity.class))){
+                AtomicBoolean opened=new AtomicBoolean(),done=new AtomicBoolean();
+                for(int i=0;i<100&&!done.get();i++){
+                    screen.onActivity(a->{
+                        Button open=a.getWindow().getDecorView().findViewWithTag("reports.explore");
+                        if(open==null)return;
+                        if(!opened.get()){assertTrue(open.isEnabled());opened.set(open.performClick());}
+                        else done.set(open.getText().toString().endsWith("1"));
+                    });
+                    if(!done.get())Thread.sleep(100);
+                }
+                assertTrue(done.get());
+            }
+        }finally{
+            new java.io.File(dir,ReportBundle.INDEX_FILE).delete();
+            new java.io.File(dir,"report.txt").delete();dir.delete();
+        }
+    }
     @Test public void reportOverviewKeepsIndexedEvidenceAfterRotation()throws Exception{
         java.io.File dir=new java.io.File(context.getCacheDir(),"report-current");
         org.junit.Assume.assumeTrue("Do not replace an existing cache",dir.mkdir());
@@ -451,6 +481,7 @@ public final class OfflineSmokeTest {
                             assertTrue(text.contains("FixtureDevice"));assertTrue(text.contains("com.example.fixture"));
                             assertTrue(text.contains(a.getString(R.string.rep_fragment)));
                             assertFalse(root.findViewWithTag("reports.deep").isEnabled());
+                            assertNull(root.findViewWithTag("reports.explore"));
                             assertNotNull(button(root,a.getString(R.string.rep_context)));
                             ready.set(true);
                         });
@@ -795,6 +826,40 @@ public final class OfflineSmokeTest {
         try(ActivityScenario<Activity> screen=ActivityScenario.launch(malformed)){screen.onActivity(OfflineSmokeTest::assertPage);}
         assertEquals(before,ChangeLog.all(context).toString());
     }
+    @Test public void reportSharesRequireOneExplicitContentGrant(){
+        Uri input=Uri.parse("content://example.reports/document/test.zip");
+        Intent send=new Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM,input);
+        String pkg=context.getPackageName();
+        assertNull(ReportShareActivity.single(send,pkg));
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        assertEquals(input,ReportShareActivity.single(send,pkg));
+        assertNull(ReportShareActivity.single(new Intent(send).setAction(Intent.ACTION_VIEW),pkg));
+        assertNull(ReportShareActivity.single(new Intent(send).putExtra(Intent.EXTRA_STREAM,Uri.parse("file:///test")),pkg));
+        assertNull(ReportShareActivity.single(new Intent(send).putExtra(Intent.EXTRA_STREAM,Uri.parse("content://"+pkg+".files/test")),pkg));
+        android.content.ClipData clip=android.content.ClipData.newRawUri("",input);
+        send.setClipData(clip);
+        assertEquals(input,ReportShareActivity.single(send,pkg));
+        assertNull(ReportShareActivity.single(new Intent(send).putExtra(Intent.EXTRA_STREAM,Uri.parse("content://different/item")),pkg));
+        clip.addItem(new android.content.ClipData.Item(input));
+        assertNull(ReportShareActivity.single(send,pkg));
+        assertTrue(context.getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_SEND)
+            .setType("application/zip").setPackage(pkg),PackageManager.MATCH_DEFAULT_ONLY).stream()
+            .anyMatch(item->item.activityInfo.name.equals(ReportShareActivity.class.getName())));
+    }
+    @Test public void listLayoutSupportsLocalKeywordAndRecreation(){
+        android.content.SharedPreferences prefs=context.getSharedPreferences("home",Context.MODE_PRIVATE);
+        int old=prefs.getInt("layout",0);String key="alias.CLOCK",previous=prefs.getString(key,null);
+        prefs.edit().putInt("layout",1).putString(key,"localclockfixture").apply();
+        try(ActivityScenario<MainActivity> screen=ActivityScenario.launch(intent(MainActivity.class))){
+            screen.onActivity(a->{
+                View root=a.getWindow().getDecorView();
+                ((android.widget.EditText)root.findViewWithTag("home.query")).setText("localclockfixture");
+                assertNotNull(root.findViewWithTag("tool.CLOCK"));assertNull(root.findViewWithTag("tool.DOWNLOAD"));
+            });
+            screen.recreate();
+            screen.onActivity(a->assertNotNull(a.getWindow().getDecorView().findViewWithTag("tool.CLOCK")));
+        }finally{prefs.edit().putInt("layout",old).putString(key,previous).apply();}
+    }
     @Test public void shippingManifestHasExactPermissionSetAndOnlyUserEntryActivitiesExported()throws Exception {
         PackageInfo info=context.getPackageManager().getPackageInfo(context.getPackageName(),PackageManager.GET_PERMISSIONS|PackageManager.GET_ACTIVITIES);
         assertEquals("com.often591.modify",info.packageName);
@@ -805,11 +870,13 @@ public final class OfflineSmokeTest {
                 "android.permission.FOREGROUND_SERVICE_DATA_SYNC","android.permission.FOREGROUND_SERVICE_LOCATION","android.permission.FOREGROUND_SERVICE_SPECIAL_USE","android.permission.READ_PHONE_STATE","android.permission.RECEIVE_BOOT_COMPLETED","android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS","android.permission.WAKE_LOCK","android.permission.VIBRATE","android.permission.CHANGE_WIFI_MULTICAST_STATE","android.permission.TRANSMIT_IR","android.permission.INTERNET",
                 "android.permission.POST_NOTIFICATIONS","android.permission.QUERY_ALL_PACKAGES","android.permission.REQUEST_INSTALL_PACKAGES")),requested);
         assertNotNull(info.activities);
+        java.util.Set<String> exported=new java.util.TreeSet<>();
         for(ActivityInfo activity:info.activities){
             assertNotEquals("Removed optimization activity must not be launchable",context.getPackageName()+".TuningActivity",activity.name);
-            if(activity.exported)
-                assertTrue("Unexpected exported activity: "+activity.name,activity.name.equals(MainActivity.class.getName())||activity.name.equals(InstallActivity.class.getName())||activity.name.equals(ConvertActivity.class.getName()));
+            if(activity.exported)exported.add(activity.name);
         }
+        assertEquals(new java.util.TreeSet<>(Arrays.asList(MainActivity.class.getName(),InstallActivity.class.getName(),
+            ConvertActivity.class.getName(),ReportShareActivity.class.getName())),exported);
     }
 }
 

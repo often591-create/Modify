@@ -1,0 +1,7 @@
+<resources>
+    <string name="handoff_output">Continue with saved file</string>
+    <string name="handoff_image">Open in photo editor · JPEG / PNG</string>
+    <string name="handoff_bench_hint">Undo and redo affect the list only. Restored items are read again. No files on disk are changed.</string>
+    <string name="handoff_more">Choose next tool</string>
+    <string name="handoff_notice">Only this saved document will be passed to the tool you choose. No file is sent to another app.</string>
+</resources>

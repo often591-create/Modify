@@ -44,6 +44,29 @@ public class MainActivity extends BaseActivity {
     private final java.util.ArrayList<Float> downHistory = new java.util.ArrayList<>(), upHistory = new java.util.ArrayList<>();
     private double downPeak, upPeak;
     private long received,sent,elapsed;
+    private TrafficPeriod mark;
+    private String segment(String label,TrafficPeriod p){
+        if(p==null||p.millis<=0)return label+" · —";
+        return getString(R.string.plan_segment,label,p.millis/1000,Fmt.rate(p.down()),Fmt.rate(p.up()));
+    }
+    private String signedRate(double rate){return (rate<0?"−":rate>0?"+":"")+Fmt.rate(Math.abs(rate));}
+    private void compareTraffic(){
+        String[] labels=getResources().getStringArray(R.array.plan_periods);
+        TrafficPeriod current=new TrafficPeriod(elapsed,received,sent),after=current.after(mark);
+        String text=getString(R.string.plan_note)+"\n\n"+segment(labels[2],current);
+        if(mark!=null){
+            text+="\n\n"+segment(labels[0],mark)+"\n"+segment(labels[1],after);
+            if(after!=null)text+="\n"+getString(R.string.plan_difference,
+                    signedRate(after.down()-mark.down()),signedRate(after.up()-mark.up()));
+        }
+        android.app.AlertDialog.Builder b=new android.app.AlertDialog.Builder(this).setTitle(R.string.plan_compare)
+            .setMessage(text).setNegativeButton(android.R.string.cancel,null);
+        if(current.millis>0)b.setPositiveButton(R.string.power_mark,(d,w)->{
+            mark=current;compareTraffic();
+        });
+        if(mark!=null)b.setNeutralButton(R.string.power_mark_clear,(d,w)->mark=null);
+        b.show();
+    }
     private boolean frozen;
     private com.often591.modify.wifi.ui.view.LineChart downChart, upChart;
     private TextView speedStats;
@@ -278,7 +301,7 @@ public class MainActivity extends BaseActivity {
         boolean compact=charts.getVisibility()!=View.VISIBLE;
         String[] actions={getString(frozen?R.string.mon_resume:R.string.mon_pause),
                 getString(compact?R.string.net_expand:R.string.net_collapse),getString(R.string.net_reset),
-                getString(R.string.sample_window,visibleSamples)};
+                getString(R.string.sample_window,visibleSamples),getString(R.string.plan_compare)};
         String summary=getString(R.string.net_totals,elapsed/1000,android.text.format.Formatter.formatFileSize(this,received),
                 android.text.format.Formatter.formatFileSize(this,sent));
         new android.app.AlertDialog.Builder(this).setTitle(summary).setItems(actions,(d,i)->{
@@ -288,6 +311,8 @@ public class MainActivity extends BaseActivity {
             }else if(i==1){
                 charts.setVisibility(compact?View.VISIBLE:View.GONE);
                 getSharedPreferences("traffic",0).edit().putBoolean("compact",!compact).apply();
+            }else if(i==4){
+                compareTraffic();
             }else if(i==3){
                 new android.app.AlertDialog.Builder(this).setTitle(actions[3])
                     .setItems(new String[]{"15","30","60","120"},(dialog,index)->{
@@ -297,6 +322,7 @@ public class MainActivity extends BaseActivity {
                     }).show();
             }else{
                 received=sent=elapsed=speedAt=0;
+                mark=null;
                 downPeak=upPeak=0;
                 downHistory.clear();upHistory.clear();
                 fit(downChart,downHistory);fit(upChart,upHistory);

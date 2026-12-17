@@ -18,6 +18,9 @@ public final class ReportOverviewActivity extends Activity {
     private ReportBundle bundle;
     private Thread reader;
     private Thread lookup;
+    private IncidentIndex incidents;
+    private Button eventButton;
+    private android.app.AlertDialog incidentDialog;
     private android.app.AlertDialog progress;
     private int filter,page,event=-1;
     private String[] kinds,states,modes;
@@ -50,6 +53,7 @@ public final class ReportOverviewActivity extends Activity {
     }
     @Override protected void onDestroy(){
         reader.interrupt();if(lookup!=null)lookup.interrupt();
+        if(incidentDialog!=null)incidentDialog.dismiss();
         if(progress!=null)progress.dismiss();super.onDestroy();
     }
     private void findText(){
@@ -174,27 +178,178 @@ public final class ReportOverviewActivity extends Activity {
         }
         Motion.rows(header);
     }
+    private void explore(){
+        if(lookup!=null)return;
+        File file=new File(bundle.dir,"report.txt");
+        long length=bundle.sources.get(0).bytes;
+        if(!bundle.current()||!bundle.verified||!file.isFile()||file.length()!=length){
+            Toast.makeText(this,R.string.rep_failed,Toast.LENGTH_SHORT).show();return;
+        }
+        if(incidents!=null){showIncidents();return;}
+        progress=new android.app.AlertDialog.Builder(this).setMessage(R.string.bug_working)
+            .setNegativeButton(android.R.string.cancel,(d,w)->stopLookup()).setOnCancelListener(d->stopLookup()).show();
+        lookup=new Thread(()->{
+            Thread task=Thread.currentThread();
+            IncidentIndex loaded=null;
+            try(InputStream in=new FileInputStream(file)){
+                loaded=IncidentIndex.scan(in,length,p->runOnUiThread(()->{
+                    if(task==lookup&&!isDestroyed())progress.setMessage(getString(R.string.scan_meter,p));
+                }));
+            }catch(IOException invalid){loaded=null;}
+            final IncidentIndex result=loaded;
+            runOnUiThread(()->{
+                if(isFinishing()||isDestroyed()||task!=lookup)return;
+                lookup=null;progress.dismiss();
+                if(result==null||!bundle.current()||!Arrays.equals(result.totals,bundle.sources.get(0).evidence.counts)){
+                    Toast.makeText(this,R.string.rep_failed,Toast.LENGTH_LONG).show();return;
+                }
+                incidents=result;
+                eventButton.setText(getString(R.string.session_world,getString(R.string.inc_button),String.valueOf(result.count)));
+                showIncidents();
+            });
+        },"main-event-index");
+        lookup.start();
+    }
+    private String eventLabel(IncidentIndex.Event e){
+        return kinds[e.kind]+" · "+getString(R.string.rep_line,e.line)+"  "+e.stamp
+            +(e.owner.isEmpty()?"":"\n"+e.owner)+(e.exception.isEmpty()?"":"\n"+e.exception);
+    }
+    private void showIncidents(){
+        LinearLayout head=Desk.line(this,false);Desk.pad(head,14,6);
+        ListView table=new ListView(this);table.addHeaderView(head,null,false);
+        Ui.text(head,getString(R.string.inc_help),13);
+        EditText keyword=new EditText(this);keyword.setSingleLine();keyword.setHint(R.string.inc_hint);
+        keyword.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        keyword.setFilters(new InputFilter[]{new InputFilter.LengthFilter(128)});head.addView(keyword);
+        List<String> typeNames=new ArrayList<>();List<Integer> ids=new ArrayList<>();
+        typeNames.add(getString(R.string.inc_all));ids.add(-1);
+        String[] groups=getResources().getStringArray(R.array.inc_groups);
+        for(int g=0;g<groups.length;g++){
+            long sum=0;
+            for(int t=0;t<kinds.length;t++)if(IncidentIndex.includes(-2-g,t))sum+=incidents.totals[t];
+            if(sum>0){typeNames.add(groups[g]+" · "+sum);ids.add(-2-g);}
+        }
+        for(int i=0;i<kinds.length;i++)if(incidents.totals[i]>0){
+            typeNames.add(kinds[i]+" · "+incidents.totals[i]);ids.add(i);
+        }
+        Spinner pick=new Spinner(this);head.addView(pick);
+        pick.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,typeNames));
+        CheckBox reverse=new CheckBox(this);reverse.setText(R.string.inc_order);reverse.setChecked(true);head.addView(reverse);
+        List<IncidentIndex.Event> filtered=new ArrayList<>();
+        Button owners=Ui.button(head,getString(R.string.inc_group),v->{
+            Map<String,Integer> counts=new TreeMap<>();
+            for(IncidentIndex.Event e:filtered)if(!e.owner.isEmpty())counts.put(e.owner,counts.getOrDefault(e.owner,0)+1);
+            List<String> keys=new ArrayList<>(counts.keySet());
+            keys.sort((a,b)->Integer.compare(counts.get(b),counts.get(a)));
+            String[] choices=new String[keys.size()];
+            for(int i=0;i<keys.size();i++)choices[i]=keys.get(i)+" × "+counts.get(keys.get(i));
+            android.app.AlertDialog group=new android.app.AlertDialog.Builder(this).setTitle(R.string.inc_group)
+                .setItems(choices,(d,i)->keyword.setText(keys.get(i))).setNegativeButton(android.R.string.cancel,null).create();
+            group.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);group.show();
+        });
+        Desk.secondary(owners);
+        Spinner hours=new Spinner(this);head.addView(hours);
+        TreeMap<String,Integer> buckets=new TreeMap<>();
+        for(IncidentIndex.Event e:incidents.events){
+            String key=IncidentIndex.hour(e);
+            buckets.put(key,buckets.getOrDefault(key,0)+1);
+        }
+        List<String> keys=new ArrayList<>(buckets.keySet());
+        if(keys.remove(""))keys.add("");
+        List<String> options=new ArrayList<>();options.add(getString(R.string.inc_hours));
+        for(String key:keys)options.add((key.isEmpty()?getString(R.string.inc_unknown):key)+" × "+buckets.get(key));
+        hours.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,options));
+        TextView info=Ui.text(head,"",14);
+        ArrayAdapter<IncidentIndex.Event> adapter=new ArrayAdapter<IncidentIndex.Event>(this,android.R.layout.simple_list_item_1,filtered){
+            @Override public View getView(int pos,View recycled,ViewGroup parent){
+                TextView row=recycled instanceof TextView?(TextView)recycled:new TextView(ReportOverviewActivity.this);
+                row.setText(eventLabel(getItem(pos)));row.setTextColor(Desk.ink(getContext()));Desk.pad(row,14,12);
+                row.setMinHeight(Ui.dp(getContext(),48));return row;
+            }
+        };
+        table.setAdapter(adapter);
+        Runnable update=()->{
+            filtered.clear();
+            filtered.addAll(incidents.filter(ids.get(Math.max(0,pick.getSelectedItemPosition())),keyword.getText().toString(),reverse.isChecked()));
+            int hour=hours.getSelectedItemPosition()-1;
+            if(hour>=0)filtered.removeIf(e->!keys.get(hour).equals(IncidentIndex.hour(e)));
+            boolean named=false;
+            for(IncidentIndex.Event e:filtered)if(!e.owner.isEmpty()){named=true;break;}
+            owners.setEnabled(named);info.setText(getString(R.string.inc_head,filtered.size(),incidents.count,incidents.skipped));
+            adapter.notifyDataSetChanged();table.setSelection(0);
+        };
+        keyword.addTextChangedListener(new TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int i,int n,int after){}
+            public void onTextChanged(CharSequence s,int i,int before,int n){}
+            public void afterTextChanged(Editable text){update.run();}
+        });
+        reverse.setOnCheckedChangeListener((v,on)->update.run());
+        pick.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            public void onItemSelected(AdapterView<?> p,View v,int pos,long id){update.run();}
+            public void onNothingSelected(AdapterView<?> p){}
+        });
+        hours.setOnItemSelectedListener(pick.getOnItemSelectedListener());
+        table.setOnItemClickListener((p,v,pos,id)->{
+            Object selected=table.getItemAtPosition(pos);
+            if(!(selected instanceof IncidentIndex.Event))return;
+            IncidentIndex.Event event=(IncidentIndex.Event)selected;
+            StringBuilder note=new StringBuilder(getResources().getStringArray(R.array.rep_guidance)[event.kind]);
+            int n=0;
+            for(IncidentIndex.Event other:incidents.events)if(other!=event&&Math.abs(event.line-other.line)<=40){
+                if(n++==0)note.append("\n\n").append(getString(R.string.inc_near));
+                if(n>8){note.append("\n…");break;}
+                note.append('\n').append(eventLabel(other));
+            }
+            excerpt(kinds[event.kind],event.offset,event.line,eventLabel(event)+"\n\n"+note+"\n\n",event.owner.split(":",2)[0]);
+        });
+        update.run();
+        incidentDialog=new android.app.AlertDialog.Builder(this).setTitle(R.string.inc_button).setView(table)
+            .setNegativeButton(android.R.string.cancel,null).create();
+        incidentDialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);incidentDialog.show();Motion.rows(head);
+    }
     private void compareCounts(){
         SharedPreferences p=getSharedPreferences("marker_counts",0);
-        long time=p.getLong("date",0);
-        StringBuilder msg=new StringBuilder(getString(R.string.marker_hint));
-        if(time>0)msg.append("\n").append(java.text.DateFormat.getDateTimeInstance().format(new Date(time)));
+        ReferenceSlots.choose(this,R.string.marker_title,i->p.getLong(ReferenceSlots.prefix(i)+"date",0),
+            i->compareCounts(p,i,0),null);
+    }
+    private void compareCounts(SharedPreferences p,int slot,int scopeIndex){
+        String key=ReferenceSlots.prefix(slot);
+        long time=p.getLong(key+"date",0);
+        String[] scopes=getResources().getStringArray(R.array.ref_scope);
+        long[] primary=bundle.sources.get(0).evidence.counts;
+        long[] now=scopeIndex==0?primary:hits;
+        StringBuilder msg=new StringBuilder(scopes[scopeIndex]).append("\n").append(getString(R.string.marker_hint));
+        boolean comparable=time>0&&(scopeIndex==1||p.contains(key+"p0"));
+        if(time>0&&!comparable)msg.append("\n").append(getString(R.string.ref_legacy));
         for(int i=0;i<hits.length;i++){
-            long old=p.getLong("m"+i,0);
-            if(hits[i]==0&&old==0)continue;
+            long old=p.getLong(key+(scopeIndex==0?"p":"m")+i,0);
+            if(now[i]==0&&old==0)continue;
             msg.append("\n\n").append(kinds[i]).append("  ");
-            if(time>0)msg.append(old).append(" → ");
-            msg.append(hits[i]);
-            if(time>0)msg.append(" (").append(hits[i]>old?"+":"").append(hits[i]-old).append(')');
+            if(comparable)msg.append(old).append(" → ");
+            msg.append(now[i]);
+            if(comparable)msg.append(" (").append(now[i]>old?"+":"").append(now[i]-old).append(')');
         }
-        android.app.AlertDialog.Builder d=new android.app.AlertDialog.Builder(this).setTitle(R.string.marker_title)
-                .setMessage(msg).setNegativeButton(android.R.string.cancel,null)
-                .setPositiveButton(R.string.power_mark,(dialog,i)->{
-                    SharedPreferences.Editor ed=p.edit().clear().putLong("date",System.currentTimeMillis());
-                    for(int k=0;k<hits.length;k++)ed.putLong("m"+k,hits[k]);ed.apply();compareCounts();
-                });
-        if(time>0)d.setNeutralButton(R.string.power_mark_clear,(dialog,i)->p.edit().clear().apply());
-        d.show();
+        LinearLayout panel=Desk.line(this,false);Desk.pad(panel,18,8);
+        ScrollView scroll=new ScrollView(this);scroll.addView(panel);
+        android.app.AlertDialog d=new android.app.AlertDialog.Builder(this).setTitle(ReferenceSlots.label(this,slot,time))
+            .setView(scroll).setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton(R.string.power_mark,(dialog,i)->ReferenceSlots.save(this,time>0,()->{
+                if(!bundle.current())return;
+                SharedPreferences.Editor ed=p.edit().putLong(key+"date",System.currentTimeMillis());
+                for(int k=0;k<hits.length;k++)ed.putLong(key+"m"+k,hits[k]).putLong(key+"p"+k,primary[k]);
+                ed.apply();compareCounts();
+            })).create();
+        Ui.button(panel,scopes[1-scopeIndex],v->{d.dismiss();compareCounts(p,slot,1-scopeIndex);});
+        Ui.text(panel,msg.toString(),15);
+        if(time>0)Ui.button(panel,getString(R.string.power_mark_clear),v->{
+            new android.app.AlertDialog.Builder(this).setTitle(R.string.power_mark_clear)
+                .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(c,w)->{
+                    SharedPreferences.Editor ed=p.edit().remove(key+"date");
+                    for(int k=0;k<hits.length;k++)ed.remove(key+"m"+k).remove(key+"p"+k);
+                    ed.apply();d.dismiss();compareCounts();
+                }).show();
+        });
+        d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);d.show();Motion.rows(panel);
     }
     @Override protected void onSaveInstanceState(Bundle out){
         super.onSaveInstanceState(out);
@@ -239,6 +394,13 @@ public final class ReportOverviewActivity extends Activity {
         });
         full.setTag("reports.deep");
         full.setEnabled(bundle.verified);
+        if(bundle.verified){
+            long total=0;int classes=0;
+            for(long value:main.evidence.counts){total+=value;if(value>0)classes++;}
+            Ui.text(hero,getString(R.string.inc_summary,total,classes),14);
+            eventButton=Ui.button(hero,getString(R.string.inc_button),v->explore());
+            eventButton.setTag("reports.explore");eventButton.setEnabled(total>0);
+        }
         Desk.secondary(Ui.button(hero,getString(R.string.lookup_title),v->findText()));
         if(bundle.verified)Desk.secondary(Ui.button(hero,getString(R.string.marker_title),v->compareCounts()));
         if(bundle.verified)Ui.text(hero,getString(R.string.rep_deep_hint),13);
@@ -412,6 +574,26 @@ public final class ReportOverviewActivity extends Activity {
         excerpt(title,offset,number,"");
     }
     private void excerpt(String title,long offset,long number,String match){
+        excerpt(title,offset,number,match,"");
+    }
+    private void trace(String pkg){
+        String[] routes=getResources().getStringArray(R.array.inc_routes);
+        boolean pro=getSharedPreferences("home",0).getBoolean("pro",false);
+        android.app.AlertDialog prompt=new android.app.AlertDialog.Builder(this).setTitle(pkg)
+            .setItems(Arrays.copyOf(routes,pro?3:1),(d,i)->{
+                if(i==0){runLookup(pkg,false,null,0);return;}
+                new android.app.AlertDialog.Builder(this).setTitle(routes[i]).setMessage(R.string.inc_local)
+                    .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(c,w)->{
+                        try{
+                            if(i==2)getPackageManager().getApplicationInfo(pkg,0);
+                            startActivity(new Intent(this,i==1?ModuleActivity.class:AppDiagnosticsActivity.class)
+                                .putExtra("package",pkg));
+                        }catch(Exception unavailable){Toast.makeText(this,R.string.inc_missing,Toast.LENGTH_SHORT).show();}
+                    }).show();
+            }).setNegativeButton(android.R.string.cancel,null).create();
+        prompt.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);prompt.show();
+    }
+    private void excerpt(String title,long offset,long number,String match,String pkg){
         try{
             ScrollView scroll=new ScrollView(this);
             TextView content=new TextView(this);
@@ -420,6 +602,8 @@ public final class ReportOverviewActivity extends Activity {
             content.setText(match+bundle.context(offset,number));scroll.addView(content);
             android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this)
                     .setTitle(title).setView(scroll).setPositiveButton(android.R.string.ok,null).create();
+            if(pkg.length()<=128&&Guard.validPackage(pkg))dialog.setButton(android.content.DialogInterface.BUTTON_NEUTRAL,
+                getString(R.string.inc_trace),(d,i)->trace(pkg));
             dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
             dialog.show();
         }catch(IOException missing){Toast.makeText(this,R.string.rep_failed,Toast.LENGTH_SHORT).show();}

@@ -60,7 +60,11 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
     }
 
     static void enter(View view,int style){
-        int speed=speed(view.getContext());
+        enter(view,style,speed(view.getContext()));
+    }
+    static void enter(View view,int style,int speed){
+        view.clearAnimation();
+        if(!ValueAnimator.areAnimatorsEnabled())return;
         if(speed==0)return;
         AnimationSet motion=new AnimationSet(true);
         motion.addAnimation(new AlphaAnimation(.35f,1f));
@@ -72,6 +76,20 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
         motion.setDuration(speed==2?145:280);
         motion.setInterpolator(new android.view.animation.PathInterpolator(.18f,.78f,.22f,1f));
         view.startAnimation(motion);
+    }
+    static void page(ViewGroup group,int direction){
+        int speed=speed(group.getContext());
+        group.clearAnimation();
+        if(speed==0)return;
+        if(direction==0){rows(group);return;}
+        float x=direction>0?.08f:-.08f;
+        if(group.getLayoutDirection()==View.LAYOUT_DIRECTION_RTL)x=-x;
+        AnimationSet anim=new AnimationSet(true);
+        anim.addAnimation(new AlphaAnimation(.5f,1));
+        anim.addAnimation(new TranslateAnimation(Animation.RELATIVE_TO_SELF,x,0,0,0,0,0,0));
+        anim.setInterpolator(new DecelerateInterpolator(1.7f));
+        anim.setDuration(speed==2?115:220);
+        group.startAnimation(anim);
     }
     static void rows(ViewGroup group) {
         int index = 0;

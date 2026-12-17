@@ -1,0 +1,15 @@
+<resources>
+    <string-array name="ref_slots"><item>Reference A</item><item>Reference B</item><item>Reference C</item></string-array>
+    <string name="ref_empty">Empty</string>
+    <string-array name="ref_scope"><item>Main report only</item><item>Main report and scanned attachments</item></string-array>
+    <string name="ref_legacy">This older reference has combined counts only.</string>
+    <string name="ref_confirm">Replace this reference?</string>
+    <string name="ref_compare">Compare two saved lists</string>
+    <string-array name="inc_groups"><item>Crashes</item><item>Freezes and input delays</item><item>Memory pressure and process exits</item><item>Storage and I/O</item><item>Critical heat and kernel panic</item></string-array>
+    <string name="inc_hours">Filter by hour · indexed events</string>
+    <string name="inc_unknown">No timestamp</string>
+    <string name="inc_trace">Trace package</string>
+    <string-array name="inc_routes"><item>Search main report</item><item>Search local history</item><item>View local app diagnostics</item></string-array>
+    <string name="inc_local">This report may be from another device. Local results match the package name only.</string>
+    <string name="inc_missing">Package unavailable on this device</string>
+</resources>

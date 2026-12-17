@@ -1,0 +1,8 @@
+<resources>
+    <string name="share_diagnostic">Modify · 日志诊断</string>
+    <string name="share_note">要在本机读取这份分享文件吗？不会上传。导入成功后将替换上次缓存，请仅分析有权查看的报告。</string>
+    <string name="share_open">导入并检查</string>
+    <string name="share_denied">分享文件未提供有效读取权限，请在 Modify 选择原文件。</string>
+    <string name="share_instructions">可在文件管理器分享单个 ZIP 或文本文件至「Modify · 日志诊断」。已解压的文件夹请用下方选择器。</string>
+    <string name="share_prior">打开上次成功导入的报告</string>
+</resources>

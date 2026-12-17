@@ -3,6 +3,18 @@ package com.often591.modify;
 import java.util.*;
 
 final class ReadingWindow {
+    static String csv(float[][] values,long[][] times){
+        StringBuilder data=new StringBuilder();
+        for(int series=0;series<2;series++)for(int i=0;i<times[series].length;i++){
+            long time=times[series][i];
+            if(time<=0)continue;
+            float value=values[series][i];
+            data.append(time).append(series==0?",CPU,":",RAM,");
+            if(value>=0&&value<=100)data.append(value);
+            data.append("\r\n");
+        }
+        return data.length()==0?"":"unix_ms,metric,percent\r\n"+data;
+    }
     static final class Point {
         final long time;
         final float percent;

@@ -1,0 +1,11 @@
+<resources>
+    <string name="personal_layout">Home layout</string>
+    <string-array name="personal_styles"><item>Adaptive cards</item><item>Single-column list</item><item>Two columns (when space allows)</item></string-array>
+    <string name="personal_alias">Local search keywords</string>
+    <string name="personal_hint">Long-press a tool to add search keywords. Keep private data out of keywords. Clear the field to remove it.</string>
+    <string name="personal_link">Related tools</string>
+    <string name="personal_save">Save keywords</string>
+    <string name="personal_arrange">Arrange favorites</string>
+    <string name="personal_up">Move up</string>
+    <string name="personal_down">Move down</string>
+</resources>

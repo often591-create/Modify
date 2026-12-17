@@ -1,0 +1,8 @@
+<resources>
+    <string name="share_diagnostic">Modify · Diagnose report</string>
+    <string name="share_note">Read this shared file on this device? No upload. A successful import replaces the cached report. Only share reports you are allowed to inspect.</string>
+    <string name="share_open">Import and inspect</string>
+    <string name="share_denied">The shared file is not readable. Select the original file in Modify.</string>
+    <string name="share_instructions">From the system file manager, share one ZIP or text file to Modify · Diagnose report. For extracted folders, use the folder picker below.</string>
+    <string name="share_prior">Open the previous successful import</string>
+</resources>

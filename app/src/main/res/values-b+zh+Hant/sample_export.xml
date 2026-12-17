@@ -1,0 +1,4 @@
+<resources>
+    <string name="sample_csv">匯出 CPU 與記憶體取樣 · CSV</string>
+    <string name="sample_description">每組保留最近 60 筆，時間採 Unix 毫秒。缺失的百分比留空。匯出內容以按下時的圖表為準。</string>
+</resources>

@@ -1,0 +1,10 @@
+<resources>
+    <string name="plan_profiles">Download presets</string>
+    <string name="plan_help">Save thread count and speed cap only. URLs, checksums, file names and metered-data permission are excluded. A preset never starts a transfer.</string>
+    <string name="plan_floor">At %1$s, allow at least %2$s. Network delays may add time.</string>
+    <string name="plan_compare">Compare traffic before and after a mark</string>
+    <string name="plan_note">Whole-device receive and send rates while sampling. Mark before changing tasks, then reopen here. Pauses are excluded. These rates cannot identify an individual app.</string>
+    <string name="plan_segment">%1$s · %2$d s · ↓ %3$s · ↑ %4$s</string>
+    <string name="plan_difference">Rate change · ↓ %1$s · ↑ %2$s</string>
+    <string-array name="plan_periods"><item>Before</item><item>After</item><item>Current session</item></string-array>
+</resources>

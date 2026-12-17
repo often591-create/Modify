@@ -158,6 +158,11 @@ public final class CapabilityActivity extends Activity {
                 })));
         Desk.secondary(sort);sort.setTag("pa.sort");
         secondary(Ui.button(root,getString(R.string.power_permissions),v->distribution()));
+        Button cross=Ui.button(root,getString(R.string.matrix_title),v->{
+            if(loading||writing||active()||visible.isEmpty()){toast(R.string.pa_empty);return;}
+            new PermissionMatrix(this,names,visible).show();
+        });
+        secondary(cross);cross.setTag("pa.matrix");
         status=Ui.text(root,"",13);status.setTag("pa.results");
         run=Ui.button(root,"",v->review());run.setTag("pa.review");
         list=line(this,false);root.addView(list,lp(-1,-2));

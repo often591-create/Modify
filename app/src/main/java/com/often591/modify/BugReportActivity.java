@@ -63,6 +63,7 @@ public final class BugReportActivity extends Activity {
         Desk.top(this,box,getString(R.string.bug_title),null);
         Ui.text(box, getString(R.string.bug_privacy), 14);
         Ui.text(box, getString(R.string.rep_hint), 14);
+        Ui.text(box,getString(R.string.share_instructions),13);
         pick = Ui.button(box, getString(R.string.bug_pick), v -> {
             if (worker != null) return;
             try {
@@ -111,20 +112,26 @@ public final class BugReportActivity extends Activity {
         Ui.section(box, getString(R.string.bug_howto_title));
         Ui.text(box, getString(R.string.bug_howto), 14);
         Ui.button(box, getString(R.string.feedback_title), v -> FeedbackDialog.show(this, feedbackCategory));
+        if(saved==null&&getIntent().getData()!=null)readReport(getIntent().getData(),false);
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if ((request != PICK_REPORT && request != PICK_TREE) || result != RESULT_OK || data == null || worker != null) return;
-        final Uri uri = data.getData();
+        readReport(data.getData(),request==PICK_TREE);
+    }
+    private void readReport(Uri uri,boolean folderInput){
+        if(worker!=null)return;
         if (uri == null || !"content".equals(uri.getScheme())) {
+            last.setText(R.string.share_prior);
             feedbackCategory = FeedbackPolicy.Category.LOG_OPEN_FAILED;
             status.setText(R.string.bug_failed);
             return;
         }
         feedbackCategory = FeedbackPolicy.Category.GENERAL;
         cancelled = false;
-        treeMode=request==PICK_TREE;
+        treeMode=folderInput;
+        failReason=null;
         signal=new android.os.CancellationSignal();
         counted = 0;
         total = 0;
@@ -159,6 +166,7 @@ public final class BugReportActivity extends Activity {
                     feedbackCategory = FeedbackPolicy.Category.LOG_CANCELLED;
                     status.setText(R.string.bug_cancelled);
                 } else if (done == null) {
+                    last.setText(R.string.share_prior);
                     feedbackCategory = FeedbackPolicy.Category.LOG_READ_FAILED;
                     int reason="tooLarge".equals(failReason)?R.string.rep_large:
                             "tooManyEntries".equals(failReason)||"depth".equals(failReason)?R.string.rep_many:
@@ -169,6 +177,7 @@ public final class BugReportActivity extends Activity {
                     status.setText(getString(R.string.rep_reason,getString(reason),failReason==null?"?":failReason));
                 } else {
                     feedbackCategory = FeedbackPolicy.Category.LOG_SUMMARY_READY;
+                    last.setText(R.string.bug_last);
                     status.setText(validated?R.string.rep_ready:R.string.rep_fragment);
                     startActivity(new Intent(this, ReportOverviewActivity.class));
                 }

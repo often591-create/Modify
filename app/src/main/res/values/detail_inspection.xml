@@ -1,0 +1,18 @@
+<resources>
+    <string name="compare_installed">Compare two installed apps</string>
+    <string name="compare_shared">Both share a UID. Some system counters apply to the entire UID.</string>
+    <string name="compare_perms">Tracked permission differences</string>
+    <string-array name="compare_fields"><item>APK size</item><item>Version code</item><item>Target SDK</item><item>UID</item><item>Split APK count</item><item>Declared permissions</item><item>Tracked grants</item></string-array>
+    <string name="compare_again">Change second app</string>
+    <string name="bench_conflicts">Similar names · groups to review %1$d</string>
+    <string name="bench_conflict_note">Names are compared without case and after Unicode normalization. Compare bytes and digests before exporting. This review never renames or deletes files.</string>
+    <string-array name="bench_outcomes"><item>Different contents</item><item>Same contents</item><item>Scan needed</item></string-array>
+    <string name="bench_choose_set">Select only this group</string>
+    <string name="tone_title">Compare tone histograms</string>
+    <string name="tone_note">Preview sample only · opaque pixels · dark on the left, bright on the right. The curve shows relative frequency, not image quality.</string>
+    <string name="tone_values">Pixels sampled %1$d · P05 / P50 / P95  %2$d / %3$d / %4$d</string>
+    <string name="tone_clip">0–5  %1$.1f%% · 250–255  %2$.1f%%</string>
+    <string-array name="tone_channels"><item>Luma</item><item>Red</item><item>Green</item><item>Blue</item></string-array>
+    <string name="tone_after">Edited</string>
+    <string name="tone_none">No opaque sample pixels</string>
+</resources>

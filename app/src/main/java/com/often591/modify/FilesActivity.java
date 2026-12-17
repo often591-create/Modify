@@ -84,7 +84,8 @@ public class FilesActivity extends Activity {
         progress.setIndeterminate(true); progress.setVisibility(View.GONE); box.addView(progress);
         status = Ui.text(box,"",13);
         list = new ListView(this);
-        filter=new LoadedFilter<>(box,shown,e->e.name,e->e.size,()->{
+        filter=new LoadedFilter<>(box,shown,e->e.name,e->e.size,e->"directory".equals(e.type)?
+            getString(R.string.storage_directory):StorageProfile.suffix(e.name),()->{
             filter.update();adapter.notifyDataSetChanged();list.setSelection(0);
         });
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, filter.visible);

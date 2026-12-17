@@ -32,6 +32,7 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
     volatile long done, total = -1;
     volatile String stage = "准备读取", preview = "", lastInstalled;
     volatile String issues="";
+    volatile List<String> packageChecks=Collections.emptyList();
     volatile String externalId;
     /** Non-null when the pre-install diagnosis found an item Android would refuse. */
     volatile String blocked;
@@ -200,6 +201,7 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
             InstallCheck.Device checkDevice = InstallInspector.device();
             StringBuilder important=new StringBuilder();
             StringBuilder focus=new StringBuilder();
+            List<String> checks=new ArrayList<>();
             int blocks=0,warnings=0,unknown=0;
             long required = 0, written = 0; List<String> refused = new ArrayList<>();
             for (ArchiveReader.InstallSet set : sets) {
@@ -222,12 +224,15 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
                     if(blocks+warnings+unknown<=5)
                         important.append('\n').append(set.pkg).append(" · ").append(line);
                 }
+                int begin=summary.length();
                 summary.append('\n').append(set.label).append('\n').append(set.pkg).append(" · versionCode ")
                         .append(set.version).append("\n").append(set.parts.size()).append(" 个 APK，")
                         .append(String.format(java.util.Locale.ROOT, "%.1f MiB", set.bytes() / 1048576.0));
                 if (!set.obbs.isEmpty()) summary.append("，另有 ").append(set.obbs.size()).append(" 个 OBB（不覆盖已有文件）");
                 summary.append('\n').append(report.text());
                 if (set.pkg.equals(app.getPackageName())) summary.append("更新 Modify 自身时应用可能重启；该项安排在最后。\n");
+                checks.add(summary.substring(begin).trim()+"\n\n"+S.get(R.string.ins_usage,
+                    InstallCheck.bytes(report.apkBytes),InstallCheck.bytes(report.obbBytes),InstallCheck.bytes(report.requiredBytes)));
             }
             InstallCheck.Line space = InstallCheck.space(required, written, InstallInspector.dataAvailable());
             if(space.level==InstallCheck.Level.BLOCK)blocks++;
@@ -236,6 +241,7 @@ final class InstallWork implements ArchiveReader.Progress, Shell.TransferProgres
             if(space.level!=InstallCheck.Level.OK&&space.level!=InstallCheck.Level.INFO)
                 {important.insert(0,"\n"+space);focus.insert(0,space+"\n");}
             issues=focus.toString();
+            packageChecks=Collections.unmodifiableList(checks);
             summary.insert(0,S.get(R.string.preflight_totals,blocks,warnings,unknown,InstallCheck.bytes(required))
                     +important+"\n\n");
             summary.append('\n').append(sets.size() > 1 ? "全部项目" : "").append(space).append('\n');

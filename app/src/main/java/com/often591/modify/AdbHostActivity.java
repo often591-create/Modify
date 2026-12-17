@@ -33,6 +33,22 @@ public final class AdbHostActivity extends Activity {
     private UsbManager usb;
     private LinearLayout deviceList;
     private TextView status, output, keyText;
+    private String[] held;
+    private void compareOutput(){
+        String[] current=LineChanges.split(output.getText().toString());
+        String message=getString(R.string.console_limit);
+        if(current!=null){
+            LineChanges delta=new LineChanges(held==null?current:held,current);
+            message=getString(R.string.console_diff,delta.added,delta.removed)+"\n\n"+
+                (held==null?getString(R.string.power_mark):String.join("\n",delta.preview));
+        }
+        android.app.AlertDialog.Builder menu=new android.app.AlertDialog.Builder(this).setTitle(R.string.console_hold)
+                .setMessage(message).setNegativeButton(android.R.string.cancel,null);
+        if(current!=null)menu.setPositiveButton(R.string.power_mark,(d,w)->held=current);
+        if(held!=null)menu.setNeutralButton(R.string.power_mark_clear,(d,w)->held=null);
+        android.app.AlertDialog dialog=menu.create();
+        dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
+    }
     private EditText command, hostInput, portInput;
     private Button tcpip;
     private Button run, disconnect;
@@ -92,8 +108,10 @@ public final class AdbHostActivity extends Activity {
                 new android.app.AlertDialog.Builder(this).setTitle(R.string.pick_console)
                     .setMessage(numbered.get(i)).setPositiveButton(android.R.string.ok,null).show());
         }));
+        Desk.secondary(Ui.button(page,getString(R.string.console_hold),v->compareOutput()));
         Desk.secondary(Ui.button(page,getString(R.string.console_clear),v->{
             if(busy)return;
+            held=null;
             command.setText("");output.setText("");hostInput.setText("");portInput.setText("");
             status.setText(R.string.console_cleared);
         }));

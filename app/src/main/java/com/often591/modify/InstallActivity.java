@@ -21,6 +21,7 @@ public class InstallActivity extends Activity {
 
     private TextView connection, stage, details, results;
     private android.widget.Button issues;
+    private android.widget.Button packages;
     private ProgressBar progress;
     private Button install, systemInstall, choose, cancel, open, authorize;
     private InstallWork work;
@@ -70,6 +71,16 @@ public class InstallActivity extends Activity {
                     .setMessage(lines.get(index)).setPositiveButton(android.R.string.ok,null).show());
         });
         Desk.secondary(issues);
+        packages=Ui.button(box,getString(R.string.ins_packages),v->{
+            if(work==null||work.packageChecks.isEmpty())return;
+            java.util.List<String> data=work.packageChecks,names=new java.util.ArrayList<>();
+            for(String text:data){
+                String[] lines=text.split("\n",3);
+                names.add(lines[0]+(lines.length>1?"\n"+lines[1]:""));
+            }
+            SearchPicker.show(this,R.string.ins_packages,names,index->message(data.get(index)+"\n\n"+getString(R.string.ins_note)));
+        });
+        Desk.secondary(packages);
         details = Ui.text(box, "", 14); details.setTextIsSelectable(true);
         install = Ui.button(box, S.get(R.string.inst_8), v -> { if (work != null) work.install(); refresh(); });
         systemInstall = Ui.button(box, S.get(R.string.inst_9), v -> startSystemInstall());
@@ -215,6 +226,7 @@ public class InstallActivity extends Activity {
         stage.setVisibility(work==null?View.GONE:View.VISIBLE);
         details.setVisibility(work!=null&&!work.preview.isEmpty()?View.VISIBLE:View.GONE);
         issues.setVisibility(work!=null&&!work.preview.isEmpty()&&!work.issues.isEmpty()?View.VISIBLE:View.GONE);
+        packages.setVisibility(work!=null&&!work.preview.isEmpty()&&!work.packageChecks.isEmpty()?View.VISIBLE:View.GONE);
         results.setVisibility(work!=null&&!work.results().isEmpty()?View.VISIBLE:View.GONE);
         authorize.setVisibility(!ready&&Shell.running()?View.VISIBLE:View.GONE);
         install.setVisibility(review&&(ready||!systemInstall.isEnabled())?View.VISIBLE:View.GONE);

@@ -25,11 +25,26 @@ public final class PhotoGradeActivity extends Activity {
     private final int[] presetLabels = {R.string.photo_original, R.string.photo_warm, R.string.photo_cool,
             R.string.photo_vivid, R.string.photo_mono};
     private Spinner presets;
-    private Button choose, save;
+    private Button choose, save, nextTool;
+    private Uri savedFile;
+    private String savedValues;
+    private static final class Draft {
+        Bitmap image;
+        Uri uri;
+        java.util.ArrayList<String> history;
+        int index;
+    }
+    @Override public Object onRetainNonConfigurationInstance(){
+        if(busy||edited==null)return null;
+        Draft d=new Draft();
+        d.image=edited;d.uri=source;d.history=new java.util.ArrayList<>(edits);d.index=position;
+        return d;
+    }
     private TextView status;
     private ImageView preview,original;
     private android.app.Dialog focus;
     private Button enlarge;
+    private Button tones;
     private android.widget.FrameLayout stage;
     private android.widget.CheckBox wipe;
     private android.widget.SeekBar divider,saturation,warmth,tint;
@@ -141,6 +156,10 @@ public final class PhotoGradeActivity extends Activity {
             }
         });
         Desk.secondary(enlarge);stage.setOnClickListener(v->enlarge.performClick());
+        tones=Ui.button(box,getString(R.string.tone_title),v->{
+            if(!busy&&edited!=null)ToneReview.show(this,edited,filter());
+        });
+        Desk.secondary(tones);tones.setTag("photo.histogram");
         stage.setContentDescription(getString(R.string.focus_open));
         wipe=new android.widget.CheckBox(this);wipe.setText(R.string.grade_wipe);box.addView(wipe);
         divider=new android.widget.SeekBar(this);divider.setMax(100);divider.setProgress(50);
@@ -187,6 +206,19 @@ public final class PhotoGradeActivity extends Activity {
         });
         status = Ui.text(box, getString(R.string.photo_initial), 14);
         save = Ui.button(box, getString(R.string.photo_save), v -> save());
+        nextTool=Ui.button(box,getString(R.string.handoff_output),v->{
+            if(!busy&&values().equals(savedValues))DocumentNext.show(this,savedFile,true,false);
+        });
+        nextTool.setVisibility(android.view.View.GONE);
+        Object prior=getLastNonConfigurationInstance();
+        if(prior instanceof Draft){
+            Draft d=(Draft)prior;
+            edited=d.image;source=d.uri;edits.clear();edits.addAll(d.history);position=d.index;
+            preview.setImageBitmap(edited);original.setImageBitmap(edited);
+            if(position>=0)restoreEdit(edits.get(position));
+        }else if(state==null&&getIntent().getData()!=null){
+            setBusy(true);acceptDocument(PICK,RESULT_OK,getIntent());
+        }
         refresh();remember();
     }
     private android.widget.SeekBar slider(LinearLayout box,int max,int value,int title){
@@ -238,7 +270,10 @@ public final class PhotoGradeActivity extends Activity {
         saturation.setEnabled(strength.isEnabled());warmth.setEnabled(strength.isEnabled());tint.setEnabled(strength.isEnabled());
         wipe.setEnabled(edited!=null&&strength.isEnabled());split();
         enlarge.setEnabled(!busy&&edited!=null);stage.setEnabled(enlarge.isEnabled());
+        tones.setEnabled(enlarge.isEnabled());
         save.setEnabled(!busy && edited != null&&!compare.isChecked());
+        if(nextTool!=null)nextTool.setVisibility(!busy&&savedFile!=null&&values().equals(savedValues)
+            ?android.view.View.VISIBLE:android.view.View.GONE);
     }
     private void setBusy(boolean value) { busy=value; updateButtons(); }
     private boolean alive() { return !isDestroyed() && !isFinishing(); }
@@ -260,8 +295,12 @@ public final class PhotoGradeActivity extends Activity {
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request,result,data);
+        acceptDocument(request,result,data);
+    }
+    private void acceptDocument(int request,int result,Intent data){
         if (request!=PICK && request!=SAVE) return;
         if (!alive()) return;
+        savedFile=null;
         Uri uri=data==null?null:data.getData();
         if (result!=RESULT_OK || uri==null || !"content".equals(uri.getScheme())) {
             setBusy(false);
@@ -321,7 +360,10 @@ public final class PhotoGradeActivity extends Activity {
                 finally{if(rendered!=null)rendered.recycle();}
                 final boolean success=ok;
                 runOnUiThread(() -> {
-                    if (alive()) { status.setText(success?R.string.photo_saved:R.string.photo_save_failed); setBusy(false); }
+                    if (alive()) {
+                        savedFile=success?uri:null;savedValues=values();
+                        setBusy(false);status.setText(success?R.string.photo_saved:R.string.photo_save_failed);
+                    }
                 });
             });
         }

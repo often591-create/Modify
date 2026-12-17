@@ -7,6 +7,11 @@ import java.util.regex.*;
 
 /** Stream one source without retaining its lines. Counts are evidence, not distinct incidents. */
 final class ReportEvidence {
+    interface Listener {
+        void marker(int type,long line,long offset,String stamp,String owner,String text);
+        void context(long line,String text);
+    }
+    Listener listener;
     static final int KINDS=14;
     static final int MAX_LINE=16384;
     final long[] counts=new long[KINDS];
@@ -39,6 +44,7 @@ final class ReportEvidence {
         lastStamp[type]=time.find()?time.group():"";
         Matcher owner=PACKAGE.matcher(line);
         String pkg=owner.find()&&owner.group(1).length()<=180?owner.group(1):"";
+        if(listener!=null)listener.marker(type,lines,lineOffset,lastStamp[type],pkg,line);
         if(!pkg.isEmpty()&&(affected.size()<32||affected.containsKey(pkg)))
             affected.put(pkg,affected.getOrDefault(pkg,0)+1);
         if(counts[type]++!=0)return;
@@ -128,6 +134,7 @@ final class ReportEvidence {
         if(value.trim().isEmpty())return;
         readable++;
         if(lines<=32&&value.startsWith(" "))value=value.trim();
+        if(listener!=null)listener.context(lines,value);
         parse(value);
     }
     private byte[] line;

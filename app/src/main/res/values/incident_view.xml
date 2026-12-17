@@ -1,0 +1,11 @@
+<resources>
+    <string name="inc_button">Explore main report events</string>
+    <string name="inc_help">File order, not time order. A marker is a clue, not a confirmed cause. The same incident can appear more than once. Only the last 4,096 markers are browsable. Long or damaged lines may be omitted.</string>
+    <string name="inc_hint">Process, exception, time or line number</string>
+    <string name="inc_order">End of file first</string>
+    <string name="inc_head">Shown %1$d · markers %2$d · skipped lines %3$d</string>
+    <string name="inc_group">Most frequent named processes in this view</string>
+    <string name="inc_near">Nearby markers within 40 lines</string>
+    <string name="inc_all">All markers</string>
+    <string name="inc_summary">Main report · markers %1$d · categories %2$d</string>
+</resources>

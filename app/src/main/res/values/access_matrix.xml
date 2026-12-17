@@ -1,0 +1,13 @@
+<resources>
+    <string name="matrix_title">Cross-check permissions</string>
+    <string name="matrix_note">Read-only snapshot of current results. Choose one or more permissions. A grant does not prove use. Unknown states are kept separate.</string>
+    <string-array name="matrix_modes"><item>Granted</item><item>Declared</item><item>Known but not granted</item><item>Unknown status on a declared permission</item></string-array>
+    <string-array name="matrix_states"><item>Not declared</item><item>Unknown</item><item>Not granted</item><item>Granted</item></string-array>
+    <string name="matrix_all">Require every selected permission</string>
+    <string name="matrix_pick">Choose permissions · %1$d</string>
+    <string name="matrix_hits">Browse matches · %1$d / %2$d</string>
+    <string name="matrix_compare">Compare two apps in these results</string>
+    <string name="matrix_second">Choose the second app</string>
+    <string name="matrix_diff">Only different states</string>
+    <string-array name="matrix_quick"><item>Camera and microphone</item><item>Precise and background location</item><item>Contacts read and write</item><item>Photo and video access</item></string-array>
+</resources>

@@ -1,0 +1,11 @@
+<resources>
+    <string name="personal_layout">首頁排列</string>
+    <string-array name="personal_styles"><item>自動卡片</item><item>單欄清單</item><item>雙欄（空間足夠時）</item></string-array>
+    <string name="personal_alias">本機搜尋關鍵字</string>
+    <string name="personal_hint">長按工具可加搜尋關鍵字，清空即可移除。請勿填入私人資料。</string>
+    <string name="personal_link">相關工具</string>
+    <string name="personal_save">儲存關鍵字</string>
+    <string name="personal_arrange">調整收藏順序</string>
+    <string name="personal_up">上移</string>
+    <string name="personal_down">下移</string>
+</resources>

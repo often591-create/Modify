@@ -38,6 +38,7 @@ public class DownloadActivity extends BaseActivity {
     private int visibleSamples=60;
     private TextView chartLabel;
     private Button cap;
+    private Button profiles;
     private TextView status, resultTitle;
     private LinearLayout result;
     private Button install, detach;
@@ -100,6 +101,7 @@ public class DownloadActivity extends BaseActivity {
         metered.setTextColor(getColor(R.color.wd_text));
         box.addView(metered);
         cap=Ui.button(this,limitText(),v->limitMenu());box.addView(cap);
+        profiles=Ui.button(this,getString(R.string.plan_profiles),v->presets());box.addView(profiles);
         box.addView(Ui.note(this,getString(R.string.speed_hint)));
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(100);
@@ -138,6 +140,14 @@ public class DownloadActivity extends BaseActivity {
         install = Ui.button(this, getString(R.string.desk_install), v -> handoff(com.often591.modify.InstallActivity.class));
         result.addView(install);
         result.addView(Ui.button(this, getString(R.string.desk_convert), v -> handoff(com.often591.modify.ConvertActivity.class)));
+        result.addView(Ui.button(this,getString(R.string.handoff_image),v->handoff(com.often591.modify.PhotoGradeActivity.class)));
+        result.addView(Ui.button(this,getString(R.string.share_diagnostic),v->{
+            DownloadService.Completed target=shown;
+            new android.app.AlertDialog.Builder(this).setTitle(R.string.share_diagnostic).setMessage(R.string.share_note)
+                .setNegativeButton(android.R.string.cancel,null).setPositiveButton(R.string.share_open,(d,w)->{
+                    if(target==shown)handoff(com.often591.modify.BugReportActivity.class);
+                }).show();
+        }));
         result.addView(Ui.button(this, getString(R.string.desk_dl_forget), v -> {
             if (shown != null && shown == DownloadService.completed) {
                 DownloadService.completed = null; DownloadService.status = ""; DownloadService.percent = -1;
@@ -214,6 +224,39 @@ public class DownloadActivity extends BaseActivity {
                     cap.setText(limitText());d.dismiss();
                 }).setNegativeButton(android.R.string.cancel,null).show();
     }
+    private boolean configurable(){
+        return !DownloadService.running&&!DownloadService.removing&&!probing&&!documentsPending()
+                &&(probeDialog==null||!probeDialog.isShowing());
+    }
+    private void presets(){
+        if(!configurable())return;
+        SharedPreferences saved=getSharedPreferences("transfer-profiles",0);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+        LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);scroll.addView(body);
+        int inset=Ui.dp(this,16);body.setPadding(inset,0,inset,inset);
+        body.addView(Ui.note(this,getString(R.string.plan_help)));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(R.string.plan_profiles).setView(scroll)
+            .setNegativeButton(android.R.string.cancel,null).create();
+        for(int i=1;i<=3;i++){
+            int slot=i,workers=saved.getInt("threads"+i,0),limit=saved.getInt("rate"+i,-1);
+            boolean valid=(workers==4||workers==8||workers==16)&&limit>=0&&limit<DownloadService.LIMITS.length;
+            body.addView(Ui.body(this,slot+" · "+(valid?getString(R.string.wd_dl_threads_n,workers)+" · "+rateName(limit):getString(R.string.edit_empty))));
+            LinearLayout row=new LinearLayout(this);body.addView(row);
+            Button use=Ui.button(this,getString(R.string.view_slot,slot),v->{
+                if(!configurable())return;
+                selectThreads(workers);
+                getSharedPreferences("transfer-options",0).edit().putInt("limit",limit).apply();
+                cap.setText(limitText());dialog.dismiss();
+            });
+            use.setEnabled(valid);row.addView(use,new LinearLayout.LayoutParams(0,-2,1));
+            row.addView(Ui.button(this,getString(R.string.view_save),v->{
+                if(!configurable())return;
+                saved.edit().putInt("threads"+slot,chosenThreads()).putInt("rate"+slot,DownloadService.limitIndex(this)).apply();
+                dialog.dismiss();presets();
+            }),new LinearLayout.LayoutParams(0,-2,1));
+        }
+        dialog.show();
+    }
     private void selectThreads(int selected) {
         for(int n=0;n<threads.getChildCount();n++){
             View child=threads.getChildAt(n);
@@ -260,6 +303,7 @@ public class DownloadActivity extends BaseActivity {
         paste.setEnabled(!kept && !running && !probing);
         for (int i = 0; i < threads.getChildCount(); i++) threads.getChildAt(i).setEnabled(!running && !probing);
         metered.setEnabled(!running && !probing);
+        profiles.setEnabled(configurable());
         start.setEnabled(!probing && !deleting && !documentsPending());
         cancel.setEnabled(!deleting);
         start.setText(running ? R.string.wd_dl_pause : kept
@@ -358,6 +402,9 @@ public class DownloadActivity extends BaseActivity {
                 + "\n" + getString(!info.ranges ? R.string.wd_dl_no_ranges
                         : resumable ? R.string.wd_dl_ranges : R.string.wd_dl_unverified_ranges)
                 + (info.insecure ? "\n\n" + getString(R.string.wd_dl_insecure) : "");
+        int limit=DownloadService.limitIndex(this);
+        long seconds=TrafficPeriod.floorSeconds(info.size,DownloadService.LIMITS[limit]);
+        if(seconds>0)msg+="\n\n"+getString(R.string.plan_floor,rateName(limit),android.text.format.DateUtils.formatElapsedTime(seconds));
         if(probeDialog!=null)probeDialog.dismiss();
         probeDialog=new AlertDialog.Builder(this).setTitle(info.name).setMessage(msg)
                 .setPositiveButton(R.string.wd_dl_choose, (x, w) -> {

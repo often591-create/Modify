@@ -65,7 +65,7 @@ public class RecycleActivity extends Activity {
         progress.setIndeterminate(true); progress.setVisibility(View.GONE); box.addView(progress);
         status = Ui.text(box, "", 13);
         list = new ListView(this);
-        filter=new LoadedFilter<>(box,rows,r->r.item.name+" "+r.item.packageDir(),r->r.item.size,()->{
+        filter=new LoadedFilter<>(box,rows,r->r.item.name+" "+r.item.packageDir(),r->r.item.size,r->r.item.packageDir(),()->{
             filter.update();adapter.notifyDataSetChanged();list.setSelection(0);updateButtons();
         });
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, filter.visible);

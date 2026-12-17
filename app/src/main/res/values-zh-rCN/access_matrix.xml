@@ -1,0 +1,13 @@
+<resources>
+    <string name="matrix_title">权限交叉比对</string>
+    <string name="matrix_note">只读查看当前结果。可多选权限，已授权不代表使用过，未知状态会分开列出。</string>
+    <string-array name="matrix_modes"><item>已授权</item><item>已声明</item><item>已知未授权</item><item>已声明但状态未知</item></string-array>
+    <string-array name="matrix_states"><item>未声明</item><item>未知</item><item>未授权</item><item>已授权</item></string-array>
+    <string name="matrix_all">需符合全部勾选条件</string>
+    <string name="matrix_pick">选择权限 · %1$d</string>
+    <string name="matrix_hits">浏览匹配 · %1$d / %2$d</string>
+    <string name="matrix_compare">比较结果中的两个应用</string>
+    <string name="matrix_second">选择第二个应用</string>
+    <string name="matrix_diff">只看状态不同项目</string>
+    <string-array name="matrix_quick"><item>相机与麦克风</item><item>精确和后台位置</item><item>读写联系人</item><item>照片和视频访问</item></string-array>
+</resources>

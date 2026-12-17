@@ -30,12 +30,13 @@ class MainActivity : Activity() {
 
     private fun title(id: String, name: String): String {
         val prefix = if (labels.getBoolean("pin_$id", false)) "★ " else ""
-        return prefix + labels.getString("alias_$id", name)
+        val room = labels.getString("room_$id", null)
+        return prefix + (if(room.isNullOrBlank()) "" else "[$room] ") + labels.getString("alias_$id", name)
     }
 
     private fun manage(id: String, name: String, remove: () -> Unit) {
         val pinned = labels.getBoolean("pin_$id", false)
-        val choices = arrayOf("設定房間或別名", if (pinned) "取消置頂" else "置頂", "管理或刪除裝置")
+        val choices = arrayOf("設定別名", if (pinned) "取消置頂" else "置頂", getString(com.often591.modify.R.string.tv_room), "管理或刪除裝置")
         AlertDialog.Builder(this).setTitle(title(id, name)).setItems(choices) { _, which ->
             when (which) {
                 0 -> {
@@ -53,12 +54,43 @@ class MainActivity : Activity() {
                         }.setNegativeButton("取消", null).show()
                 }
                 1 -> { labels.edit().putBoolean("pin_$id", !pinned).apply(); refresh() }
+                2 -> {
+                    val input = android.widget.EditText(this).apply {
+                        setSingleLine(true)
+                        filters = arrayOf(android.text.InputFilter.LengthFilter(24))
+                        setText(labels.getString("room_$id", ""))
+                    }
+                    AlertDialog.Builder(this).setTitle(com.often591.modify.R.string.tv_room_set).setView(input)
+                        .setPositiveButton(android.R.string.ok) { _,_ ->
+                            val room=input.text.toString().trim().ifEmpty { null }
+                            labels.edit().putString("room_$id",room).apply()
+                            refresh()
+                        }.setNegativeButton(android.R.string.cancel,null).show()
+                }
                 else -> remove()
             }
         }.show()
     }
     private fun forgetLabel(id: String) {
-        labels.edit().remove("alias_$id").remove("pin_$id").apply()
+        labels.edit().remove("alias_$id").remove("pin_$id").remove("room_$id").apply()
+    }
+    private fun rooms(){
+        val devices = DeviceStore.all(this)
+        val infrared = IrStore.all(this)
+        val ids = devices.map { it.id } + infrared.map { it.id }
+        val entries = devices.map { title(it.id,it.name)+" · "+typeLabel(it.type)+" · "+it.host } +
+            infrared.map { title(it.id,it.name)+" · IR" }
+        val groups = ids.indices.groupBy { labels.getString("room_"+ids[it],null) }
+        val keys = groups.keys.sortedBy { it ?: "\uffff" }
+        val names=keys.map { (it ?: getString(com.often591.modify.R.string.tv_other_room))+" · "+groups.getValue(it).size }
+        val heading=com.often591.modify.R.string.tv_room
+        com.often591.modify.SearchPicker.show(this,heading,names){ n ->
+            val group=groups.getValue(keys[n])
+            com.often591.modify.SearchPicker.show(this,heading,group.map { entries[it] }) { pos ->
+                val i=group[pos]
+                if(i<devices.size) open(devices[i]) else openIr(infrared[i-devices.size])
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -85,6 +117,12 @@ class MainActivity : Activity() {
                     if(index<wifi.size) open(wifi[index]) else openIr(ir[index-wifi.size])
                 }
             }
+        })
+        root.addView(Button(this).apply {
+            setText(com.often591.modify.R.string.tv_room)
+            setTextColor(Ui.TEXT)
+            background = Ui.rounded(Ui.KEY, dp(12).toFloat())
+            setOnClickListener { rooms() }
         })
         savedList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(savedList)

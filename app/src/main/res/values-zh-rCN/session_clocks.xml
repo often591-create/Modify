@@ -1,0 +1,17 @@
+<resources>
+    <string name="session_time">秒表与倒计时</string>
+    <string name="session_watch">秒表</string>
+    <string name="session_start">开始</string>
+    <string name="session_stop">暂停</string>
+    <string name="session_lap">计圈</string>
+    <string name="session_laps">最近计圈 · 累计／单圈</string>
+    <string name="session_reset">重置</string>
+    <string name="session_back">返回时钟</string>
+    <string name="session_minutes">倒计时分钟数（1–1440）</string>
+    <string name="session_help">仅画面提示，没有闹铃或后台服务。离开工具会结束计时。点数字打开控制。</string>
+    <string name="session_done">时间到</string>
+    <string name="session_bt">在此页面定期读取</string>
+    <string name="session_bt_rate">每 %1$d 秒</string>
+    <string name="session_manual">仅手动操作或设备变化时</string>
+    <string name="session_bt_count">成功读取 %1$d 次 · 变化 %2$d 次 · 无法读取 %3$d 次</string>
+</resources>

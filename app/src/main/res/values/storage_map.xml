@@ -1,0 +1,12 @@
+<resources>
+    <string name="storage_profile">Explore loaded storage</string>
+    <string name="storage_note">Only loaded entries matching your text filter. Pick a bar to filter the list. Directory contents are not scanned. Sizes may be unknown.</string>
+    <string-array name="storage_bands"><item>Unknown</item><item>0 B</item><item>Below 1 MiB</item><item>1 to below 10 MiB</item><item>10 to below 100 MiB</item><item>100 MiB to below 1 GiB</item><item>1 GiB or larger</item></string-array>
+    <string name="storage_span">By size</string>
+    <string name="storage_group">By type or package</string>
+    <string name="storage_directory">Directory</string>
+    <string name="storage_other">No extension or other</string>
+    <string name="storage_count">%1$s · items %2$d · known size %3$s · unknown %4$d</string>
+    <string name="storage_every">Clear group filter</string>
+    <string name="storage_sort">By item count instead of known size</string>
+</resources>

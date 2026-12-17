@@ -204,6 +204,23 @@ public final class WorkbenchActivity extends Activity {
     }
     private void render(){
         body.removeAllViews();status=null;bar=null;
+        if(!session.busy()){
+            session.trail.record(session.items.keySet(),session.picked);
+            if(session.trail.undo()||session.trail.redo()){
+                LinearLayout controls=line(this,true);body.addView(controls,lp(-1,-2));
+                for(boolean forward:new boolean[]{false,true}){
+                    if(forward)gap(controls,8);
+                    Button step=Ui.button(controls,getString(forward?R.string.edit_redo:R.string.edit_undo),v->{
+                        session.step(forward);
+                        if(session.items.size()<2)ordering=false;
+                        render();toTop();Motion.page(body,forward?1:-1);
+                    });
+                    step.setLayoutParams(flex());secondary(step);step.setTag(forward?"bench.redo":"bench.undo");
+                    step.setEnabled(forward?session.trail.redo():session.trail.undo());
+                }
+                Ui.text(body,getString(R.string.handoff_bench_hint),13);
+            }
+        }
         if(session.items.isEmpty()){empty();return;}
         LinearLayout actions=panel(body);
         if(session.busy()){
@@ -228,6 +245,30 @@ public final class WorkbenchActivity extends Activity {
             total=total<0||i.size<0||i.size>Long.MAX_VALUE-total?-1:total+i.size;
         }
         BenchPolicy.Groups groups=BenchPolicy.group(hashes);
+        List<List<Integer>> sameNames=NameGroups.conflicts(names);
+        if(!sameNames.isEmpty()){
+            String title=getString(R.string.bench_conflicts,sameNames.size());
+            secondary(Ui.button(actions,title,v->{
+                String[] states=getResources().getStringArray(R.array.bench_outcomes);
+                String[] labels=new String[sameNames.size()];
+                for(int i=0;i<labels.length;i++){
+                    List<Integer> set=sameNames.get(i);
+                    labels[i]=names.get(set.get(0))+" × "+set.size()+"\n"+states[NameGroups.outcome(set,hashes)];
+                }
+                new AlertDialog.Builder(this).setTitle(title).setItems(labels,(d,i)->{
+                    List<Integer> set=sameNames.get(i);
+                    StringBuilder text=new StringBuilder(getString(R.string.bench_conflict_note));
+                    for(int pos:set)text.append("\n\n#").append(pos+1).append("  ").append(names.get(pos))
+                        .append("\n").append(size(session.items.get(files.get(pos)).size)).append("\nSHA-256  ")
+                        .append(hashes.get(pos)==null?"—":hashes.get(pos).sha256);
+                    new AlertDialog.Builder(this).setTitle(labels[i]).setMessage(text)
+                        .setPositiveButton(R.string.bench_choose_set,(pick,n)->{
+                            session.picked.clear();for(int p:set)session.picked.add(files.get(p));
+                            session.notice=0;session.reference=null;render();toTop();Motion.rows(body);
+                        }).setNegativeButton(android.R.string.cancel,null).show();
+                }).show();
+            }));
+        }
         TextView count=label(this,getString(R.string.bench_selection,files.size(),session.items.size(),size(total)),18,ink(this),true);
         actions.addView(count);count.setTag("bench.count");
         if(session.notice!=0)Ui.text(actions,getString(session.notice),14);
@@ -243,6 +284,10 @@ public final class WorkbenchActivity extends Activity {
         }
         if(!files.isEmpty()){
             gap(actions,5);
+            if(files.size()==1)secondary(Ui.button(actions,getString(R.string.share_diagnostic),v->
+                new AlertDialog.Builder(this).setTitle(R.string.share_diagnostic).setMessage(R.string.share_note)
+                    .setPositiveButton(R.string.share_open,(d,w)->open(BugReportActivity.class,null))
+                    .setNegativeButton(android.R.string.cancel,null).show()));
             if(groups.copies>0){
                 TextView result=label(this,getString(R.string.bench_sets,groups.sets,groups.copies,size(groups.bytes)),
                         15,Ui.dark(this)?0xff7ae6d5:0xff006e68,true);
@@ -260,6 +305,7 @@ public final class WorkbenchActivity extends Activity {
                 pair(actions,R.string.desk_convert,v->open(ConvertActivity.class,null),
                         R.string.bench_zip,v->open(ConvertActivity.class,"FILE_ZIP"));
                 if(images)secondary(Ui.button(actions,getString(R.string.bench_pdf),v->open(ConvertActivity.class,"IMAGE_PDF")));
+                if(images&&files.size()==1)secondary(Ui.button(actions,getString(R.string.handoff_image),v->open(PhotoGradeActivity.class,null)));
                 if(packages)secondary(Ui.button(actions,getString(R.string.bench_review),v->open(InstallActivity.class,null)));
                 if(files.size()==1)secondary(Ui.button(actions,getString(R.string.desk_integrity),v->open(IntegrityActivity.class,null)));
             }else Ui.text(actions,getString(R.string.bench_retry),14);

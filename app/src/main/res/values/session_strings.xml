@@ -1,0 +1,7 @@
+<resources>
+    <string name="session_paused">Paused · tap for controls</string>
+    <string name="session_world">%1$s · %2$s</string>
+    <string name="session_picked">%1$s\n%2$s</string>
+    <string name="cv_pinned_total">Favorite compatible formats · %1$d</string>
+    <string name="session_bt_setting">Automatic reading · %1$s</string>
+</resources>

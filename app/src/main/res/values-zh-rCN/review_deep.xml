@@ -1,0 +1,13 @@
+<resources>
+    <string name="day_history">按日查看更改</string>
+    <string name="day_summary">%1$s · 共 %2$d 条 · 不可逆 %3$d 条 · 已恢复 %4$d 条</string>
+    <string name="day_unknown">未记录日期</string>
+    <string name="day_note">按当前筛选、本地时间与最近最多 1,000 条记录汇总，数量可能重叠。仅供查阅。</string>
+    <string name="pre_map">按组浏览预装列表</string>
+    <string-array name="pre_groups"><item>列表分级</item><item>适用版本</item><item>当前状态</item></string-array>
+    <string name="pre_note">仅统计当前结果，不涵盖列表外的软件。请参考实际用途，不宜单凭分级决定停用。</string>
+    <string name="digest_detail">查看摘要差异</string>
+    <string name="digest_hint">标出的是摘要中不同的字符，位置不代表原文件差异位置。摘要相符也无法证明发布者身份。</string>
+    <string name="digest_result">%1$s · %3$d 个字符中有 %2$d 个差异</string>
+    <string name="digest_expected">参考值</string>
+</resources>

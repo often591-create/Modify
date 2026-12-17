@@ -1,0 +1,13 @@
+<resources>
+    <string name="matrix_title">權限交叉比對</string>
+    <string name="matrix_note">唯讀檢視目前結果。可多選權限，已授權不代表使用過，未知狀態會分開列出。</string>
+    <string-array name="matrix_modes"><item>已授權</item><item>已宣告</item><item>已知未授權</item><item>已宣告但狀態未知</item></string-array>
+    <string-array name="matrix_states"><item>未宣告</item><item>未知</item><item>未授權</item><item>已授權</item></string-array>
+    <string name="matrix_all">需符合全部勾選條件</string>
+    <string name="matrix_pick">選取權限 · %1$d</string>
+    <string name="matrix_hits">瀏覽命中 · %1$d / %2$d</string>
+    <string name="matrix_compare">比較結果中的兩個應用</string>
+    <string name="matrix_second">選擇第二個應用</string>
+    <string name="matrix_diff">只看狀態不同項目</string>
+    <string-array name="matrix_quick"><item>相機與麥克風</item><item>精確與背景位置</item><item>讀寫聯絡人</item><item>相片與影片存取</item></string-array>
+</resources>

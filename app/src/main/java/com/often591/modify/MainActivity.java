@@ -104,13 +104,13 @@ public class MainActivity extends Activity {
             TextView t=label(this,getString(names[i]),14,ink(this),true);
             t.setTag("home.tab."+i);t.setMinHeight(dp(this,50));t.setGravity(Gravity.CENTER);
             Motion.press(t);
-            t.setOnClickListener(v->{Motion.tap(v);tab=n;endInput();render();Motion.rows(grid);});
+            t.setOnClickListener(v->{Motion.tap(v);int dir=n-tab;tab=n;endInput();render();Motion.page(grid,dir);});
             tabs[i]=t;tools.addView(t,flex());
         }
         buildCategories();
         resultCount=Ui.text(page,"",13);
         grid=line(this,false);page.addView(grid,lp(-1,-2));
-        for(Tool t:ToolCatalog.ALL)indexes.put(t.module,t.index(this));
+        for(Tool t:ToolCatalog.ALL)index(t);
         query.addTextChangedListener(new android.text.TextWatcher(){
             @Override public void beforeTextChanged(CharSequence s,int a,int b,int c){}
             @Override public void onTextChanged(CharSequence s,int a,int b,int c){}
@@ -140,8 +140,9 @@ public class MainActivity extends Activity {
             chip.setMinHeight(dp(this,42));
             Motion.press(chip);
             chip.setOnClickListener(v->{
-                Motion.tap(v);category=index;render();Motion.rows(grid);
-                categories.smoothScrollTo(v.getLeft()-(categories.getWidth()-v.getWidth())/2,0);
+                Motion.tap(v);int dir=index-category;category=index;render();Motion.page(grid,dir);
+                int to=v.getLeft()-(categories.getWidth()-v.getWidth())/2;
+                if(Motion.speed(this)==0)categories.scrollTo(to,0);else categories.smoothScrollTo(to,0);
             });
             row.addView(chip);gap(row,7);filters.add(chip);
         }
@@ -174,20 +175,29 @@ public class MainActivity extends Activity {
         style.setAdapter(new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
                 getResources().getStringArray(R.array.path_styles)));
         style.setSelection(prefs.getInt("style",0));content.addView(style);
-        sample.setOnClickListener(v->Motion.enter(v,style.getSelectedItemPosition()));
+        Runnable preview=()->Motion.enter(sample,style.getSelectedItemPosition(),
+            Math.max(0,speeds.indexOfChild(speeds.findViewById(speeds.getCheckedRadioButtonId()))));
+        sample.setOnClickListener(v->preview.run());
+        speeds.setOnCheckedChangeListener((v,id)->preview.run());
         style.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
-            public void onItemSelected(android.widget.AdapterView<?> p,View v,int i,long id){Motion.enter(sample,i);}
+            public void onItemSelected(android.widget.AdapterView<?> p,View v,int i,long id){preview.run();}
             public void onNothingSelected(android.widget.AdapterView<?> p){}
         });
         android.widget.CheckBox touch=new android.widget.CheckBox(this),dense=new android.widget.CheckBox(this);
         touch.setText(R.string.exp_touch);touch.setChecked(prefs.getBoolean("touchFeedback",false));
         dense.setText(R.string.exp_dense);dense.setChecked(compact);content.addView(touch);content.addView(dense);
+        Ui.section(content,getString(R.string.personal_layout));
+        android.widget.Spinner layout=new android.widget.Spinner(this);
+        layout.setAdapter(new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
+                getResources().getStringArray(R.array.personal_styles)));
+        layout.setSelection(prefs.getInt("layout",0));content.addView(layout);
+        Ui.text(content,getString(R.string.personal_hint),13);
         Ui.text(content,getString(R.string.exp_follow),13);
         show(new AlertDialog.Builder(this).setTitle(R.string.exp_settings).setView(s)
                 .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->{
                     int choice=speeds.indexOfChild(speeds.findViewById(speeds.getCheckedRadioButtonId()));
                     prefs.edit().putInt("style",Math.max(0,style.getSelectedItemPosition())).putInt("motion",Math.max(0,choice)).putBoolean("compact",dense.isChecked())
-                            .putBoolean("touchFeedback",touch.isChecked()).apply();
+                            .putInt("layout",Math.max(0,layout.getSelectedItemPosition())).putBoolean("touchFeedback",touch.isChecked()).apply();
                     recreate();
                 }));
     }
@@ -378,6 +388,13 @@ public class MainActivity extends Activity {
             return;
         }
         Tool bench=ToolCatalog.byName("WORKBENCH");
+        if(tab==1&&!searching&&visible.size()>1)secondary(Ui.button(grid,getString(R.string.personal_arrange),v->arrange(visible)));
+        int layout=prefs.getInt("layout",0);
+        if(layout==1){
+            for(Tool tool:visible){grid.addView(listTile(tool),lp(-1,-2));gap(grid,7);}
+            if(!searching&&tab==2)secondary(Ui.button(grid,getString(R.string.desk_erase),v->erase(false)));
+            return;
+        }
         if(tab==0&&!searching&&!compact&&visible.remove(bench)){
             grid.addView(workbenchTile(bench),lp(-1,-2));gap(grid,11);
         }
@@ -385,6 +402,7 @@ public class MainActivity extends Activity {
         int cols=cfg.screenWidthDp>=840?4:cfg.screenWidthDp>=590?3:2;
         if(cfg.fontScale>1.35f||cfg.screenWidthDp<335)cols=Math.max(1,cols-1);
         if(cfg.fontScale>1.75f)cols=1;
+        if(layout==2)cols=Math.min(2,cols);
         for(int i=0;i<visible.size();i+=cols){
             LinearLayout row=tileRow(this);grid.addView(row,lp(-1,-2));
             for(int j=0;j<cols;j++){
@@ -430,9 +448,64 @@ public class MainActivity extends Activity {
         card.setOnLongClickListener(v->toolOptions(tool));
         return card;
     }
+    private void index(Tool tool){
+        indexes.put(tool.module,tool.index(this)+" "+ToolSearch.key(prefs.getString("alias."+tool.module.name(),"")));
+    }
+    private LinearLayout listTile(Tool tool){
+        LinearLayout row=line(this,true);surface(row,paper(this),16,true);pad(row,10,8);
+        row.setTag("tool."+tool.module.name());row.addView(ToolArtwork.badge(this,tool,38),lp(dp(this,38),dp(this,38)));gap(row,12);
+        LinearLayout copy=line(this,false);row.addView(copy,flex());
+        copy.addView(label(this,getString(tool.title),16,ink(this),true));
+        if(!compact||tool.advanced&&!pro)copy.addView(label(this,getString(tool.advanced&&!pro?R.string.desk_pro:tool.note),13,Ui.muted(this),false));
+        pinAction(row,tool);Motion.press(row);row.setOnClickListener(v->{Motion.tap(v);launch(tool);});
+        row.setOnLongClickListener(v->toolOptions(tool));return row;
+    }
+    private void arrange(List<Tool> current){
+        List<Tool> order=new ArrayList<>(current);
+        ScrollView scroll=new ScrollView(this);LinearLayout body=line(this,false);scroll.addView(body);pad(body,12,6);
+        Runnable draw=new Runnable(){
+            public void run(){
+                body.removeAllViews();
+                for(int i=0;i<order.size();i++){
+                    final int pos=i;Tool tool=order.get(i);
+                    LinearLayout row=line(MainActivity.this,true);body.addView(row);
+                    row.addView(label(MainActivity.this,(i+1)+"  "+getString(tool.title),15,ink(MainActivity.this),true),flex());
+                    for(int delta:new int[]{-1,1}){
+                        int dest=pos+delta;
+                        Button move=Ui.button(row,delta<0?"↑":"↓",v->{
+                            java.util.Collections.swap(order,pos,dest);run();Motion.reveal(body.getChildAt(dest),delta*10,0);
+                        });
+                        move.setEnabled(dest>=0&&dest<order.size());move.setLayoutParams(lp(dp(MainActivity.this,50),-2));
+                        move.setContentDescription(getString(delta<0?R.string.personal_up:R.string.personal_down)+" "+getString(tool.title));
+                        secondary(move);
+                    }
+                }
+            }
+        };
+        draw.run();
+        show(new AlertDialog.Builder(this).setTitle(R.string.personal_arrange).setView(scroll)
+            .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,i)->{
+                List<String> keys=new ArrayList<>();for(Tool t:order)keys.add(t.module.name());
+                prefs.edit().putString("pinOrder",String.join(",",keys)).apply();render();Motion.rows(grid);
+            }));
+    }
     private boolean toolOptions(Tool tool){
+        String key="alias."+tool.module.name();
+        ScrollView scroll=new ScrollView(this);LinearLayout body=line(this,false);scroll.addView(body);pad(body,18,6);
+        Ui.text(body,tool.module.description(this),15);Ui.text(body,getResources().getStringArray(R.array.path_tips)[tool.module.ordinal()],14);
+        EditText alias=new EditText(this);alias.setHint(R.string.personal_alias);alias.setSingleLine(true);
+        alias.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(64)});
+        alias.setText(prefs.getString(key,""));body.addView(alias);
+        Desk.secondary(Ui.button(body,getString(R.string.personal_save),v->{
+            String words=alias.getText().toString().trim();
+            if(words.isEmpty())prefs.edit().remove(key).apply();else prefs.edit().putString(key,words).apply();
+            index(tool);popup.dismiss();render();Motion.rows(grid);
+        }));
+        Ui.section(body,getString(R.string.personal_link));
+        for(Tool other:ToolCatalog.ALL)if(other!=tool&&group(other.module)==group(tool.module))
+            Desk.secondary(Ui.button(body,getString(other.title),v->{popup.dismiss();launch(other);}));
         AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle(tool.module.title(this))
-                .setMessage(tool.module.description(this)).setNegativeButton(android.R.string.cancel,null)
+                .setView(scroll).setNegativeButton(android.R.string.cancel,null)
                 .setPositiveButton(R.string.desk_open,(d,i)->launch(tool));
         android.content.pm.ShortcutManager manager=getSystemService(android.content.pm.ShortcutManager.class);
         try{
@@ -448,7 +521,7 @@ public class MainActivity extends Activity {
                 });
             }
         }catch(RuntimeException ignored){}
-        show(dialog);return true;
+        show(dialog);Motion.rows(body);return true;
     }
     private void shortcut(Intent intent){
         String key=getPackageName()+".tool.";

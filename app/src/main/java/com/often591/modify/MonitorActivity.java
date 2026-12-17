@@ -68,6 +68,12 @@ public class MonitorActivity extends Activity {
                     .setPositiveButton(android.R.string.ok,null).show();
         });
         trend=LiveTrend.attachTo(box);
+        Desk.secondary(Ui.button(box,getString(R.string.sample_csv),v->{
+            String csv=trend.csv();
+            if(csv.isEmpty()){showMessage(getString(R.string.sample_csv),getString(R.string.power_wait));return;}
+            export("CPU-RAM",csv,true);
+        }));
+        Ui.text(box,getString(R.string.sample_description),13);
         multiplier=getSharedPreferences("monitor",MODE_PRIVATE).getInt("sampleRate",1);
         if(multiplier!=2&&multiplier!=5)multiplier=1;
         status=Ui.text(box,S.get(R.string.mon_3),13);
@@ -196,7 +202,7 @@ public class MonitorActivity extends Activity {
             }
             networkPrevious=sample.ok?sample.network:null;
         }
-        if(topic==MonitorLoop.Topic.DEVICE)trend.add(1,sample.memoryPercent);
+        if(topic==MonitorLoop.Topic.DEVICE)trend.add(1,sample.ok?sample.memoryPercent:null,sampledAt);
         if (topic==MonitorLoop.Topic.CPU) {
             Double point=sample.ok?sample.systemCpuPercent:null;
             if (sample.ok && sample.cpu != null) {
@@ -204,7 +210,7 @@ public class MonitorActivity extends Activity {
                 text=usage==null ? S.get(R.string.mon_30)
                         : String.format(Locale.ROOT,S.get(R.string.mon_31),usage);
             }
-            trend.add(0,point);previous=sample.ok ? sample.cpu : null;
+            trend.add(0,point,sampledAt);previous=sample.ok ? sample.cpu : null;
         }
         String stamp=sampledAt<=0 ? S.get(R.string.mon_32)
                 : (sample.ok ? S.get(R.string.mon_33) : S.get(R.string.mon_34))+time.format(new Date(sampledAt))
@@ -302,9 +308,12 @@ public class MonitorActivity extends Activity {
     }
 
     private void export(String title,String text) {
+        export(title,text,false);
+    }
+    private void export(String title,String text,boolean csv) {
         pendingExport=text;
-        Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/plain")
-                .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"Modify-"+title+".txt");
+        Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType(csv?"text/csv":"text/plain")
+                .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"Modify-"+title+(csv?".csv":".txt"));
         try { startActivityForResult(intent,EXPORT); }
         catch (RuntimeException e) { pendingExport=null; showMessage(S.get(R.string.mon_49),S.get(R.string.mon_50, e.getMessage())); }
     }
@@ -321,7 +330,7 @@ public class MonitorActivity extends Activity {
             try (OutputStream out=context.getContentResolver().openOutputStream(destination,"wt")) {
                 if (out==null) throw new java.io.IOException(S.get(R.string.mon_53));
                 out.write(content.getBytes(StandardCharsets.UTF_8));
-            } catch (Exception e) { failure=e.getMessage(); }
+            } catch (Exception e) { failure=e.toString(); }
             final String error=failure;
             Shell.ui(() -> showMessage(error==null ? S.get(R.string.mon_54) : S.get(R.string.mon_55),error==null ? S.get(R.string.mon_56) : error));
         });

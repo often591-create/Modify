@@ -53,6 +53,8 @@ public class ModuleActivity extends Activity {
         Desk.top(this,box,getString(R.string.module_0),null);
         query=new android.widget.EditText(this);query.setSingleLine(true);query.setHint(R.string.hist_search);
         query.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(120)});
+        String pkg=getIntent().getStringExtra("package");
+        if(saved==null&&pkg!=null&&Guard.validPackage(pkg))query.setText(pkg);
         LinearLayout search=Desk.searchBox(box,query);
         Desk.action(search,R.drawable.desk_clear,getString(R.string.desk_clear),v->query.setText(""));
         LinearLayout filters=Desk.line(this,true);box.addView(filters);
@@ -96,7 +98,7 @@ public class ModuleActivity extends Activity {
     private void manageAll(){
         if(busy)return;
         if(!ready){load();return;}
-        String[] menu={getString(R.string.module_7),getString(R.string.module_2),getString(R.string.module_9),getString(R.string.power_history)};
+        String[] menu={getString(R.string.module_7),getString(R.string.module_2),getString(R.string.module_9),getString(R.string.power_history),getString(R.string.day_history)};
         new AlertDialog.Builder(this).setTitle(R.string.hist_options).setItems(menu,(dialog,index)->{
             if(busy)return;
             if(index==0){
@@ -106,8 +108,42 @@ public class ModuleActivity extends Activity {
                 return;
             }
             if(index==3){summarize();return;}
+            if(index==4){days();return;}
             if(index==1)load();else confirmAll(false);
         }).setNegativeButton(android.R.string.cancel,null).show();
+    }
+    private void days(){
+        java.util.Map<String,List<JSONObject>> calendar=new java.util.TreeMap<>(java.util.Collections.reverseOrder());
+        DateFormat stamp=new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT);
+        for(int i:indices){
+            JSONObject record=records.optJSONObject(i);
+            if(record==null)continue;
+            long time=record.optLong("time");
+            String key=time<=0?getString(R.string.day_unknown):stamp.format(new Date(time));
+            calendar.computeIfAbsent(key,k->new ArrayList<>()).add(record);
+        }
+        if(calendar.isEmpty()){message(status.getText().toString());return;}
+        List<String> labels=new ArrayList<>(),keys=new ArrayList<>(calendar.keySet());
+        for(String day:keys){
+            List<JSONObject> items=calendar.get(day);
+            int irreversible=0,restored=0;
+            for(JSONObject item:items){
+                if(item.optBoolean("irreversible"))irreversible++;
+                if("restored".equals(item.optString("state")))restored++;
+            }
+            labels.add(getString(R.string.day_summary,day,items.size(),irreversible,restored));
+        }
+        SearchPicker.show(this,R.string.day_history,labels,index->{
+            List<JSONObject> items=calendar.get(keys.get(index));
+            List<String> rows=new ArrayList<>();
+            for(JSONObject item:items){
+                long t=item.optLong("time");
+                rows.add((t>0?DateFormat.getTimeInstance().format(new Date(t)):"—")+" · "+state(item)
+                    +"\n"+item.optString("title")+" "+item.optString("package"));
+            }
+            SearchPicker.show(this,R.string.day_history,rows,pos->message(rows.get(pos)+"\n\n"+
+                items.get(pos).optString("result")+"\n\n"+getString(R.string.day_note)));
+        });
     }
     private void summarize(){
         java.util.Map<String,Integer> counts=new java.util.TreeMap<>();

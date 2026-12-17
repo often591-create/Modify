@@ -119,13 +119,21 @@ final class LiveTrend extends View {
     void reset(){
         reference=null;
         if(mark!=null)mark.setText(R.string.power_mark);
-        for(float[] row:levels)Arrays.fill(row,Float.NaN);add(0,null);add(1,null);
+        for(int i=0;i<levels.length;i++){
+            Arrays.fill(levels[i],Float.NaN);
+            Arrays.fill(times[i],0L);
+            String label="●  "+captions[i]+"   —";
+            names[i].setText(label);
+        }
+        if(stats!=null)stats.setText(summary());
+        invalidate();
     }
-    void add(int idx,Number input){
+    String csv(){return ReadingWindow.csv(levels,times);}
+    void add(int idx,Number input,long at){
         float v=input==null?Float.NaN:input.floatValue();
         if(!(v>=0&&v<=100))v=Float.NaN;
         float[] a=levels[idx];System.arraycopy(a,1,a,0,N-1);a[N-1]=v;
-        long[] t=times[idx];System.arraycopy(t,1,t,0,N-1);t[N-1]=System.currentTimeMillis();
+        long[] t=times[idx];System.arraycopy(t,1,t,0,N-1);t[N-1]=at>0?at:System.currentTimeMillis();
         String s="●  "+captions[idx]+"   "+(Float.isNaN(v)?"—":Math.round(v)+"%");
         if(!s.contentEquals(names[idx].getText()))names[idx].setText(s);
         if(stats!=null)stats.setText(summary());

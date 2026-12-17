@@ -90,6 +90,17 @@
         <activity android:name=".BluetoothAudioActivity" android:label="@string/bt_title" android:exported="false"/>
         <activity android:name=".AdbHostActivity" android:label="@string/ad_title" android:exported="false"/>
         <activity android:name=".BugReportActivity" android:label="@string/bug_title" android:exported="false"/>
+        <activity android:name=".ReportShareActivity" android:label="@string/share_diagnostic" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="application/zip"/>
+                <data android:mimeType="application/x-zip-compressed"/>
+                <data android:mimeType="application/octet-stream"/>
+                <data android:mimeType="text/plain"/>
+                <data android:mimeType="text/x-log"/>
+            </intent-filter>
+        </activity>
         <activity android:name=".ReportOverviewActivity" android:label="@string/rep_title" android:exported="false"/>
         <activity android:name=".LogReportActivity" android:label="@string/lr_title" android:exported="false" android:process=":logreport"/>
         <activity android:name=".MonitorActivity" android:label="@string/act_monitor" android:exported="false"/>

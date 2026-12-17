@@ -30,6 +30,18 @@ public final class BluetoothAudioActivity extends Activity {
         return String.join("\n",lines);
     }
     private TextView history;
+    private TextView summary;
+    private int interval,success,changed,unavailable;
+    private void counts(){
+        summary.setText(getString(R.string.session_bt_count,success,changed,unavailable));
+    }
+    private final Runnable periodic=new Runnable(){
+        @Override public void run(){
+            if(!visible||interval<=0)return;
+            if(pending==null)schedule();
+            main.postDelayed(this,interval*1000L);
+        }
+    };
     private FutureTask<Void> pending;
     private Runnable timeout;
     private boolean visible;
@@ -49,6 +61,18 @@ public final class BluetoothAudioActivity extends Activity {
         output = Ui.text(page, "", 16);
         output.setTextIsSelectable(true);
         Ui.button(page, getString(R.string.bt_refresh), v -> schedule());
+        summary=Ui.text(page,"",14);counts();
+        Desk.secondary(Ui.button(page,getString(R.string.session_bt),v->{
+            int[] periods={0,10,30,60};
+            String[] labels=new String[periods.length];labels[0]=getString(R.string.session_manual);
+            for(int i=1;i<labels.length;i++)labels[i]=getString(R.string.session_bt_rate,periods[i]);
+            new android.app.AlertDialog.Builder(this).setTitle(R.string.session_bt)
+                .setSingleChoiceItems(labels,java.util.Arrays.binarySearch(periods,interval),(d,i)->{
+                    d.dismiss();interval=periods[i];main.removeCallbacks(periodic);
+                    ((android.widget.Button)v).setText(getString(R.string.session_bt_setting,labels[i]));
+                    if(interval>0)periodic.run();
+                }).setNegativeButton(android.R.string.cancel,null).show();
+        }));
         Ui.button(page, getString(R.string.bt_dev_options), v -> {
             try { startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)); }
             catch (RuntimeException e) {
@@ -66,6 +90,7 @@ public final class BluetoothAudioActivity extends Activity {
         history=Ui.text(page,getString(R.string.bt_no_change),14);history.setTextIsSelectable(true);
         Desk.secondary(Ui.button(page,getString(R.string.bt_clear_log),v->{
             readings.clear();previous=baseline=null;history.setText(R.string.bt_no_change);
+            success=changed=unavailable=0;counts();
         }));
         Desk.secondary(Ui.button(page,getString(R.string.bt_compare),v->{
             String message=getString(R.string.bt_unavailable);
@@ -82,6 +107,7 @@ public final class BluetoothAudioActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         visible = true;
+        if(interval>0)main.postDelayed(periodic,interval*1000L);
         if (audio != null) {
             try { audio.registerAudioDeviceCallback(changes, main); }
             catch (RuntimeException ignored) { /* Manual refresh remains available. */ }
@@ -132,17 +158,21 @@ public final class BluetoothAudioActivity extends Activity {
                     timeout = null;
                     pending = null;
                     output.setText(message);
+                    if(message.equals(getString(R.string.bt_unavailable)))unavailable++;else success++;
                     if(!message.equals(getString(R.string.bt_unavailable))&&!message.equals(previous)){
+                        if(previous!=null)changed++;
                         readings.addFirst(java.text.DateFormat.getTimeInstance().format(new java.util.Date())+"\n"+message);
                         if(readings.size()>10)readings.removeLast();
                         if(previous!=null)history.setText(String.join("\n\n",readings));
                         if(baseline==null)baseline=message;
                         previous=message;
                     }
+                    counts();
                 });
             });
         } catch (RejectedExecutionException busy) {
             // Another Activity may own the only queued slot. Manual refresh is available.
+            unavailable++;counts();
             output.setText(R.string.bt_timeout);
             return;
         }
@@ -150,6 +180,7 @@ public final class BluetoothAudioActivity extends Activity {
             if (!visible || generation != id) return;
             generation++;
             cancelRead();
+            unavailable++;counts();
             output.setText(R.string.bt_timeout);
         };
         main.postDelayed(timeout, 5000);

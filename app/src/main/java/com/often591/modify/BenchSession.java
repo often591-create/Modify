@@ -40,6 +40,22 @@ final class BenchSession {
     long bytes;
     boolean hashing;
     BenchManifest reference;
+    final SelectionTrail<Uri> trail=new SelectionTrail<>();
+    void step(boolean forward){
+        if(busy())return;
+        SelectionTrail.Entry<Uri> change=trail.step(forward);
+        if(change==null)return;
+        List<Uri> missing=new ArrayList<>();
+        LinkedHashMap<Uri,Item> restored=new LinkedHashMap<>();
+        for(Uri key:change.order){
+            Item item=items.get(key);
+            if(item==null){missing.add(key);item=new Item(key);}
+            restored.put(key,item);
+        }
+        items.clear();items.putAll(restored);picked.clear();picked.addAll(change.selected);
+        reference=null;notice=0;
+        if(!missing.isEmpty())scan(missing,false);
+    }
     void move(Uri key,int delta){
         if(busy()||Math.abs(delta)!=1)return;
         List<Uri> order=new ArrayList<>(items.keySet());

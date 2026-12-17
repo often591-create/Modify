@@ -1,0 +1,15 @@
+<resources>
+    <string name="ins_packages">Review by package</string>
+    <string name="ins_usage">APK %1$s · OBB %2$s · estimated required %3$s</string>
+    <string name="ins_note">Read-only. Installation still uses the entire selection. Review overall space and warnings before continuing.</string>
+    <string name="cv_favorites">Favorite compatible formats</string>
+    <string name="cv_quick">Compatible favorites · %1$d</string>
+    <string name="cv_outcome">%1$s · inputs %2$d → %3$s</string>
+    <string name="cv_folder_result">Folder</string>
+    <string name="console_hold">Compare local output</string>
+    <string name="console_diff">Lines added %1$d · removed %2$d. Ignores order, counts repeated lines, displays up to 100 changes. The reference stays in memory until replaced, cleared or the screen closes.</string>
+    <string name="console_limit">Use a nonempty output up to 128 KiB and 4,000 lines.</string>
+    <string name="tv_room">Group by room</string>
+    <string name="tv_room_set">Set room · leave blank to remove</string>
+    <string name="tv_other_room">Unassigned</string>
+</resources>

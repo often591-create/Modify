@@ -1,0 +1,12 @@
+<resources>
+    <string name="storage_profile">分析已加载空间</string>
+    <string name="storage_note">仅统计符合文字条件且已加载的项目。点长条即可筛选列表。未深入扫描目录内容，容量可能未知。</string>
+    <string-array name="storage_bands"><item>大小未知</item><item>0 B</item><item>小于 1 MiB</item><item>1 至不足 10 MiB</item><item>10 至不足 100 MiB</item><item>100 MiB 至不足 1 GiB</item><item>至少 1 GiB</item></string-array>
+    <string name="storage_span">按大小</string>
+    <string name="storage_group">按类型或软件包</string>
+    <string name="storage_directory">目录</string>
+    <string name="storage_other">无扩展名或其他</string>
+    <string name="storage_count">%1$s · %2$d 项 · 已知 %3$s · %4$d 项未知</string>
+    <string name="storage_every">清除分组筛选</string>
+    <string name="storage_sort">按项目数排序和绘图</string>
+</resources>

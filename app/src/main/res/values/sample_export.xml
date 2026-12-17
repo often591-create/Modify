@@ -1,0 +1,4 @@
+<resources>
+    <string name="sample_csv">Export CPU and RAM readings · CSV</string>
+    <string name="sample_description">Last 60 readings per series. Timestamps use Unix milliseconds. Missing percentages are blank. Export captures the graph as it is now.</string>
+</resources>

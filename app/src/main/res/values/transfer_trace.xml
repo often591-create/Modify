@@ -1,0 +1,8 @@
+<resources>
+    <string name="transfer_detail">Download interval analysis</string>
+    <string name="transfer_explain">Snapshot of the selected window. Mean speed uses total bytes divided by measured time. Each row shows duration, bytes and speed. Zero-byte intervals may include disk waits. Time between service retries is excluded. CSV contains no link, path or file name.</string>
+    <string name="transfer_elapsed">Attempts %1$d · %2$.2f s · Mean %3$s</string>
+    <string name="transfer_idle">No bytes received %1$.2f s · Longest stretch %2$.2f s</string>
+    <string name="transfer_attempt">Attempt %1$d</string>
+    <string name="transfer_copy">Copy CSV</string>
+</resources>

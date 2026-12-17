@@ -92,7 +92,8 @@ public final class ApkFactsTest {
     /** A JDK-signed v1-only jar: the PKCS#7 signer certificate must match the keystore certificate. */
     static void v1(File dir) throws Exception {
         String home = System.getProperty("java.home");
-        File keytool = new File(home, "bin/keytool"), jarsigner = new File(home, "bin/jarsigner");
+        String suffix=File.separatorChar=='\\'?".exe":"";
+        File keytool = new File(home, "bin/keytool"+suffix), jarsigner = new File(home, "bin/jarsigner"+suffix);
         if (!keytool.canExecute() || !jarsigner.canExecute()) { System.out.println("v1 check skipped: JDK signing tools unavailable"); return; }
         File store = new File(dir, "v1.p12"), cert = new File(dir, "v1.der");
         File jar = apk(dir, "v1.apk", new int[0], new byte[0][], false);

@@ -236,7 +236,43 @@ public final class BugReportActivity extends Activity {
         f.delete();
     }
 
-    /** Returns the path the analysis engine expects, or null when the file could not be read. */
+    private android.app.AlertDialog mainPicker;
+    private int chooseMain(java.util.List<ReportBundle.Source> choices)throws IOException{
+        String[] labels=new String[choices.size()];
+        for(int i=0;i<choices.size();i++){
+            ReportBundle.Source src=choices.get(i);
+            StringBuilder digest=new StringBuilder();
+            for(int j=0;j<6;j++)digest.append(String.format(Locale.ROOT,"%02x",src.sha[j]&255));
+            labels[i]=src.name+"\n"+src.evidence.facts.getOrDefault("captured","—")+" · "+sizeText(src.bytes)
+                    +"\nSHA-256 "+digest+"…";
+        }
+        java.util.concurrent.CountDownLatch closed=new java.util.concurrent.CountDownLatch(1);
+        int[] answer={-1};
+        runOnUiThread(()->{
+            if(cancelled||isFinishing()||isDestroyed()){closed.countDown();return;}
+            try{
+                android.widget.ListView list=new android.widget.ListView(this);
+                TextView hint=new TextView(this);hint.setText(R.string.report_choose_help);Desk.pad(hint,16,10);
+                list.addHeaderView(hint,null,false);
+                list.setAdapter(new android.widget.ArrayAdapter<>(this,android.R.layout.simple_list_item_1,labels));
+                list.setOnItemClickListener((parent,view,pos,id)->{
+                    int index=pos-list.getHeaderViewsCount();
+                    if(mainPicker!=null&&index>=0&&index<labels.length){
+                        answer[0]=index;mainPicker.dismiss();
+                    }
+                });
+                mainPicker=new android.app.AlertDialog.Builder(this).setTitle(R.string.report_choose_main)
+                    .setView(list)
+                    .setNegativeButton(android.R.string.cancel,null)
+                    .setOnDismissListener(dialog->{mainPicker=null;closed.countDown();}).show();
+                status.setText(R.string.report_choose_help);
+            }catch(RuntimeException unavailable){closed.countDown();}
+        });
+        try{closed.await();}
+        catch(InterruptedException interrupted){Thread.currentThread().interrupt();throw new java.io.InterruptedIOException();}
+        if(answer[0]<0)cancelled=true;
+        return answer[0];
+    }
     private String unpack(Uri uri) throws IOException {
         failReason = null;
         // A destroyed screen may still be unwinding a provider read. Do not share its partial files.
@@ -261,7 +297,7 @@ public final class BugReportActivity extends Activity {
                         bundle.input(new Counting(raw),label);
                     }
                 }
-                bundle.finish();
+                bundle.finish(this::chooseMain);
                 if (cancelled || Thread.currentThread().isInterrupted()) return null;
                 File current=new File(getCacheDir(),"report-current"),previous=new File(getCacheDir(),"report-old");
                 deleteTree(previous);
@@ -282,6 +318,7 @@ public final class BugReportActivity extends Activity {
     @Override protected void onDestroy() {
         handler.removeCallbacks(ticker);
         cancelled = true;
+        if(mainPicker!=null)mainPicker.dismiss();
         if (worker != null) worker.interrupt();
         if(signal!=null)signal.cancel();
         super.onDestroy();

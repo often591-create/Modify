@@ -1,0 +1,6 @@
+<resources>
+    <string-array name="time_windows"><item>Any date</item><item>Last 24 hours</item><item>Last 7 days</item><item>Last 30 days</item><item>30 days or older</item><item>Unknown or future</item></string-array>
+    <string-array name="time_sort"><item>Newest first</item><item>Oldest first</item></string-array>
+    <string name="time_modified">Modified · loaded items only</string>
+    <string name="time_deleted">Moved to bin · loaded items only</string>
+</resources>

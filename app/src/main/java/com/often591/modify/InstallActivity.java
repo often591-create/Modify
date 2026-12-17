@@ -22,6 +22,7 @@ public class InstallActivity extends Activity {
     private TextView connection, stage, details, results;
     private android.widget.Button issues;
     private android.widget.Button packages;
+    private Button components;
     private ProgressBar progress;
     private Button install, systemInstall, choose, cancel, open, authorize;
     private InstallWork work;
@@ -81,6 +82,10 @@ public class InstallActivity extends Activity {
             SearchPicker.show(this,R.string.ins_packages,names,index->message(data.get(index)+"\n\n"+getString(R.string.ins_note)));
         });
         Desk.secondary(packages);
+        components=Ui.button(box,getString(R.string.parts_title),v->{
+            if(work!=null&&!work.packages.isEmpty())PackageHashes.show(this,work.packages);
+        });
+        components.setTag("install.hashes");Desk.secondary(components);
         details = Ui.text(box, "", 14); details.setTextIsSelectable(true);
         install = Ui.button(box, S.get(R.string.inst_8), v -> { if (work != null) work.install(); refresh(); });
         systemInstall = Ui.button(box, S.get(R.string.inst_9), v -> startSystemInstall());
@@ -227,6 +232,7 @@ public class InstallActivity extends Activity {
         details.setVisibility(work!=null&&!work.preview.isEmpty()?View.VISIBLE:View.GONE);
         issues.setVisibility(work!=null&&!work.preview.isEmpty()&&!work.issues.isEmpty()?View.VISIBLE:View.GONE);
         packages.setVisibility(work!=null&&!work.preview.isEmpty()&&!work.packageChecks.isEmpty()?View.VISIBLE:View.GONE);
+        components.setVisibility(work!=null&&!work.preview.isEmpty()&&!work.packages.isEmpty()&&!work.busy()?View.VISIBLE:View.GONE);
         results.setVisibility(work!=null&&!work.results().isEmpty()?View.VISIBLE:View.GONE);
         authorize.setVisibility(!ready&&Shell.running()?View.VISIBLE:View.GONE);
         install.setVisibility(review&&(ready||!systemInstall.isEnabled())?View.VISIBLE:View.GONE);

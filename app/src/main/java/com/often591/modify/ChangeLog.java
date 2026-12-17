@@ -473,18 +473,26 @@ final class ChangeLog {
     static boolean canRestore(JSONArray list, int index) {
         JSONObject o = list.optJSONObject(index);
         if (!outstanding(o)) return false;
-        String pkg = packageOf(o);
         // Do not overwrite a newer change to the same package or an ambiguous legacy record.
         for (int i = index + 1; i < list.length(); i++) {
-            JSONObject newer = list.optJSONObject(i);
-            if (newer == null) return false;
-            String newerState = newer.optString("state");
-            if ("restored".equals(newerState) || "cancelled".equals(newerState) || "unchanged".equals(newerState)) continue;
-            if (UndoPolicy.leavesNoState(newer.optBoolean("irreversible"), newer.optBoolean("leavesNoState"),
-                    newer.optString("package"), newer.optString("title"))) continue;
-            if (conflict(o, newer)) return false;
+            if(blocksRestore(o,list.optJSONObject(i)))return false;
         }
         return true;
+    }
+    private static boolean blocksRestore(JSONObject original,JSONObject newer){
+        if(newer==null)return true;
+        String state=newer.optString("state");
+        if("restored".equals(state)||"cancelled".equals(state)||"unchanged".equals(state))return false;
+        if(UndoPolicy.leavesNoState(newer.optBoolean("irreversible"),newer.optBoolean("leavesNoState"),
+                newer.optString("package"),newer.optString("title")))return false;
+        return conflict(original,newer);
+    }
+    static List<Integer> blockers(JSONArray records,int index){
+        List<Integer> result=new ArrayList<>();
+        JSONObject original=records.optJSONObject(index);
+        if(outstanding(original))for(int i=records.length()-1;i>index;i--)
+            if(blocksRestore(original,records.optJSONObject(i)))result.add(i);
+        return result;
     }
 
     private static Shell.Result restore(Context c, JSONArray list, int index) throws JSONException {

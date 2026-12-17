@@ -23,8 +23,8 @@ final class PreinstalledList {
             this.pkg = pkg; this.name = name; this.edition = edition; this.level = level; this.purpose = purpose;
         }
         boolean safe() { return "safe".equals(level); }
-        String levelLabel() { return safe() ? "可安全停用" : "小心"; }
-        String editionLabel() { return "cn".equals(edition) ? "大陆版" : "global".equals(edition) ? "国际版" : "两版均可能预装"; }
+        String levelLabel() { return S.get(safe()?R.string.pre_device_safe:R.string.pre_device_caution); }
+        String editionLabel() { return S.get("cn".equals(edition)?R.string.pre_1:"global".equals(edition)?R.string.pre_2:R.string.pre_device_both); }
     }
     static final class Brand {
         final String id, name; final List<String> match; final List<App> apps;

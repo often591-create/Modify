@@ -1,0 +1,6 @@
+<resources>
+    <string-array name="time_windows"><item>不限日期</item><item>最近 24 小時</item><item>最近 7 天</item><item>最近 30 天</item><item>至少 30 天前</item><item>未知或未來時間</item></string-array>
+    <string-array name="time_sort"><item>由新到舊</item><item>由舊到新</item></string-array>
+    <string name="time_modified">修改時間 · 僅限已載入項目</string>
+    <string name="time_deleted">移入回收站時間 · 僅限已載入項目</string>
+</resources>

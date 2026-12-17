@@ -6,7 +6,12 @@ import android.view.*;
 import android.widget.*;
 
 final class ToneReview {
-    private static ToneBins sample(Bitmap source,ColorFilter filter){
+    private static final class Sample {
+        final int[] colors;
+        final int width,height;
+        Sample(int[] colors,int width,int height){this.colors=colors;this.width=width;this.height=height;}
+    }
+    private static Sample sample(Bitmap source,ColorFilter filter){
         int width=source.getWidth(),height=source.getHeight();
         double factor=Math.min(1,192.0/Math.max(width,height));
         int w=Math.max(1,(int)Math.round(width*factor)),h=Math.max(1,(int)Math.round(height*factor));
@@ -15,11 +20,12 @@ final class ToneReview {
             Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG);paint.setColorFilter(filter);
             new Canvas(small).drawBitmap(source,null,new Rect(0,0,w,h),paint);
             int[] pixels=new int[w*h];small.getPixels(pixels,0,w,0,0,w,h);
-            return new ToneBins(pixels);
+            return new Sample(pixels,w,h);
         }finally{small.recycle();}
     }
     static void show(Activity a,Bitmap source,ColorFilter filter){
-        ToneBins[] pair={sample(source,null),sample(source,filter)};
+        Sample before=sample(source,null),after=sample(source,filter);
+        ToneBins[] pair={new ToneBins(before.colors),new ToneBins(after.colors)};
         int[] colors={Desk.blue(a),0xffdb514c,0xff169c74,0xff4978ef};
         ScrollView scroll=new ScrollView(a);LinearLayout body=Desk.line(a,false);scroll.addView(body);Desk.pad(body,16,6);
         Ui.text(body,a.getString(R.string.tone_note),13);
@@ -31,6 +37,16 @@ final class ToneReview {
         Runnable update=()->{
             int channel=Math.max(0,channels.getSelectedItemPosition());
             graphs.removeAllViews();
+            ClipMap map=new ClipMap(before.colors,after.colors,channel);
+            if(map.valid>0){
+                Ui.section(graphs,a.getString(R.string.clip_map_title));
+                ImageView image=new ImageView(a);
+                image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                image.setImageBitmap(Bitmap.createBitmap(map.overlay,after.width,after.height,Bitmap.Config.ARGB_8888));
+                image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                graphs.addView(image,Desk.lp(-1,Ui.dp(a,168)));
+                Ui.text(graphs,a.getString(R.string.clip_map_note,map.low,map.high,map.valid),14);
+            }
             int highest=1;
             for(ToneBins bins:pair)for(int value:bins.values[channel])highest=Math.max(highest,value);
             final float scale=(float)Math.sqrt(highest);

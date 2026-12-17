@@ -16,6 +16,22 @@ final class ToolCatalog {
                     module.title(c)+" "+module.description(c)+" "+aliases);
         }
     }
+    static java.util.List<Tool> ranked(Context c,java.util.Map<Module,String> indexes,String query){
+        java.util.List<Tool> result=new java.util.ArrayList<>();
+        String[] terms=ToolSearch.terms(query);
+        String normalized=ToolSearch.key(query);
+        java.util.Map<Module,Integer> scores=new java.util.EnumMap<>(Module.class);
+        android.content.SharedPreferences prefs=c.getSharedPreferences("home",0);
+        for(Tool tool:ALL){
+            if(!ToolSearch.matches(indexes.get(tool.module),terms))continue;
+            result.add(tool);
+            String alias=ToolSearch.key(prefs.getString("alias."+tool.module.name(),""));
+            scores.put(tool.module,ToolSearch.priority(normalized,ToolSearch.key(c.getString(tool.title)),
+                alias,ToolSearch.key(tool.module.name()),terms));
+        }
+        result.sort((a,b)->Integer.compare(scores.get(b.module),scores.get(a.module)));
+        return result;
+    }
     static final Tool[] ALL={
         new Tool(Module.WORKBENCH, R.drawable.desk_workbench, R.string.bench_title, R.string.bench_sub, 0xff708dff,0xff563be3,0xff3921a9, false, "duplicates deduplicate duplicates batch workbench zip pdf sha256 sha512 檔案 文件 查重 重複 重复 去重 工作台 批次 批量"),
         new Tool(Module.INSTALL, R.drawable.desk_install, R.string.desk_install, R.string.desk_install_d, 0xff419eff,0xff2366f5,0xff2237c6, false, "apk xapk apks apkm zip rar 解压 解壓 安装 安裝 installer package android"),

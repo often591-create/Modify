@@ -1,0 +1,8 @@
+<resources>
+    <string name="diff_map">差异分布</string>
+    <string name="diff_explain">每根柱子代表较长文件的一段，高度表示不同字节的比例。拖动滑块可查看预览上限以外的范围。</string>
+    <string name="diff_long">最长连续差异</string>
+    <string name="diff_extra">单边多出的尾部数据</string>
+    <string name="diff_next">下一段差异</string>
+    <string name="diff_csv">复制分布 CSV，不含文件内容</string>
+</resources>

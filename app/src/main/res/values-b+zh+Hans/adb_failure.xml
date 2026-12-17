@@ -1,0 +1,3 @@
+<resources>
+    <string-array name="ad_failure_steps"><item>无法加载本机密钥。请检查可用空间，重置密钥后需重新授权。</item><item>请在对方设备上核对授权窗口与指纹。</item><item>请核对设备的地址与端口，确认两台设备在同一局域网。</item><item>连接超时。请检查连接并解锁对方设备查看提示。</item><item>请检查数据线、USB 主机权限与对方设备的 USB 调试。</item><item>ADB 数据包异常。请确认选择的是传统 ADB 端点，避开配对端口。</item><item>对方已关闭连接。请确认设备及调试状态。</item><item>请检查连接与对方设备的调试状态。</item></string-array>
+</resources>

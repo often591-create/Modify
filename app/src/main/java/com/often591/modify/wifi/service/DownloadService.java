@@ -73,8 +73,8 @@ public class DownloadService extends Service {
     private long attemptReceived, serverDelay;
     private double speed;
     public static final int[] LIMITS={0,256*1024,512*1024,1<<20,2<<20,5<<20,10<<20,20<<20};
-    private static volatile double[] samples=new double[0];
-    public static double[] transferSamples(){return samples.clone();}
+    private static final TransferTrace trace=new TransferTrace();
+    public static TransferTrace.Window transferWindow(int size){return trace.window(size);}
     public static int limitIndex(Context context){
         int i=context.getSharedPreferences("transfer-options",MODE_PRIVATE).getInt("limit",0);
         return i>=0&&i<LIMITS.length?i:0;
@@ -155,7 +155,7 @@ public class DownloadService extends Service {
             return START_NOT_STICKY;
         }
         running = true;
-        samples=new double[0];speed=0;
+        trace.reset();speed=0;
         getSharedPreferences("transfer-options",MODE_PRIVATE).registerOnSharedPreferenceChangeListener(rateChanged);
         waiting = false;
         pauseWanted = cancelWanted = false;
@@ -368,6 +368,7 @@ public class DownloadService extends Service {
             if (pauseWanted || cancelWanted) d.stop();
             lastBytes = have;
             lastTime = System.nanoTime();
+            trace.start(lastTime,have);
             // SAF force() can be slow. Keep checkpoints off the main looper so Pause and onTimeout
             // can always stop the network and stopSelf immediately.
             ScheduledExecutorService reports = Executors.newSingleThreadScheduledExecutor();
@@ -376,6 +377,7 @@ public class DownloadService extends Service {
             try { error = d.run(s.getInt("threads", 8)); }
             finally {
                 attemptReceived = d.received.get();
+                trace.record(System.nanoTime(),attemptReceived,true);
                 job = null;
                 reports.shutdown();
                 // Finish any older checkpoint before the final force/save or closing its file.
@@ -442,11 +444,7 @@ public class DownloadService extends Service {
     private void report(Downloader d) {
         long bytes = d.received.get(), now = System.nanoTime();
         double current = (bytes - lastBytes) / Math.max(1e-3, (now - lastTime) / 1e9);
-        if(now-lastTime>=250000000L&&job==d){
-            double[] old=samples,next=new double[Math.min(60,old.length+1)];
-            System.arraycopy(old,old.length-next.length+1,next,0,next.length-1);
-            next[next.length-1]=current;samples=next;
-        }
+        if(job==d)trace.record(now,bytes,false);
         speed = speed == 0 ? current : speed * 0.6 + current * 0.4;
         lastBytes = bytes;
         lastTime = now;

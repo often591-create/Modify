@@ -43,6 +43,21 @@ final class ByteCompare {
         boolean matches(){return bytes==expected.bytes&&expected.sha256.equals(FileIntegrity.hex(sha.digest()));}
     }
     final List<Span> ranges=new ArrayList<>();
+    static final int BINS=64;
+    final long[] changedBytes=new long[BINS];
+    final long length,width;
+    long longestStart=-1,longest,tail;
+    private ByteCompare(long length){
+        this.length=length;
+        width=length==0?1:(length-1)/BINS+1;
+    }
+    int bins(){return length==0?0:(int)((length-1)/width+1);}
+    long size(int bin){return Math.min(width,length-bin*width);}
+    String csv(){
+        StringBuilder out=new StringBuilder("offset,bytes,different_bytes\r\n");
+        for(int i=0;i<bins();i++)out.append(i*width).append(',').append(size(i)).append(',').append(changedBytes[i]).append("\r\n");
+        return out.toString();
+    }
     long differences,segments,blocks,last=-1;
     private static void check(BooleanSupplier stop)throws InterruptedIOException{
         if(stop.getAsBoolean()||Thread.currentThread().isInterrupted())throw new InterruptedIOException();
@@ -50,7 +65,9 @@ final class ByteCompare {
     static ByteCompare scan(InputStream a,InputStream b,FileIntegrity.Result oldA,FileIntegrity.Result oldB,
             BooleanSupplier cancel,LongConsumer progress)throws IOException{
         Side left=new Side(oldA),right=new Side(oldB);
-        ByteCompare result=new ByteCompare();
+        ByteCompare result=new ByteCompare(Math.max(oldA.bytes,oldB.bytes));
+        result.tail=Math.abs(oldA.bytes-oldB.bytes);
+        long start=0;
         Span active=null;
         long offset=0;
         while(true){
@@ -61,12 +78,15 @@ final class ByteCompare {
                 int x=i<n?left.block[i]&255:-1,y=i<m?right.block[i]&255:-1;
                 if(x==y)continue;
                 long pos=offset+i;
+                result.changedBytes[(int)(pos/result.width)]++;
                 if(result.last<0||pos!=result.last+1){
+                    start=pos;
                     result.segments++;
                     active=result.segments<=LIMIT?new Span(pos):null;
                     if(active!=null)result.ranges.add(active);
                 }
                 if(active!=null)active.record(pos,x,y);
+                if(pos-start+1>result.longest){result.longest=pos-start+1;result.longestStart=start;}
                 changed=true;result.differences++;result.last=pos;
             }
             if(changed)result.blocks++;

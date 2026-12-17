@@ -1,5 +1,7 @@
 package com.often591.modify.tv
 
+import com.often591.modify.R
+
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.os.Bundle
@@ -42,17 +44,17 @@ class RemoteActivity : Activity() {
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         titles.addView(text(device.name, 20f, bold = true))
-        status = text("連線中…", 13f, Ui.SUB)
+        status = text(getString(R.string.remote_ui_connecting), 13f, Ui.SUB)
         titles.addView(status)
         header.addView(titles, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(key("", Btn.POWER, 56, Ui.RED, 22f, power = true))
         root.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-        root.addView(body, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        remoteBody(root,body)
 
         // D-pad.
-        val padSize = dp(290)
+        val padSize = dp((resources.configuration.screenWidthDp-40).coerceIn(250,290))
         val pad = FrameLayout(this).apply { background = Ui.rounded(Ui.CARD, 0f, oval = true) }
         fun place(v: View, g: Int) {
             pad.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, g))
@@ -66,17 +68,17 @@ class RemoteActivity : Activity() {
 
         val apple = device.type == TvType.APPLE
         body.addView(row(
-            key(if (apple) "‹ 返回" else "← 返回", Btn.BACK, 76, Ui.KEY, 15f),
-            key("⌂ 主頁", Btn.HOME, 76, Ui.KEY, 15f),
+            key(if (apple) getString(R.string.remote_ui_back_a) else getString(R.string.remote_ui_back_g), Btn.BACK, 76, Ui.KEY, 15f),
+            key(getString(R.string.remote_ui_home), Btn.HOME, 76, Ui.KEY, 15f),
             key("⏯", Btn.PLAY_PAUSE, 76, Ui.KEY, 24f),
         ))
-        val volume = mutableListOf(key("音量−", Btn.VOL_DOWN, 76, Ui.KEY, 15f))
-        if (Btn.MUTE in controller.supported) volume.add(key("靜音", Btn.MUTE, 76, Ui.KEY, 15f))
-        volume.add(key("音量+", Btn.VOL_UP, 76, Ui.KEY, 15f))
+        val volume = mutableListOf(key(getString(R.string.remote_ui_lower), Btn.VOL_DOWN, 76, Ui.KEY, 15f))
+        if (Btn.MUTE in controller.supported) volume.add(key(getString(R.string.remote_ui_mute), Btn.MUTE, 76, Ui.KEY, 15f))
+        volume.add(key(getString(R.string.remote_ui_raise), Btn.VOL_UP, 76, Ui.KEY, 15f))
         body.addView(row(*volume.toTypedArray()), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(18) })
 
-        val hint = if (apple) "按住「主頁」可開啟控制中心；手機音量鍵也能調電視音量"
-        else "長按按鍵等同遙控器長按；手機音量鍵也能調電視音量"
+        val hint = if (apple) getString(R.string.remote_ui_hint_a)
+        else getString(R.string.remote_ui_hint_g)
         body.addView(text(hint, 12f, Ui.SUB).apply { gravity = Gravity.CENTER; setPadding(0, dp(24), 0, 0) })
 
         setContentView(root)
@@ -88,12 +90,26 @@ class RemoteActivity : Activity() {
         gravity = Gravity.CENTER
         views.forEach { v ->
             addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                leftMargin = dp(12); rightMargin = dp(12)
+                leftMargin = dp(6); rightMargin = dp(6)
             })
         }
     }
 
-    @SuppressLint("ClickableViewAccessibility")
+    private val presses=RemotePress()
+    private val heldVolume=mutableSetOf<Btn>()
+    private fun releaseKeys(){
+        presses.clear()
+        heldVolume.forEach { controller.up(it) }
+        heldVolume.clear()
+    }
+    override fun onPause() {
+        releaseKeys()
+        super.onPause()
+    }
+    override fun onWindowFocusChanged(hasFocus:Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if(!hasFocus)releaseKeys()
+    }
     private fun key(label: String, b: Btn, sizeDp: Int, color: Int, textSize: Float, power: Boolean = false): View {
         val bg = Ui.rounded(color, 0f, oval = true)
         return TextView(this).apply {
@@ -105,20 +121,8 @@ class RemoteActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
             minWidth = dp(sizeDp); minHeight = dp(sizeDp)
             width = dp(sizeDp); height = dp(sizeDp)
-            setOnTouchListener { v, e ->
-                when (e.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        bg.setColor(Ui.KEY_PRESSED)
-                        v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                        controller.down(b)
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        bg.setColor(color)
-                        controller.up(b)
-                    }
-                }
-                true
-            }
+            presses.bind(this,power,{on->bg.setColor(if(on)Ui.KEY_PRESSED else color)},
+                down={controller.down(b)},up={controller.up(b)})
         }
     }
 
@@ -130,13 +134,13 @@ class RemoteActivity : Activity() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val b = volumeBtn(keyCode) ?: return super.onKeyDown(keyCode, event)
-        if (event.repeatCount == 0) controller.down(b)
+        if (event.repeatCount == 0 && heldVolume.add(b)) controller.down(b)
         return true
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         val b = volumeBtn(keyCode) ?: return super.onKeyUp(keyCode, event)
-        controller.up(b)
+        if(heldVolume.remove(b))controller.up(b)
         return true
     }
 

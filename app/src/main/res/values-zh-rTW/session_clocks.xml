@@ -7,7 +7,6 @@
     <string name="session_laps">最近記圈 · 累計／單圈</string>
     <string name="session_reset">重設</string>
     <string name="session_back">返回時鐘</string>
-    <string name="session_minutes">倒數分鐘數（1–1440）</string>
     <string name="session_help">僅畫面提示，沒有鬧鈴或背景服務。離開此工具會結束計時。點數字開啟控制。</string>
     <string name="session_done">時間到</string>
     <string name="session_bt">在此頁面定期讀取</string>

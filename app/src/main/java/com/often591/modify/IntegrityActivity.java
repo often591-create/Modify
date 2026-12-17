@@ -296,6 +296,7 @@ public final class IntegrityActivity extends Activity {
         Ui.text(body,getString(R.string.byte_summary,data.differences,data.segments,data.blocks),16);
         if(data.last>=0)Ui.text(body,getString(R.string.byte_last)+" 0x"+Long.toHexString(data.last),14);
         Ui.text(body,getString(R.string.byte_note),13);
+        if(data.bins()>0)DifferenceMap.attach(this,body,data);
         for(ByteCompare.Span span:data.ranges){
             String header="0x"+Long.toHexString(span.start)+" – 0x"+Long.toHexString(span.end)+" · "+(span.end-span.start+1)+" B";
             Ui.text(body,header,14).setTextColor(Desk.blue(this));

@@ -23,10 +23,11 @@ public class FilesActivity extends Activity {
 
     private static final class Entry {
         final String name, type, path, reason;
-        final long size;
+        final long size,modified;
         Entry(JSONObject object, String directory) {
             name = object.optString("name"); type = object.optString("type");
             path = FilePolicy.child(directory, name); size = object.optLong("size", -1);
+            modified=object.optLong("modified",-1);
             reason = object.optString("reason");
         }
         boolean supported() { return path != null && ("file".equals(type) || "directory".equals(type)); }
@@ -85,7 +86,7 @@ public class FilesActivity extends Activity {
         status = Ui.text(box,"",13);
         list = new ListView(this);
         filter=new LoadedFilter<>(box,shown,e->e.name,e->e.size,e->"directory".equals(e.type)?
-            getString(R.string.storage_directory):StorageProfile.suffix(e.name),()->{
+            getString(R.string.storage_directory):StorageProfile.suffix(e.name),e->e.modified,R.string.time_modified,()->{
             filter.update();adapter.notifyDataSetChanged();list.setSelection(0);
         });
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, filter.visible);

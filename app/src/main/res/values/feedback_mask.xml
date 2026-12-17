@@ -1,0 +1,5 @@
+<resources>
+    <string name="feedback_mask">Mask common addresses, links, credentials and long numbers</string>
+    <string name="feedback_include_device">Include manufacturer and model</string>
+    <string name="feedback_review_mask">Check the preview before sharing. Automatic masking can miss sensitive text. Going back preserves your draft.</string>
+</resources>

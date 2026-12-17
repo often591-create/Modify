@@ -11,6 +11,7 @@ import com.often591.modify.wifi.core.CellMath;
 import com.often591.modify.wifi.core.Csv;
 import com.often591.modify.wifi.core.Fmt;
 import com.often591.modify.wifi.core.Roaming;
+import com.often591.modify.wifi.core.SignalRuns;
 import com.often591.modify.wifi.core.WifiMath;
 import com.often591.modify.wifi.data.Json;
 import com.often591.modify.wifi.data.Store;
@@ -164,6 +165,7 @@ public class SessionActivity extends BaseActivity {
         chart = new LineChart(this).scale(-100, -20, 20).emptyText(getString(R.string.wd_pdf_no_continuous_samples));
         chart.set(values, -127);
         st.addView(chart, Ui.match(Ui.dp(this, 170)));
+        st.addView(Ui.button(this,getString(R.string.signal_runs),v->signalRuns(true)));
         if (!marks.isEmpty()) {
             LinearLayout mk = Ui.card(page, getString(R.string.wd_points));
             StringBuilder b = new StringBuilder();
@@ -174,7 +176,7 @@ public class SessionActivity extends BaseActivity {
                         + (m.freq > 0 ? com.often591.modify.wifi.data.Lang.fw(this, "　ch ") + WifiMath.channel(m.freq) : ""));
                 t.setTextColor(Ui.levelColor(this, level));
                 mk.addView(t);
-                b.append(m.mark).append(" ").append(mv).append(" dBm ").append(Texts.level(this, level)).append('\n');
+                b.append(m.mark).append(" ").append(m.rssi<=-127?"—":mv+" dBm "+Texts.level(this,level)).append('\n');
             }
             summaryText += "\n\n" + getString(R.string.wd_points) + "\n" + b;
         }
@@ -211,8 +213,30 @@ public class SessionActivity extends BaseActivity {
         chart = new LineChart(this).scale(-140, -60, 20).emptyText(getString(R.string.wd_pdf_no_samples));
         chart.set(values, -998);
         st.addView(chart, Ui.match(Ui.dp(this, 170)));
+        st.addView(Ui.button(this,getString(R.string.signal_runs),v->signalRuns(false)));
     }
 
+    private void signalRuns(boolean wlan){
+        int[] cuts=wlan?new int[]{-65,-72,-80,-90}:new int[]{-95,-105,-110,-120};
+        String[] options=new String[cuts.length];
+        for(int i=0;i<cuts.length;i++)options[i]=(wlan?"RSSI":"RSRP")+" ≤ "+cuts[i]+" dBm";
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.signal_runs).setItems(options,(d,index)->{
+            SignalRuns runs=new SignalRuns(cuts[index]);
+            if(wlan){
+                for(Store.WifiRow row:wifi)if(row.mark==null)
+                    runs.add(row.t,row.rssi<=-127?null:s.adjust(row.rssi));
+            }else{
+                for(Store.CellRow row:cell)if(row.mark==null)
+                    runs.add(row.t,row.rsrp==Integer.MAX_VALUE?null:row.rsrp);
+            }
+            StringBuilder details=new StringBuilder(getString(R.string.signal_scope,runs.weak,runs.valid,runs.missing,runs.episodes));
+            java.text.DateFormat fmt=java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.MEDIUM);
+            for(SignalRuns.Span span:runs.complete())details.append("\n\n").append(getString(R.string.signal_span,
+                    fmt.format(new java.util.Date(span.start)),fmt.format(new java.util.Date(span.end)),span.count,span.minimum));
+            new android.app.AlertDialog.Builder(this).setTitle(options[index]).setMessage(details)
+                    .setPositiveButton(android.R.string.ok,null).show();
+        }).show();
+    }
     private void renderText() {
         JSONObject o = Json.parse(s.summary);
         if (s.kind.equals(Store.OBSERVE)) summaryText = Texts.observeReport(this, s.summary);

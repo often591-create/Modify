@@ -231,10 +231,36 @@ public class ModuleActivity extends Activity {
         if (item==null) { message(S.get(R.string.module_20)); return; }
         String expected=item.toString();
         String detail=state(item)+"\n"+item.optString("package")+"\n\n"+item.optString("result",S.get(R.string.module_21));
-        if (ChangeLog.outstanding(item)&&!ChangeLog.canRestore(records,index)) detail+=S.get(R.string.module_22);
+        boolean allowed=ChangeLog.canRestore(records,index);
+        boolean blocked=ChangeLog.outstanding(item)&&!allowed;
+        if(blocked)detail+=S.get(R.string.module_22);
         AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle(item.optString("title")).setMessage(detail).setNegativeButton(S.get(R.string.module_23),null);
-        if (ChangeLog.canRestore(records,index)) dialog.setPositiveButton(S.get(R.string.module_24),(d,w) -> execute(() -> ChangeLog.restoreOne(getApplicationContext(),index,expected)));
+        if(blocked)dialog.setNeutralButton(R.string.undo_conflicts,(d,w)->conflicts(index));
+        if(allowed)dialog.setPositiveButton(S.get(R.string.module_24),(d,w) -> execute(() -> ChangeLog.restoreOne(getApplicationContext(),index,expected)));
         dialog.show();
+    }
+    private void conflicts(int index){
+        JSONArray source=records;
+        Shell.background(()->{
+            List<Integer> found=ChangeLog.blockers(source,index);
+            List<String> titles=new ArrayList<>();
+            DateFormat date=DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT);
+            for(int id:found){
+                JSONObject other=source.optJSONObject(id);
+                if(other==null){titles.add(getString(R.string.module_13,String.valueOf(id+1)));continue;}
+                String when=other.optLong("time")>0?date.format(new Date(other.optLong("time"))):"—";
+                titles.add("#"+(id+1)+" · "+when+"\n"+other.optString("title")+"\n"+other.optString("package"));
+            }
+            Shell.ui(()->{
+                if(isFinishing()||isDestroyed()||records!=source||busy||!ready)return;
+                SearchPicker.show(this,R.string.undo_conflicts,titles,i->{
+                    if(records!=source||busy||!ready)return;
+                    JSONObject other=source.optJSONObject(found.get(i));
+                    String info=other==null?getString(R.string.module_20):state(other)+"\n"+other.optString("result",getString(R.string.module_21));
+                    message(getString(R.string.undo_conflict_note)+"\n\n"+titles.get(i)+"\n\n"+info);
+                });
+            });
+        });
     }
     private void buttons() {
         if(manage!=null){

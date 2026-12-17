@@ -21,6 +21,20 @@ public class ByteCompareTest {
         assertTrue(data.ranges.get(0).left.toString().contains("··"));
         assertTrue(data.ranges.get(0).right.toString().startsWith("FF FF"));
     }
+    @Test public void distributionIncludesUnpreviewedTailAndLongestRun()throws Exception{
+        byte[] a=new byte[513],b=new byte[530];
+        for(int i=0;i<300;i+=2)b[i]=1;
+        ByteCompare data=check(a,b);
+        assertEquals(17,data.longest);assertEquals(513,data.longestStart);assertEquals(17,data.tail);
+        long size=0,diffs=0;
+        for(int i=0;i<data.bins();i++){
+            size+=data.size(i);diffs+=data.changedBytes[i];
+            assertTrue(data.changedBytes[i]<=data.size(i));
+        }
+        assertEquals(530,size);assertEquals(167,diffs);
+        assertEquals(data.bins()+1,data.csv().split("\r\n").length);
+        assertEquals(0,check(new byte[0],new byte[0]).bins());
+    }
     @Test public void boundedPreview()throws Exception{
         byte[] b=new byte[400];for(int i=0;i<400;i+=2)b[i]=1;
         ByteCompare result=check(b,new byte[400]);

@@ -1,0 +1,4 @@
+<resources>
+    <string name="sample_missing">缺失 %1$d 筆</string>
+    <string name="sample_streak">達標 %1$d 段 · 最長連續 %2$d 筆（%3$s 至 %4$s）</string>
+</resources>

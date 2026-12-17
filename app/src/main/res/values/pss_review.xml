@@ -1,0 +1,10 @@
+<resources>
+    <string name="pss_title">Memory timeline · PSS</string>
+    <string name="pss_sum">All processes</string>
+    <string name="pss_rules">A snapshot of the last 60 readings. Missing data and gaps over 10 s break a line. Totals also break when the process list changes. A rising PSS alone does not establish a leak.</string>
+    <string name="pss_jump">Largest increase</string>
+    <string name="pss_peak">Locate peak</string>
+    <string name="pss_count">Valid %1$d / %2$d · Segments %3$d</string>
+    <string name="pss_copy">Copy CSV without app names or PIDs</string>
+    <string name="pss_cursor">Select sample</string>
+</resources>

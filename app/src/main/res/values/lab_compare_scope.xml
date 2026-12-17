@@ -1,0 +1,8 @@
+<resources>
+    <string name="lab_scope_title">Experiment comparison</string>
+    <string name="lab_scope_note">Left → right. Choose all samples or a single phase. Check interval, workload and device before interpreting differences. A dash means no matching readings.</string>
+    <string name="lab_scope_live">Current run</string>
+    <string name="lab_scope_rate">At threshold / valid samples</string>
+    <string name="lab_scope_missing">Missing</string>
+    <string name="lab_scope_reverse">Swap sides</string>
+</resources>

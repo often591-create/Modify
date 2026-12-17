@@ -86,6 +86,7 @@ public final class OfflineSmokeTest {
                 assertNotNull(memory);assertFalse(memory.isEnabled());
                 Button live=button(a.getWindow().getDecorView(),a.getString(R.string.appdiag_live_start));
                 assertNotNull(live);assertFalse(live.isEnabled());
+                assertFalse(a.getWindow().getDecorView().findViewWithTag("appdiag.review").isEnabled());
             });
         }
     }
@@ -107,7 +108,11 @@ public final class OfflineSmokeTest {
         }
         for(Module module:Module.values()){
             try(ActivityScenario<Activity> screen=ActivityScenario.launch(intent(module.screen()).putExtra("module",module.name()))){
-                awaitWorker();screen.onActivity(OfflineSmokeTest::assertPage);
+                awaitWorker();screen.onActivity(a->{
+                    assertPage(a);
+                    assertEquals(module,ToolProfiles.owner(a));
+                    assertEquals(module,ToolProfiles.owner(new android.view.ContextThemeWrapper(a,0)));
+                });
                 screen.recreate();awaitWorker();screen.onActivity(OfflineSmokeTest::assertPage);
             }
         }
@@ -116,6 +121,7 @@ public final class OfflineSmokeTest {
             permissions.onActivity(activity->{
                 View root=activity.getWindow().getDecorView();
                 ((android.widget.EditText)root.findViewWithTag("perm.search")).setText("location");
+                assertEquals(Module.CAPABILITIES,ToolProfiles.owner(activity));
                 root.findViewWithTag("perm.granted").performClick();
             });
             permissions.recreate();awaitWorker();
@@ -144,12 +150,19 @@ public final class OfflineSmokeTest {
             assertEquals(AccessPolicy.NAMES.length,res.getStringArray(R.array.pa_names).length);
             assertEquals(AccessPolicy.Delta.values().length,res.getStringArray(R.array.pa_delta).length);
             assertEquals(AccessPolicy.Mode.values().length,res.getStringArray(R.array.pa_modes).length);
+            assertEquals(AdbFailure.values().length,res.getStringArray(R.array.ad_failure_steps).length);
+            for(String hint:res.getStringArray(R.array.ad_failure_steps))assertFalse(hint.trim().isEmpty());
+            assertTrue(res.getString(R.string.foot_count,12,"500 MB","80%",3).contains("500 MB"));
+            assertTrue(res.getString(R.string.signal_span,"A","B",3,-77).contains("77"));
+            assertFalse(res.getString(R.string.timer_window,1,3,"00:01:00.0").isEmpty());
+            assertFalse(res.getString(R.string.clip_map_note,2,3,5).isEmpty());
             assertEquals(11,res.getStringArray(R.array.pa_links).length);
         }
         try(ActivityScenario<CapabilityActivity> center=ActivityScenario.launch(intent(CapabilityActivity.class))){
             center.onActivity(a->{
                 android.view.View root=a.getWindow().getDecorView();
                 assertNotNull(root.findViewWithTag("pa.filter"));
+                assertNotNull(root.findViewWithTag("pa.drift"));
                 ((android.widget.EditText)root.findViewWithTag("pa.search")).setText(context.getPackageName());
                 root.findViewWithTag("pa.tab.1").performClick();
             });
@@ -721,6 +734,27 @@ public final class OfflineSmokeTest {
         finally{work.unlisten(listener);}
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();return work;
     }
+    @Test public void quickLaunchArrowsUseFilteredRowsAndIgnoreHeaders(){
+        try(ActivityScenario<LabActivity> screen=ActivityScenario.launch(intent(LabActivity.class))){
+            screen.onActivity(a->{
+                java.util.Map<Module,String> indexes=new java.util.EnumMap<>(Module.class);
+                for(ToolCatalog.Tool t:ToolCatalog.ALL)indexes.put(t.module,"fixturetool");
+                AtomicReference<Module> launched=new AtomicReference<>();
+                android.app.AlertDialog picker=QuickLaunch.show(a,indexes,t->launched.set(t.module));
+                try{
+                    android.widget.EditText field=picker.getWindow().getDecorView().findViewWithTag("quick.search");
+                    android.widget.ListView list=picker.getWindow().getDecorView().findViewWithTag("quick.list");
+                    field.setText("fixturetool");
+                    assertEquals(ToolCatalog.ALL.length,list.getCount()-list.getHeaderViewsCount());
+                    for(int i=0;i<2;i++)field.dispatchKeyEvent(new android.view.KeyEvent(
+                        android.view.KeyEvent.ACTION_DOWN,android.view.KeyEvent.KEYCODE_DPAD_DOWN));
+                    assertEquals(list.getHeaderViewsCount()+1,list.getCheckedItemPosition());
+                    field.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
+                    assertEquals(ToolCatalog.ALL[1].module,launched.get());
+                }finally{picker.dismiss();}
+            });
+        }
+    }
     @Test public void perToolMotionAndShortcutBindingsUseModuleIdentity(){
         android.content.SharedPreferences prefs=context.getSharedPreferences("home",0);
         String binding="slot.9",setting="tool.PHOTO_GRADE.style";
@@ -915,8 +949,10 @@ public final class OfflineSmokeTest {
         org.json.JSONObject rename=fileRecord("重命名 a",dir+"a",dir+"b",true);
         org.json.JSONArray copied=new org.json.JSONArray().put(rename).put(fileRecord("复制 b",dir+"b",dir+"c",false));
         assertTrue("A copy only reads its source",ChangeLog.canRestore(copied,0));
+        assertTrue(ChangeLog.blockers(copied,0).isEmpty());
         org.json.JSONArray removed=new org.json.JSONArray().put(rename).put(fileRecord("永久删除 b",dir+"b",null,false));
         assertFalse(ChangeLog.canRestore(removed,0));
+        assertEquals(java.util.Collections.singletonList(1),ChangeLog.blockers(removed,0));
         // A private journal: restoreAll must report the blocked record and finish instead of failing.
         Context isolated=new android.content.ContextWrapper(context){
             @Override public Context getApplicationContext(){return this;}

@@ -21,10 +21,33 @@ final class ReadingWindow {
         Point(long time,float percent){this.time=time;this.percent=percent;}
     }
     final List<Point> recent=new ArrayList<>(),highest=new ArrayList<>();
-    ReadingWindow(float[] levels,long[] times){
-        for(int i=levels.length-1;i>=0;i--){
-            if(times[i]!=0&&levels[i]>=0&&levels[i]<=100)recent.add(new Point(times[i],levels[i]));
+    private final List<Point> attempts=new ArrayList<>();
+    int missing(){return attempts.size()-recent.size();}
+    static final class Runs {
+        int count,longest;
+        long start,end;
+    }
+    Runs runs(int threshold){
+        Runs out=new Runs();
+        int length=0;
+        long first=0,previous=0;
+        for(Point p:attempts){
+            if(p.time<=previous)length=0;
+            previous=p.time;
+            if(!(p.percent>=threshold&&p.percent<=100)){length=0;continue;}
+            if(length++==0){out.count++;first=p.time;}
+            if(length>=out.longest){out.longest=length;out.start=first;out.end=p.time;}
         }
+        return out;
+    }
+    ReadingWindow(float[] levels,long[] times){
+        for(int i=0;i<levels.length;i++){
+            if(times[i]<=0)continue;
+            Point p=new Point(times[i],levels[i]);
+            attempts.add(p);
+            if(levels[i]>=0&&levels[i]<=100)recent.add(p);
+        }
+        Collections.reverse(recent);
         highest.addAll(recent);
         highest.sort((a,b)->Float.compare(b.percent,a.percent));
     }

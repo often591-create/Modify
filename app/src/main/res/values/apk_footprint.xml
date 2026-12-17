@@ -1,0 +1,7 @@
+<resources>
+    <string name="foot_title">APK size breakdown</string>
+    <string name="foot_hint">Installed apps in the current list. Includes base and split APKs only. Shares use known sizes. Tap a group to inspect apps.</string>
+    <string name="foot_total">All installed in view</string>
+    <string name="foot_largest">Largest apps accounting for four fifths of known size</string>
+    <string name="foot_count">Apps %1$d · %2$s · %3$s · unknown size %4$d</string>
+</resources>

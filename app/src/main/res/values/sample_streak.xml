@@ -1,0 +1,4 @@
+<resources>
+    <string name="sample_missing">Missing readings %1$d</string>
+    <string name="sample_streak">Runs at or above threshold %1$d · longest run in samples %2$d (%3$s – %4$s)</string>
+</resources>

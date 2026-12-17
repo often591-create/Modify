@@ -19,6 +19,7 @@ final class LabRun {
     }
     static final class Stats {
         final int count,missing,above;
+        String share(){return count==0?"—":above+"/"+count+" ("+fmt(100d*above/count)+"%)";}
         final double min,max,mean,median,p95;
         Stats(List<Row> data,int column,int phase,double threshold){
             double[] sorted=new double[data.size()];

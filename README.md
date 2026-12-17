@@ -1,5 +1,9 @@
 # Modify
 
+### 1.9.0 更新
+
+日志诊断可从原始压缩包、嵌套 ZIP 和解压目录中定位主报告。发现多份不同的有效报告时，可以按文件名、时间、大小和摘要选择。专业模式增加权限变化分组、进程内存趋势、实验分段比较及监控连续达标分析。工作台和转换支持自然排序，安装前可按清单核对分包。另有信号区段、蓝牙快照、照片截断预览和秒级倒计时。[操作与限制](docs/RELEASE-v1.9.0.md)
+
 ### 1.8.0 更新
 
 支持逐工具设置动画和快捷键。实验室增加本机实验库、分段比较、超标时段和关联分析、传感器频谱与慢帧基准。日志重开时核对主文本 SHA-256，可按应用追查和分类标记。另有转换流水线、工作台文件分组、照片并排预览和秒表分圈统计。[操作与限制](docs/RELEASE-v1.8.0.md)
@@ -76,6 +80,8 @@ Modify 本身的容量预算为 1–2 GB 以内，实际发行包以必要功能
 JDK 17、Android Gradle Plugin 9.4.0、Gradle 9.6.0、Android compile SDK 37.2（minSdk 26、targetSdk 35）、NDK 27.0.12077973、CMake 3.22.1。小型 JNI 模块负责 `renameat2(RENAME_NOREPLACE)`、固定用途的安全开档及描述符检查，用于避免改名覆盖竞争与描述符继承。不提供任意命令执行。
 
 GitHub Actions 恢复既有签名、构建 release APK／测试 APK、运行 Android lint、主机回归，以及 Android API 26／35 的离线与真实 Shizuku 安装、取消、断线重连检查。全部通过后仅在 main 发布不可覆盖的版本。发版必须同时增加 `versionCode`／版本名称并提供对应的 release notes。私钥不写入源码、日志或缓存。
+
+构建 Android 测试包时默认通过 Python 3 获取公开样本。已持有可信的旧版测试 APK 时，可向 Gradle 传入 `-PmodifySampleApk=/absolute/path/Modify-tests.apk` 离线复用。两种方式都按 `tools/public-samples.sha256` 校验 14 个样本。样本仅进入测试包。
 
 扩展解压通过 libarchive-android 1.1.7 提供。随 APK 分发的 [第三方组件说明与许可证](app/src/main/assets/licenses/README.txt) 记录了固定来源及原始版权声明。
 

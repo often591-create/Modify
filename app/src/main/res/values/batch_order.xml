@@ -1,0 +1,9 @@
+<resources>
+    <string name="draft_order">Review input order</string>
+    <string name="draft_hint">Tap an item to move or remove it. Confirm to recheck formats. Originals are unchanged.</string>
+    <string-array name="draft_move"><item>Move up</item><item>Move down</item><item>Move to start</item><item>Move to end</item><item>Remove from list</item></string-array>
+    <string name="draft_sort">Natural order · 1, 2, 10</string>
+    <string name="draft_reverse">Reverse</string>
+    <string name="draft_problem">Could not inspect input %1$d · %2$s. Retry or remove it from this list.</string>
+    <string name="draft_retry">Retry detection</string>
+</resources>

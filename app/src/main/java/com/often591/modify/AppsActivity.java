@@ -411,6 +411,48 @@ public final class AppsActivity extends Activity {
             .setPositiveButton(android.R.string.ok,null).show();
         Motion.rows(body);
     }
+    private void footprint(){
+        List<App> rows=new ArrayList<>();
+        for(int i=0;i<adapter.getCount();i++){
+            App app=adapter.getItem(i);
+            if(app!=null&&app.installed)rows.add(app);
+        }
+        int n=rows.size();
+        long[] sizes=new long[n];
+        int[] targets=new int[n];
+        for(int i=0;i<n;i++){
+            sizes[i]=rows.get(i).bytes;
+            targets[i]=rows.get(i).target;
+        }
+        ApkFootprint data=new ApkFootprint(sizes,targets);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+        LinearLayout body=Desk.line(this,false);scroll.addView(body);Desk.pad(body,16,6);
+        Ui.text(body,getString(R.string.foot_hint),14);
+        footprintGroup(body,rows,getString(R.string.foot_total),data.all,data.all.bytes);
+        if(data.all.bytes>0)footprintGroup(body,rows,getString(R.string.foot_largest),data.largest,data.all.bytes);
+        for(int sdk:data.targets.keySet()){
+            footprintGroup(body,rows,"Target SDK "+(sdk==0?"?":sdk),data.targets.get(sdk),data.all.bytes);
+        }
+        prompt=new AlertDialog.Builder(this).setTitle(R.string.foot_title).setView(scroll)
+                .setNegativeButton(android.R.string.cancel,null).show();
+    }
+    private void footprintGroup(LinearLayout body,List<App> rows,String title,ApkFootprint.Group group,long total){
+        String amount=group.rows.size()==group.missing?"—":android.text.format.Formatter.formatFileSize(this,group.bytes);
+        String share=total==0||group.bytes==0?"—":java.text.NumberFormat.getPercentInstance().format((double)group.bytes/total);
+        String summary=getString(R.string.foot_count,group.rows.size(),amount,share,group.missing);
+        Button b=Ui.button(body,title+"\n"+summary,v->{
+            List<String> labels=new ArrayList<>();
+            for(int index:group.rows){
+                App a=rows.get(index);
+                labels.add(a.label+" · "+metrics(a)[0]+"\n"+a.pkg);
+            }
+            SearchPicker.show(this,R.string.foot_title,labels,i->{
+                App a=rows.get(group.rows.get(i));
+                startActivity(new Intent(this,AppDiagnosticsActivity.class).putExtra("package",a.pkg));
+            });
+        });
+        Desk.secondary(b);b.setSingleLine(false);b.setEnabled(!group.rows.isEmpty());
+    }
     private void options(){
         LinearLayout inner=Desk.line(this,false);Desk.pad(inner,18,8);
         android.widget.ScrollView pane=new android.widget.ScrollView(this);pane.addView(inner);
@@ -422,6 +464,8 @@ public final class AppsActivity extends Activity {
         rev.setText(R.string.pi_desc);rev.setChecked(reverse);
         inner.addView(order);inner.addView(rev);Ui.section(inner,getString(R.string.pi_state));inner.addView(scope);
         Ui.text(inner,getString(R.string.pi_hint),14);
+        Button size=Ui.button(inner,getString(R.string.foot_title),v->{prompt.dismiss();footprint();});
+        Desk.secondary(size);size.setEnabled(inventoryReady&&!busy());size.setTag("apps.footprint");
         Button compare=Ui.button(inner,getString(R.string.inventory_diff_title),v->{prompt.dismiss();inventory();});
         Desk.secondary(compare);compare.setTag("apps.inventory");
         Button pair=Ui.button(inner,getString(R.string.compare_installed),v->{prompt.dismiss();chooseApp(null);});

@@ -227,7 +227,7 @@ public final class ReportOverviewActivity extends Activity {
         lookup.start();
     }
     private String eventLabel(IncidentIndex.Event e){
-        return kinds[e.kind]+" · "+getString(R.string.rep_line,e.line)+"  "+e.stamp
+        return kinds[e.kind]+" · "+getString(R.string.window_line,e.line)+"  "+e.stamp
             +(e.owner.isEmpty()?"":"\n"+e.owner)+(e.exception.isEmpty()?"":"\n"+e.exception);
     }
     private void showSections(){
@@ -258,6 +258,68 @@ public final class ReportOverviewActivity extends Activity {
                 excerpt(kinds[e.kind],e.offset,e.line,names.get(i)+"\n\n",e.owner.split(":",2)[0]);
             });
         });
+    }
+    private void windows(List<IncidentIndex.Event> results){
+        List<IncidentIndex.Event> input=new ArrayList<>(results);
+        ListView list=new ListView(this);
+        LinearLayout header=Desk.line(this,false);Desk.pad(header,14,6);
+        Ui.text(header,getString(R.string.window_note),13);
+        Spinner interval=new Spinner(this);header.addView(interval);
+        interval.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
+            getResources().getStringArray(R.array.window_size)));
+        interval.setSelection(1);
+        CheckBox separate=new CheckBox(this);separate.setText(R.string.window_package);header.addView(separate);
+        TextView total=Ui.text(header,"",14);
+        list.addHeaderView(header,null,false);
+        List<IncidentWindows.Bucket> buckets=new ArrayList<>();
+        ArrayAdapter<String> labels=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1);
+        list.setAdapter(labels);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(R.string.window_title)
+            .setView(list).setNegativeButton(android.R.string.cancel,null).create();
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.show();
+        int[] revision={0};
+        Runnable refresh=()->{
+            int generation=++revision[0],seconds=new int[]{10,60,300}[Math.max(0,interval.getSelectedItemPosition())];
+            boolean split=separate.isChecked();
+            buckets.clear();labels.clear();total.setText(R.string.bug_working);
+            Shell.background(()->{
+                IncidentWindows model=new IncidentWindows(input,seconds,split);
+                List<String> rows=new ArrayList<>();
+                for(IncidentWindows.Bucket b:model.buckets){
+                    StringBuilder label=new StringBuilder(b.range()).append('\n')
+                        .append(getString(R.string.window_hits,b.lines.size(),b.events.size(),b.packages.size()));
+                    if(split)label.append('\n').append(b.packages.iterator().next());
+                    if(b.section!=null)label.append('\n').append(b.section.title);
+                    for(int i=0;i<b.counts.length;i++)if(b.counts[i]>0)
+                        label.append('\n').append(kinds[i]).append(" × ").append(b.counts[i]);
+                    rows.add(label.toString());
+                }
+                Shell.ui(()->{
+                    if(isDestroyed()||isFinishing()||!dialog.isShowing()||revision[0]!=generation)return;
+                    buckets.addAll(model.buckets);labels.addAll(rows);
+                    total.setText(getString(R.string.window_totals,buckets.size(),model.missing));
+                    list.setSelection(0);Motion.reveal(total,5,0);
+                });
+            });
+        };
+        list.setOnItemClickListener((p,v,pos,id)->{
+            int idx=pos-list.getHeaderViewsCount();
+            if(idx<0||idx>=buckets.size())return;
+            IncidentWindows.Bucket b=buckets.get(idx);
+            List<String> events=new ArrayList<>();
+            for(IncidentIndex.Event e:b.events)events.add(eventLabel(e));
+            SearchPicker.show(this,R.string.window_title,events,i->{
+                IncidentIndex.Event e=b.events.get(i);
+                excerpt(kinds[e.kind],e.offset,e.line,b.range()+"\n"+eventLabel(e)+"\n\n",e.owner.split(":",2)[0]);
+            });
+        });
+        separate.setOnCheckedChangeListener((v,on)->refresh.run());
+        interval.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            public void onItemSelected(AdapterView<?> p,View v,int pos,long id){refresh.run();}
+            public void onNothingSelected(AdapterView<?> p){}
+        });
+        refresh.run();Motion.rows(header);
     }
     private void showIncidents(){
         LinearLayout head=Desk.line(this,false);Desk.pad(head,14,6);
@@ -299,6 +361,8 @@ public final class ReportOverviewActivity extends Activity {
         CheckBox reverse=new CheckBox(this);reverse.setText(R.string.inc_order);reverse.setChecked(true);head.addView(reverse);
         List<IncidentIndex.Event> filtered=new ArrayList<>();
         Button groupsButton=Ui.button(head,getString(R.string.trace_group),v->showGroups(filtered));
+        Button byTime=Ui.button(head,getString(R.string.window_title),v->windows(filtered));
+        byTime.setTag("reports.windows");Desk.secondary(byTime);
         Ui.text(head,getString(R.string.trace_method),13);
         Button owners=Ui.button(head,getString(R.string.inc_group),v->{
             Map<String,Integer> counts=new TreeMap<>();
@@ -345,6 +409,7 @@ public final class ReportOverviewActivity extends Activity {
             report.setEnabled(notes.size()>0);
             marked.setText(getString(R.string.row_count,getString(R.string.case_only),notes.size()));
             groupsButton.setEnabled(!filtered.isEmpty());
+            byTime.setEnabled(!filtered.isEmpty());
             boolean named=false;
             for(IncidentIndex.Event e:filtered)if(!e.owner.isEmpty()){named=true;break;}
             owners.setEnabled(named);info.setText(getString(R.string.inc_head,filtered.size(),incidents.count,incidents.skipped));

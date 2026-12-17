@@ -78,7 +78,11 @@ final class LiveTrend extends View {
             for(int i=0;i<frozen.length;i++){
                 ReadingWindow samples=frozen[i];
                 totals.append(captions[i]).append(" · ");
+                totals.append(c.getString(R.string.sample_missing,samples.missing())).append('\n');
                 if(samples.recent.isEmpty()){totals.append("—\n");continue;}
+                ReadingWindow.Runs runs=samples.runs(cut);
+                if(runs.longest>0)totals.append(c.getString(R.string.sample_streak,runs.count,runs.longest,
+                    clock.format(new java.util.Date(runs.start)),clock.format(new java.util.Date(runs.end)))).append('\n');
                 totals.append(c.getString(R.string.trend_values,samples.recent.size(),samples.percentile(50),
                     samples.percentile(95),samples.atLeast(cut))).append('\n');
                 rows.append(captions[i]).append(" · ").append(c.getString(high.isChecked()?R.string.trend_high:R.string.trend_newest)).append('\n');

@@ -25,6 +25,14 @@ public class ToolSearchTest {
         assertTrue(find("工具𠮷", "𠮷"));
         assertFalse(find("工具", "𠮷"));
     }
+    @Test public void aliasesBeatDescriptionsAndPreferExactToolNames(){
+        String[] terms=ToolSearch.terms("log");
+        int exact=ToolSearch.priority("log","reports","log","bugreport",terms);
+        int prefix=ToolSearch.priority("log","logviewer","","files",terms);
+        int description=ToolSearch.priority("log","files","","files",terms);
+        assertTrue(exact>prefix);assertTrue(prefix>description);
+        assertEquals(0,ToolSearch.priority("","files","","files",new String[0]));
+    }
     @Test public void historyDeduplicatesExactIds() {
         assertEquals("APP,APPS,FILES", ToolSearch.promote("APPS,,APP,FILES,FILES", "APP", 8));
         assertEquals("CLOCK", ToolSearch.promote("FILES", "CLOCK", 1));

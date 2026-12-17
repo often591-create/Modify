@@ -22,6 +22,8 @@ public final class AppDiagnosticsActivity extends Activity {
     private Button space,processes;
     private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
     private final AppMemoryTimeline timeline=new AppMemoryTimeline();
+    private final MemoryReview review=new MemoryReview();
+    private Button reviewButton;
     private final Runnable poll=()->{if(live&&resumed&&!busy)sampleMemory(true);};
     private final Runnable shellChanged=()->{
         Shell.connect();
@@ -53,6 +55,8 @@ public final class AppDiagnosticsActivity extends Activity {
         probe=Ui.button(box,getString(R.string.appdiag_memory),v->sampleMemory(false));
         liveButton=Ui.button(box,getString(R.string.appdiag_live_start),v->{if(live)stopLive(false);else startLive();});
         liveButton.setTag("appdiag.live");
+        reviewButton=Ui.button(box,getString(R.string.pss_title),v->MemoryDialog.show(this,review.snapshot()));
+        reviewButton.setTag("appdiag.review");Desk.secondary(reviewButton);
         copy=Ui.button(box,getString(R.string.appdiag_copy),v->{
             if(snapshot!=null)Desk.copyReport(this,getString(R.string.appdiag_title),report(snapshot,0,snapshot.components.size(),96_000)+"\n\n"+memory.getText());
         });
@@ -80,6 +84,7 @@ public final class AppDiagnosticsActivity extends Activity {
     private void controls(){if(refresh==null||probe==null||copy==null)return;
         boolean ready=snapshot!=null&&Shell.ready()&&ChangeLog.primaryUser();
         refresh.setEnabled(!busy&&!live);probe.setEnabled(!busy&&!live&&ready);
+        reviewButton.setEnabled(!review.empty());
         if(liveButton!=null){liveButton.setText(live?R.string.appdiag_live_stop:R.string.appdiag_live_start);
             liveButton.setEnabled(live||!busy&&ready);}
         copy.setEnabled(!busy&&snapshot!=null);
@@ -91,7 +96,7 @@ public final class AppDiagnosticsActivity extends Activity {
     private boolean current(int token){return token==generation&&resumed&&!isDestroyed()&&!isFinishing();}
     private void load(){
         if(!resumed||busy||live)return;
-        timeline.clear();
+        timeline.clear();review.clear();
         int token=++generation;busy=true;snapshot=null;details.setText("");memory.setText("");status.setText(R.string.perm_6);controls();
         Context app=getApplicationContext();read.execute(()->{
             AppDiagnostics.Snapshot result=null;String error="";
@@ -165,7 +170,7 @@ public final class AppDiagnosticsActivity extends Activity {
         if(!resumed||busy||snapshot==null||live)return;
         Object bound=Shell.connectionIdentity();
         if(bound==null||!ChangeLog.primaryUser())return;
-        timeline.clear();liveSession=bound;live=true;controls();sampleMemory(true);
+        timeline.clear();review.clear();liveSession=bound;live=true;controls();sampleMemory(true);
     }
     private void stopLive(boolean disconnected){
         if(!live)return;
@@ -195,7 +200,9 @@ public final class AppDiagnosticsActivity extends Activity {
                             getString(R.string.appdiag_pss,sample.totalKib)).append("\n").append(DateFormat.getDateTimeInstance().format(new Date()));
                     for(AppMemoryPolicy.Process p:sample.processes)value.append("\n").append(p.name).append(" · PID ").append(p.pid).append(" · ").append(p.pssKib).append(" KiB");
                     if(fromLive){
-                        timeline.add(android.os.SystemClock.elapsedRealtime(),sample.noProcess?-1:sample.totalKib);
+                        long when=android.os.SystemClock.elapsedRealtime();
+                        timeline.add(when,sample.noProcess?-1:sample.totalKib);
+                        review.add(when,sample);
                         AppMemoryTimeline.Summary history=timeline.summary();
                         value.append("\n\n").append(getString(R.string.appdiag_live_count,history.points,history.valid));
                         if(history.valid>0)value.append("\n").append(getString(R.string.appdiag_live_summary,history.min,Math.round(history.mean),history.max));

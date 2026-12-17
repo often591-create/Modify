@@ -1,5 +1,7 @@
 package com.often591.modify.tv
 
+import com.often591.modify.R
+
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.ProgressDialog
@@ -36,7 +38,7 @@ class MainActivity : Activity() {
 
     private fun manage(id: String, name: String, remove: () -> Unit) {
         val pinned = labels.getBoolean("pin_$id", false)
-        val choices = arrayOf("設定別名", if (pinned) "取消置頂" else "置頂", getString(com.often591.modify.R.string.tv_room), "管理或刪除裝置")
+        val choices = arrayOf(getString(R.string.remote_ui_alias), if (pinned) getString(R.string.remote_ui_unpin) else getString(R.string.remote_ui_pin), getString(com.often591.modify.R.string.tv_room), getString(R.string.remote_ui_manage))
         AlertDialog.Builder(this).setTitle(title(id, name)).setItems(choices) { _, which ->
             when (which) {
                 0 -> {
@@ -46,12 +48,12 @@ class MainActivity : Activity() {
                         hint = name
                         setText(labels.getString("alias_$id", ""))
                     }
-                    AlertDialog.Builder(this).setTitle("僅變更本機名稱，留白還原").setView(field)
-                        .setPositiveButton("儲存") { _, _ ->
+                    AlertDialog.Builder(this).setTitle(getString(R.string.remote_ui_local)).setView(field)
+                        .setPositiveButton(getString(R.string.remote_ui_save)) { _, _ ->
                             val alias = field.text.toString().trim().ifEmpty { null }
                             labels.edit().putString("alias_$id", alias).apply()
                             refresh()
-                        }.setNegativeButton("取消", null).show()
+                        }.setNegativeButton(getString(R.string.remote_ui_cancel), null).show()
                 }
                 1 -> { labels.edit().putBoolean("pin_$id", !pinned).apply(); refresh() }
                 2 -> {
@@ -100,10 +102,10 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(24), dp(18), dp(24))
         }
-        root.addView(text("電視遙控器", 28f, bold = true))
-        root.addView(text("手機和電視需連線同一個 Wi-Fi", 13f, Ui.SUB).apply { setPadding(0, dp(4), 0, dp(18)) })
+        root.addView(text(getString(R.string.remote_ui_title), 28f, bold = true))
+        root.addView(text(getString(R.string.remote_ui_same_wifi), 13f, Ui.SUB).apply { setPadding(0, dp(4), 0, dp(18)) })
 
-        root.addView(text("我的電視", 15f, Ui.SUB).apply { setPadding(0, 0, 0, dp(8)) })
+        root.addView(text(getString(R.string.remote_ui_saved), 15f, Ui.SUB).apply { setPadding(0, 0, 0, dp(8)) })
         root.addView(Button(this).apply {
             setText(com.often591.modify.R.string.pick_remote)
             setTextColor(Ui.TEXT)
@@ -127,26 +129,28 @@ class MainActivity : Activity() {
         savedList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(savedList)
 
-        root.addView(text("附近發現", 15f, Ui.SUB).apply { setPadding(0, dp(14), 0, dp(8)) })
+        root.addView(text(getString(R.string.remote_ui_near), 15f, Ui.SUB).apply { setPadding(0, dp(14), 0, dp(8)) })
         foundList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(foundList)
 
         root.addView(Button(this).apply {
-            text = "手動輸入 IP 新增"
+            minimumHeight = dp(50)
+            text = getString(R.string.remote_ui_manual)
             setTextColor(Ui.TEXT)
             background = Ui.rounded(Ui.KEY, dp(12).toFloat())
             setOnClickListener { manualAdd() }
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(50)).apply { topMargin = dp(16) })
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
 
-        root.addView(text("紅外遙控（手機紅外發射器）", 15f, Ui.SUB).apply { setPadding(0, dp(26), 0, dp(8)) })
+        root.addView(text(getString(R.string.remote_ui_infrared), 15f, Ui.SUB).apply { setPadding(0, dp(26), 0, dp(8)) })
         irList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(irList)
         root.addView(Button(this).apply {
-            text = "新增紅外裝置（電視 / 擴大機 / 冷氣）"
+            minimumHeight = dp(50)
+            text = getString(R.string.remote_ui_add_ir)
             setTextColor(Ui.TEXT)
             background = Ui.rounded(Ui.KEY, dp(12).toFloat())
             setOnClickListener { addIr() }
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(50)).apply { topMargin = dp(6) })
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
 
         val scroll = ScrollView(this).apply { setBackgroundColor(Ui.BG); addView(root) }
         scroll.fitSystemBars()
@@ -165,7 +169,7 @@ class MainActivity : Activity() {
         discovery = null
     }
 
-    private fun typeLabel(t: TvType) = if (t == TvType.APPLE) "Apple TV" else "小米 / Google TV"
+    private fun typeLabel(t: TvType) = if (t == TvType.APPLE) "Apple TV" else getString(R.string.remote_ui_google)
 
     private fun onFound(f: Found) {
         // A saved TV may have a new IP address: update it silently.
@@ -185,18 +189,18 @@ class MainActivity : Activity() {
         refreshIr()
         savedList.removeAllViews()
         val devices = DeviceStore.all(this)
-        if (devices.isEmpty()) savedList.addView(text("還沒有新增電視", 14f, Ui.SUB))
-        if (devices.isNotEmpty()) savedList.addView(text("長按可設定別名、置頂或管理裝置", 13f, Ui.SUB))
+        if (devices.isEmpty()) savedList.addView(text(getString(R.string.remote_ui_empty), 14f, Ui.SUB))
+        if (devices.isNotEmpty()) savedList.addView(text(getString(R.string.remote_ui_hold), 13f, Ui.SUB))
         for (d in devices.sortedByDescending { labels.getBoolean("pin_${it.id}", false) }) {
-            val sub = typeLabel(d.type) + " · " + d.host + if (d.paired) "" else " · 未配對"
+            val sub = typeLabel(d.type) + " · " + d.host + if (d.paired) "" else " · " + getString(R.string.remote_ui_unpaired)
             savedList.addView(card(title(d.id, d.name), sub, { open(d) }, { manage(d.id, d.name) { confirmDelete(d) } }))
         }
         foundList.removeAllViews()
         val names = devices.map { "${it.type}/${it.name}" }.toSet()
         val list = found.filterKeys { it !in names }.values
-        if (list.isEmpty()) foundList.addView(text("正在搜尋…", 14f, Ui.SUB))
+        if (list.isEmpty()) foundList.addView(text(getString(R.string.remote_ui_searching), 14f, Ui.SUB))
         for (f in list) {
-            foundList.addView(card(f.name, typeLabel(f.type) + " · " + f.host + " · 點選配對", {
+            foundList.addView(card(f.name, typeLabel(f.type) + " · " + f.host + " · " + getString(R.string.remote_ui_pair_tap), {
                 val d = Device.new(f.type, f.name, f.host, f.port)
                 DeviceStore.save(this, d)
                 refresh()
@@ -208,10 +212,10 @@ class MainActivity : Activity() {
     private fun refreshIr() {
         irList.removeAllViews()
         val list = IrStore.all(this)
-        if (list.isEmpty()) irList.addView(text("還沒有新增紅外裝置", 14f, Ui.SUB))
-        if (list.isNotEmpty()) irList.addView(text("長按可設定別名、置頂或管理裝置", 13f, Ui.SUB))
+        if (list.isEmpty()) irList.addView(text(getString(R.string.remote_ui_ir_empty), 14f, Ui.SUB))
+        if (list.isNotEmpty()) irList.addView(text(getString(R.string.remote_ui_hold), 13f, Ui.SUB))
         for (d in list.sortedByDescending { labels.getBoolean("pin_${it.id}", false) }) {
-            val sub = if (d.kind == IrKind.HITACHI_AC) "冷氣 · ${d.variant?.label?.substringBefore('（') ?: ""}" else "紅外遙控"
+            val sub = if (d.kind == IrKind.HITACHI_AC) getString(R.string.remote_ui_ac) + " · ${d.variant?.label?.substringBefore('（') ?: ""}" else getString(R.string.remote_ui_ir_title)
             irList.addView(card(title(d.id, d.name), sub, { openIr(d) }, { manage(d.id, d.name) { confirmDeleteIr(d) } }))
         }
     }
@@ -223,9 +227,9 @@ class MainActivity : Activity() {
 
     private fun confirmDeleteIr(d: IrDevice) {
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("刪除「${d.name}」？")
-            .setPositiveButton("刪除") { _, _ -> IrStore.delete(this, d.id); forgetLabel(d.id); refreshIr() }
-            .setNegativeButton("取消", null)
+            .setTitle(getString(R.string.remote_ui_delete,d.name))
+            .setPositiveButton(getString(R.string.remote_ui_remove)) { _, _ -> IrStore.delete(this, d.id); forgetLabel(d.id); refreshIr() }
+            .setNegativeButton(getString(R.string.remote_ui_cancel), null)
             .show()
     }
 
@@ -234,12 +238,12 @@ class MainActivity : Activity() {
         val ok = blaster.available
         blaster.close()
         if (!ok) {
-            Toast.makeText(this, "這臺手機沒有紅外發射器，或系統不允許使用", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.remote_ui_no_ir), Toast.LENGTH_LONG).show()
             return
         }
         val kinds = IrKind.values()
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("新增紅外裝置")
+            .setTitle(getString(R.string.remote_ui_new_ir))
             .setItems(kinds.map { it.label }.toTypedArray()) { _, which ->
                 val kind = kinds[which]
                 if (kind == IrKind.HITACHI_AC) testAcFormat(0)
@@ -258,10 +262,10 @@ class MainActivity : Activity() {
         val variants = com.often591.modify.tv.core.HitachiAc.Variant.values()
         if (index >= variants.size) {
             AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("四種格式都沒有反應")
-                .setMessage("請確認手機頂部對準冷氣、距離 3 米內。也可以把冷氣遙控器的照片（正面和電池蓋裡的型號）發給開發者，以便加入對應格式。")
-                .setPositiveButton("從頭再試") { _, _ -> testAcFormat(0) }
-                .setNegativeButton("關閉", null)
+                .setTitle(getString(R.string.remote_ui_no_match))
+                .setMessage(R.string.remote_ui_ac_help)
+                .setPositiveButton(getString(R.string.remote_ui_retry)) { _, _ -> testAcFormat(0) }
+                .setNegativeButton(getString(R.string.remote_ui_close), null)
                 .show()
             return
         }
@@ -270,39 +274,39 @@ class MainActivity : Activity() {
         val signal = com.often591.modify.tv.core.HitachiAc.signal(v, true, com.often591.modify.tv.core.HitachiAc.Mode.COOL, 26, com.often591.modify.tv.core.HitachiAc.Fan.AUTO)
         blaster.send(signal)
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("測試 ${index + 1}/${variants.size}：${v.label}")
-            .setMessage("已用手機頂部傳送「開機 · 冷氣 26°」。\n\n冷氣有沒有「嗶」一聲或開始運轉？")
-            .setPositiveButton("有反應，用這個") { _, _ ->
+            .setTitle(getString(R.string.remote_ui_trial,index+1,variants.size,v.label))
+            .setMessage(R.string.remote_ui_ac_check)
+            .setPositiveButton(getString(R.string.remote_ui_accept)) { _, _ ->
                 blaster.close()
                 val d = IrDevice.new(IrKind.HITACHI_AC, v).apply { power = true; temp = 26 }
                 IrStore.save(this, d)
                 refreshIr()
                 openIr(d)
             }
-            .setNeutralButton("再發一次") { _, _ -> blaster.close(); testAcFormat(index) }
-            .setNegativeButton("沒反應，下一個") { _, _ -> blaster.close(); testAcFormat(index + 1) }
+            .setNeutralButton(getString(R.string.remote_ui_repeat)) { _, _ -> blaster.close(); testAcFormat(index) }
+            .setNegativeButton(getString(R.string.remote_ui_next)) { _, _ -> blaster.close(); testAcFormat(index + 1) }
             .setCancelable(false)
             .show()
     }
 
     private fun confirmDelete(d: Device) {
         val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("刪除「${d.name}」？")
-            .setMessage("刪除後需要重新配對。")
-            .setPositiveButton("刪除") { _, _ -> DeviceStore.delete(this, d.id); forgetLabel(d.id); refresh() }
-            .setNegativeButton("取消", null)
-        if (d.type == TvType.GOOGLE) dialog.setNeutralButton("重新配對") { _, _ -> pairGoogle(d) }
+            .setTitle(getString(R.string.remote_ui_delete,d.name))
+            .setMessage(getString(R.string.remote_ui_removed))
+            .setPositiveButton(getString(R.string.remote_ui_remove)) { _, _ -> DeviceStore.delete(this, d.id); forgetLabel(d.id); refresh() }
+            .setNegativeButton(getString(R.string.remote_ui_cancel), null)
+        if (d.type == TvType.GOOGLE) dialog.setNeutralButton(getString(R.string.remote_ui_repair)) { _, _ -> pairGoogle(d) }
         dialog.show()
     }
 
     private fun manualAdd() {
-        val types = arrayOf("Apple TV", "小米 / Google TV")
+        val types = arrayOf("Apple TV", getString(R.string.remote_ui_google))
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("電視型別")
+            .setTitle(getString(R.string.remote_ui_type))
             .setItems(types) { _, which ->
                 val type = if (which == 0) TvType.APPLE else TvType.GOOGLE
-                val hint = if (type == TvType.APPLE) "例如 192.168.1.20（埠預設 49153）" else "例如 192.168.1.30"
-                ask("輸入電視的 IP 地址", hint, false, { raw ->
+                val hint = if (type == TvType.APPLE) getString(R.string.remote_ui_host_apple) else getString(R.string.remote_ui_host_google)
+                ask(getString(R.string.remote_ui_address), hint, false, { raw ->
                     val s = raw.trim()
                     if (s.isEmpty()) return@ask
                     val host = s.substringBefore(':')
@@ -344,13 +348,13 @@ class MainActivity : Activity() {
         busy(null)
         d.credentials = creds
         DeviceStore.save(this, d)
-        Toast.makeText(this, "配對成功", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.remote_ui_paired), Toast.LENGTH_SHORT).show()
         refresh()
         open(d)
     }
 
     private fun pairApple(d: Device) {
-        busy("正在連線 ${d.name}…")
+        busy(getString(R.string.remote_ui_target,d.name))
         thread {
             val c = CompanionClient(d.host, d.port, BcCrypto)
             try {
@@ -359,8 +363,8 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) { c.close(); return@runOnUiThread }
                 busy(null)
-                ask("輸入 Apple TV 螢幕上的 4 位 PIN", "PIN", true, { pin ->
-                    busy("正在配對…")
+                ask(getString(R.string.remote_ui_pin_apple), "PIN", true, { pin ->
+                    busy(getString(R.string.remote_ui_pairing))
                     thread {
                         try {
                             val creds = c.finishPairing(pin, "Android 遙控器")
@@ -374,7 +378,7 @@ class MainActivity : Activity() {
     }
 
     private fun pairGoogle(d: Device) {
-        busy("正在連線 ${d.name}…")
+        busy(getString(R.string.remote_ui_target,d.name))
         thread {
             val p = try { GoogleTvPairing(d.host, IdentityStore.get(this)) }
                 catch (e: Exception) { fail(e); return@thread }
@@ -383,8 +387,8 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) { p.close(); return@runOnUiThread }
                 busy(null)
-                ask("輸入電視螢幕上的 6 位配對碼", "例如 1A2B3C", false, { code ->
-                    busy("正在配對…")
+                ask(getString(R.string.remote_ui_pin_google), getString(R.string.remote_ui_example), false, { code ->
+                    busy(getString(R.string.remote_ui_pairing))
                     thread {
                         try {
                             paired(d, p.finish(code))

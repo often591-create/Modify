@@ -1,0 +1,9 @@
+<resources>
+    <string name="window_title">按时段追查事件</string>
+    <string name="window_note">按当前筛选结果、日期、章节与固定时间区间分组，按不同原文行数排序。多个标记可能指向同一事故。缺少时间的事件会跳过。</string>
+    <string name="window_package">按软件包分开，跳过无法归属的事件</string>
+    <string-array name="window_size"><item>10 秒</item><item>1 分钟</item><item>5 分钟</item></string-array>
+    <string name="window_totals">%1$d 个时段 · 跳过 %2$d 条</string>
+    <string name="window_hits">%1$d 行 · %2$d 个标记 · %3$d 个软件包</string>
+    <string name="window_line">第 %1$d 行</string>
+</resources>

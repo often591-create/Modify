@@ -1,5 +1,7 @@
 package com.often591.modify.tv
 
+import com.often591.modify.R
+
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.graphics.drawable.LayerDrawable
@@ -49,13 +51,13 @@ class IrRemoteActivity : Activity() {
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         titles.addView(text(device.name, 20f, bold = true))
-        titles.addView(text(if (blaster.available) "紅外 · 手機頂部對準裝置" else "這臺手機沒有紅外發射器", 13f, Ui.SUB))
+        titles.addView(text(if (blaster.available) getString(R.string.remote_ui_aim) else getString(R.string.remote_ui_missing), 13f, Ui.SUB))
         header.addView(titles, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(key("", l.power, 56, Ui.RED, 20f, power = true))
         root.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-        root.addView(body, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        remoteBody(root,body)
 
         val padSize = dp(250)
         val pad = FrameLayout(this).apply { background = Ui.rounded(Ui.CARD, 0f, oval = true) }
@@ -70,11 +72,12 @@ class IrRemoteActivity : Activity() {
 
         for (r in l.rows) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-            val size = if (r.size >= 4) 64 else 72
+            val size = ((resources.configuration.screenWidthDp-40)/r.size.coerceAtLeast(1)-8)
+                .coerceIn(48,if (r.size >= 4) 64 else 72)
             for (k in r) {
                 row.addView(key(k.label, k.signal, size, Ui.KEY, if (k.label.length > 3) 13f else 15f, repeat = k.repeat),
                     LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                        leftMargin = dp(8); rightMargin = dp(8); topMargin = dp(6); bottomMargin = dp(6)
+                        leftMargin = dp(4); rightMargin = dp(4); topMargin = dp(6); bottomMargin = dp(6)
                     })
             }
             body.addView(row)
@@ -82,7 +85,15 @@ class IrRemoteActivity : Activity() {
         setContentView(root)
     }
 
-    @SuppressLint("ClickableViewAccessibility")
+    private val presses=RemotePress()
+    override fun onPause() {
+        presses.clear()
+        super.onPause()
+    }
+    override fun onWindowFocusChanged(hasFocus:Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if(!hasFocus)presses.clear()
+    }
     private fun key(label: String, signal: IrSignal, sizeDp: Int, color: Int, textSize: Float,
                     repeat: Boolean = false, power: Boolean = false): View {
         val bg = Ui.rounded(color, 0f, oval = true)
@@ -95,28 +106,18 @@ class IrRemoteActivity : Activity() {
             background = if (power) LayerDrawable(arrayOf(bg, Ui.PowerGlyph(dp(3).toFloat()))) else bg
             layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
             width = dp(sizeDp); height = dp(sizeDp)
-            setOnTouchListener { v, e ->
-                when (e.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        bg.setColor(Ui.KEY_PRESSED)
-                        v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                        blaster.send(signal)
-                        if (repeat) {
-                            val r = object : Runnable {
-                                override fun run() { blaster.send(signal); handler.postDelayed(this, 180) }
-                            }
-                            repeater = r
-                            handler.postDelayed(r, 450)
+            presses.bind(this,power,{on->bg.setColor(if(on)Ui.KEY_PRESSED else color)},
+                down={
+                    blaster.send(signal)
+                    if(repeat){
+                        val next=object:Runnable {
+                            override fun run(){blaster.send(signal);handler.postDelayed(this,180)}
                         }
+                        repeater=next
+                        handler.postDelayed(next,300)
                     }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        bg.setColor(color)
-                        repeater?.let { handler.removeCallbacks(it) }
-                        repeater = null
-                    }
-                }
-                true
-            }
+                },
+                up={repeater?.let{handler.removeCallbacks(it)};repeater=null})
         }
     }
 

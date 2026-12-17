@@ -1,0 +1,8 @@
+<resources>
+    <string name="drift_title">基准后的权限变化</string>
+    <string name="drift_hint">依当前筛选统计，每组内同一应用只计一次。点选应用可比较基准与最近一次扫描。</string>
+    <string name="drift_empty">当前筛选范围与基准没有差异。</string>
+    <string name="drift_absent">不可见</string>
+    <string name="drift_none">未声明</string>
+    <string name="drift_direction">基准 → 最近扫描</string>
+</resources>

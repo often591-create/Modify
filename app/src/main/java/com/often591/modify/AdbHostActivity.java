@@ -56,6 +56,7 @@ public final class AdbHostActivity extends Activity {
     private volatile boolean busy;
     private volatile boolean viaUsb;
     private int generation;
+    private UsbDevice activeDevice;
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
@@ -66,7 +67,7 @@ public final class AdbHostActivity extends Activity {
                 if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) connect(device);
                 else status.setText(R.string.ad_permission_denied);
             } else if (UsbManager.ACTION_USB_DEVICE_DETACHED.equals(action)) {
-                if (client != null) { closeClient(); status.setText(R.string.ad_detached); refresh(); }
+                if (activeDevice!=null&&activeDevice.equals(device)) { closeClient(); status.setText(R.string.ad_detached); refresh(); }
                 scan();
             } else if (UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(action)) scan();
         }
@@ -135,10 +136,11 @@ public final class AdbHostActivity extends Activity {
         super.onStop();
     }
 
-    @Override protected void onDestroy() { closeClient(); io.shutdownNow(); super.onDestroy(); }
+    @Override protected void onDestroy() { closeClient(); io.shutdown(); super.onDestroy(); }
 
     private void closeClient() {
         AdbClient c = client; client = null; generation++;
+        activeDevice=null;viaUsb=false;busy=false;
         if (c != null) io.execute(c::close);
     }
 
@@ -164,6 +166,7 @@ public final class AdbHostActivity extends Activity {
     }
 
     private void choose(UsbDevice device) {
+        if(busy)return;
         if (usb.hasPermission(device)) { connect(device); return; }
         status.setText(R.string.ad_permission);
         Intent intent = new Intent(ACTION_PERMISSION).setPackage(getPackageName());
@@ -202,62 +205,62 @@ public final class AdbHostActivity extends Activity {
                     closeClient();
                     io.execute(() -> {
                         new File(getFilesDir(), KEY_FILE).delete();
-                        runOnUiThread(() -> { status.setText(R.string.ad_reset_done); refresh(); showKey(); });
+                        runOnUiThread(() -> { if(isDestroyed())return;status.setText(R.string.ad_reset_done); refresh(); showKey(); });
                     });
                 }).setNegativeButton(R.string.ad_cancel, null).show();
     }
 
     private void connect(UsbDevice device) {
-        closeClient();
-        final int id = generation;
-        busy = true; refresh(); status.setText(R.string.ad_connecting); output.setText("");
-        io.execute(() -> {
-            AdbClient made = null; String message; boolean ok = false;
-            try {
-                AdbClient c = new AdbClient(new AdbUsbTransport(usb, device), key(), "modify@" + Build.MODEL);
-                made = c;
-                c.connect(45_000);
-                message = getString(R.string.ad_connected, c.banner());
-                ok = true;
-            } catch (AdbClient.Unauthorized e) { message = getString(R.string.ad_not_authorized); }
-            catch (Exception e) { message = getString(R.string.ad_connect_fail, String.valueOf(e.getMessage())); }
-            final AdbClient result = ok ? made : null;
-            if (!ok && made != null) made.close();
-            final String text = message;
-            runOnUiThread(() -> {
-                busy = false;
-                if (isDestroyed() || id != generation) { if (result != null) io.execute(result::close); return; }
-                client = result; viaUsb = result != null; status.setText(text); refresh();
-            });
-        });
+        connectTarget(device,null,0);
     }
 
     private void connectWifi() {
+        if(busy)return;
         String host = hostInput.getText().toString().trim();
         if (!AdbHostPolicy.isPrivate(host)) { status.setText(R.string.ad_bad_host); return; }
         int port = AdbHostPolicy.port(portInput.getText().toString());
         if (port < 0) { status.setText(R.string.ad_bad_port); return; }
-        if (busy) return;
+        connectTarget(null,host,port);
+    }
+
+    private void connectTarget(UsbDevice device,String host,int port){
+        if(busy)return;
         closeClient();
-        final int id = generation;
-        busy = true; refresh(); status.setText(R.string.ad_connecting); output.setText("");
-        io.execute(() -> {
-            AdbClient made = null; String message; boolean ok = false;
+        activeDevice=device;
+        final int id=generation;
+        busy=true;refresh();status.setText(R.string.ad_connecting);output.setText("");
+        io.execute(()->{
+            AdbClient made=null;
+            boolean keyReady=false;
+            String message;
             try {
-                AdbClient c = new AdbClient(new AdbSocketTransport(host, port, 5000), key(), "modify@" + Build.MODEL);
-                made = c;
-                c.connect(45_000);
-                message = getString(R.string.ad_connected, c.banner());
-                ok = true;
-            } catch (AdbClient.Unauthorized e) { message = getString(R.string.ad_not_authorized); }
-            catch (Exception e) { message = getString(R.string.ad_connect_fail, String.valueOf(e.getMessage())); }
-            final AdbClient result = ok ? made : null;
-            if (!ok && made != null) made.close();
-            final String text = message;
-            runOnUiThread(() -> {
-                busy = false;
-                if (isDestroyed() || id != generation) { if (result != null) io.execute(result::close); return; }
-                client = result; viaUsb = false; status.setText(text); refresh();
+                AdbKey identity=key();
+                keyReady=true;
+                AdbTransport transport=device!=null?new AdbUsbTransport(usb,device):new AdbSocketTransport(host,port,5000);
+                made=new AdbClient(transport,identity,"modify@"+Build.MODEL);
+                made.connect(45_000);
+                message=getString(R.string.ad_connected,made.banner());
+            } catch(Exception failure){
+                if(made!=null)made.close();
+                made=null;
+                AdbFailure reason=AdbFailure.classify(failure,device!=null,keyReady);
+                String detail=failure.getMessage();
+                message=(reason==AdbFailure.AUTH?getString(R.string.ad_not_authorized):
+                        getString(R.string.ad_connect_fail,detail==null?failure.getClass().getSimpleName():detail))
+                        +"\n"+getResources().getStringArray(R.array.ad_failure_steps)[reason.ordinal()];
+            }
+            final AdbClient result=made;
+            final String text=message;
+            runOnUiThread(()->{
+                if(isDestroyed()||id!=generation){
+                    if(result!=null)Shell.background(result::close);
+                    return;
+                }
+                busy=false;
+                client=result;
+                if(result==null)activeDevice=null;
+                viaUsb=activeDevice!=null;
+                status.setText(text);refresh();
             });
         });
     }
@@ -273,8 +276,8 @@ public final class AdbHostActivity extends Activity {
             catch (IOException e) { text = getString(R.string.ad_cmd_fail, String.valueOf(e.getMessage())); }
             final String shown = text;
             runOnUiThread(() -> {
-                busy = false;
                 if (isDestroyed() || id != generation) return;
+                busy = false;
                 closeClient(); status.setText(shown); refresh();
             });
         });
@@ -292,8 +295,8 @@ public final class AdbHostActivity extends Activity {
             catch (IOException e) { text = getString(R.string.ad_cmd_fail, String.valueOf(e.getMessage())); failed = true; }
             final String shown = text; final boolean lost = failed;
             runOnUiThread(() -> {
-                busy = false;
                 if (isDestroyed() || id != generation) return;
+                busy = false;
                 if (lost) { closeClient(); status.setText(shown); output.setText(""); }
                 else { status.setText(""); output.setText(shown); }
                 refresh();

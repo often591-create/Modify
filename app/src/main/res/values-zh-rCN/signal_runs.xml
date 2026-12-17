@@ -1,0 +1,5 @@
+<resources>
+    <string name="signal_runs">查看弱信号区段</string>
+    <string name="signal_scope">弱信号 %1$d / %2$d 条 · 缺失 %3$d 条 · 共 %4$d 段。排除标记点，按连续条数列出前十段，时间戳之间的信号未知。</string>
+    <string name="signal_span">%1$s 至 %2$s\n共 %3$d 条 · 最低 %4$d dBm</string>
+</resources>

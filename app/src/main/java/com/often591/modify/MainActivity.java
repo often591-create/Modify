@@ -116,7 +116,12 @@ public class MainActivity extends Activity {
             @Override public void onTextChanged(CharSequence s,int a,int b,int c){}
             @Override public void afterTextChanged(android.text.Editable s){render();}
         });
-        query.setOnEditorActionListener((v,i,e)->{endInput();return true;});
+        query.setOnEditorActionListener((v,i,e)->{
+            if(e!=null&&e.getAction()!=android.view.KeyEvent.ACTION_DOWN)return true;
+            List<Tool> matches=ToolCatalog.ranked(this,indexes,query.getText().toString().trim());
+            if(matches.size()==1)launch(matches.get(0));else endInput();
+            return true;
+        });
         if(saved!=null)query.setText(saved.getString("query",""));
         refresh();render();
         if(saved==null)Motion.rows(grid);
@@ -367,8 +372,7 @@ public class MainActivity extends Activity {
         }
         List<Tool> visible=new ArrayList<>();
         if(searching){
-            String[] terms=ToolSearch.terms(q);
-            for(Tool t:ToolCatalog.ALL)if(ToolSearch.matches(indexes.get(t.module),terms))visible.add(t);
+            visible.addAll(ToolCatalog.ranked(this,indexes,q));
         }else if(tab>0){
             String raw=prefs.getString(tab==1?"pinOrder":"recent","");
             for(String name:raw.split(",")){

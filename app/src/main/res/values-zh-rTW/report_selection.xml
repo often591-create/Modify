@@ -1,0 +1,4 @@
+<resources>
+    <string name="report_choose_main">選擇已驗證的主報告</string>
+    <string name="report_choose_help">找到多份不同報告。只分析可歸屬於所選主報告的檔案，跳過無法區分的共用附件。</string>
+</resources>

@@ -9,9 +9,10 @@ import java.util.function.Consumer;
 import static com.often591.modify.Desk.*;
 
 final class QuickLaunch {
-    static void show(Activity a,Map<Module,String> indexes,Consumer<ToolCatalog.Tool> open){
+    static AlertDialog show(Activity a,Map<Module,String> indexes,Consumer<ToolCatalog.Tool> open){
         LinearLayout box=line(a,false);pad(box,12,4);
         EditText search=new EditText(a);
+        search.setTag("quick.search");
         search.setSingleLine();search.setHint(R.string.desk_search);
         search.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(128)});
         search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
@@ -20,17 +21,22 @@ final class QuickLaunch {
         LinearLayout entry=searchBox(box,search);
         action(entry,R.drawable.desk_clear,a.getString(R.string.desk_clear),v->search.setText(""));
         ListView list=new ListView(a);
+        list.setTag("quick.list");list.setChoiceMode(ListView.CHOICE_MODE_SINGLE);
         box.addView(list,new LinearLayout.LayoutParams(-1,dp(a,Math.min(410,Math.max(145,a.getResources().getConfiguration().screenHeightDp-280)))));
         TextView hint=label(a,a.getString(R.string.quick_help)+"\ncase:com.example.app · "+a.getString(R.string.case_owner),13,Ui.muted(a),false);pad(hint,10,6);
         list.addHeaderView(hint,null,false);
         Button settings=new Button(a);settings.setText(R.string.profile_title);settings.setAllCaps(false);
         list.addHeaderView(settings,null,false);
         List<Runnable> targets=new ArrayList<>();
-        ArrayAdapter<String> rows=new ArrayAdapter<>(a,android.R.layout.simple_list_item_1);list.setAdapter(rows);
+        ArrayAdapter<String> rows=new ArrayAdapter<>(a,android.R.layout.simple_list_item_activated_1);list.setAdapter(rows);
+        int[] selection={-1};
         AlertDialog dialog=new AlertDialog.Builder(a).setTitle(R.string.quick_title).setView(box)
             .setNegativeButton(android.R.string.cancel,null).create();
         Runnable update=()->{
-            String q=search.getText().toString().trim();
+            String q=search.getText().toString().trim().replace('：',':');
+            selection[0]=-1;list.clearChoices();
+            hint.setVisibility(q.isEmpty()?View.VISIBLE:View.GONE);
+            settings.setVisibility(q.isEmpty()?View.VISIBLE:View.GONE);
             String[] terms=ToolSearch.terms(q);
             rows.setNotifyOnChange(false);rows.clear();targets.clear();
             int colon=q.indexOf(':');
@@ -61,9 +67,11 @@ final class QuickLaunch {
                 if(!q.isEmpty()&&ToolSearch.matches(ToolSearch.key(a.getString(R.string.profile_title)+" animation shortcut motion 動畫 动画 快捷鍵 快捷键"),terms)){
                     rows.add(a.getString(R.string.profile_title));targets.add(()->ToolProfiles.show(a));
                 }
+                Set<Module> shown=EnumSet.noneOf(Module.class);
                 for(int slot=1;slot<=9;slot++){
                     ToolCatalog.Tool pinned=ToolProfiles.bound(a,slot);
                     if(pinned!=null&&(q.isEmpty()||q.equals(String.valueOf(slot)))){
+                        shown.add(pinned.module);
                         rows.add("Ctrl + "+slot+"    "+a.getString(pinned.title));targets.add(()->open.accept(pinned));
                     }
                 }
@@ -75,12 +83,13 @@ final class QuickLaunch {
                 for(int i=0;i<names.length;i++)if(q.isEmpty()||ToolSearch.matches(ToolSearch.key(names[i]+aliases[i]),terms)){
                     rows.add(names[i]);targets.add(actions[i]);
                 }
-                for(ToolCatalog.Tool t:ToolCatalog.ALL)if(q.isEmpty()||ToolSearch.matches(indexes.get(t.module),terms)){
+                List<ToolCatalog.Tool> tools=q.isEmpty()?Arrays.asList(ToolCatalog.ALL):ToolCatalog.ranked(a,indexes,q);
+                for(ToolCatalog.Tool t:tools)if(!shown.contains(t.module)){
                     rows.add(a.getString(t.title)+"  ·  "+t.module.name());targets.add(()->open.accept(t));
                 }
             }
             if(targets.isEmpty())rows.add(a.getString(R.string.quick_no));
-            rows.notifyDataSetChanged();list.setSelection(0);
+            rows.notifyDataSetChanged();list.setSelection(q.isEmpty()?0:list.getHeaderViewsCount());
         };
         java.util.function.IntConsumer choose=i->{
             if(i<0||i>=targets.size())return;
@@ -91,13 +100,24 @@ final class QuickLaunch {
             public void onTextChanged(CharSequence s,int start,int before,int count){}
             public void afterTextChanged(android.text.Editable s){update.run();}
         });
+        search.setOnKeyListener((v,key,event)->{
+            if(key!=KeyEvent.KEYCODE_DPAD_DOWN&&key!=KeyEvent.KEYCODE_DPAD_UP)return false;
+            if(event.getAction()!=KeyEvent.ACTION_DOWN||targets.isEmpty())return true;
+            int delta=key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1;
+            selection[0]=selection[0]<0?(delta>0?0:targets.size()-1):
+                Math.floorMod(selection[0]+delta,targets.size());
+            int position=selection[0]+list.getHeaderViewsCount();
+            list.setItemChecked(position,true);list.setSelection(position);
+            return true;
+        });
         search.setOnEditorActionListener((v,action,event)->{
             if(event!=null&&event.getAction()!=KeyEvent.ACTION_DOWN)return true;
-            choose.accept(0);return true;
+            choose.accept(Math.max(0,selection[0]));return true;
         });
         list.setOnItemClickListener((p,v,i,id)->choose.accept(i-list.getHeaderViewsCount()));
         settings.setOnClickListener(v->{dialog.dismiss();ToolProfiles.show(a);});
         update.run();dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         dialog.show();search.requestFocus();Motion.reveal(box,8,0);
+        return dialog;
     }
 }

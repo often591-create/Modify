@@ -49,6 +49,9 @@ public final class ConvertActivity extends Activity {
     private AlertDialog prompt;
     private String restoreChoice;
     private Button favorites;
+    private Button arrange,retry;
+    private final List<String> sourceNames=new ArrayList<>();
+    private int failedInput=-1;
     private TextView outcome;
     private void help(){
         if(prompt!=null)prompt.dismiss();
@@ -69,6 +72,9 @@ public final class ConvertActivity extends Activity {
         choose=Ui.button(page,getString(R.string.cv_choose),v -> pick());
         summary=Ui.text(page,getString(R.string.cv_none),14);
         detected=Ui.text(page,"",14);detected.setTextIsSelectable(true);
+        arrange=Ui.button(page,getString(R.string.draft_order),v->arrangeInputs());Desk.secondary(arrange);
+        arrange.setTag("convert.order");
+        retry=Ui.button(page,getString(R.string.draft_retry),v->analyze());retry.setTag("convert.retry");
         favorites=Ui.button(page,getString(R.string.cv_favorites),v->favorites());
         Desk.secondary(favorites);
         outcome=Ui.text(page,"",14);
@@ -148,7 +154,59 @@ public final class ConvertActivity extends Activity {
         if(busy||picker!=0)return;
         try{picker=PICK;refresh();startActivityForResult(intent,PICK);}catch(RuntimeException e){picker=0;refresh();state.setText(getString(R.string.cv_picker_fail,e.getMessage()));}
     }
+    private void arrangeInputs(){
+        if(busy||detecting||picker!=0||sources.size()!=sourceNames.size())return;
+        int revision=generation;
+        List<Uri> original=new ArrayList<>(sources);
+        List<String> names=new ArrayList<>(sourceNames);
+        BatchOrder draft=new BatchOrder(names);
+        android.widget.ListView list=new android.widget.ListView(this);
+        LinearLayout head=Desk.line(this,false);Desk.pad(head,14,6);list.addHeaderView(head,null,false);
+        Ui.text(head,getString(R.string.draft_hint),14);
+        LinearLayout first=Desk.line(this,true),second=Desk.line(this,true);
+        head.addView(first);head.addView(second);
+        Button sort=Ui.button(first,getString(R.string.draft_sort),null);
+        Button reverse=Ui.button(first,getString(R.string.draft_reverse),null);
+        Button undo=Ui.button(second,getString(R.string.edit_undo),null);
+        Button redo=Ui.button(second,getString(R.string.edit_redo),null);
+        for(Button b:new Button[]{sort,reverse,undo,redo}){b.setLayoutParams(Desk.flex());Desk.secondary(b);}
+        android.widget.ArrayAdapter<String> rows=new android.widget.ArrayAdapter<>(this,android.R.layout.simple_list_item_1);
+        list.setAdapter(rows);
+        Runnable update=()->{
+            rows.setNotifyOnChange(false);rows.clear();int number=0;
+            for(int index:draft.indices())rows.add((++number)+"   "+(index==failedInput?"⚠ ":"")+names.get(index));
+            rows.notifyDataSetChanged();undo.setEnabled(draft.canUndo());redo.setEnabled(draft.canRedo());
+            sort.setEnabled(rows.getCount()>1);reverse.setEnabled(rows.getCount()>1);
+        };
+        sort.setOnClickListener(v->{draft.sort(false);update.run();});
+        reverse.setOnClickListener(v->{draft.sort(true);update.run();});
+        undo.setOnClickListener(v->{draft.restore(false);update.run();});
+        redo.setOnClickListener(v->{draft.restore(true);update.run();});
+        list.setOnItemClickListener((p,v,pos,id)->{
+            int from=pos-list.getHeaderViewsCount();
+            if(from<0||from>=rows.getCount()||rows.getCount()==1)return;
+            new AlertDialog.Builder(this).setTitle(rows.getItem(from)).setItems(R.array.draft_move,(d,i)->{
+                int to=i==0?from-1:i==1?from+1:i==2?0:i==3?rows.getCount()-1:from;
+                if(i==4)draft.remove(from);else draft.move(from,to);
+                update.run();
+                list.setSelection(Math.max(0,Math.min(rows.getCount(),to+1)));
+            }).show();
+        });
+        update.run();
+        prompt=new AlertDialog.Builder(this).setTitle(R.string.draft_order).setView(list)
+            .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,i)->{
+                if(revision!=generation||busy||detecting||picker!=0)return;
+                ArrayList<Uri> next=new ArrayList<>();
+                for(int index:draft.indices())next.add(original.get(index));
+                if(next.equals(sources))return;
+                String format=selected==null?restoreChoice:selected.name();
+                clearSelection();restoreChoice=format;sources.addAll(next);
+                state.setText(R.string.cv_selected_detecting);analyze();
+            }).show();
+        Motion.rows(head);
+    }
     private void clearSelection(){
+        failedInput=-1;sourceNames.clear();
         generation++;detecting=false;sources.clear();offered.clear();selected=null;pending=null;restoreChoice=null;
         choices.removeAllViews();detected.setText("");resultUri=null;bar.setProgress(0);
     }
@@ -303,14 +361,21 @@ public final class ConvertActivity extends Activity {
     }
     /** Sniff every chosen file off the UI thread, then show only the conversions that can really run. */
     private void analyze(){
+        if(busy||sources.isEmpty())return;
+        failedInput=-1;sourceNames.clear();
         detecting=true;final int mine=++generation;final List<Uri> input=new ArrayList<>(sources);
         offered.clear();selected=null;choices.removeAllViews();detected.setText(getString(R.string.cv_detecting));refresh();
         new Thread(()->{
+            List<String> names=new ArrayList<>();
+            int checking=-1;
             try {
+            for(int i=0;i<input.size()&&mine==generation;i++)
+                names.add(ExtendedConvert.displayName(getApplicationContext(),input.get(i),i));
             FileDetector.Result[] results=new FileDetector.Result[input.size()];
             StringBuilder text=new StringBuilder();FileDetector.Facts facts=new FileDetector.Facts();
             for(int i=0;i<input.size()&&mine==generation;i++){
-                Uri uri=input.get(i);String name=ExtendedConvert.displayName(getApplicationContext(),uri,i);
+                checking=i;
+                Uri uri=input.get(i);String name=names.get(i);
                 byte[] head=new byte[FileDetector.HEAD*8];int n=0;
                 try(InputStream in=getContentResolver().openInputStream(uri)){
                     if(in==null)throw new IOException(getString(R.string.cv_open_fail));
@@ -337,18 +402,24 @@ public final class ConvertActivity extends Activity {
                 }
                 if(i<8)text.append(name).append("  →  ").append(ConvertLabels.detected(this,r.label)).append('\n');
             }
+            checking=-1;
             if(input.size()>8)text.append(getString(R.string.cv_more,input.size()-8));
             final List<ConvertPolicy.Mode> modes=mine==generation?FileDetector.options(results,facts):null;
             final String shown=text.toString().trim();
             final boolean mixed=results.length>1&&results[0]!=null&&mixedKinds(results);
             runOnUiThread(()->{
                 if(mine!=generation||isDestroyed()||isFinishing()||modes==null)return;
-                detecting=false;showChoices(shown,modes,mixed);refresh();
+                sourceNames.addAll(names);detecting=false;showChoices(shown,modes,mixed);refresh();
             });
             }catch(RuntimeException failure){
+                int failed=checking;
                 runOnUiThread(()->{
                     if(mine!=generation||isDestroyed()||isFinishing())return;
-                    detecting=false;detected.setText("");state.setText(R.string.cv_open_fail);refresh();
+                    sourceNames.addAll(names);failedInput=failed;
+                    detecting=false;detected.setText("");
+                    if(failed>=0&&failed<names.size())state.setText(getString(R.string.draft_problem,failed+1,names.get(failed)));
+                    else state.setText(R.string.cv_open_fail);
+                    refresh();
                 });
             }
         },"modify-detect").start();
@@ -484,6 +555,8 @@ public final class ConvertActivity extends Activity {
         summary.setText(sources.isEmpty()?getString(R.string.cv_none):getString(R.string.cv_selected_n,sources.size()));
         boolean idle=!busy&&picker==0;
         boolean has=!sources.isEmpty();
+        arrange.setVisibility(idle&&!detecting&&sources.size()>1&&sourceNames.size()==sources.size()?View.VISIBLE:View.GONE);
+        retry.setVisibility(idle&&!detecting&&failedInput>=0?View.VISIBLE:View.GONE);
         Desk.stage(steps,busy||resultUri!=null||picker==SAVE||picker==TREE?2:has?1:0);
         intro.setVisibility(has?View.GONE:View.VISIBLE);
         summary.setVisibility(has?View.VISIBLE:View.GONE);detected.setVisibility(has&&!busy?View.VISIBLE:View.GONE);

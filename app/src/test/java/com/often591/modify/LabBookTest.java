@@ -25,6 +25,12 @@ public class LabBookTest {
         assertTrue(Double.isNaN(s.correlation[2]));
         assertTrue(Double.isNaN(new LabSignals(run,0,1,0).correlation[1]));
     }
+    @Test public void ratesUseOnlyValidReadings(){
+        LabRun r=example();
+        assertEquals("4/7 (57.14%)",new LabRun.Stats(r.rows,1,0,97).share());
+        r.rows.clear();
+        assertEquals("—",new LabRun.Stats(r.rows,1,0,97).share());
+    }
     @Test public void singleSampleHasNoDuration(){
         LabSignals s=new LabSignals(example(),0,-1,9);
         assertEquals(0,s.above);assertEquals(9,s.spans.get(0).peak);

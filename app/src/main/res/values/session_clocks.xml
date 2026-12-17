@@ -7,7 +7,6 @@
     <string name="session_laps">Recent laps · elapsed / split</string>
     <string name="session_reset">Reset</string>
     <string name="session_back">Return to clock</string>
-    <string name="session_minutes">Countdown in minutes (1–1440)</string>
     <string name="session_help">Visual only. No alarm or background service. Leaving this tool ends the session. Tap the digits for controls.</string>
     <string name="session_done">Time is up</string>
     <string name="session_bt">Read periodically while visible</string>

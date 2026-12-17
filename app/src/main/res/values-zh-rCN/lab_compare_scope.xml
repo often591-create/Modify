@@ -1,0 +1,8 @@
+<resources>
+    <string name="lab_scope_title">实验比较</string>
+    <string name="lab_scope_note">左侧 → 右侧。可比较全程或单一阶段，请先确认采样周期、负载与设备。破折号代表没有符合的读数。</string>
+    <string name="lab_scope_live">当前实验</string>
+    <string name="lab_scope_rate">达阈值笔数 / 有效笔数</string>
+    <string name="lab_scope_missing">缺失</string>
+    <string name="lab_scope_reverse">交换左右两组</string>
+</resources>

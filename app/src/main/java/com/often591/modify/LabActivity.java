@@ -242,24 +242,31 @@ public final class LabActivity extends Activity {
     }
     private void compareTo(LabRun other){
         if(run==null){notice(R.string.lab_bad);return;}
-        compareRuns(run,other,"");
+        compareRuns(run,other,getString(R.string.lab_scope_live),"CSV");
     }
-    private void compareRuns(LabRun run,LabRun other,String title){
+    private void compareRuns(LabRun run,LabRun other,String left,String right){
         LinearLayout panel=line(this,false);pad(panel,16,8);
-        if(!title.isEmpty())Ui.text(panel,title,17);
         ScrollView scroll=new ScrollView(this);scroll.addView(panel);
-        Ui.text(panel,getString(R.string.lab_compare_note),14);
-        Ui.text(panel,describe(run)+"\n→ "+describe(other),15);
+        Ui.text(panel,getString(R.string.lab_scope_note),14);
+        TextView pair=Ui.text(panel,"",15);
+        CheckBox swap=new CheckBox(this);swap.setText(R.string.lab_scope_reverse);panel.addView(swap);
         Spinner phase=phaseChoice(panel);
         TextView report=Ui.text(panel,"",15);report.setTextIsSelectable(true);
+        Runnable refresh=()->{
+            boolean reverse=swap.isChecked();
+            LabRun first=reverse?other:run,second=reverse?run:other;
+            String title=(reverse?right:left)+" · "+describe(first)+"\n→ "+(reverse?left:right)+" · "+describe(second);
+            pair.setText(title);
+            report.setText(comparison(first,second,Math.max(0,phase.getSelectedItemPosition())-1));
+            Motion.reveal(report,4,0);
+        };
+        swap.setOnCheckedChangeListener((v,on)->refresh.run());
         phase.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             public void onNothingSelected(AdapterView<?> p){}
-            public void onItemSelected(AdapterView<?> p,View v,int pos,long id){
-                report.setText(comparison(run,other,pos-1));Motion.reveal(report,4,0);
-            }
+            public void onItemSelected(AdapterView<?> p,View v,int pos,long id){refresh.run();}
         });
-        new AlertDialog.Builder(this).setTitle(R.string.lab_compare).setView(scroll)
-            .setNeutralButton(android.R.string.copy,(d,w)->Desk.copyReport(this,getString(R.string.lab_compare),
+        new AlertDialog.Builder(this).setTitle(R.string.lab_scope_title).setView(scroll)
+            .setNeutralButton(android.R.string.copy,(d,w)->Desk.copyReport(this,getString(R.string.lab_scope_title),
                 getResources().getStringArray(R.array.signal_phase)[Math.max(0,phase.getSelectedItemPosition())]+"\n"+report.getText()))
             .setPositiveButton(android.R.string.ok,null).show();
         Motion.rows(panel);
@@ -270,7 +277,9 @@ public final class LabActivity extends Activity {
             LabRun.Stats a=new LabRun.Stats(run.rows,i,phase,levels[i]),b=new LabRun.Stats(other.rows,i,phase,levels[i]);
             String text=names[i]+"  ·  "+LabRun.UNITS[i]+"\n"+getString(R.string.lab_average)+"  "+fmt(a.mean)+" → "+fmt(b.mean)+
                 "  (Δ "+fmt(b.mean-a.mean)+")\nP95  "+fmt(a.p95)+" → "+fmt(b.p95)+"\nn  "+a.count+" → "+b.count;
-            out.append(text).append("\n≥ ").append(fmt(levels[i])).append("   ").append(a.above).append(" → ").append(b.above).append("\n\n");
+            out.append(text).append('\n').append(getString(R.string.lab_scope_missing)).append("  ").append(a.missing).append(" → ").append(b.missing)
+                .append("\n≥ ").append(fmt(levels[i])).append("   ").append(getString(R.string.lab_scope_rate))
+                .append("\n").append(a.share()).append(" → ").append(b.share()).append("\n\n");
         }
         return out.toString().trim();
     }
@@ -375,11 +384,12 @@ public final class LabActivity extends Activity {
                 else new AlertDialog.Builder(this).setMessage(R.string.lab_replace)
                     .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->accept.run()).show();
             });
-            if(run!=null&&!run.rows.isEmpty())secondary(Ui.button(menu,getString(R.string.book_current),v->compareTo(item.data)));
+            if(run!=null&&!run.rows.isEmpty())secondary(Ui.button(menu,getString(R.string.book_current),
+                v->compareRuns(run,item.data,getString(R.string.lab_scope_live),item.name)));
             List<String> labels=new ArrayList<>();List<LabBook.Entry> others=new ArrayList<>();
             for(LabBook.Entry e:entries)if(e!=item&&e.data!=null){labels.add(e.name+"\n"+describe(e.data));others.add(e);}
             if(!others.isEmpty())secondary(Ui.button(menu,getString(R.string.book_pair),v->
-                SearchPicker.show(this,R.string.book_pair,labels,i->compareRuns(item.data,others.get(i).data,item.name+" → "+others.get(i).name))));
+                SearchPicker.show(this,R.string.book_pair,labels,i->compareRuns(item.data,others.get(i).data,item.name,others.get(i).name))));
         }
         secondary(Ui.button(menu,getString(R.string.book_remove),v->new AlertDialog.Builder(this)
             .setTitle(R.string.book_remove).setMessage(item.name).setNegativeButton(android.R.string.cancel,null)

@@ -27,15 +27,25 @@ final class FeedbackDialog {
         input.setMinLines(3);
         input.setMaxLines(7);
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(FeedbackPolicy.MAX_DESCRIPTION)});
+        ScrollView scroll=new ScrollView(host);
+        LinearLayout form=Desk.line(host,false);Desk.pad(form,16,6);scroll.addView(form);
+        Ui.text(form,host.getString(R.string.feedback_privacy),14);
+        form.addView(input);
+        android.widget.CheckBox mask=new android.widget.CheckBox(host);
+        mask.setText(R.string.feedback_mask);mask.setChecked(true);form.addView(mask);
+        android.widget.CheckBox device=new android.widget.CheckBox(host);
+        device.setText(R.string.feedback_include_device);device.setChecked(false);form.addView(device);
+        Ui.text(form,host.getString(R.string.feedback_review_mask),13);
         AlertDialog dialog = new AlertDialog.Builder(host).setTitle(R.string.feedback_title)
-                .setMessage(R.string.feedback_privacy).setView(input)
+                .setView(scroll)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.feedback_preview, null).create();
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String body = FeedbackPolicy.cleanDescription(input.getText().toString());
             if (body.isEmpty()) { input.setError(host.getString(R.string.feedback_required)); return; }
             String report = FeedbackPolicy.report(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE,
-                    Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Build.MANUFACTURER, Build.MODEL, category, body);
+                    Build.VERSION.RELEASE, Build.VERSION.SDK_INT, device.isChecked()?Build.MANUFACTURER:null,
+                    device.isChecked()?Build.MODEL:null, category, mask.isChecked()?FeedbackPolicy.masked(body):body);
             preview(host, report);
         }));
         // Keep the editable draft under the preview; cancel/back does not send anything.

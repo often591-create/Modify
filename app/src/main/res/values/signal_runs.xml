@@ -1,0 +1,5 @@
+<resources>
+    <string name="signal_runs">Explore weak signal runs</string>
+    <string name="signal_scope">Weak samples %1$d / %2$d · missing %3$d · runs %4$d. Top 10 by consecutive samples, excluding marks. Timestamps do not imply continuous coverage.</string>
+    <string name="signal_span">%1$s – %2$s\nSamples %3$d · minimum %4$d dBm</string>
+</resources>

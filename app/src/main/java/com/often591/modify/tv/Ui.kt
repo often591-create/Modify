@@ -101,8 +101,8 @@ object Ui {
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle(title)
             .setView(wrap)
-            .setPositiveButton("確定") { _, _ -> onOk(input.text.toString()) }
-            .setNegativeButton("取消") { _, _ -> onCancel() }
+            .setPositiveButton(android.R.string.ok) { _, _ -> onOk(input.text.toString()) }
+            .setNegativeButton(android.R.string.cancel) { _, _ -> onCancel() }
             .setOnCancelListener { onCancel() }
             .show()
         input.requestFocus()

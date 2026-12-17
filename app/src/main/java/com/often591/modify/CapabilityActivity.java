@@ -97,18 +97,28 @@ public final class CapabilityActivity extends Activity {
         }
         gap(hero,7);sub=label(this,getString(R.string.pa_about),12,0xffd8e8ff,false);hero.addView(sub);
         gap(root,9);
-        LinearLayout authPanel=line(this,true);root.addView(authPanel,lp(-1,-2));
+        android.content.res.Configuration config=getResources().getConfiguration();
+        boolean stack=config.screenWidthDp<350||config.fontScale>=1.3f&&config.screenWidthDp<520;
+        LinearLayout authPanel=line(this,!stack);root.addView(authPanel,lp(-1,-2));
         surface(authPanel,paper(this),16,true);authPanel.setPadding(dp(this,13),dp(this,3),dp(this,5),dp(this,3));
-        connection=label(this,"",14,ink(this),true);authPanel.addView(connection,flex());gap(authPanel,6);
+        connection=label(this,"",14,ink(this),true);authPanel.addView(connection,stack?lp(-1,-2):flex());gap(authPanel,6);
         auth=Ui.button(authPanel,getString(R.string.pa_connect),v->authorize());
-        auth.setLayoutParams(lp(-2,-2));auth.setMinWidth(dp(this,68));auth.setMinimumHeight(dp(this,46));
+        auth.setLayoutParams(lp(stack?-1:-2,-2));auth.setMinWidth(dp(this,68));auth.setMinimumHeight(dp(this,48));
         auth.setTextSize(14);pad(auth,12,9);
-        gap(root,8);LinearLayout actions=row(root);
+        gap(root,8);LinearLayout actions=stack?line(this,false):row(root);
+        if(stack)root.addView(actions,lp(-1,-2));
         audit=button(actions,R.string.pa_audit,v->startActivity(new Intent(this,SpecialAccessActivity.class)),false);
         audit.setTag("pa.audit");
         baseline=button(actions,R.string.pa_baseline,v->manageBaseline(),false);
         save=button(actions,R.string.pa_export,v->export(),false);
-        for(int i=0;i<actions.getChildCount();i++){Button child=(Button)actions.getChildAt(i);child.setTextSize(14);pad(child,4,9);}
+        for(int i=0;i<actions.getChildCount();i++){
+            Button child=(Button)actions.getChildAt(i);child.setTextSize(14);pad(child,4,9);
+            if(stack){
+                LinearLayout.LayoutParams params=lp(-1,-2);
+                if(i>0)params.topMargin=dp(this,6);
+                child.setLayoutParams(params);
+            }
+        }
         dates=label(this,"",12,Ui.muted(this),false);pad(dates,2,7);root.addView(dates,lp(-1,-2));
         bar=line(this,false);root.addView(bar,lp(-1,-2));
         LinearLayout filters=row(root);
@@ -163,6 +173,8 @@ public final class CapabilityActivity extends Activity {
             new PermissionMatrix(this,names,visible).show();
         });
         secondary(cross);cross.setTag("pa.matrix");
+        Button changes=Ui.button(root,getString(R.string.drift_title),v->drift());
+        secondary(changes);changes.setTag("pa.drift");
         status=Ui.text(root,"",13);status.setTag("pa.results");
         run=Ui.button(root,"",v->review());run.setTag("pa.review");
         list=line(this,false);root.addView(list,lp(-1,-2));
@@ -287,6 +299,41 @@ public final class CapabilityActivity extends Activity {
         });
     }
     private void reset(){limit=12;selected.clear();render();}
+    private String driftState(AccessPolicy.Row row,int i){
+        return getString(row==null?R.string.drift_absent:!row.has(i)?R.string.drift_none:
+                !row.known(i)?R.string.pa_unknown:row.granted(i)?R.string.perm_20:R.string.perm_21);
+    }
+    private void drift(){
+        if(sample==null||loading||writing||active())return;
+        if(sample.time==0||sample.broken){manageBaseline();return;}
+        PermissionDrift report=new PermissionDrift();
+        for(AccessStore.Pair pair:visible)report.add(pair.before,pair.now,pair.tracking,filter);
+        if(report.groups.isEmpty()){note(R.string.drift_title,getString(R.string.drift_empty));return;}
+        LinearLayout body=line(this,false);Desk.pad(body,16,8);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(body);
+        Ui.text(body,getString(R.string.drift_hint),14);
+        for(AccessPolicy.Delta kind:report.groups.keySet()){
+            List<PermissionDrift.Entry> items=report.groups.get(kind);
+            String title=delta[kind.ordinal()]+" · "+items.size();
+            secondary(Ui.button(body,title,v->{
+                List<String> labels=new ArrayList<>();
+                for(PermissionDrift.Entry item:items){
+                    AccessPolicy.Row row=item.identity();
+                    labels.add(row.label+"\n"+row.pkg+" · "+item.indices.size());
+                }
+                SearchPicker.show(this,R.string.drift_title,labels,i->{
+                    PermissionDrift.Entry item=items.get(i);
+                    StringBuilder info=new StringBuilder(item.identity().pkg).append("\n")
+                            .append(delta[kind.ordinal()]).append("\n\n").append(getString(R.string.drift_direction));
+                    for(int index:item.indices)info.append("\n\n").append(names[index]).append("\n")
+                            .append(driftState(item.before,index)).append(" → ").append(driftState(item.now,index));
+                    note(R.string.drift_title,info.toString());
+                });
+            }));
+        }
+        show(new AlertDialog.Builder(this).setTitle(R.string.drift_title).setView(scroll)
+                .setNegativeButton(android.R.string.cancel,null));
+    }
     private void distribution(){
         if(loading||writing||active()||visible.isEmpty()){toast(R.string.pa_empty);return;}
         int[][] counts=new int[names.length][3];

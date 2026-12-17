@@ -31,6 +31,15 @@ final class ToolSearch {
         for (String term : terms) if (!haystack.contains(term)) return false;
         return terms.length > 0;
     }
+    static int priority(String normalized,String title,String alias,String id,String[] terms){
+        if(normalized.isEmpty())return 0;
+        if(normalized.equals(alias))return 6;
+        if(normalized.equals(title)||normalized.equals(id))return 5;
+        if(alias.startsWith(normalized)||title.startsWith(normalized))return 4;
+        if(matches(title,terms)||matches(alias,terms))return 3;
+        if(matches(id,terms))return 2;
+        return 1;
+    }
     static String promote(String all, String item, int limit) {
         if (limit < 1 || item == null || item.isEmpty()) return "";
         StringBuilder out = new StringBuilder(item);

@@ -24,16 +24,19 @@ public class PreinstalledActivity extends Activity {
     private static final String[] EDITIONS = {S.get(R.string.pre_0), S.get(R.string.pre_1), S.get(R.string.pre_2)};
     private static final class Row {
         final PreinstalledList.App app; final boolean installed, disabled; final String protection;
-        Row(PreinstalledList.App app, boolean installed, boolean disabled, String protection) {
+        final String deviceLabel;
+        Row(PreinstalledList.App app, boolean installed, boolean disabled, String protection,String deviceLabel) {
+            this.deviceLabel=deviceLabel;
             this.app = app; this.installed = installed; this.disabled = disabled; this.protection = protection;
         }
         String state() {
-            if (!installed) return S.get(R.string.pre_installed_no);
+            if (!installed) return protection==null?S.get(R.string.pre_installed_no):protection;
             return (disabled ? S.get(R.string.pre_3) : S.get(R.string.pre_4)) + (protection != null ? S.get(R.string.pre_5, protection) : "");
         }
         @Override public String toString() {
-            return S.get(R.string.pre_6, "[", app.levelLabel(), app.name, app.pkg, app.editionLabel(), app.purpose, state());
+            return S.get(R.string.pre_6, "[", app.levelLabel(), app.name, app.pkg, app.editionLabel(), app.purpose, state())+deviceNote();
         }
+        String deviceNote(){return deviceLabel.isEmpty()||deviceLabel.equals(app.name)?"":"\n"+S.get(R.string.pre_device_label,deviceLabel);}
     }
 
     private PreinstalledList list;
@@ -53,7 +56,8 @@ public class PreinstalledActivity extends Activity {
         super.onCreate(saved); setTitle(S.get(R.string.pre_7));
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
         int pad = (int) (12 * getResources().getDisplayMetrics().density); box.setPadding(pad, pad, pad, pad);
-        box.setOnApplyWindowInsetsListener((v, insets) -> {
+        view=new ListView(this);
+        view.setOnApplyWindowInsetsListener((v, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets in = insets.getInsets(android.view.WindowInsets.Type.systemBars());
                 v.setPadding(pad + in.left, pad + in.top, pad + in.right, pad + in.bottom);
@@ -88,12 +92,15 @@ public class PreinstalledActivity extends Activity {
         if(saved!=null){keyword=saved.getString("keyword","");stateFilter=saved.getInt("stateFilter");}
         search=Ui.button(box,"",v->pickFilter());Desk.secondary(search);filterLabel();
         Desk.secondary(Ui.button(box,getString(R.string.pre_map),v->groups()));
-        view = new ListView(this);
+        view.setItemsCanFocus(true);
+        view.addHeaderView(box,null,false);
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, rows);
         view.setAdapter(adapter);
-        view.setOnItemClickListener((parent, v, position, id) -> { if (!busy) actions(adapter.getItem(position)); });
-        box.addView(view, new LinearLayout.LayoutParams(-1, 0, 1));
-        setContentView(box);
+        view.setOnItemClickListener((parent, v, position, id) -> {
+            Object item=parent.getItemAtPosition(position);
+            if(!busy&&item instanceof Row)actions((Row)item);
+        });
+        setContentView(view);
     }
     @Override protected void onResume() { super.onResume(); Shell.listen(connection); Shell.connect(); refresh(); }
     @Override protected void onPause() { Shell.unlisten(connection); super.onPause(); }
@@ -150,13 +157,18 @@ public class PreinstalledActivity extends Activity {
             List<Row> next = new ArrayList<>();
             PackageManager pm = getApplicationContext().getPackageManager();
             for (PreinstalledList.App app : selected.apps) {
-                if(!query.matches(app.pkg+" "+app.name+" "+app.purpose+" "+app.levelLabel()+" "+app.editionLabel()))continue;
+                String label="";
                 if (filter == 1 && "global".equals(app.edition)) continue;
                 if (filter == 2 && "cn".equals(app.edition)) continue;
                 boolean installed = false, disabled = false; String protection = null;
                 try {
                     ApplicationInfo info = pm.getApplicationInfo(app.pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES);
                     installed = (info.flags & ApplicationInfo.FLAG_INSTALLED) != 0;
+                    if(installed)try{
+                        CharSequence name=info.loadLabel(pm);
+                        if(name!=null)label=name.subSequence(0,Math.min(160,name.length())).toString()
+                                .replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]"," ").trim();
+                    }catch(RuntimeException unavailable){/* retain the catalog name */}
                     int state = pm.getApplicationEnabledSetting(app.pkg);
                     disabled = !info.enabled || state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED
                             || state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER
@@ -166,7 +178,8 @@ public class PreinstalledActivity extends Activity {
                 catch (RuntimeException e) { protection = S.get(R.string.pre_19, e.getClass().getSimpleName()); }
                 if (installedOnly && !installed) continue;
                 if(choice==1&&(!installed||disabled)||choice==2&&(!installed||!disabled)||choice==3&&protection==null)continue;
-                next.add(new Row(app, installed, disabled, protection));
+                if(!query.matches(app.pkg+" "+app.name+" "+label+" "+app.purpose+" "+app.levelLabel()+" "+app.editionLabel()))continue;
+                next.add(new Row(app, installed, disabled, protection,label));
             }
             Shell.ui(() -> {
                 if (isFinishing() || isDestroyed() || token != generation) return;
@@ -192,7 +205,7 @@ public class PreinstalledActivity extends Activity {
             for(String key:keys)labels.add(key+" · "+map.get(key).size()+" / "+snapshot.size());
             SearchPicker.show(this,R.string.pre_map,labels,index->{
                 List<String> data=new ArrayList<>();
-                for(Row r:map.get(keys.get(index)))data.add(r.app.name+" · "+r.app.pkg+"\n"+r.app.purpose+"\n"+r.state());
+                for(Row r:map.get(keys.get(index)))data.add(r.app.name+" · "+r.app.pkg+r.deviceNote()+"\n"+r.app.purpose+"\n"+r.state());
                 SearchPicker.show(this,R.string.pre_map,data,i->new AlertDialog.Builder(this)
                     .setTitle(keys.get(index)).setMessage(data.get(i)+"\n\n"+getString(R.string.pre_note))
                     .setPositiveButton(android.R.string.ok,null).show());
@@ -203,8 +216,10 @@ public class PreinstalledActivity extends Activity {
         if (row == null) return;
         PreinstalledList.App app = row.app;
         AlertDialog.Builder builder = new AlertDialog.Builder(this).setTitle(app.name)
-                .setMessage(S.get(R.string.pre_20, app.pkg, app.editionLabel(), app.levelLabel(), app.purpose, row.state()))
+                .setMessage(S.get(R.string.pre_20, app.pkg, app.editionLabel(), app.levelLabel(), app.purpose, row.state())+row.deviceNote())
                 .setNegativeButton(S.get(R.string.pre_21), null);
+        if(row.installed)builder.setNeutralButton(R.string.appdiag_title,(d,w)->
+                startActivity(new Intent(this,AppDiagnosticsActivity.class).putExtra("package",app.pkg)));
         if (row.installed && !row.disabled && row.protection == null && Shell.ready())
             builder.setPositiveButton(S.get(R.string.pre_22), (d, w) -> confirm(row));
         else if (row.installed && row.disabled) builder.setPositiveButton(S.get(R.string.pre_23), (d, w) -> openHistory());

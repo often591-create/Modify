@@ -20,6 +20,46 @@ public class ReportBundleTest {
         Files.delete(file.toPath());
         assertThrows(IOException.class,()->ReportBundle.load(b.dir));
     }
+    @Test public void distinctMainPointersRequireChoiceAndIsolateAttachments()throws Exception{
+        Map<String,String> entries=new LinkedHashMap<>();
+        for(String id:new String[]{"first","second"}){
+            entries.put(id+"/main_entry.txt","dumpstate.txt");
+            entries.put(id+"/dumpstate.txt",MAIN+id);
+            entries.put(id+"/FS/data/anr/anr_1","ANR in demo."+id);
+        }
+        byte[] data=pack(entries);
+        ReportBundle bundle=new ReportBundle(tmp.newFolder(),1<<20);
+        bundle.input(new ByteArrayInputStream(data),"two.zip");
+        assertThrows(BugReportFiles.Invalid.class,()->bundle.finish());
+        assertThrows(InterruptedIOException.class,()->bundle.finish(options->-1));
+        assertFalse(new File(bundle.dir,"report.txt").exists());
+        File main=bundle.finish(options->{
+            assertEquals(2,options.size());
+            return options.get(0).name.startsWith("second/")?0:1;
+        });
+        assertArrayEquals(utf(MAIN+"second"),Files.readAllBytes(main.toPath()));
+        ReportBundle loaded=ReportBundle.load(bundle.dir);
+        assertTrue(loaded.sources.stream().allMatch(src->src.name.startsWith("second/")));
+        assertArrayEquals(utf("ANR in demo.second"),Files.readAllBytes(new File(bundle.dir,"FS/data/anr/anr_1").toPath()));
+    }
+    @Test public void sameContentOnlyOpensOnceAndNoSharedAttribution()throws Exception{
+        for(boolean same:new boolean[]{true,false}){
+            Map<String,String> entries=new LinkedHashMap<>();
+            entries.put("bugreport-a.txt",MAIN);
+            entries.put("bugreport-b.txt",same?MAIN:MAIN+"b");
+            entries.put("extra.log","ANR in demo.unassigned");
+            ReportBundle bundle=new ReportBundle(tmp.newFolder(),1<<20);
+            bundle.input(new ByteArrayInputStream(pack(entries)),"both.zip");
+            bundle.finish(options->{assertFalse(same);return 0;});
+            assertEquals(same?2:1,ReportBundle.load(bundle.dir).sources.size());
+        }
+    }
+    @Test public void emptyPointerCannotFallThroughToAnotherDump()throws Exception{
+        Map<String,String> entries=new LinkedHashMap<>();
+        entries.put("main_entry.txt","");
+        entries.put("other.txt",MAIN);
+        assertThrows(BugReportFiles.Invalid.class,()->zip(entries));
+    }
     @Test public void doesNotAcceptAmbiguousPointers()throws Exception{
         for(String value:new String[]{""," \nreport.txt","report.txt\nother.txt","report.txt\u0000"}){
             Map<String,String> files=new LinkedHashMap<>();
@@ -115,6 +155,64 @@ public class ReportBundleTest {
             assertTrue(new File(b.dir,"FS/data/anr/anr_01").isFile());
             if(!folder)assertTrue(result.sources.stream().anyMatch(s->s.name.equals("after.log")&&s.evidence.counts[3]==1));
         }
+    }
+    private static byte[] gzipText(String body)throws IOException{
+        ByteArrayOutputStream buffer=new ByteArrayOutputStream();
+        try(GZIPOutputStream gzip=new GZIPOutputStream(buffer)){gzip.write(utf(body));}
+        return buffer.toByteArray();
+    }
+    @Test public void vendorZipWithoutBugreportNameIsDiscovered()throws Exception{
+        byte[] inner=pack(Collections.singletonMap("dumpstate.txt",MAIN));
+        for(boolean folder:new boolean[]{true,false}){
+            ReportBundle b=new ReportBundle(tmp.newFolder(),1<<20);
+            if(folder)b.file("vendor/2026.ZIP",new ByteArrayInputStream(inner),false);
+            else b.input(new ByteArrayInputStream(wrapper("vendor/2026.ZIP",inner)),"export.zip");
+            b.finish();
+            ReportBundle checked=ReportBundle.load(b.dir);
+            assertTrue(checked.verified);
+            assertEquals("vendor/2026.ZIP!/dumpstate.txt",checked.sources.get(0).name);
+        }
+    }
+    @Test public void encryptedAuxiliaryDoesNotMaskReadableMainButNamedReportIsRequired()throws Exception{
+        byte[] data=pack(Collections.singletonMap("other.txt","auxiliary"));
+        data[6]|=1;
+        ReportBundle b=new ReportBundle(tmp.newFolder(),1<<20);
+        b.file("extra.zip",new ByteArrayInputStream(data),false);
+        b.file("dumpstate.txt",new ByteArrayInputStream(utf(MAIN)),false);
+        b.finish();
+        assertTrue(b.verified);
+        assertEquals(ReportBundle.UNREADABLE,b.sources.get(1).state);
+        ReportBundle fail=new ReportBundle(tmp.newFolder(),1<<20);
+        assertThrows(IOException.class,()->fail.file("bugreport.zip",new ByteArrayInputStream(data),false));
+    }
+    @Test public void nonReportZipNeverSuppliesFallbackEvidence()throws Exception{
+        ReportBundle b=new ReportBundle(tmp.newFolder(),1<<20);
+        byte[] other=pack(Collections.singletonMap("app.log","ANR in demo.game\n"));
+        b.file("attachments.zip",new ByteArrayInputStream(other),false);
+        assertThrows(IOException.class,b::finish);
+    }
+    @Test public void compressedDumpInsideFolderOrArchive()throws Exception{
+        byte[] encoded=gzipText(MAIN);
+        String name="reports/dumpstate.txt.gz";
+        for(boolean folder:new boolean[]{true,false}){
+            ReportBundle b=new ReportBundle(tmp.newFolder(),1<<20);
+            if(folder)b.file(name,new ByteArrayInputStream(encoded),false);
+            else b.input(new ByteArrayInputStream(wrapper(name,encoded)),"vendor.zip");
+            assertArrayEquals(utf(MAIN),Files.readAllBytes(b.finish().toPath()));
+            assertTrue(ReportBundle.load(b.dir).verified);
+            assertEquals(name,b.sources.get(0).name);
+        }
+    }
+    @Test public void compressedDumpChecksBudgetTrailerAndContent()throws Exception{
+        String name="dumpstate.txt.gz";
+        byte[] data=gzipText(MAIN);
+        ReportBundle limited=new ReportBundle(tmp.newFolder(),data.length+utf(MAIN).length-1);
+        assertThrows(IOException.class,()->limited.file(name,new ByteArrayInputStream(data),false));
+        data[data.length-5]^=1;
+        ReportBundle damaged=new ReportBundle(tmp.newFolder(),1<<20);
+        assertThrows(IOException.class,()->damaged.file(name,new ByteArrayInputStream(data),false));
+        ReportBundle invalid=new ReportBundle(tmp.newFolder(),1<<20);
+        assertThrows(IOException.class,()->invalid.file(name,new ByteArrayInputStream(gzipText("ANR in demo.game")),false));
     }
     @Test public void invalidEmbeddedReportCannotSilentlyFallBackToOtherLogs()throws Exception{
         ReportBundle b=new ReportBundle(tmp.newFolder(),1<<20);

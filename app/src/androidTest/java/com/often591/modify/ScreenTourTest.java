@@ -24,11 +24,15 @@ import static org.junit.Assert.*;
  * that the requested home language, font scale and tile dimensions reached the UI.
  */
 public class ScreenTourTest {
-    private static final Class<?>[] SCREENS = {MainActivity.class, ModuleActivity.class, AppsActivity.class,
-            PermissionsActivity.class, PreinstalledActivity.class, FilesActivity.class, RecycleActivity.class,
-            WorkbenchActivity.class, InstallActivity.class, ConvertActivity.class, MonitorActivity.class,
-            com.often591.modify.wifi.ui.MainActivity.class, BluetoothAudioActivity.class, AdbHostActivity.class, CapabilityActivity.class, SpecialAccessActivity.class,
-            PhotoGradeActivity.class, BugReportActivity.class, IntegrityActivity.class, com.often591.modify.wifi.ui.DownloadActivity.class};
+    private static java.util.Set<Class<?>> screens(){
+        java.util.Set<Class<?>> result=new java.util.LinkedHashSet<>();
+        result.add(MainActivity.class);
+        for(Module module:Module.values())result.add(module.screen());
+        result.add(PermissionsActivity.class);
+        result.add(SpecialAccessActivity.class);
+        result.add(LabActivity.class);
+        return result;
+    }
 
     @Test public void tour() throws Exception {
         Instrumentation inst = InstrumentationRegistry.getInstrumentation();
@@ -65,8 +69,9 @@ public class ScreenTourTest {
                 });
                 try {
                     if("zh-TW".equals(v[0]))reviewBench(inst,app,out,v[1]);
-                    for (Class<?> screen : SCREENS) {
-                        String name=screen==com.often591.modify.wifi.ui.MainActivity.class?"WifiMainActivity":screen.getSimpleName();
+                    for (Class<?> screen : screens()) {
+                        String name=screen==com.often591.modify.wifi.ui.MainActivity.class?"WifiMainActivity":
+                                screen==com.often591.modify.tv.MainActivity.class?"TvMainActivity":screen.getSimpleName();
                         shoot(inst,app,screen,new File(out,name+"-"+v[0]+"-"+v[1]+".png"),c.fontScale,expectedHint);
                     }
                 } finally {
@@ -81,9 +86,18 @@ public class ScreenTourTest {
 
     private static void shoot(Instrumentation inst, Context app, Class<?> screen, File file, float scale, String hint) throws Exception {
         Intent intent = new Intent(app, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        for(Module module:Module.values())if(module.screen()==screen)intent.putExtra("module",module.name());
         try (ActivityScenario<Activity> scenario = ActivityScenario.launch(intent)) {
             inst.waitForIdleSync();
             Thread.sleep(1200);
+            String entry=screen==ClockActivity.class?"clock.timer":screen==LabActivity.class?"lab.start":
+                    screen==CapabilityActivity.class?"pa.drift":screen==AppsActivity.class?"apps.refine":
+                    screen==BugReportActivity.class?"reports.folder":null;
+            if(entry!=null)scenario.onActivity(a->{
+                android.view.View button=a.getWindow().getDecorView().findViewWithTag(entry);
+                assertNotNull(file.getName()+" missing "+entry,button);
+                assertTrue(file.getName()+" collapsed "+entry,button.isShown()&&button.getWidth()>0&&button.getHeight()>0);
+            });
             if(screen==MainActivity.class)scenario.onActivity(a->{
                 android.view.View root=a.getWindow().getDecorView();
                 android.view.View logo=root.findViewWithTag("home.logo");

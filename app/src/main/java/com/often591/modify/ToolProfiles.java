@@ -9,13 +9,35 @@ import com.often591.modify.ToolCatalog.Tool;
 
 final class ToolProfiles {
     private static final Map<Class<?>,Module> pages=new HashMap<>();
-    static {for(Module module:Module.values())pages.put(module.screen(),module);}
+    static {
+        for(Module module:Module.values())pages.put(module.screen(),module);
+        register(Module.BUG_REPORT,ReportOverviewActivity.class,LogReportActivity.class,ReportShareActivity.class);
+        register(Module.APPS,AppDiagnosticsActivity.class,DiagnosticHistoryActivity.class,BatchAuditActivity.class);
+        register(Module.CAPABILITIES,SpecialAccessActivity.class,PermissionsActivity.class);
+        register(Module.TV_REMOTE,com.often591.modify.tv.RemoteActivity.class,
+                com.often591.modify.tv.IrRemoteActivity.class,com.often591.modify.tv.AcActivity.class);
+        register(Module.NETWORK,com.often591.modify.wifi.ui.SessionActivity.class,
+                com.often591.modify.wifi.ui.FloorPlanActivity.class,com.often591.modify.wifi.ui.HistoryActivity.class,
+                com.often591.modify.wifi.ui.SettingsActivity.class,com.often591.modify.wifi.ui.AboutActivity.class);
+    }
+    private static void register(Module module,Class<?>... screens){
+        for(Class<?> screen:screens)pages.put(screen,module);
+    }
+    static Module owner(Context context){
+        for(int depth=0;context!=null&&depth<12;depth++){
+            Module module=pages.get(context.getClass());
+            if(module!=null)return module;
+            if(!(context instanceof ContextWrapper)||context instanceof Activity)return null;
+            context=((ContextWrapper)context).getBaseContext();
+        }
+        return null;
+    }
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("home",0);}
     private static String key(Module m,String field){return "tool."+m.name()+"."+field;}
     static int choice(Context c,String field,int fallback){
         SharedPreferences p=prefs(c);
         int global=p.getInt(field,fallback);
-        Module m=pages.get(c.getClass());
+        Module m=owner(c);
         return m==null?global:p.getInt(key(m,field),global);
     }
     static String[] styles(Context c){
@@ -38,8 +60,9 @@ final class ToolProfiles {
             int n=slot(a,t),style=prefs(a).getInt(key(t.module,"style"),-1);
             int speed=prefs(a).getInt(key(t.module,"motion"),-1);
             String label=a.getString(t.title)+(n==0?"":"   Ctrl + "+n);
-            if(style>=0)label+=" · "+styles(a)[style];
-            if(speed>=0)label+=" · "+a.getResources().getStringArray(R.array.exp_choices)[speed];
+            if(style>=0&&style<styles(a).length)label+=" · "+styles(a)[style];
+            String[] speeds=a.getResources().getStringArray(R.array.exp_choices);
+            if(speed>=0&&speed<speeds.length)label+=" · "+speeds[speed];
             rows.add(label);
         }
         SearchPicker.show(a,R.string.profile_title,rows,i->edit(a,ToolCatalog.ALL[i]));
@@ -48,7 +71,7 @@ final class ToolProfiles {
         List<String> names=new ArrayList<>();names.add(a.getString(hint));Collections.addAll(names,choices);
         Spinner s=new Spinner(a);box.addView(s);
         s.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,names));
-        s.setSelection(selection);return s;
+        s.setSelection(selection>=0&&selection<names.size()?selection:0);return s;
     }
     private static void edit(Activity a,Tool t){
         ScrollView scroll=new ScrollView(a);

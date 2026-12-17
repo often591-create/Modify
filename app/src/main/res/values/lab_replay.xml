@@ -1,7 +1,6 @@
 <resources>
     <string name="lab_import">Replay a lab CSV</string>
     <string name="lab_compare">Compare with another lab CSV</string>
-    <string name="lab_compare_note">Current → selected file. All phases combined. Differences in sampling interval, workload and device can affect results.</string>
     <string name="lab_average">Mean</string>
     <string name="lab_bad">Cannot load this file. Select a complete, unmodified Modify Lab CSV. The current capture has been kept.</string>
     <string name="lab_source">Loaded from CSV</string>

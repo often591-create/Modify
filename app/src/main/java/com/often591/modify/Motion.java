@@ -23,7 +23,7 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
         if (!ValueAnimator.areAnimatorsEnabled()) return 0;
         return ToolProfiles.choice(context,"motion",1);
     }
-    static void tap(View view) {
+    public static void tap(View view) {
         if (prefs(view.getContext()).getBoolean("touchFeedback", false))
             view.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
     }

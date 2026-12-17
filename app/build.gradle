@@ -8,8 +8,8 @@ android {
         applicationId 'com.often591.modify'
         minSdk 26
         targetSdk 35
-        versionCode 120
-        versionName '1.8.0'
+        versionCode 121
+        versionName '1.9.0'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64' }
         externalNativeBuild { cmake { arguments '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON' } }
@@ -76,9 +76,47 @@ tasks.configureEach {
 }
 
 def publicSamples = layout.buildDirectory.dir('generated/publicSamples')
-def fetchPublicSamples = tasks.register('fetchPublicSamples', Exec) {
-    commandLine 'python3', rootProject.file('tools/fetch_public_samples.py').absolutePath, publicSamples.get().asFile.absolutePath
+def sampleCatalog = rootProject.file('tools/public-samples.sha256')
+def cachedTestApk = providers.gradleProperty('modifySampleApk').orNull
+def sampleScript = rootProject.file('tools/fetch_public_samples.py')
+def fetchPublicSamples = tasks.register('fetchPublicSamples', cachedTestApk ? DefaultTask : Exec) {
+    inputs.file(sampleCatalog)
+    if (cachedTestApk) {
+        inputs.file(cachedTestApk)
+    } else {
+        inputs.file(sampleScript)
+        commandLine 'python3', sampleScript.absolutePath, publicSamples.get().asFile.absolutePath
+    }
     outputs.dir(publicSamples)
+    doLast {
+        def samples = new File(publicSamples.get().asFile, 'public-samples')
+        samples.mkdirs()
+        def expected = [:]
+        sampleCatalog.readLines('UTF-8').each { line ->
+            def fields = line.split('  ')
+            if (fields.length != 2 || !(fields[0] ==~ /[a-f0-9]{64}/) || !(fields[1] ==~ /[a-zA-Z0-9_]+\.[a-z0-9]+/))
+                throw new GradleException('Invalid public sample catalog')
+            expected[fields[1]] = fields[0]
+        }
+        if (cachedTestApk) {
+            new java.util.zip.ZipFile(new File(cachedTestApk)).withCloseable { archive ->
+                expected.keySet().each { name ->
+                    def entry = archive.getEntry('assets/public-samples/' + name)
+                    if (!entry || entry.size < 1 || entry.size > 20*1024*1024)
+                        throw new GradleException('Missing or invalid public sample ' + name)
+                    archive.getInputStream(entry).withCloseable { stream ->
+                        new File(samples, name).bytes = stream.readNBytes((int)entry.size)
+                    }
+                }
+            }
+        }
+        if (expected.size() != 14 || new HashSet(Arrays.asList(samples.list())) != expected.keySet())
+            throw new GradleException('Unexpected public sample set')
+        expected.each { name, digest ->
+            def actual = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance('SHA-256').digest(new File(samples, name).bytes))
+            if (actual != digest) throw new GradleException('Public sample digest mismatch for ' + name)
+        }
+    }
 }
 android.sourceSets.androidTest.assets.srcDir(publicSamples.get().asFile)
 tasks.configureEach {

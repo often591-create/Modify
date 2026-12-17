@@ -20,8 +20,27 @@ final class SessionClock {
         return out.toString();
     }
     SessionClock(int minutes){
-        if(minutes<0||minutes>1440)throw new IllegalArgumentException();
-        duration=minutes*60000L;
+        this(minutes,0);
+    }
+    SessionClock(int minutes,int seconds){
+        if(minutes<0||minutes>1440||seconds<0||seconds>=60||minutes==1440&&seconds>0)
+            throw new IllegalArgumentException();
+        duration=minutes*60000L+seconds*1000L;
+    }
+    SessionClock reset(){return new SessionClock((int)(duration/60000),(int)(duration/1000%60));}
+    long[] bestWindow(int count){
+        if(count<1||count>splits.size())return null;
+        long best=Long.MAX_VALUE,total=0;
+        int first=0;
+        ArrayDeque<Long> recent=new ArrayDeque<>();
+        Iterator<long[]> rows=splits.descendingIterator();
+        while(rows.hasNext()){
+            long[] row=rows.next();
+            recent.addLast(row[2]);total+=row[2];
+            if(recent.size()>count)total-=recent.removeFirst();
+            if(recent.size()==count&&total<best){best=total;first=(int)row[0]-count+1;}
+        }
+        return new long[]{first,best};
     }
     long passed(long now){
         long elapsed=base+(running?Math.max(0,now-started):0);

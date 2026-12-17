@@ -1,0 +1,4 @@
+<resources>
+    <string name="clip_map_title">New channel clipping</string>
+    <string name="clip_map_note">Blue · newly at 0 (%1$d)\nRed · newly at 255 (%2$d)\nCompared opaque preview samples %3$d. The saved image is unaffected.</string>
+</resources>

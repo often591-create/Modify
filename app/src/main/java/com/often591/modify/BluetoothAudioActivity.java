@@ -22,12 +22,28 @@ public final class BluetoothAudioActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private AudioManager audio;
     private TextView output;
-    private final java.util.ArrayDeque<String> readings=new java.util.ArrayDeque<>();
-    private String previous,baseline;
-    private String difference(String a,String b){
-        java.util.List<String> lines=new java.util.ArrayList<>(java.util.Arrays.asList(a.split("\n")));
-        for(String line:b.split("\n"))lines.remove(line);
-        return String.join("\n",lines);
+    private final java.util.ArrayDeque<AudioSnapshot> readings=new java.util.ArrayDeque<>();
+    private AudioSnapshot previous,baseline;
+    private void compare(AudioSnapshot first,AudioSnapshot last){
+        String message=getString(R.string.bt_unavailable);
+        if(first!=null&&last!=null){
+            String old=first.difference(last),now=last.difference(first);
+            message=first.same(last)?getString(R.string.bt_equal):
+                getString(R.string.bt_before)+" · "+first.time+"\n"+(old.isEmpty()?"—":old)
+                +"\n\n"+getString(R.string.bt_after)+" · "+last.time+"\n"+(now.isEmpty()?"—":now);
+        }
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.bt_compare)
+            .setMessage(message).setPositiveButton(android.R.string.ok,null).show();
+    }
+    private void selectReadings(){
+        java.util.List<AudioSnapshot> copy=new java.util.ArrayList<>(readings);
+        if(copy.size()<2){Toast.makeText(this,R.string.audio_need_two,Toast.LENGTH_LONG).show();return;}
+        java.util.Collections.reverse(copy);
+        java.util.List<String> labels=new java.util.ArrayList<>();
+        for(AudioSnapshot item:copy)labels.add(item.toString());
+        SearchPicker.show(this,R.string.audio_choose_first,labels.subList(0,copy.size()-1),i->
+            SearchPicker.show(this,R.string.audio_choose_last,labels.subList(i+1,copy.size()),j->
+                compare(copy.get(i),copy.get(i+j+1))));
     }
     private TextView history;
     private TextView summary;
@@ -93,16 +109,8 @@ public final class BluetoothAudioActivity extends Activity {
             readings.clear();previous=baseline=null;history.setText(R.string.bt_no_change);
             success=changed=unavailable=0;counts();
         }));
-        Desk.secondary(Ui.button(page,getString(R.string.bt_compare),v->{
-            String message=getString(R.string.bt_unavailable);
-            if(baseline!=null){
-                String old=difference(baseline,previous),now=difference(previous,baseline);
-                message=old.isEmpty()&&now.isEmpty()?getString(R.string.bt_equal):
-                    getString(R.string.bt_before)+"\n"+old+"\n\n"+getString(R.string.bt_after)+"\n"+now;
-            }
-            new android.app.AlertDialog.Builder(this).setTitle(R.string.bt_compare)
-                .setMessage(message).setPositiveButton(android.R.string.ok,null).show();
-        }));
+        Desk.secondary(Ui.button(page,getString(R.string.bt_compare),v->compare(baseline,previous)));
+        Desk.secondary(Ui.button(page,getString(R.string.audio_compare_any),v->selectReadings()));
     }
 
     @Override protected void onStart() {
@@ -160,13 +168,14 @@ public final class BluetoothAudioActivity extends Activity {
                     pending = null;
                     output.setText(message);
                     if(message.equals(getString(R.string.bt_unavailable)))unavailable++;else success++;
-                    if(!message.equals(getString(R.string.bt_unavailable))&&!message.equals(previous)){
+                    AudioSnapshot reading=new AudioSnapshot(java.text.DateFormat.getTimeInstance().format(new java.util.Date()),message);
+                    if(!message.equals(getString(R.string.bt_unavailable))&&!reading.same(previous)){
                         if(previous!=null)changed++;
-                        readings.addFirst(java.text.DateFormat.getTimeInstance().format(new java.util.Date())+"\n"+message);
+                        readings.addFirst(reading);
                         if(readings.size()>10)readings.removeLast();
-                        if(previous!=null)history.setText(String.join("\n\n",readings));
-                        if(baseline==null)baseline=message;
-                        previous=message;
+                        if(previous!=null)history.setText(android.text.TextUtils.join("\n\n",readings));
+                        if(baseline==null)baseline=reading;
+                        previous=reading;
                     }
                     counts();
                 });
@@ -217,7 +226,7 @@ public final class BluetoothAudioActivity extends Activity {
             CharSequence name = d.getProductName();
             if (out.length() > 0) out.append("\n\n");
             out.append(profile);
-            if (name != null && name.length() > 0) out.append(" · ").append(name);
+            if (name != null && name.length() > 0) out.append(" · ").append(name.toString().replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]"," "));
             out.append('\n').append(getString(R.string.bt_rates,
                     BluetoothAudioPolicy.values(d.getSampleRates(), unknown, " Hz")));
             out.append('\n').append(getString(R.string.bt_channels,

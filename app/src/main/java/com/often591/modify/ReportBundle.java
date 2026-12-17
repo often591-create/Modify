@@ -38,6 +38,15 @@ final class ReportBundle {
     private String sample=UUID.randomUUID().toString();
     private int nameBytes;
     private int nested;
+    private int containers;
+    static boolean packedText(String path){
+        String name=leaf(path).toLowerCase(Locale.ROOT);
+        return name.endsWith(".gz")&&candidate(name.substring(0,name.length()-3));
+    }
+    static boolean zipCandidate(String path){
+        String lower=path.toLowerCase(Locale.ROOT);
+        return reportZip(path)||(lower.endsWith(".zip")&&!lower.startsWith("fs/")&&!lower.contains("/fs/"));
+    }
     volatile String phase="";
     static boolean reportZip(String path){
         String name=leaf(path).toLowerCase(Locale.ROOT);
@@ -74,7 +83,8 @@ final class ReportBundle {
         if(++visited>MAX_FILES)throw new BugReportFiles.Invalid("tooManyEntries");
     }
     void skip(String name,int state)throws IOException{
-        if(state==UNREADABLE&&(namedMain(name)||reportZip(name)||leaf(name).equalsIgnoreCase("main_entry.txt")))
+        if(state==UNREADABLE&&(namedMain(name)||reportZip(name)||leaf(name).equalsIgnoreCase("main_entry.txt")
+                ||packedText(name)&&namedMain(name.substring(0,name.length()-3))))
             throw new BugReportFiles.Invalid("invalidMain");
         account();
         if(sources.size()<MAX_SOURCES&&nameBytes<1024*1024){
@@ -131,18 +141,20 @@ final class ReportBundle {
                 check();
                 String name=prefix+entry.getName();
                 if(entry.isDirectory()){account();drain(zip,null,null);}
-                else if(valid(entry.getName())&&valid(name)&&reportZip(name))nested(name,zip,depth+1);
-                else file(name,zip,false);
+                else if(!valid(entry.getName())){skip(name,UNSAFE);drain(zip,null,null);}
+                else file(name,zip,false,depth);
                 zip.closeEntry();
             }
         }
     }
-    private void nested(String name,InputStream input,int depth)throws IOException{
-        account();
-        if(depth>3||++nested>16)throw new BugReportFiles.Invalid("depth");
-        phase="nested";
-        // Charge the embedded ZIP and its expanded payload against the same global limit.
-        InputStream limited=new FilterInputStream(input){
+    private InputStream budgeted(InputStream input){
+        return new FilterInputStream(input){
+            @Override public int read()throws IOException{
+                check();int value=super.read();
+                if(value>=0&&--remaining<0)throw new BugReportFiles.Invalid("tooLarge");
+                return value;
+            }
+            @Override public void close(){}
             @Override public int read(byte[] bytes,int off,int len)throws IOException{
                 check();
                 int n=super.read(bytes,off,(int)Math.min(len,remaining+1));
@@ -151,7 +163,13 @@ final class ReportBundle {
                 return n;
             }
         };
-        int before=sources.size();
+    }
+    private void nested(String name,InputStream input,int depth,boolean required)throws IOException{
+        account();
+        if(depth>3||++containers>16)throw new BugReportFiles.Invalid("depth");
+        phase="nested";
+        InputStream limited=budgeted(input);
+        int before=sources.size(),pointerCount=pointers.size();
         archive(limited,name+"!/",depth);
         // ZipInputStream stops before the central directory. Consume the tail for CRC and quota checks.
         byte[] tail=new byte[8192];
@@ -161,7 +179,17 @@ final class ReportBundle {
             Source item=sources.get(i);
             if(item.state==TEXT&&item.evidence.dump){found=true;break;}
         }
-        if(!found)throw new BugReportFiles.Invalid("nested");
+        if(found)nested++;
+        else{
+            for(int i=before;i<sources.size();i++)if(namedMain(sources.get(i).name))required=true;
+            if(required||pointers.size()!=pointerCount)throw new BugReportFiles.Invalid("nested");
+            // Unrelated archives must never contribute a fallback primary or event counts.
+            while(sources.size()>before){
+                Source item=sources.remove(sources.size()-1);
+                if(item.staged!=null&&!item.staged.delete())throw new IOException();
+            }
+            skip(name,OTHER);
+        }
         phase="";
     }
     private long drain(InputStream in,OutputStream out,ReportEvidence scan)throws IOException{
@@ -179,8 +207,36 @@ final class ReportBundle {
         return bytes;
     }
     void file(String name,InputStream in,boolean single)throws IOException{
+        file(name,in,single,0);
+    }
+    private void file(String name,InputStream in,boolean single,int depth)throws IOException{
         if(valid(name)&&(namedMain(name)||leaf(name).equalsIgnoreCase("main_entry.txt")))expected=true;
-        if(!single&&valid(name)&&reportZip(name)){nested(name,in,1);return;}
+        if(!single&&valid(name)&&zipCandidate(name)){
+            BufferedInputStream probe=new BufferedInputStream(in,8192);probe.mark(10);
+            boolean zip=probe.read()=='P'&&probe.read()=='K'&&probe.read()==3&&probe.read()==4;
+            probe.read();probe.read();
+            int flags=probe.read();probe.read();
+            int method=probe.read()|(probe.read()<<8);
+            probe.reset();
+            if(zip&&!reportZip(name)&&((flags&1)!=0||method!=ZipEntry.DEFLATED&&method!=ZipEntry.STORED)){
+                skip(name,UNREADABLE);drain(probe,null,null);return;
+            }
+            if(zip||reportZip(name)){nested(name,probe,depth+1,reportZip(name));return;}
+            skip(name,OTHER);drain(probe,null,null);return;
+        }
+        if(!single&&valid(name)&&packedText(name)){
+            String plain=name.substring(0,name.length()-3);
+            if(namedMain(plain))expected=true;
+            int first=sources.size();
+            InputStream bounded=budgeted(in);
+            try(GZIPInputStream gzip=new GZIPInputStream(bounded,65536)){
+                file(name,gzip,true,depth);
+            }
+            while(bounded.read(block,0,block.length)>0)check();
+            if(namedMain(plain)&&(sources.size()==first||sources.get(first).evidence==null||!sources.get(first).evidence.dump))
+                throw new BugReportFiles.Invalid("invalidMain");
+            return;
+        }
         if(!valid(name)||!single&&!candidate(name)){
             skip(name,valid(name)?OTHER:UNSAFE);
             drain(in,null,null);
@@ -223,7 +279,7 @@ final class ReportBundle {
         }
         src.sha=digest.digest();
         scan.finish();
-        if(!single&&leaf(name).equalsIgnoreCase("main_entry.txt")&&(scan.binary||src.bytes>4096||scan.damaged!=0||scan.padding!=0))
+        if(!single&&leaf(name).equalsIgnoreCase("main_entry.txt")&&(src.bytes==0||scan.binary||src.bytes>4096||scan.damaged!=0||scan.padding!=0))
             throw new BugReportFiles.Invalid("invalidMain");
         if(src.bytes==0||scan.binary||scan.lines==scan.skipped&&scan.lines>0){
             src.state=src.bytes==0?EMPTY:BINARY;
@@ -296,7 +352,9 @@ final class ReportBundle {
         if(namedMain(s.name))return 5;
         return 4;
     }
-    File finish()throws IOException{
+    interface MainChoice { int choose(List<Source> choices)throws IOException; }
+    File finish()throws IOException{return finish(null);}
+    File finish(MainChoice picker)throws IOException{
         check();
         Source main=null;
         Set<String> targets=new HashSet<>(pointers.values());
@@ -308,11 +366,13 @@ final class ReportBundle {
                 throw new BugReportFiles.Invalid("invalidMain");
         }
         if(!matched.equals(targets))throw new BugReportFiles.Invalid("invalidMain");
+        List<Source> candidates=new ArrayList<>();
         int best=0;
         for(Source s:sources)if(s.state==TEXT){
             if(!targets.isEmpty()&&!targets.contains(s.name))continue;
             if(targets.isEmpty()&&named&&!namedMain(s.name))continue;
             int score=rank(s);
+            if(score>=4)candidates.add(s);
             if(nested>0&&score>=4&&s.name.contains("!/"))score+=10;
             if(main==null||score>best||score==best&&(s.bytes>main.bytes||
                     s.bytes==main.bytes&&s.name.compareTo(main.name)<0)){best=score;main=s;}
@@ -321,6 +381,21 @@ final class ReportBundle {
         if(!verified&&(expected||nested>0||named))throw new BugReportFiles.Invalid("invalidMain");
         if(!verified&&!"FILE".equals(kind)&&best<2)throw new BugReportFiles.Invalid("noText");
         if(main==null)throw new BugReportFiles.Invalid("noText");
+        if(candidates.size()>1){
+            final Source preferred=main;
+            candidates.sort(Comparator.comparingInt((Source s)->s==preferred?0:1).thenComparing(s->s.name));
+            Map<java.nio.ByteBuffer,Source> distinct=new LinkedHashMap<>();
+            for(Source s:candidates)distinct.putIfAbsent(java.nio.ByteBuffer.wrap(s.sha),s);
+            if(distinct.size()>1){
+                if(picker==null)throw new BugReportFiles.Invalid("multipleMain");
+                List<Source> choices=new ArrayList<>(distinct.values());
+                int selected=picker.choose(Collections.unmodifiableList(choices));
+                check();
+                if(selected<0||selected>=choices.size())throw new InterruptedIOException();
+                main=choices.get(selected);
+            }
+            isolate(main,candidates);
+        }
         main.primary=true;
         // Only a fixed local path goes to the native reader. Never pass an archive-supplied path.
         File target=new File(dir,"report.txt");
@@ -347,6 +422,36 @@ final class ReportBundle {
         save();
         if(target.length()!=main.bytes)throw new BugReportFiles.Invalid("invalidMain");
         return target;
+    }
+    // Never attribute another report's files to the selection. Shared directories
+    // have no reliable owner for their attachments when different reports coexist.
+    private void isolate(Source selected,List<Source> candidates)throws IOException{
+        String base=parent(selected.name);
+        TreeSet<String> excluded=new TreeSet<>();
+        Set<Source> other=new HashSet<>(candidates);
+        other.remove(selected);
+        for(Source item:other){
+            String prefix=parent(item.name);
+            if(prefix.startsWith(base)&&(!prefix.equals(base)||!Arrays.equals(selected.sha,item.sha)))
+                excluded.add(prefix);
+        }
+        String ancestor=null;
+        for(Iterator<String> it=excluded.iterator();it.hasNext();){
+            String path=it.next();
+            if(ancestor!=null&&path.startsWith(ancestor))it.remove();
+            else ancestor=path;
+        }
+        for(Iterator<Source> iterator=sources.iterator();iterator.hasNext();){
+            check();
+            Source item=iterator.next();
+            if(item==selected)continue;
+            String prefix=excluded.floor(item.name);
+            boolean remove=other.contains(item)||!item.name.startsWith(base)||prefix!=null&&item.name.startsWith(prefix);
+            if(remove){
+                if(item.staged!=null&&!item.staged.delete())throw new IOException();
+                iterator.remove();omitted++;
+            }
+        }
     }
     private static void move(File from,File to)throws IOException{
         if(to.exists()||!from.renameTo(to))throw new BugReportFiles.Invalid("workdir");

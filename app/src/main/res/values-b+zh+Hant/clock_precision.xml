@@ -1,0 +1,6 @@
+<resources>
+    <string name="timer_range">可設定 1 秒至 24 小時</string>
+    <string name="timer_min">分鐘</string>
+    <string name="timer_sec">秒（0–59）</string>
+    <string name="timer_window">最近 30 圈內最快連續圈段 · #%1$d–%2$d · 合計 %3$s</string>
+</resources>

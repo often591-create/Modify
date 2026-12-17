@@ -19,33 +19,45 @@ final class LoadedFilter<T> {
     private boolean byBand;
     private final String[] bands;
     private final Function<T,String> category;
-    LoadedFilter(LinearLayout parent,List<T> loaded,Function<T,String> name,ToLongFunction<T> size,Function<T,String> category,Runnable apply){
+    private final ToLongFunction<T> timestamp;
+    private final String[] windows;
+    private int window;
+    LoadedFilter(LinearLayout parent,List<T> loaded,Function<T,String> name,ToLongFunction<T> size,Function<T,String> category,
+                 ToLongFunction<T> timestamp,int title,Runnable apply){
+        this.timestamp=timestamp;windows=parent.getResources().getStringArray(R.array.time_windows);
         this.category=category;bands=parent.getResources().getStringArray(R.array.storage_bands);
         this.loaded=loaded;this.name=name;this.size=size;
-        modes=parent.getResources().getStringArray(R.array.loaded_modes);
+        List<String> sorts=new ArrayList<>(Arrays.asList(parent.getResources().getStringArray(R.array.loaded_modes)));
+        Collections.addAll(sorts,parent.getResources().getStringArray(R.array.time_sort));modes=sorts.toArray(new String[0]);
         button=Ui.button(parent,"",v->{
             android.content.Context c=v.getContext();
             EditText field=new EditText(c);field.setSingleLine(true);
             field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(120)});
             field.setHint(R.string.power_files);field.setText(query);
-            int[] choice={order};
             LinearLayout form=Desk.line(c,false);Desk.pad(form,14,4);form.addView(field);
-            AlertDialog dialog=new AlertDialog.Builder(c).setTitle(R.string.loaded_title).setView(form)
-                    .setSingleChoiceItems(modes,order,(d,i)->choice[0]=i)
+            ScrollView scroll=new ScrollView(c);scroll.addView(form);
+            Ui.text(form,c.getString(title),13);
+            Spinner time=new Spinner(c);form.addView(time);
+            time.setAdapter(new ArrayAdapter<>(c,android.R.layout.simple_spinner_dropdown_item,windows));time.setSelection(window);
+            Spinner sort=new Spinner(c);form.addView(sort);
+            sort.setAdapter(new ArrayAdapter<>(c,android.R.layout.simple_spinner_dropdown_item,modes));sort.setSelection(order);
+            Runnable use=()->{
+                query=field.getText().toString().trim();order=Math.max(0,sort.getSelectedItemPosition());
+                window=Math.max(0,time.getSelectedItemPosition());apply.run();
+            };
+            AlertDialog dialog=new AlertDialog.Builder(c).setTitle(R.string.loaded_title).setView(scroll)
                     .setNeutralButton(R.string.loaded_reset,(d,i)->{reset();order=0;apply.run();})
                     .setNegativeButton(android.R.string.cancel,null)
-                    .setPositiveButton(android.R.string.ok,(d,i)->{
-                        query=field.getText().toString().trim();order=choice[0];apply.run();
-                    }).create();
+                    .setPositiveButton(android.R.string.ok,(d,i)->use.run()).create();
             Desk.secondary(Ui.button(form,c.getString(R.string.storage_profile),tap->{
-                dialog.dismiss();query=field.getText().toString().trim();order=choice[0];apply.run();profile(apply);
+                dialog.dismiss();use.run();profile(apply);
             }));
             dialog.show();
         });
         Desk.secondary(button);update();
     }
-    void reset(){query="";group=null;}
-    boolean active(){return !query.isEmpty()||group!=null;}
+    void reset(){query="";group=null;window=0;}
+    boolean active(){return !query.isEmpty()||group!=null||window!=0;}
     private String key(T item,boolean band){
         if(band)return bands[StorageProfile.band(size.applyAsLong(item))];
         String text=category.apply(item);
@@ -82,7 +94,9 @@ final class LoadedFilter<T> {
         table.setAdapter(adapter);
         Runnable render=()->{
             StorageProfile stats=new StorageProfile();SmartQuery terms=new SmartQuery(query,false,true);
+            long now=System.currentTimeMillis();
             for(T item:loaded){
+                if(!FileWindow.matches(timestamp.applyAsLong(item),now,window))continue;
                 long bytes=size.applyAsLong(item);
                 if(terms.matches(name.apply(item),bytes,-1,-1,-1))stats.add(key(item,mode.getSelectedItemPosition()==1),bytes);
             }
@@ -106,8 +120,9 @@ final class LoadedFilter<T> {
     void update(){
         visible.clear();
         SmartQuery term=new SmartQuery(query,false,true);
-        long bytes=0;
+        long bytes=0,now=System.currentTimeMillis();
         for(T item:loaded){
+            if(!FileWindow.matches(timestamp.applyAsLong(item),now,window))continue;
             long amount=size.applyAsLong(item);
             if((group==null||group.equals(key(item,byBand)))&&term.matches(name.apply(item),amount,-1,-1,-1)){
                 visible.add(item);
@@ -116,9 +131,11 @@ final class LoadedFilter<T> {
         }
         if(order==1)visible.sort(Comparator.comparing(name,String.CASE_INSENSITIVE_ORDER));
         if(order==2)visible.sort(Comparator.comparingLong(size).reversed());
+        if(order==3||order==4)visible.sort((a,b)->FileWindow.compare(timestamp.applyAsLong(a),timestamp.applyAsLong(b),now,order==3));
         String label=button.getContext().getString(R.string.loaded_count,modes[order],visible.size(),loaded.size());
         if(bytes>0)label+=" · "+android.text.format.Formatter.formatShortFileSize(button.getContext(),bytes);
         String summary=group==null?query:group+" "+query;
+        if(window>0)summary=windows[window]+" "+summary;
         button.setText(active()?button.getContext().getString(R.string.loaded_term,label,summary):label);
         button.setMaxLines(2);
     }

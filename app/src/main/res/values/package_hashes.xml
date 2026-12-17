@@ -1,0 +1,10 @@
+<resources>
+    <string name="parts_title">Review APK and OBB hashes</string>
+    <string name="parts_note">Compares SHA-256 of the extracted components across this installation plan. Paste one hash or SHA256SUMS entry per line. Names and order are ignored. Duplicate hashes must occur equally often. This does not verify publisher identity or change installation checks.</string>
+    <string name="parts_list">Inspect individual components</string>
+    <string name="parts_compare">Compare pasted SHA-256 list</string>
+    <string name="parts_ok">All component hashes match</string>
+    <string name="parts_no">Incomplete or different list</string>
+    <string name="parts_counts">Matched %1$d / %2$d · Extra %3$d · Invalid %4$d</string>
+    <string name="parts_limit">Limit of 65,536 characters. Paste rejected.</string>
+</resources>

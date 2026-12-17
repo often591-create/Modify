@@ -1,0 +1,8 @@
+<resources>
+    <string name="drift_title">Changes since baseline</string>
+    <string name="drift_hint">Current filter only. Each group counts distinct apps. Tap an app to compare the baseline with the last scan.</string>
+    <string name="drift_empty">No changes in this selection since the baseline.</string>
+    <string name="drift_absent">Not visible</string>
+    <string name="drift_none">Not declared</string>
+    <string name="drift_direction">Baseline → Last scan</string>
+</resources>

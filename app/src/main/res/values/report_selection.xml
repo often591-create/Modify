@@ -1,0 +1,4 @@
+<resources>
+    <string name="report_choose_main">Choose a verified main report</string>
+    <string name="report_choose_help">Different reports were found. Only files attributable to the selected report will be analyzed. Shared attachments will be skipped.</string>
+</resources>

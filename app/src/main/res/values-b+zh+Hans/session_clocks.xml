@@ -7,7 +7,6 @@
     <string name="session_laps">最近计圈 · 累计／单圈</string>
     <string name="session_reset">重置</string>
     <string name="session_back">返回时钟</string>
-    <string name="session_minutes">倒计时分钟数（1–1440）</string>
     <string name="session_help">仅画面提示，没有闹铃或后台服务。离开工具会结束计时。点数字打开控制。</string>
     <string name="session_done">时间到</string>
     <string name="session_bt">在此页面定期读取</string>

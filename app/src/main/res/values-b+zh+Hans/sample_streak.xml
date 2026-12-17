@@ -1,0 +1,4 @@
+<resources>
+    <string name="sample_missing">缺失 %1$d 条</string>
+    <string name="sample_streak">达标 %1$d 段 · 最长连续 %2$d 条（%3$s 至 %4$s）</string>
+</resources>

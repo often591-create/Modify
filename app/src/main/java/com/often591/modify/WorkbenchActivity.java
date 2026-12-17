@@ -458,7 +458,7 @@ public final class WorkbenchActivity extends Activity {
                 new android.app.AlertDialog.Builder(this).setItems(R.array.bench_sort_set,(d,i)->{
                     if(session.busy())return;
                     ArrayList<BenchSession.Item> ordered=new ArrayList<>(session.items.values());
-                    if(i==0)ordered.sort((a,b)->name(a).compareToIgnoreCase(name(b)));
+                    if(i==0)ordered.sort((a,b)->BatchOrder.compare(name(a),name(b)));
                     if(i==1)ordered.sort((a,b)->Long.compare(b.size,a.size));
                     if(i==2)java.util.Collections.reverse(ordered);
                     session.items.clear();

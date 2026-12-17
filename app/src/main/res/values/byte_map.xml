@@ -1,0 +1,8 @@
+<resources>
+    <string name="diff_map">Difference distribution</string>
+    <string name="diff_explain">Each bar covers a range of the longer file. Height is the fraction of differing bytes. Use the slider to inspect any range, including those beyond the preview.</string>
+    <string name="diff_long">Longest consecutive difference</string>
+    <string name="diff_extra">Unpaired trailing bytes</string>
+    <string name="diff_next">Next difference</string>
+    <string name="diff_csv">Copy distribution CSV without file contents</string>
+</resources>

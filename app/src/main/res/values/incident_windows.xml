@@ -1,0 +1,9 @@
+<resources>
+    <string name="window_title">Event activity by time</string>
+    <string name="window_note">Groups the current results by date, section and fixed time interval. Ranked by distinct source lines. Multiple markers can describe one incident. Undated events are omitted.</string>
+    <string name="window_package">Separate by package and omit unknown owners</string>
+    <string-array name="window_size"><item>10 seconds</item><item>1 minute</item><item>5 minutes</item></string-array>
+    <string name="window_totals">Intervals %1$d · Omitted %2$d</string>
+    <string name="window_hits">Lines %1$d · Markers %2$d · Packages %3$d</string>
+    <string name="window_line">Line %1$d</string>
+</resources>

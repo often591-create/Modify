@@ -55,7 +55,8 @@ final class ReportTree {
                 if(Document.MIME_TYPE_DIR.equals(cursor.getString(mime))){
                     try{walk(child,relative+"/",depth+1);}
                     catch(SecurityException denied){bundle.skip(relative,ReportBundle.UNREADABLE);}
-                }else if(!ReportBundle.candidate(relative)&&!ReportBundle.reportZip(relative))bundle.skip(relative,ReportBundle.OTHER);
+                }else if(!ReportBundle.candidate(relative)&&!ReportBundle.zipCandidate(relative)&&!ReportBundle.packedText(relative))
+                    bundle.skip(relative,ReportBundle.OTHER);
                 else{
                     InputStream input;
                     try{input=resolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree,child));}

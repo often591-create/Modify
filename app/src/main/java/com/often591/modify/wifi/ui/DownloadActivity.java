@@ -24,6 +24,7 @@ import com.often591.modify.R;
 import com.often591.modify.wifi.core.Downloader;
 import com.often591.modify.wifi.core.Fmt;
 import com.often591.modify.wifi.service.DownloadService;
+import com.often591.modify.wifi.service.TransferTrace;
 import com.often591.modify.wifi.service.Notify;
 
 /** Download mode: paste a direct link, choose where to save, download over several connections. */
@@ -37,6 +38,7 @@ public class DownloadActivity extends BaseActivity {
     private TransferGraph graph;
     private int visibleSamples=60;
     private TextView chartLabel;
+    private Button review;
     private Button cap;
     private Button profiles;
     private TextView status, resultTitle;
@@ -117,8 +119,10 @@ public class DownloadActivity extends BaseActivity {
             .setItems(new String[]{"15","30","60"},(dialog,index)->{
                 visibleSamples=15<<index;
                 getSharedPreferences("traffic",0).edit().putInt("download_window",visibleSamples).apply();
-                displaySamples(DownloadService.transferSamples());
+                displaySamples(DownloadService.transferWindow(visibleSamples));
             }).show());
+        review=Ui.button(this,getString(R.string.transfer_detail),v->reviewTransfer());
+        review.setTag("transfer.review");box.addView(review);
         start = Ui.primary(this, getString(R.string.wd_dl_start), v -> primary());
         box.addView(start);
         cancel = Ui.button(this, getString(R.string.wd_dl_cancel), v -> confirmCancel());
@@ -319,8 +323,9 @@ public class DownloadActivity extends BaseActivity {
             } catch (NumberFormatException | ArithmeticException e) { done = 0; }
             p = size > 0 ? (int) Math.min(99, done * 100d / size) : 0;
         }
-        double[] points=DownloadService.transferSamples();
-        boolean draw=points.length>=2&&(running||available);
+        TransferTrace.Window points=DownloadService.transferWindow(visibleSamples);
+        boolean draw=points.samples.length>0&&(running||available||kept);
+        review.setVisibility(draw?View.VISIBLE:View.GONE);
         graph.setVisibility(draw?View.VISIBLE:View.GONE);
         chartLabel.setVisibility(draw?View.VISIBLE:View.GONE);
         if(draw)displaySamples(points);
@@ -473,8 +478,32 @@ public class DownloadActivity extends BaseActivity {
                     } else DownloadService.discard(this, uri);
                 }));
     }
-    private void displaySamples(double[] points){
-        double[] window=java.util.Arrays.copyOfRange(points,Math.max(0,points.length-visibleSamples),points.length);
+    private void displaySamples(TransferTrace.Window window){
         chartLabel.setText(graph.show(window)+"\n"+getString(R.string.sample_window,visibleSamples)+" ▾");
+    }
+    private void reviewTransfer(){
+        TransferTrace.Window data=DownloadService.transferWindow(visibleSamples);
+        if(data.samples.length==0)return;
+        StringBuilder text=new StringBuilder(getString(R.string.transfer_explain));
+        text.append("\n\n").append(getString(R.string.transfer_elapsed,data.attempts,data.duration/1e9,Fmt.rate(data.mean)))
+            .append("\n").append(getString(R.string.transfer_idle,data.zero/1e9,data.longest/1e9));
+        int attempt=-1;
+        for(TransferTrace.Interval row:data.samples){
+            if(attempt!=row.attempt){
+                attempt=row.attempt;text.append("\n\n").append(getString(R.string.transfer_attempt,attempt));
+            }
+            text.append('\n').append(Math.round(row.nanos/1e6)).append(" ms · ")
+                .append(Fmt.size(row.bytes)).append(" · ").append(Fmt.rate(row.rate()));
+        }
+        new AlertDialog.Builder(this).setTitle(R.string.transfer_detail).setMessage(text)
+            .setPositiveButton(android.R.string.ok,null).setNeutralButton(R.string.transfer_copy,(d,w)->{
+                try{
+                    ClipboardManager cb=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+                    cb.setPrimaryClip(ClipData.newPlainText("transfer.csv",data.csv()));
+                    if(Build.VERSION.SDK_INT<33)android.widget.Toast.makeText(this,R.string.desk_copy_done,android.widget.Toast.LENGTH_SHORT).show();
+                }catch(RuntimeException unavailable){
+                    android.widget.Toast.makeText(this,R.string.desk_copy_error,android.widget.Toast.LENGTH_SHORT).show();
+                }
+            }).show();
     }
 }

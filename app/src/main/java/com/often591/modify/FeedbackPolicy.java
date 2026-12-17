@@ -6,6 +6,17 @@ final class FeedbackPolicy {
     static final String ISSUE_URL = "https://github.com/often591-create/Modify/issues/new";
     enum Category { GENERAL, SHIZUKU_AUTH_FAILED, SHIZUKU_TEST_FAILED, LOG_OPEN_FAILED, LOG_READ_FAILED, LOG_CANCELLED, LOG_SUMMARY_READY }
 
+    private static final java.util.regex.Pattern PRIVATE=java.util.regex.Pattern.compile(
+        "(?i)\\b(?:https?|content|file)://[^\\s]+"
+        +"|\\b(?:authorization|password|token|api[_-]?key|cookie)\\s*[:=][^\\n]*"
+        +"|[\\p{L}\\p{N}._%+\\-]+@[\\p{L}\\p{N}.\\-]+\\.[\\p{L}]{2,}"
+        +"|(?<![0-9a-f])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![0-9a-f])"
+        +"|(?<![\\d.])(?:\\d{1,3}\\.){3}\\d{1,3}(?![\\d.])"
+        +"|\\d{9,}");
+    static String masked(String description){
+        return PRIVATE.matcher(cleanDescription(description)).replaceAll("***");
+    }
+
     static String report(String version, int code, String release, int api, String maker, String model,
                          Category category, String description) {
         String body = cleanDescription(description);

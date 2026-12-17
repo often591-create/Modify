@@ -65,7 +65,8 @@ public class RecycleActivity extends Activity {
         progress.setIndeterminate(true); progress.setVisibility(View.GONE); box.addView(progress);
         status = Ui.text(box, "", 13);
         list = new ListView(this);
-        filter=new LoadedFilter<>(box,rows,r->r.item.name+" "+r.item.packageDir(),r->r.item.size,r->r.item.packageDir(),()->{
+        filter=new LoadedFilter<>(box,rows,r->r.item.name+" "+r.item.packageDir(),r->r.item.size,r->r.item.packageDir(),
+            r->r.item.deleted,R.string.time_deleted,()->{
             filter.update();adapter.notifyDataSetChanged();list.setSelection(0);updateButtons();
         });
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, filter.visible);
@@ -114,6 +115,7 @@ public class RecycleActivity extends Activity {
             Shell.ui(() -> {
                 if (isDestroyed() || isFinishing() || token != generation) return;
                 busy = false; rows.clear();
+                last=null;
                 if (done != null) { last = done; for (RecycleBin.Item item : done.items) rows.add(new Row(item)); }
                 filter.update();adapter.notifyDataSetChanged();
                 status.setText(failure != null ? failure : rows.isEmpty() ? getString(R.string.rb_is_empty) : getString(R.string.rb_hint));

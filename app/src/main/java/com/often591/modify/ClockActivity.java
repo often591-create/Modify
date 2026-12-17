@@ -28,18 +28,28 @@ public final class ClockActivity extends Activity {
     private void redraw(){handler.removeCallbacks(tick);tick.run();}
     private void timer(){
         if(session==null){
-            android.widget.EditText minutes=new android.widget.EditText(this);
-            minutes.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-            minutes.setText(String.valueOf(25));minutes.selectAll();minutes.setHint(R.string.session_minutes);
+            LinearLayout form=Desk.line(this,false);Desk.pad(form,18,4);
+            android.widget.ScrollView fields=new android.widget.ScrollView(this);fields.addView(form);
+            Ui.text(form,getString(R.string.session_help)+"\n"+getString(R.string.timer_range),14);
+            android.widget.EditText minutes=durationInput(form,R.string.timer_min,25);
+            android.widget.EditText seconds=durationInput(form,R.string.timer_sec,0);
+            LinearLayout presets=Desk.line(this,true);form.addView(presets);
+            for(int total:new int[]{30,300,1500}){
+                android.widget.Button b=Ui.button(presets,String.format(java.util.Locale.ROOT,"%02d:%02d",total/60,total%60),v->{
+                    minutes.setText(String.valueOf(total/60));seconds.setText(String.valueOf(total%60));
+                    seconds.setError(null);
+                });
+                Desk.secondary(b);b.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+            }
             android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(R.string.session_time)
-                .setMessage(getString(R.string.session_help)+"\n"+getString(R.string.session_minutes)).setView(minutes)
-                .setNeutralButton(R.string.session_watch,(d,i)->startTimer(0))
+                .setView(fields).setNeutralButton(R.string.session_watch,(d,i)->startTimer(0,0))
                 .setNegativeButton(android.R.string.cancel,null).setPositiveButton(R.string.session_start,null).show();
             dialog.getButton(-1).setOnClickListener(v->{
-                int n=0;
-                try{n=Integer.parseInt(minutes.getText().toString());}catch(NumberFormatException ignored){}
-                if(n<1||n>1440){minutes.setError(getString(R.string.session_minutes));return;}
-                dialog.dismiss();startTimer(n);
+                try{
+                    int m=number(minutes),s=number(seconds);
+                    if(m==0&&s==0)throw new IllegalArgumentException();
+                    startTimer(m,s);dialog.dismiss();
+                }catch(IllegalArgumentException invalid){seconds.setError(getString(R.string.timer_range));}
             });return;
         }
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);
@@ -55,7 +65,7 @@ public final class ClockActivity extends Activity {
             session.lap(now());control.dismiss();redraw();Motion.reveal(date,4,0);
         });
         Desk.secondary(Ui.button(sheet,getString(R.string.session_reset),v->{
-            session=new SessionClock((int)(session.duration/60000));control.dismiss();redraw();
+            session=session.reset();control.dismiss();redraw();
         }));
         Desk.secondary(Ui.button(sheet,getString(R.string.session_back),v->{
             session=null;lastDay="";control.dismiss();applyLook();Motion.reveal(time,6,0);
@@ -66,20 +76,33 @@ public final class ClockActivity extends Activity {
                 +"\n"+labels[2]+"  "+SessionClock.label(session.previous/session.laps)+"  ·  n "+session.laps;
             if(session.laps>1)summary+="\n"+labels[3]+"  "+(session.delta>0?"+":"")+session.delta+" ms";
             Ui.text(sheet,summary,15);
+            for(int n:new int[]{3,5}){
+                long[] best=session.bestWindow(n);
+                if(best!=null)Ui.text(sheet,getString(R.string.timer_window,best[0],best[0]+n-1,SessionClock.label(best[1])),14);
+            }
             Desk.secondary(Ui.button(sheet,getString(R.string.lap_csv),v->Desk.copyReport(this,getString(R.string.session_laps),session.csv())));
             Ui.text(sheet,getString(R.string.session_laps),14);
             Ui.text(sheet,String.join("\n",session.history),14).setTextIsSelectable(true);
         }
         control.show();Motion.rows(sheet);
     }
-    private void startTimer(int minutes){
-        session=new SessionClock(minutes);session.toggle(now());redraw();Motion.reveal(time,8,0);
+    private android.widget.EditText durationInput(LinearLayout parent,int label,int value){
+        android.widget.EditText input=new android.widget.EditText(this);
+        Ui.text(parent,getString(label),14);
+        input.setContentDescription(getString(label));input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        input.setText(String.valueOf(value));input.setSelectAllOnFocus(true);parent.addView(input);return input;
+    }
+    private static int number(android.widget.EditText input){
+        String s=input.getText().toString().trim();return s.isEmpty()?0:Integer.parseInt(s);
+    }
+    private void startTimer(int minutes,int seconds){
+        session=new SessionClock(minutes,seconds);session.toggle(now());redraw();Motion.reveal(time,8,0);
     }
     private java.text.SimpleDateFormat foreign;
     private void selectZone(String id){
         foreign=null;
         if(!id.isEmpty()){
-            foreign=new java.text.SimpleDateFormat("EEE HH:mm",java.util.Locale.getDefault());
+            foreign=new java.text.SimpleDateFormat(h24?"EEE HH:mm":"EEE hh:mm a",java.util.Locale.getDefault());
             foreign.setTimeZone(java.util.TimeZone.getTimeZone(id));
         }
         world.setVisibility(foreign==null?View.GONE:View.VISIBLE);
@@ -118,7 +141,7 @@ public final class ClockActivity extends Activity {
         if(palette<0||palette>=COLORS.length)palette=0;
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        Desk.pad(box,26,16);
+        Desk.pad(box,52,12);
         box.setBackgroundColor(0xFF0A0A0A);
         time = new TextView(this);
         time.setTextColor(Color.WHITE);
@@ -127,7 +150,7 @@ public final class ClockActivity extends Activity {
         time.setGravity(Gravity.CENTER);
         time.setIncludeFontPadding(false);
         time.setMaxLines(1);
-        time.setAutoSizeTextTypeUniformWithConfiguration(24, 600, 2, android.util.TypedValue.COMPLEX_UNIT_SP);
+        time.setAutoSizeTextTypeUniformWithConfiguration(12, 600, 2, android.util.TypedValue.COMPLEX_UNIT_SP);
         date = new TextView(this);
         date.setTextColor(Color.WHITE);
         date.setGravity(Gravity.CENTER);
@@ -145,6 +168,13 @@ public final class ClockActivity extends Activity {
         box.setOnClickListener(v -> {if(session==null)toggle(KEY_24H);else timer();});
         box.setOnLongClickListener(v -> {if(session==null)toggle(KEY_SECONDS);else{session.lap(now());redraw();}return true;});
         android.widget.FrameLayout root=new android.widget.FrameLayout(this);
+        root.setBackgroundColor(0xff0a0a0a);
+        if(android.os.Build.VERSION.SDK_INT>=30)root.setOnApplyWindowInsetsListener((view,insets)->{
+            android.graphics.Insets safe=insets.getInsets(android.view.WindowInsets.Type.displayCutout()
+                |android.view.WindowInsets.Type.systemBars());
+            view.setPadding(safe.left,safe.top,safe.right,safe.bottom);
+            return insets;
+        });
         root.addView(box);
         android.widget.ImageButton options=new android.widget.ImageButton(this);
         options.setImageResource(R.drawable.desk_settings);options.setColorFilter(0xffa3a6b2);
@@ -157,14 +187,24 @@ public final class ClockActivity extends Activity {
         globe.setGravity(Gravity.CENTER);globe.setText("🌐");globe.setTextSize(20);
         globe.setContentDescription(getString(R.string.clock_zones));Motion.press(globe);
         globe.setOnClickListener(v->{
-            String[] zones=java.util.TimeZone.getAvailableIDs();
-            java.util.Arrays.sort(zones);
-            java.util.List<String> names=new java.util.ArrayList<>(java.util.Arrays.asList(zones));
-            names.add(0,getString(R.string.clock_local));
-            SearchPicker.show(this,R.string.clock_zones,names,index->{
-                String id=index==0?"":zones[index-1];
-                getSharedPreferences(PREFS,0).edit().putString("zone",id).apply();
-                selectZone(id);render();
+            globe.setEnabled(false);
+            boolean use24=h24;
+            Locale locale=getResources().getConfiguration().getLocales().get(0);
+            Shell.background(()->{
+                java.util.List<WorldZone> zones=WorldZone.list(System.currentTimeMillis(),locale,use24);
+                java.util.List<String> names=new java.util.ArrayList<>();
+                for(WorldZone zone:zones)names.add(zone.label);
+                Shell.ui(()->{
+                    if(isDestroyed()||isFinishing())return;
+                    globe.setEnabled(true);
+                    if(!hasWindowFocus())return;
+                    names.add(0,getString(R.string.clock_local));
+                    SearchPicker.show(this,R.string.clock_zones,names,index->{
+                        String id=index==0?"":zones.get(index-1).id;
+                        getSharedPreferences(PREFS,0).edit().putString("zone",id).apply();
+                        selectZone(id);render();
+                    });
+                });
             });
         });
         root.addView(globe,new android.widget.FrameLayout.LayoutParams(side,side,Gravity.TOP|Gravity.START));
@@ -202,6 +242,7 @@ public final class ClockActivity extends Activity {
         applyLook();
     }
     private void applyLook(){
+        if(foreign!=null)foreign.applyPattern(h24?"EEE HH:mm":"EEE hh:mm a");
         if(stayAwake)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         time.setTextColor(COLORS[palette]);date.setTextColor(COLORS[palette]);date.setAlpha(.76f);

@@ -1,0 +1,10 @@
+<resources>
+    <string name="parts_title">核對 APK 與 OBB 雜湊</string>
+    <string name="parts_note">核對這次安裝計畫中解出的各組件 SHA-256。每行貼一筆雜湊或 SHA256SUMS，忽略名稱和順序，重複次數必須相同。比對無法證明發布者身分，也不會更改安裝檢查。</string>
+    <string name="parts_list">查看各組件明細</string>
+    <string name="parts_compare">比對貼上的 SHA-256 清單</string>
+    <string name="parts_ok">全部組件雜湊相符</string>
+    <string name="parts_no">清單不完整或內容不同</string>
+    <string name="parts_counts">相符 %1$d / %2$d · 多出 %3$d · 無效 %4$d</string>
+    <string name="parts_limit">超過 65,536 個字元，已拒絕貼上。</string>
+</resources>

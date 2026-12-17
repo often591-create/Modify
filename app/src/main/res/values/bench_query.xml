@@ -1,0 +1,6 @@
+<resources>
+    <string name="bench_query_title">Build a selection</string>
+    <string name="bench_query_note">Name, detected type or scanned digest. Combine terms with spaces. Example: .jpg -copy kb>=512 mb&lt;2.5. Units are binary. Unknown sizes never match numeric limits.</string>
+    <string-array name="bench_sets"><item>Replace selection</item><item>Add matches</item><item>Remove matches</item><item>Keep only matches in selection</item></string-array>
+    <string name="bench_query_preview">%1$d matches · %2$d selected after applying · %3$s</string>
+</resources>

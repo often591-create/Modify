@@ -1,0 +1,6 @@
+<resources>
+    <string name="focus_open">Full preview · tap photo to zoom</string>
+    <string name="focus_tip">Pinch to zoom · drag to pan · double-tap to reset</string>
+    <string name="focus_fit">Fit</string>
+    <string name="focus_close">Close preview</string>
+</resources>

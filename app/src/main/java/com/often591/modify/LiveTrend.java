@@ -14,6 +14,7 @@ import static com.often591.modify.Desk.*;
 final class LiveTrend extends View {
     private static final int N=60;
     private final float[][] levels=new float[2][N];
+    private final long[][] times=new long[2][N];
     private final int[] colors;
     private final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path stroke=new Path();
@@ -54,7 +55,52 @@ final class LiveTrend extends View {
             chart.invalidate();
         });
         Desk.secondary(chart.mark);
+        Desk.secondary(Ui.button(card,c.getString(R.string.trend_replay),v->chart.inspect()));
         return chart;
+    }
+    private void inspect(){
+        Context c=getContext();
+        ReadingWindow[] frozen={new ReadingWindow(levels[0],times[0]),new ReadingWindow(levels[1],times[1])};
+        android.widget.ScrollView scroll=new android.widget.ScrollView(c);
+        LinearLayout body=line(c,false);pad(body,16,6);scroll.addView(body);
+        Ui.text(body,c.getString(R.string.trend_hint),13);
+        TextView title=Ui.text(body,"",16);
+        android.widget.SeekBar limit=new android.widget.SeekBar(c);
+        limit.setMax(100);limit.setProgress(80);body.addView(limit);
+        android.widget.CheckBox only=new android.widget.CheckBox(c);only.setText(R.string.trend_only);body.addView(only);
+        android.widget.CheckBox high=new android.widget.CheckBox(c);high.setText(R.string.trend_high);body.addView(high);
+        TextView stats=Ui.text(body,"",14),details=Ui.text(body,"",14);details.setTextIsSelectable(true);
+        java.text.DateFormat clock=java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM);
+        Runnable update=()->{
+            int cut=limit.getProgress();
+            title.setText(c.getString(R.string.trend_amount,cut));limit.setContentDescription(title.getText());
+            StringBuilder totals=new StringBuilder(),rows=new StringBuilder();
+            for(int i=0;i<frozen.length;i++){
+                ReadingWindow samples=frozen[i];
+                totals.append(captions[i]).append(" · ");
+                if(samples.recent.isEmpty()){totals.append("—\n");continue;}
+                totals.append(c.getString(R.string.trend_values,samples.recent.size(),samples.percentile(50),
+                    samples.percentile(95),samples.atLeast(cut))).append('\n');
+                rows.append(captions[i]).append(" · ").append(c.getString(high.isChecked()?R.string.trend_high:R.string.trend_newest)).append('\n');
+                for(ReadingWindow.Point point:high.isChecked()?samples.highest:samples.recent){
+                    if(only.isChecked()&&point.percent<cut)continue;
+                    rows.append(clock.format(new java.util.Date(point.time))).append("   ")
+                        .append(Math.round(point.percent*10)/10f).append('%').append(point.percent>=cut?"  ●\n":"\n");
+                }
+                rows.append('\n');
+            }
+            stats.setText(totals);details.setText(rows);
+        };
+        limit.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(android.widget.SeekBar bar,int value,boolean user){update.run();}
+            public void onStartTrackingTouch(android.widget.SeekBar bar){}
+            public void onStopTrackingTouch(android.widget.SeekBar bar){}
+        });
+        only.setOnCheckedChangeListener((v,on)->update.run());high.setOnCheckedChangeListener((v,on)->update.run());
+        update.run();
+        new android.app.AlertDialog.Builder(c).setTitle(R.string.trend_replay).setView(scroll)
+            .setPositiveButton(android.R.string.ok,null).show();
+        Motion.rows(body);
     }
     String summary(){
         StringBuilder text=new StringBuilder();
@@ -79,6 +125,7 @@ final class LiveTrend extends View {
         float v=input==null?Float.NaN:input.floatValue();
         if(!(v>=0&&v<=100))v=Float.NaN;
         float[] a=levels[idx];System.arraycopy(a,1,a,0,N-1);a[N-1]=v;
+        long[] t=times[idx];System.arraycopy(t,1,t,0,N-1);t[N-1]=System.currentTimeMillis();
         String s="●  "+captions[idx]+"   "+(Float.isNaN(v)?"—":Math.round(v)+"%");
         if(!s.contentEquals(names[idx].getText()))names[idx].setText(s);
         if(stats!=null)stats.setText(summary());

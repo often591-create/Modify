@@ -18,11 +18,40 @@ final class LogLookup {
         return (tail?lastText[tailIndex(row)]:excerpts.get(row)).replaceAll("[\\p{Cc}\\p{Cf}]"," ");
     }
     long count,continued;
+    // Retain one byte offset and line number per 100 matches, thinning on very large files.
+    private static final int MAX_POINTS=4096;
+    private final List<long[]> points=new ArrayList<>();
+    private long stride=LIMIT,remaining;
+    private String query;
+    private boolean exact,paging;
+    private void checkpoint(long start,long number){
+        if(count%stride!=0)return;
+        if(points.size()==MAX_POINTS){
+            for(int i=0;i<MAX_POINTS/2;i++)points.set(i,points.get(i*2));
+            points.subList(MAX_POINTS/2,MAX_POINTS).clear();
+            stride*=2;
+        }
+        points.add(new long[]{start,number});
+    }
+    LogLookup page(FileInputStream input,long first)throws IOException{
+        if(first<0||first>=count||paging)throw new IllegalArgumentException();
+        int index=(int)(first/stride);
+        long[] point=points.get(index);
+        input.getChannel().position(point[0]);
+        LogLookup page=new LogLookup();
+        page.paging=true;page.remaining=first-index*stride;
+        page.query=query;page.exact=exact;
+        page.read(input,point[0],point[1]);
+        if(page.count!=Math.min(LIMIT,count-first))throw new IOException("Report changed");
+        return page;
+    }
     private boolean match(byte[] data,int size,String term,long start,long number){
         if(size==0)return false;
         String text=new String(data,0,size,StandardCharsets.UTF_8);
-        int at=text.toLowerCase(Locale.ROOT).indexOf(term);
+        int at=(exact?text:text.toLowerCase(Locale.ROOT)).indexOf(term);
         if(at<0)return false;
+        if(remaining>0){remaining--;return true;}
+        if(!paging)checkpoint(start,number);
         at=Math.min(at,text.length());
         int from=Math.max(0,at-100),end=Math.min(text.length(),at+term.length()+100);
         String snippet=(from>0?"…":"")+text.substring(from,end)+(end<text.length()?"…":"");
@@ -35,11 +64,20 @@ final class LogLookup {
         return true;
     }
     static LogLookup scan(InputStream stream,String query)throws IOException{
-        String term=query.trim().toLowerCase(Locale.ROOT);
-        if(term.length()<2||term.length()>128)throw new IllegalArgumentException();
+        return scan(stream,query,false);
+    }
+    static LogLookup scan(InputStream stream,String query,boolean exact)throws IOException{
+        String raw=query.trim();
+        if(raw.length()<2||raw.length()>128)throw new IllegalArgumentException();
         LogLookup result=new LogLookup();
+        result.exact=exact;result.query=exact?raw:raw.toLowerCase(Locale.ROOT);
+        return result.read(stream,0,1);
+    }
+    private LogLookup read(InputStream stream,long cursor,long number)throws IOException{
+        LogLookup result=this;
+        String term=query;
         byte[] block=new byte[65536],line=new byte[16384];
-        long cursor=0,start=0,number=1;
+        long start=cursor;
         int used=0;
         boolean longLine=false,matched=false;
         while(true){
@@ -51,12 +89,14 @@ final class LogLookup {
                 byte b=end?10:block[i];
                 if(b=='\n'){
                     if(!matched)result.match(line,used,term,start,number);
+                    if(paging&&count==LIMIT)return this;
                     if(longLine)result.continued++;
                     used=0;longLine=matched=false;start=cursor+i+1;number++;
                 }else if(!matched){
                     if(used==line.length){
                         longLine=true;
                         matched=result.match(line,used,term,start,number);
+                        if(paging&&count==LIMIT)return this;
                         // Preserve more than the longest UTF-8 query and any split code point.
                         used=1024;
                         System.arraycopy(line,line.length-used,line,0,used);

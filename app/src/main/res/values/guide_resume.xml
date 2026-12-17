@@ -1,0 +1,9 @@
+<resources>
+    <string name="guide_switch">Switch task · keep progress</string>
+    <string name="guide_next">Continue · %1$s</string>
+    <string name="guide_complete">All steps checked</string>
+    <string name="guide_reset">Clear progress for this task?</string>
+    <string name="guide_custom_slot">My workflow %1$d</string>
+    <string name="guide_continue">Reopen this checklist when returning from a step</string>
+    <string name="guide_clear">Reset this checklist</string>
+</resources>

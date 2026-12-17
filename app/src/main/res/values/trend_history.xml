@@ -1,0 +1,9 @@
+<resources>
+    <string name="trend_replay">Inspect recent readings</string>
+    <string name="trend_hint">Frozen copy of the last 60 readings per metric. Samples may arrive at different times. Missing values are excluded from statistics.</string>
+    <string name="trend_amount">Threshold %1$d%%</string>
+    <string name="trend_values">%1$d valid · P50 %2$.1f%% · P95 %3$.1f%% · at or above threshold %4$d</string>
+    <string name="trend_newest">Newest first</string>
+    <string name="trend_high">Highest first</string>
+    <string name="trend_only">Only at or above threshold</string>
+</resources>

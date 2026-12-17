@@ -267,6 +267,61 @@ public final class AppsActivity extends Activity {
         });
         updateControls();
     }
+    private boolean inventoryReady;
+    private void inventory(){
+        if(!inventoryReady||busy()||all.isEmpty()){
+            message(getString(R.string.inventory_diff_title),getString(R.string.inventory_diff_invalid));return;
+        }
+        final int generation=loadGeneration;
+        android.content.SharedPreferences prefs=getSharedPreferences("inventory_snapshot_v1",0);
+        java.util.Map<String,String> current=new java.util.TreeMap<>();
+        long size=0;
+        for(App item:all)if(item.installed){
+            current.put(item.pkg,InventoryDiff.encode(item.reviewed.version,item.bytes,item.target,item.count,
+                item.nGranted(),item.enabled?1:0,item.uid,item.reviewed.installedAt,item.reviewed.updatedAt));
+            if(item.bytes>0)size+=item.bytes;
+        }
+        java.util.Map<String,?> saved=new java.util.HashMap<>(prefs.getAll());
+        Object stamp=saved.remove("@date");
+        String[] types=getResources().getStringArray(R.array.inventory_diff_types);
+        StringBuilder summary=new StringBuilder(getString(R.string.inventory_diff_total,current.size(),
+            android.text.format.Formatter.formatFileSize(this,size))).append("\n\n").append(getString(R.string.inventory_diff_help));
+        LinearLayout panel=Desk.line(this,false);Desk.pad(panel,18,8);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(panel);
+        if(stamp instanceof Long){
+            summary.append("\n\n").append(java.text.DateFormat.getDateTimeInstance().format(new java.util.Date((long)stamp)));
+            try{
+                InventoryDiff diff=new InventoryDiff(saved,current,types,getResources().getStringArray(R.array.inventory_diff_metrics));
+                for(int n=0;n<types.length;n++)summary.append('\n').append(types[n]).append("  ").append(diff.totals[n]);
+                if(!diff.packages.isEmpty()){
+                    Ui.button(panel,getString(R.string.inventory_diff_changes),v->SearchPicker.show(this,R.string.inventory_diff_changes,
+                        diff.descriptions,i->{
+                            String key=diff.packages.get(i);
+                            AlertDialog.Builder detail=new AlertDialog.Builder(this).setTitle(R.string.inventory_diff_changes)
+                                .setMessage(diff.descriptions.get(i)).setNegativeButton(android.R.string.cancel,null);
+                            if(current.containsKey(key))detail.setPositiveButton(R.string.inventory_diff_detail,(d,w)->{
+                                if(!busy())startActivity(new Intent(this,AppDiagnosticsActivity.class).putExtra("package",key));
+                            });
+                            detail.show();
+                        }));
+                }
+            }catch(IllegalArgumentException invalid){summary.append('\n').append(getString(R.string.inventory_diff_invalid));}
+        }
+        Ui.text(panel,summary.toString(),14);
+        AlertDialog.Builder screen=new AlertDialog.Builder(this).setTitle(R.string.inventory_diff_title).setView(scroll)
+            .setNegativeButton(android.R.string.cancel,null).setPositiveButton(R.string.inventory_diff_save,(dialog,w)->{
+                if(generation!=loadGeneration||!inventoryReady||busy()||current.isEmpty()){
+                    message(getString(R.string.inventory_diff_title),getString(R.string.inventory_diff_invalid));return;
+                }
+                android.content.SharedPreferences.Editor store=prefs.edit().clear().putLong("@date",System.currentTimeMillis());
+                for(java.util.Map.Entry<String,String> item:current.entrySet())store.putString(item.getKey(),item.getValue());
+                store.apply();inventory();
+            });
+        if(stamp!=null)screen.setNeutralButton(R.string.inventory_diff_remove,(d,w)->
+            new AlertDialog.Builder(this).setTitle(R.string.inventory_diff_remove).setNegativeButton(android.R.string.cancel,null)
+                .setPositiveButton(android.R.string.ok,(yes,which)->prefs.edit().clear().apply()).show());
+        prompt=screen.show();Motion.rows(panel);
+    }
     private void options(){
         LinearLayout inner=Desk.line(this,false);Desk.pad(inner,18,8);
         android.widget.ScrollView pane=new android.widget.ScrollView(this);pane.addView(inner);
@@ -278,6 +333,8 @@ public final class AppsActivity extends Activity {
         rev.setText(R.string.pi_desc);rev.setChecked(reverse);
         inner.addView(order);inner.addView(rev);Ui.section(inner,getString(R.string.pi_state));inner.addView(scope);
         Ui.text(inner,getString(R.string.pi_hint),14);
+        Button compare=Ui.button(inner,getString(R.string.inventory_diff_title),v->{prompt.dismiss();inventory();});
+        Desk.secondary(compare);compare.setTag("apps.inventory");
         Ui.text(inner,getString(R.string.power_hint),14);
         android.content.SharedPreferences prefs=getSharedPreferences("inventory_views",0);
         for(int slot=1;slot<=3;slot++){
@@ -387,6 +444,7 @@ public final class AppsActivity extends Activity {
     private boolean busy() { return export != null || job != null && job.running; }
 
     private void load() {
+        inventoryReady=false;
         final int generation = ++loadGeneration;
         if (!busy()) status.setText(S.get(R.string.apps_23));
         final Context app = getApplicationContext();
@@ -418,7 +476,7 @@ public final class AppsActivity extends Activity {
                 if (failure!=null) { if(!busy()) status.setText(failure); return; }
                 Set<String> valid=new HashSet<>();for(App item:found)valid.add(item.pkg);
                 selected.retainAll(valid);if(selected.isEmpty())reviewOnly=false;
-                all.clear(); all.addAll(found); show(); updateIdleStatus();
+                all.clear(); all.addAll(found); inventoryReady=true;show(); updateIdleStatus();
             });
         }, "modify-app-list").start();
     }

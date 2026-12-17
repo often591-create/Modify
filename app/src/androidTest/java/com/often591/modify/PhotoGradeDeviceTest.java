@@ -13,6 +13,18 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public final class PhotoGradeDeviceTest {
+    @Test public void advancedControlsRenderWithoutChangingSource(){
+        Bitmap in=Bitmap.createBitmap(1,1,Bitmap.Config.ARGB_8888);
+        Bitmap out=Bitmap.createBitmap(1,1,Bitmap.Config.ARGB_8888);
+        try{
+            in.eraseColor(Color.rgb(100,100,100));
+            android.graphics.Paint paint=new android.graphics.Paint();
+            paint.setColorFilter(PhotoGrade.filter(PhotoGrade.Preset.ORIGINAL,100,0,100,100,100,0));
+            new android.graphics.Canvas(out).drawBitmap(in,0,0,paint);
+            assertEquals(Color.rgb(125,100,75),out.getPixel(0,0));
+            assertEquals(Color.rgb(100,100,100),in.getPixel(0,0));
+        }finally{in.recycle();out.recycle();}
+    }
     @Test public void zeroStrengthAndBrightnessUseOriginalPixels(){
         Bitmap in=Bitmap.createBitmap(1,1,Bitmap.Config.ARGB_8888);
         Bitmap out=Bitmap.createBitmap(1,1,Bitmap.Config.ARGB_8888);

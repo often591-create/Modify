@@ -27,7 +27,16 @@ public final class PhotoGradeActivity extends Activity {
     private Spinner presets;
     private Button choose, save;
     private TextView status;
-    private ImageView preview;
+    private ImageView preview,original;
+    private android.app.Dialog focus;
+    private Button enlarge;
+    private android.widget.FrameLayout stage;
+    private android.widget.CheckBox wipe;
+    private android.widget.SeekBar divider,saturation,warmth,tint;
+    private String colors(int s,int w,int t){return getString(R.string.grade_extra,s,w-100,t-100);}
+    private String colors(String[] v){
+        return v.length<7?"":colors(Integer.parseInt(v[4]),Integer.parseInt(v[5]),Integer.parseInt(v[6]));
+    }
     private Bitmap edited;
     private Uri source;
     private android.widget.SeekBar strength,light,contrast;
@@ -39,7 +48,8 @@ public final class PhotoGradeActivity extends Activity {
     private Button undo,redo;
     private boolean restoring;
     private String values(){
-        return Math.max(0,presets.getSelectedItemPosition())+","+strength.getProgress()+","+light.getProgress()+","+contrast.getProgress();
+        return Math.max(0,presets.getSelectedItemPosition())+","+strength.getProgress()+","+light.getProgress()+","+contrast.getProgress()
+            +","+saturation.getProgress()+","+warmth.getProgress()+","+tint.getProgress();
     }
     private void remember(){
         if(restoring||undo==null)return;
@@ -55,7 +65,10 @@ public final class PhotoGradeActivity extends Activity {
         String[] v=state.split(",");
         presets.setSelection(Integer.parseInt(v[0]));strength.setProgress(Integer.parseInt(v[1]));
         light.setProgress(Integer.parseInt(v[2]));contrast.setProgress(Integer.parseInt(v[3]));
-        compare.setChecked(false);restoring=false;refresh();Motion.reveal(preview,4,0);
+        saturation.setProgress(v.length>=7?Integer.parseInt(v[4]):100);
+        warmth.setProgress(v.length>=7?Integer.parseInt(v[5]):100);
+        tint.setProgress(v.length>=7?Integer.parseInt(v[6]):100);
+        compare.setChecked(false);restoring=false;refresh();Motion.reveal(stage,4,0);
     }
     private void recipes(){
         if(busy)return;
@@ -71,7 +84,7 @@ public final class PhotoGradeActivity extends Activity {
             if(state!=null){
                 String[] v=state.split(",");
                 name=getString(presetLabels[Integer.parseInt(v[0])])+" · "+getString(R.string.grade_settings,
-                        Integer.parseInt(v[1]),Integer.parseInt(v[2])-80,Integer.parseInt(v[3])+40);
+                        Integer.parseInt(v[1]),Integer.parseInt(v[2])-80,Integer.parseInt(v[3])+40)+"\n"+colors(v);
             }
             Ui.text(panel,i+"  "+name,14);
             LinearLayout row=Desk.line(this,true);panel.addView(row);
@@ -101,11 +114,58 @@ public final class PhotoGradeActivity extends Activity {
         preview = new ImageView(this);
         preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
         preview.setContentDescription(getString(R.string.photo_preview));
-        box.addView(preview, new LinearLayout.LayoutParams(-1, Ui.dp(this, 280)));
+        original=new ImageView(this);original.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        original.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        stage=new android.widget.FrameLayout(this){
+            final android.graphics.Paint line=new android.graphics.Paint();
+            @Override protected void dispatchDraw(android.graphics.Canvas canvas){
+                super.dispatchDraw(canvas);
+                if(original.getVisibility()==VISIBLE){
+                    android.graphics.Rect r=original.getClipBounds();
+                    if(r!=null){
+                        line.setColor(android.graphics.Color.BLACK);line.setStrokeWidth(Ui.dp(getContext(),3));
+                        canvas.drawLine(r.right,0,r.right,getHeight(),line);
+                        line.setColor(android.graphics.Color.WHITE);line.setStrokeWidth(Ui.dp(getContext(),1));
+                        canvas.drawLine(r.right,0,r.right,getHeight(),line);
+                    }
+                }
+            }
+        };
+        stage.addView(preview);stage.addView(original);
+        stage.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->split());
+        box.addView(stage,new LinearLayout.LayoutParams(-1,Ui.dp(this,280)));
+        enlarge=Ui.button(box,getString(R.string.focus_open),v->{
+            if(!busy&&edited!=null&&(focus==null||!focus.isShowing())){
+                focus=PhotoFocus.show(this,edited,filter());
+                focus.setOnDismissListener(d->{if(focus==d)focus=null;});
+            }
+        });
+        Desk.secondary(enlarge);stage.setOnClickListener(v->enlarge.performClick());
+        stage.setContentDescription(getString(R.string.focus_open));
+        wipe=new android.widget.CheckBox(this);wipe.setText(R.string.grade_wipe);box.addView(wipe);
+        divider=new android.widget.SeekBar(this);divider.setMax(100);divider.setProgress(50);
+        divider.setContentDescription(getString(R.string.grade_balance));box.addView(divider);
+        divider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(android.widget.SeekBar b,int n,boolean user){split();}
+            public void onStartTrackingTouch(android.widget.SeekBar b){}
+            public void onStopTrackingTouch(android.widget.SeekBar b){}
+        });
+        wipe.setOnCheckedChangeListener((v,on)->split());
         settings=Ui.text(box,"",14);
         strength=slider(box,100,100,R.string.grade_strength);
         light=slider(box,160,80,R.string.grade_light);
         contrast=slider(box,120,60,R.string.grade_contrast);
+        LinearLayout extra=Desk.line(this,false);
+        Button advanced=Ui.button(box,getString(R.string.grade_more)+"  ▾",v->{
+            boolean expand=extra.getVisibility()!=android.view.View.VISIBLE;
+            extra.setVisibility(expand?android.view.View.VISIBLE:android.view.View.GONE);
+            ((Button)v).setText(getString(R.string.grade_more)+(expand?"  ▴":"  ▾"));
+            if(expand)Motion.rows(extra);
+        });
+        Desk.secondary(advanced);box.addView(extra);extra.setVisibility(android.view.View.GONE);
+        saturation=slider(extra,200,100,R.string.grade_sat);
+        warmth=slider(extra,200,100,R.string.grade_temp);
+        tint=slider(extra,200,100,R.string.grade_tint);
         compare=new android.widget.CheckBox(this);
         compare.setText(R.string.grade_compare);box.addView(compare);
         compare.setOnCheckedChangeListener((v,on)->refresh());
@@ -118,6 +178,7 @@ public final class PhotoGradeActivity extends Activity {
         Desk.secondary(Ui.button(box,getString(R.string.grade_reset),v->{
             if(busy)return;
             presets.setSelection(0);strength.setProgress(100);light.setProgress(80);contrast.setProgress(60);
+            saturation.setProgress(100);warmth.setProgress(100);tint.setProgress(100);
             compare.setChecked(false);refresh();remember();
         }));
         presets.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
@@ -140,13 +201,28 @@ public final class PhotoGradeActivity extends Activity {
         });
         return bar;
     }
+    private void split(){
+        boolean on=edited!=null&&wipe.isChecked()&&!compare.isChecked();
+        divider.setVisibility(on?android.view.View.VISIBLE:android.view.View.GONE);
+        original.setVisibility(on?android.view.View.VISIBLE:android.view.View.GONE);
+        if(on){
+            int w=stage.getWidth(),h=stage.getHeight();
+            int span=Math.min(w,Math.round(h*(float)edited.getWidth()/edited.getHeight()));
+            int x=(w-span)/2+span*divider.getProgress()/100;
+            original.setClipBounds(new android.graphics.Rect(0,0,x,h));
+            preview.setClipBounds(new android.graphics.Rect(x,0,w,h));
+        }else preview.setClipBounds(null);
+        stage.invalidate();
+    }
     private android.graphics.ColorMatrixColorFilter filter(){
         return PhotoGrade.filter(PhotoGrade.Preset.values()[Math.max(0,presets.getSelectedItemPosition())],
-                strength.getProgress(),light.getProgress()-80,contrast.getProgress()+40);
+                strength.getProgress(),light.getProgress()-80,contrast.getProgress()+40,
+                saturation.getProgress(),warmth.getProgress()-100,tint.getProgress()-100);
     }
     private void refresh(){
         if(save==null)return;
-        settings.setText(getString(R.string.grade_settings,strength.getProgress(),light.getProgress()-80,contrast.getProgress()+40));
+        settings.setText(getString(R.string.grade_settings,strength.getProgress(),light.getProgress()-80,contrast.getProgress()+40)
+            +"\n"+colors(saturation.getProgress(),warmth.getProgress(),tint.getProgress()));
         if(compare.isChecked())preview.clearColorFilter();else preview.setColorFilter(filter());
         if(edited!=null)status.setText(getString(R.string.photo_ready,getString(presetLabels[compare.isChecked()?0:
                 Math.max(0,presets.getSelectedItemPosition())]),edited.getWidth(),edited.getHeight()));
@@ -159,6 +235,9 @@ public final class PhotoGradeActivity extends Activity {
         compare.setEnabled(!busy && edited!=null);
         strength.setEnabled(!busy&&!compare.isChecked());light.setEnabled(strength.isEnabled());
         contrast.setEnabled(strength.isEnabled());presets.setEnabled(strength.isEnabled());
+        saturation.setEnabled(strength.isEnabled());warmth.setEnabled(strength.isEnabled());tint.setEnabled(strength.isEnabled());
+        wipe.setEnabled(edited!=null&&strength.isEnabled());split();
+        enlarge.setEnabled(!busy&&edited!=null);stage.setEnabled(enlarge.isEnabled());
         save.setEnabled(!busy && edited != null&&!compare.isChecked());
     }
     private void setBusy(boolean value) { busy=value; updateButtons(); }
@@ -192,7 +271,7 @@ public final class PhotoGradeActivity extends Activity {
         if (request==PICK) {
             // A restored activity has no in-flight selection; require a fresh explicit pick.
             if (!busy) { status.setText(R.string.photo_initial); return; }
-            edited=null; source=null; preview.setImageDrawable(null); setBusy(true);
+            edited=null; source=null; preview.setImageDrawable(null);original.setImageDrawable(null);setBusy(true);
             compare.setChecked(false);
             status.setText(R.string.photo_working);
             worker.execute(() -> {
@@ -209,7 +288,7 @@ public final class PhotoGradeActivity extends Activity {
                     edited=done;
                     if (done==null) status.setText(R.string.photo_failed);
                     else {
-                        source=uri; preview.setImageBitmap(done);
+                        source=uri; preview.setImageBitmap(done);original.setImageBitmap(done);Motion.reveal(stage,8,0);
                         refresh();
                     }
                     setBusy(false);
@@ -248,8 +327,10 @@ public final class PhotoGradeActivity extends Activity {
         }
     }
     @Override protected void onDestroy() {
+        if(focus!=null)focus.dismiss();
         worker.shutdownNow();
         if (preview!=null) preview.setImageDrawable(null);
+        if (original!=null) original.setImageDrawable(null);
         edited=null; source=null;
         super.onDestroy();
     }

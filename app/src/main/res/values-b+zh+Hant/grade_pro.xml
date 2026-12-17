@@ -1,0 +1,9 @@
+<resources>
+    <string name="grade_more">進階色彩調整</string>
+    <string name="grade_sat">飽和度</string>
+    <string name="grade_temp">色溫 · 冷至暖</string>
+    <string name="grade_tint">色調 · 綠至洋紅</string>
+    <string name="grade_extra">飽和度 %1$d%% · 暖度 %2$+d · 色調 %3$+d</string>
+    <string name="grade_wipe">分割預覽 · 左側原圖，右側調色。匯出儲存完整調色圖。</string>
+    <string name="grade_balance">移動對照分界線</string>
+</resources>

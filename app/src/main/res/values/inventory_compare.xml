@@ -1,0 +1,12 @@
+<resources>
+    <string name="inventory_diff_title">Compare app inventory</string>
+    <string name="inventory_diff_help">Uses all installed apps visible to Modify, regardless of filters. Save replaces the local snapshot of package names, versions, sizes, state and counts. A missing package may simply be hidden. Equal permission counts can mask different permissions.</string>
+    <string name="inventory_diff_save">Save current snapshot</string>
+    <string name="inventory_diff_remove">Clear local snapshot</string>
+    <string name="inventory_diff_changes">Browse changes</string>
+    <string-array name="inventory_diff_metrics"><item>Version code</item><item>APK bytes</item><item>Target SDK</item><item>Declared permissions</item><item>Tracked grants</item><item>Enabled (1 = yes)</item><item>UID</item><item>Installed (ms)</item><item>Updated (ms)</item></string-array>
+    <string-array name="inventory_diff_types"><item>Newly visible</item><item>No longer visible</item><item>Changed</item></string-array>
+    <string name="inventory_diff_total">%1$d installed · %2$s known APK size</string>
+    <string name="inventory_diff_invalid">Snapshot unavailable. Reload the app list or save a new snapshot.</string>
+    <string name="inventory_diff_detail">Open app diagnostics</string>
+</resources>

@@ -1,0 +1,9 @@
+<resources>
+    <string name="grade_more">Advanced color controls</string>
+    <string name="grade_sat">Saturation</string>
+    <string name="grade_temp">Temperature · cool to warm</string>
+    <string name="grade_tint">Tint · green to magenta</string>
+    <string name="grade_extra">Saturation %1$d%% · warmth %2$+d · tint %3$+d</string>
+    <string name="grade_wipe">Split preview · original on left, edited on right. Export saves the full edit.</string>
+    <string name="grade_balance">Move comparison divider</string>
+</resources>

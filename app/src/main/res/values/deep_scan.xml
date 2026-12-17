@@ -1,0 +1,10 @@
+<resources>
+    <string name="scan_case">Match case</string>
+    <string name="scan_shortcuts">Common log markers</string>
+    <string name="scan_jump">Jump to match number</string>
+    <string name="scan_position">Matches %1$d–%2$d of %3$d · Jump</string>
+    <string name="scan_next">Next 100</string>
+    <string name="scan_previous">Previous 100</string>
+    <string name="scan_empty">No matching lines. Try a shorter phrase or disable case matching.</string>
+    <string name="scan_meter">Main text · %1$d%%</string>
+</resources>

@@ -504,6 +504,7 @@ public class MainActivity extends Activity {
     private void unavailable(){Toast.makeText(this,R.string.desk_unavailable,Toast.LENGTH_SHORT).show();}
     @Override protected void onResume(){
         super.onResume();resumed=true;launching=false;Shell.listen(shellChanged);Shell.connect();refresh();
+        tasks.resume();
         if(device.getVisibility()==View.VISIBLE)device.start();
         if(tab==2)render();download.removeCallbacks(transferTick);transferTick.run();
     }

@@ -416,6 +416,21 @@ public final class OfflineSmokeTest {
         assertEquals(1,denied);assertEquals(2,invalid);assertEquals(1,anr);
     }
 
+    @Test public void photoFocusCanOpenAndCloseWithoutEditingSource(){
+        try(ActivityScenario<PhotoGradeActivity> screen=ActivityScenario.launch(intent(PhotoGradeActivity.class))){
+            screen.onActivity(a->{
+                android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(32,16,android.graphics.Bitmap.Config.ARGB_8888);
+                image.eraseColor(android.graphics.Color.YELLOW);
+                android.app.Dialog d=PhotoFocus.show(a,image,PhotoGrade.filter(PhotoGrade.Preset.COOL,100,0,100));
+                try{
+                    assertTrue(d.isShowing());
+                    Button zoom=button(d.getWindow().getDecorView(),"2×");assertNotNull(zoom);
+                    assertTrue(zoom.performClick());
+                    assertEquals(android.graphics.Color.YELLOW,image.getPixel(0,0));
+                }finally{d.dismiss();}
+            });
+        }
+    }
     @Test public void reportOverviewKeepsIndexedEvidenceAfterRotation()throws Exception{
         java.io.File dir=new java.io.File(context.getCacheDir(),"report-current");
         org.junit.Assume.assumeTrue("Do not replace an existing cache",dir.mkdir());

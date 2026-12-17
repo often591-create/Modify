@@ -6,15 +6,22 @@ import java.util.regex.*;
 /** Local literal search, never a user-supplied regular expression. */
 final class SmartQuery {
     private static final Pattern TERM=Pattern.compile("(-?)(?:\"([^\"]+)\"|(\\S+))");
-    private static final Pattern LIMIT=Pattern.compile("(mb|sdk|uid|perm)(>=|<=|=|>|<)([0-9]{1,10})");
+    private static final Pattern LIMIT=Pattern.compile("(kb|mb|gb|sdk|uid|perm)(>=|<=|=|>|<)([0-9]{1,10}(?:\\.[0-9]{1,3})?)");
     private final List<String> include=new ArrayList<>(),exclude=new ArrayList<>();
     private final List<Rule> rules=new ArrayList<>();
     private static class Rule{
         String key,op;
         long value;
         Rule(Matcher m){
-            key=m.group(1);op=m.group(2);value=Long.parseLong(m.group(3));
-            if(key.equals("mb"))value*=1048576L;
+            key=m.group(1);op=m.group(2);
+            if(key.endsWith("b")){
+                long unit=key.equals("kb")?1024L:key.equals("mb")?1048576L:1073741824L;
+                java.math.BigDecimal bytes=new java.math.BigDecimal(m.group(3)).multiply(java.math.BigDecimal.valueOf(unit));
+                if(op.equals("="))value=bytes.longValueExact();
+                else value=bytes.setScale(0,op.equals("<")||op.equals(">=")?
+                    java.math.RoundingMode.CEILING:java.math.RoundingMode.FLOOR).longValueExact();
+                key="mb";
+            }else value=Long.parseLong(m.group(3));
         }
         boolean accepts(long n){
             if(n<0)return false;
@@ -32,12 +39,19 @@ final class SmartQuery {
         while(m.find()){
             String token=m.group(2)!=null?m.group(2):m.group(3);
             Matcher rule=LIMIT.matcher(token);
-            if(m.group(1).isEmpty()&&m.group(2)==null&&rule.matches()&&(apps||sizes&&rule.group(1).equals("mb")))
-                rules.add(new Rule(rule));
-            else if(m.group(1).isEmpty())include.add(token);else exclude.add(token);
+            if(m.group(1).isEmpty()&&m.group(2)==null&&rule.matches()&&
+                    (rule.group(1).endsWith("b")?sizes:apps)){
+                try{rules.add(new Rule(rule));continue;}
+                catch(ArithmeticException|NumberFormatException invalid){
+                    if(rule.group(1).endsWith("b")){impossible=true;continue;}
+                }
+            }
+            if(m.group(1).isEmpty())include.add(token);else exclude.add(token);
         }
     }
+    private boolean impossible;
     boolean matches(String text,long bytes,int sdk,int uid,int permissions){
+        if(impossible)return false;
         for(Rule rule:rules){
             long value=rule.key.equals("mb")?bytes:rule.key.equals("sdk")?sdk:rule.key.equals("uid")?uid:permissions;
             if(!rule.accepts(value))return false;

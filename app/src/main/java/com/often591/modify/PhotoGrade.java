@@ -76,6 +76,9 @@ final class PhotoGrade {
         }
     }
     static ColorMatrixColorFilter filter(Preset preset,int strength,int light,int contrast){
+        return filter(preset,strength,light,contrast,100,0,0);
+    }
+    static ColorMatrixColorFilter filter(Preset preset,int strength,int light,int contrast,int saturation,int warmth,int tint){
             ColorMatrix color = new ColorMatrix();
             switch (preset) {
                 case WARM: color.set(new float[]{1.08f,0,0,0,4, 0,1.02f,0,0,0, 0,0,0.90f,0,0, 0,0,0,1,0}); break;
@@ -91,6 +94,16 @@ final class PhotoGrade {
             }
             float c=contrast/100f,offset=128*(1-c)+light;
             color.postConcat(new ColorMatrix(new float[]{c,0,0,0,offset,0,c,0,0,offset,0,0,c,0,offset,0,0,0,1,0}));
+            if(saturation!=100){
+                ColorMatrix chroma=new ColorMatrix();
+                chroma.setSaturation(saturation/100f);color.postConcat(chroma);
+            }
+            if(warmth!=0||tint!=0){
+                float w=warmth/400f,m=tint/500f;
+                ColorMatrix balance=new ColorMatrix();
+                balance.setScale(1+w+m,1-m,1-w+m,1);
+                color.postConcat(balance);
+            }
             return new ColorMatrixColorFilter(color);
     }
 }

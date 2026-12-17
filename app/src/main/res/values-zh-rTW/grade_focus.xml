@@ -1,0 +1,6 @@
+<resources>
+    <string name="focus_open">全螢幕預覽 · 點照片放大</string>
+    <string name="focus_tip">雙指縮放 · 拖曳平移 · 點兩下重設</string>
+    <string name="focus_fit">適合畫面</string>
+    <string name="focus_close">關閉預覽</string>
+</resources>

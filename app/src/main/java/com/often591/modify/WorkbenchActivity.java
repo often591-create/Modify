@@ -151,6 +151,57 @@ public final class WorkbenchActivity extends Activity {
             row.addView(label(this,getString(text[i]),14,ink(this),false),flex());
         }
     }
+    private void selectionBuilder(){
+        LinearLayout form=line(this,false);pad(form,16,8);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(form);
+        Ui.text(form,getString(R.string.bench_query_note),13);
+        android.widget.EditText field=new android.widget.EditText(this);
+        field.setSingleLine(true);field.setHint(R.string.power_files);
+        field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(256)});
+        form.addView(field);
+        android.widget.Spinner mode=new android.widget.Spinner(this);
+        mode.setAdapter(new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
+            getResources().getStringArray(R.array.bench_sets)));form.addView(mode);
+        TextView preview=Ui.text(form,"",15);
+        java.util.Set<Uri> result=new java.util.LinkedHashSet<>();
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(R.string.bench_query_title)
+                .setView(scroll).setNegativeButton(android.R.string.cancel,null)
+                .setPositiveButton(android.R.string.ok,(d,w)->{
+                    session.picked.clear();session.picked.addAll(result);session.reference=null;
+                    session.notice=0;render();toTop();Motion.rows(body);
+                }).show();
+        Runnable update=()->{
+            String raw=field.getText().toString().trim();
+            SmartQuery query=new SmartQuery(raw,false,true);
+            int operation=mode.getSelectedItemPosition(),matches=0;
+            long bytes=0;result.clear();
+            StringBuilder names=new StringBuilder();
+            for(BenchSession.Item item:session.items.values()){
+                String text=name(item)+(item.type==null?"":" "+ConvertLabels.detected(this,item.type.label))
+                    +(item.digest==null?"":" "+item.digest.sha256+" "+item.digest.sha512);
+                boolean found=!raw.isEmpty()&&query.matches(text,item.size,-1,-1,-1);
+                if(found)matches++;
+                boolean picked=session.picked.contains(item.uri);
+                if(operation==1?picked||found:operation==2?picked&&!found:operation==3?picked&&found:found){
+                    result.add(item.uri);
+                    bytes=bytes<0||item.size<0||item.size>Long.MAX_VALUE-bytes?-1:bytes+item.size;
+                    names.append("\n").append(name(item));
+                }
+            }
+            preview.setText(getString(R.string.bench_query_preview,matches,result.size(),size(bytes))+names);
+            dialog.getButton(-1).setEnabled(!raw.isEmpty()&&!result.equals(session.picked));
+        };
+        field.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int i,int n,int after){}
+            public void onTextChanged(CharSequence s,int i,int before,int count){}
+            public void afterTextChanged(android.text.Editable s){update.run();}
+        });
+        mode.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            public void onItemSelected(android.widget.AdapterView<?> parent,View view,int pos,long id){update.run();}
+            public void onNothingSelected(android.widget.AdapterView<?> parent){}
+        });
+        update.run();Motion.rows(form);
+    }
     private void render(){
         body.removeAllViews();status=null;bar=null;
         if(session.items.isEmpty()){empty();return;}
@@ -223,6 +274,7 @@ public final class WorkbenchActivity extends Activity {
         if(session.items.size()>1){
             secondary(Ui.button(body,getString(R.string.pick_group),v->
                 new android.app.AlertDialog.Builder(this).setTitle(R.string.pick_group)
+                    .setPositiveButton(R.string.bench_query_title,(dialog,which)->selectionBuilder())
                     .setItems(R.array.pick_filters,(dialog,which)->{
                         for(BenchSession.Item item:session.items.values()){
                             boolean select=which==0?!session.picked.contains(item.uri):

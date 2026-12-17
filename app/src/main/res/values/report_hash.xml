@@ -1,0 +1,6 @@
+<resources>
+    <string name="cache_mismatch">Report cache missing, changed or unreadable. Import the original report again.</string>
+    <string name="cache_digest">Main text SHA-256 verified</string>
+    <string name="cache_legacy">Older cache without SHA-256. Reimport to enable verification.</string>
+    <string name="cache_note">Hash of the decoded primary text in the local cache. It checks changes since import. It cannot prove who created the archive.</string>
+</resources>

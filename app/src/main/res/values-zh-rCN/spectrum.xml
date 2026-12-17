@@ -1,0 +1,7 @@
+<resources>
+    <string name="spec_title">频谱分析</string>
+    <string name="spec_note">至少采样 32 点后停止。用最近 300 笔原始值减去平均并使用 Hann 窗。峰值是估计值。任一间隔偏离平均超过 20% 就不显示频谱。</string>
+    <string name="spec_jitter">最大间隔偏差</string>
+    <string name="spec_bad">采样时间不均，建议改用连续传感器或调低采样频率。</string>
+    <string name="spec_csv">复制原始采样 CSV</string>
+</resources>

@@ -1,0 +1,11 @@
+<resources>
+    <string name="case_tip">Hold an event to classify it. Marks last until you leave this overview. Counts cover retained events only.</string>
+    <string name="case_marks">Investigation list</string>
+    <string-array name="case_labels"><item>Remove mark</item><item>Investigate</item><item>Relevant</item><item>Ruled out</item></string-array>
+    <string name="case_only">Only marked events</string>
+    <string name="case_copy">Copy counts only</string>
+    <string name="case_owner">Find this app in the latest report</string>
+    <string name="case_absent">No verified report. Import a complete phone bug report first.</string>
+    <string name="case_strict">Match package and child processes only</string>
+    <string name="case_plain">Includes every mark regardless of filters. Copy excludes names, times and log text.</string>
+</resources>

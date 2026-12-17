@@ -21,8 +21,10 @@ final class QuickLaunch {
         action(entry,R.drawable.desk_clear,a.getString(R.string.desk_clear),v->search.setText(""));
         ListView list=new ListView(a);
         box.addView(list,new LinearLayout.LayoutParams(-1,dp(a,Math.min(410,Math.max(145,a.getResources().getConfiguration().screenHeightDp-280)))));
-        TextView hint=label(a,a.getString(R.string.quick_help),13,Ui.muted(a),false);pad(hint,10,6);
+        TextView hint=label(a,a.getString(R.string.quick_help)+"\ncase:com.example.app · "+a.getString(R.string.case_owner),13,Ui.muted(a),false);pad(hint,10,6);
         list.addHeaderView(hint,null,false);
+        Button settings=new Button(a);settings.setText(R.string.profile_title);settings.setAllCaps(false);
+        list.addHeaderView(settings,null,false);
         List<Runnable> targets=new ArrayList<>();
         ArrayAdapter<String> rows=new ArrayAdapter<>(a,android.R.layout.simple_list_item_1);list.setAdapter(rows);
         AlertDialog dialog=new AlertDialog.Builder(a).setTitle(R.string.quick_title).setView(box)
@@ -34,7 +36,18 @@ final class QuickLaunch {
             int colon=q.indexOf(':');
             String prefix=colon>0?q.substring(0,colon).toLowerCase(Locale.ROOT):"";
             String value=colon>0?q.substring(colon+1).trim():"";
-            if(prefix.equals("app")||prefix.equals("history")||prefix.equals("pkg")){
+            if(prefix.equals("case")){
+                if(Guard.validPackage(value)){
+                    rows.add(a.getString(R.string.case_owner)+"\n"+value);
+                    targets.add(()->{
+                        if(!new java.io.File(a.getCacheDir(),"report-current/"+ReportBundle.INDEX_FILE).isFile()){
+                            Toast.makeText(a,R.string.case_absent,Toast.LENGTH_LONG).show();
+                            a.startActivity(new Intent(a,BugReportActivity.class));return;
+                        }
+                        a.startActivity(new Intent(a,ReportOverviewActivity.class).putExtra("case.pkg",value));
+                    });
+                }
+            }else if(prefix.equals("app")||prefix.equals("history")||prefix.equals("pkg")){
                 if(!value.isEmpty()&&(!prefix.equals("pkg")||Guard.validPackage(value))){
                     Class<?> type=prefix.equals("app")?AppsActivity.class:prefix.equals("pkg")?AppDiagnosticsActivity.class:ModuleActivity.class;
                     rows.add(a.getString(type==AppsActivity.class?R.string.mod_apps_t:type==ModuleActivity.class?R.string.mod_history_t:R.string.appdiag_title)+"\n"+value);
@@ -45,6 +58,15 @@ final class QuickLaunch {
                     });
                 }
             }else{
+                if(!q.isEmpty()&&ToolSearch.matches(ToolSearch.key(a.getString(R.string.profile_title)+" animation shortcut motion 動畫 动画 快捷鍵 快捷键"),terms)){
+                    rows.add(a.getString(R.string.profile_title));targets.add(()->ToolProfiles.show(a));
+                }
+                for(int slot=1;slot<=9;slot++){
+                    ToolCatalog.Tool pinned=ToolProfiles.bound(a,slot);
+                    if(pinned!=null&&(q.isEmpty()||q.equals(String.valueOf(slot)))){
+                        rows.add("Ctrl + "+slot+"    "+a.getString(pinned.title));targets.add(()->open.accept(pinned));
+                    }
+                }
                 String[] names={a.getString(R.string.lab_title),a.getString(R.string.sensor_title),a.getString(R.string.quick_frames),a.getString(R.string.dev_title)};
                 String[] aliases={"lab cpu ram battery thermal csv 電池 电池","sensor gyro light motion 陀螺儀 陀螺仪","frames fps jank p95 卡頓 卡顿","dev base64 json unix timestamp 時間戳 时间戳 unicode utf8 hex url 編碼 编码 endian"};
                 Runnable[] actions={()->a.startActivity(new Intent(a,LabActivity.class)),
@@ -73,7 +95,8 @@ final class QuickLaunch {
             if(event!=null&&event.getAction()!=KeyEvent.ACTION_DOWN)return true;
             choose.accept(0);return true;
         });
-        list.setOnItemClickListener((p,v,i,id)->choose.accept(i-1));
+        list.setOnItemClickListener((p,v,i,id)->choose.accept(i-list.getHeaderViewsCount()));
+        settings.setOnClickListener(v->{dialog.dismiss();ToolProfiles.show(a);});
         update.run();dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         dialog.show();search.requestFocus();Motion.reveal(box,8,0);
     }

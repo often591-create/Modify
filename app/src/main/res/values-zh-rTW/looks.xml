@@ -1,0 +1,5 @@
+<resources>
+    <string name="look_grid">並排比較調色效果</string>
+    <string name="look_hint">內建風格保留目前滑桿數值，已存配方會套用全部設定。點圖即可套用，之後可復原。</string>
+    <string name="look_base">原始照片</string>
+</resources>

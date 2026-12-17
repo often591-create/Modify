@@ -1,0 +1,15 @@
+<resources>
+    <string name="book_title">Experiment library</string>
+    <string name="book_help">Private on this device, up to 16 runs. Tap a run for replay or comparison. Rows use the selected metric.</string>
+    <string name="book_save">Save run on device</string>
+    <string name="book_name">Name, settings or tags</string>
+    <string name="book_remove">Delete permanently</string>
+    <string name="book_pair">Compare two saved runs</string>
+    <string name="book_current">Compare with current run</string>
+    <string name="book_full">Library full. Delete a run to make room.</string>
+    <string name="signal_title">Threshold episodes and correlations</string>
+    <string name="signal_note">Counts only consecutive readings at or above the threshold. Gaps over twice the interval break a span. Tap a span to locate its peak. Pearson r needs 5 paired values and variation. Correlation does not establish cause.</string>
+    <string name="signal_time">At threshold / observed · breaks</string>
+    <string name="signal_peak">Locate peak</string>
+    <string-array name="signal_phase"><item>All phases</item><item>A</item><item>B</item></string-array>
+</resources>

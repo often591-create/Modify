@@ -1,0 +1,5 @@
+<resources>
+    <string name="look_grid">并排比较调色效果</string>
+    <string name="look_hint">内置风格保留当前滑杆数值，已存配方会应用全部设置。点图即可应用，之后可撤销。</string>
+    <string name="look_base">原始照片</string>
+</resources>

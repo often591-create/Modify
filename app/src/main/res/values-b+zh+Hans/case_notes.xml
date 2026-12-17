@@ -1,0 +1,11 @@
+<resources>
+    <string name="case_tip">长按事件可分类。离开此总览即清除标记。只统计索引保留的事件。</string>
+    <string name="case_marks">调查清单</string>
+    <string-array name="case_labels"><item>取消标记</item><item>待查</item><item>相关</item><item>已排除</item></string-array>
+    <string name="case_only">只看有标记的事件</string>
+    <string name="case_copy">只复制分类统计</string>
+    <string name="case_owner">在最近报告追查此应用</string>
+    <string name="case_absent">尚无已验证的报告。请先导入完整手机错误报告。</string>
+    <string name="case_strict">只看此软件包及其子进程</string>
+    <string name="case_plain">包含所有标记，不受筛选限制。复制内容不含名称、时间或日志原文。</string>
+</resources>

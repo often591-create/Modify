@@ -721,11 +721,58 @@ public final class OfflineSmokeTest {
         finally{work.unlisten(listener);}
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();return work;
     }
+    @Test public void perToolMotionAndShortcutBindingsUseModuleIdentity(){
+        android.content.SharedPreferences prefs=context.getSharedPreferences("home",0);
+        String binding="slot.9",setting="tool.PHOTO_GRADE.style";
+        String former=prefs.getString(binding,null);int before=prefs.getInt(setting,-1);
+        try{
+            prefs.edit().putInt(setting,5).putString(binding,"PHOTO_GRADE").apply();
+            assertEquals(Module.PHOTO_GRADE,ToolProfiles.bound(context,9).module);
+            try(ActivityScenario<PhotoGradeActivity> screen=ActivityScenario.launch(intent(PhotoGradeActivity.class))){
+                screen.onActivity(a->{
+                    assertEquals(5,ToolProfiles.choice(a,"style",0));
+                    assertEquals(6,ToolProfiles.styles(a).length);
+                    assertFalse(a.getWindow().getDecorView().findViewWithTag("photo.variations").isEnabled());
+                });
+            }
+        }finally{
+            android.content.SharedPreferences.Editor restore=prefs.edit().putString(binding,former);
+            if(before==-1)restore.remove(setting);else restore.putInt(setting,before);
+            restore.apply();
+        }
+    }
+    @Test public void sameSizeDamagedReportNeverOpensAnalysis()throws Exception{
+        java.io.File dir=new java.io.File(context.getCacheDir(),"report-current");
+        org.junit.Assume.assumeTrue("Do not replace an existing cache",dir.mkdir());
+        try{
+            ReportBundle scan=new ReportBundle(dir,65536);
+            String body="== dumpstate: 2026-10-20 10:00:00\n------ SYSTEM LOG ------\nANR in com.example.test\n";
+            scan.input(new java.io.ByteArrayInputStream(body.getBytes(java.nio.charset.StandardCharsets.UTF_8)),"bugreport-test.txt");
+            java.io.File file=scan.finish();assertTrue(scan.verified);
+            try(java.io.RandomAccessFile edit=new java.io.RandomAccessFile(file,"rw")){edit.writeByte('X');}
+            try(ActivityScenario<ReportOverviewActivity> screen=ActivityScenario.launch(intent(ReportOverviewActivity.class))){
+                AtomicBoolean rejected=new AtomicBoolean();
+                for(int i=0;i<100&&!rejected.get();i++){
+                    screen.onActivity(a->{
+                        View root=a.getWindow().getDecorView();
+                        assertNull(root.findViewWithTag("reports.deep"));
+                        rejected.set(contents(root).contains(a.getString(R.string.cache_mismatch)));
+                    });
+                    if(!rejected.get())Thread.sleep(100);
+                }
+                assertTrue(rejected.get());
+            }
+        }finally{
+            new java.io.File(dir,ReportBundle.INDEX_FILE).delete();
+            new java.io.File(dir,"report.txt").delete();dir.delete();
+        }
+    }
     @Test public void offlineDeveloperToolsConvertsAndInvalidatesOldOutput()throws Exception{
         try(ActivityScenario<DeveloperToolsActivity> screen=ActivityScenario.launch(intent(DeveloperToolsActivity.class))){
             screen.onActivity(a->{
                 View root=a.getWindow().getDecorView();
                 ((android.widget.EditText)root.findViewWithTag("dev.input")).setText("0xFF");
+                assertTrue(root.findViewWithTag("dev.chain").isEnabled());
                 root.findViewWithTag("dev.run").performClick();
             });
             AtomicBoolean ready=new AtomicBoolean();
@@ -771,11 +818,15 @@ public final class OfflineSmokeTest {
             screen.onActivity(a->{
                 View root=a.getWindow().getDecorView();
                 assertFalse(root.findViewWithTag("lab.csv").isEnabled());
+                assertFalse(root.findViewWithTag("lab.store").isEnabled());
+                assertFalse(root.findViewWithTag("lab.signals").isEnabled());
                 root.findViewWithTag("lab.split").performClick();
                 assertFalse(root.findViewWithTag("lab.split").isEnabled());
                 root.findViewWithTag("lab.start").performClick();
                 assertTrue(root.findViewWithTag("lab.csv").isEnabled());
                 assertEquals(View.VISIBLE,root.findViewWithTag("lab.cursor").getVisibility());
+                assertTrue(root.findViewWithTag("lab.store").isEnabled());
+                assertTrue(root.findViewWithTag("lab.signals").isEnabled());
             });
             screen.recreate();
             screen.onActivity(a->assertTrue(a.getWindow().getDecorView().findViewWithTag("lab.csv").isEnabled()));

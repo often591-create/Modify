@@ -1,0 +1,8 @@
+<resources>
+    <string name="profile_title">Tool animations and shortcuts</string>
+    <string-array name="profile_more"><item>Settle from above</item><item>Diagonal glide</item></string-array>
+    <string name="profile_help">Settings save separately. On the Pro home screen use Ctrl + 1–9 or type a number in quick launch. A slot can hold one tool. System motion settings take priority.</string>
+    <string name="profile_global">Follow global settings</string>
+    <string name="profile_unbound">No shortcut</string>
+    <string name="profile_reset">Reset this tool</string>
+</resources>

@@ -1,0 +1,8 @@
+<resources>
+    <string name="fps_base">将此快照设为基准</string>
+    <string name="fps_diff">与基准比较</string>
+    <string name="fps_base_help">基准可跨录制保留在内存，直到清除。两边使用相同的首帧筛选。Δ 为当前减基准。慢帧比例依各帧时间预算计算。</string>
+    <string name="fps_streak">最长连续慢帧</string>
+    <string name="fps_rate">超出预算</string>
+    <string name="fps_forget">清除基准</string>
+</resources>

@@ -13,6 +13,7 @@ final class FrameProfiler {
     private static HandlerThread worker;
     private static FrameSeries series=new FrameSeries();
     private static boolean skip;
+    private static List<Frame> baseline;
     static boolean running(){return worker!=null;}
     static void attach(Activity a){
         if(!running()||listeners.containsKey(a)||a.isFinishing()||a.isDestroyed())return;
@@ -82,6 +83,28 @@ final class FrameProfiler {
                 .setPositiveButton(android.R.string.ok,null).show();
         });
     }
+    private static void diff(Activity a,List<Frame> snapshot){
+        Map<String,List<Frame>> before=FrameSeries.byPage(baseline,skip),after=FrameSeries.byPage(snapshot,skip);
+        Set<String> pages=new TreeSet<>(before.keySet());pages.addAll(after.keySet());
+        StringBuilder out=new StringBuilder();
+        for(String page:pages){
+            Stats x=new Stats(before.getOrDefault(page,Collections.emptyList()));
+            Stats y=new Stats(after.getOrDefault(page,Collections.emptyList()));
+            out.append(page).append("\nn  ").append(x.count).append(" → ").append(y.count);
+            if(x.count>0&&y.count>0){
+                out.append("\nP95  ").append(ms(x.p95)).append(" → ").append(ms(y.p95)).append(" ms  Δ ")
+                    .append(LabRun.fmt((y.p95-x.p95)/1e6)).append(" ms")
+                    .append('\n').append(a.getString(R.string.fps_rate)).append("  ").append(LabRun.fmt(x.ratio()))
+                    .append("% → ").append(LabRun.fmt(y.ratio())).append("%")
+                    .append('\n').append(a.getString(R.string.fps_streak)).append("  ").append(x.longest).append(" → ").append(y.longest);
+            }
+            out.append("\n\n");
+        }
+        String report=out.length()==0?a.getString(R.string.lab_empty):out.toString();
+        new AlertDialog.Builder(a).setTitle(R.string.fps_diff).setMessage(report)
+            .setNeutralButton(android.R.string.copy,(d,w)->copyReport(a,a.getString(R.string.fps_diff),report))
+            .setPositiveButton(android.R.string.ok,null).show();
+    }
     static void show(Activity a){
         LinearLayout panel=line(a,false);pad(panel,16,6);
         ScrollView scroll=new ScrollView(a);scroll.addView(panel);
@@ -116,14 +139,26 @@ final class FrameProfiler {
                 Map<String,Stats> stats=new HashMap<>();
                 for(String name:sorted)stats.put(name,new Stats(pages.get(name)));
                 sorted.sort((x,y)->Long.compare(stats.get(y).p95,stats.get(x).p95));
-                for(String name:sorted)Ui.card(results,name,summary(a,stats.get(name)),v->details(a,pages.get(name)));
+                for(String name:sorted){
+                    Stats stat=stats.get(name);
+                    Ui.card(results,name,summary(a,stat)+"\n"+a.getString(R.string.fps_rate)+" "+LabRun.fmt(stat.ratio())+
+                        "% · "+a.getString(R.string.fps_streak)+" "+stat.longest,v->details(a,pages.get(name)));
+                }
                 Motion.rows(results);
             };
             box.setOnCheckedChangeListener((v,on)->{skip=on;render.run();});render.run();
+            Ui.text(panel,a.getString(R.string.fps_base_help),13);
+            if(baseline!=null)Ui.button(panel,a.getString(R.string.fps_diff),v->diff(a,snapshot));
+            secondary(Ui.button(panel,a.getString(R.string.fps_base),v->{
+                baseline=snapshot;dialog.dismiss();show(a);
+            }));
             if(!running())secondary(Ui.button(panel,a.getString(R.string.fps_clear),v->{
                 series=new FrameSeries();dialog.dismiss();
             }));
         }
-        dialog.show();
+        if(baseline!=null)secondary(Ui.button(panel,a.getString(R.string.fps_forget)+" · "+baseline.size(),v->{
+            baseline=null;dialog.dismiss();show(a);
+        }));
+        dialog.show();Motion.rows(panel);
     }
 }

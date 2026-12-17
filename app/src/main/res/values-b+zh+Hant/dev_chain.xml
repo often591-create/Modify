@@ -1,0 +1,9 @@
+<resources>
+    <string name="chain_title">串接轉換</string>
+    <string name="chain_note">最多 8 步，只記住操作順序及分行選項。每步輸入輸出上限 16,384 字元，批次總輸出上限 65,536。整數沿用目前位寬。</string>
+    <string name="chain_lines">逐行處理，略過空行（最多 512 行）</string>
+    <string name="chain_step">加入步驟</string>
+    <string-array name="chain_edit"><item>往前移</item><item>往後移</item><item>移除此步驟</item></string-array>
+    <string name="chain_error">第 %1$d 行 · 步驟 %2$d，請檢查輸入及長度限制。</string>
+    <string name="chain_limit">批次超過 512 行</string>
+</resources>

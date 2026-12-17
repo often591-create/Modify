@@ -65,6 +65,8 @@ public final class DeveloperToolsActivity extends Activity {
             if(i==11||i==12)mode.setSelection(23-i);
         });
         secondary(next);
+        Button chainButton=Ui.button(card,getString(R.string.chain_title),v->pipeline());
+        secondary(chainButton);chainButton.setTag("dev.chain");
         Ui.text(page,getString(R.string.dev_note),13);
         if(getLastNonConfigurationInstance() instanceof Draft){
             Draft d=(Draft)getLastNonConfigurationInstance();mode.setSelection(d.mode);width.setSelection(d.width);input.setText(d.input);
@@ -92,12 +94,57 @@ public final class DeveloperToolsActivity extends Activity {
         input.setHint(op==0?"-1   0xFF   0b1010   0o77":op==1?"1700000000s   1700000000000ms\n2026-01-01T08:00:00+08:00":getString(R.string.dev_input));
         length.setText(getString(R.string.dev_length,input.length(),input.getText().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length));
     }
-    private void convert(){
+    private void pipeline(){
+        TransformChain chain=new TransformChain(getPreferences(0).getString("chain","0"));
+        if(chain.steps.isEmpty())chain.steps.add(mode.getSelectedItemPosition());
+        String[] labels=getResources().getStringArray(R.array.dev_modes);
+        ScrollView scroll=new ScrollView(this);LinearLayout box=line(this,false);pad(box,14,6);scroll.addView(box);
+        Ui.text(box,getString(R.string.chain_note)+" · "+(8<<width.getSelectedItemPosition())+" bit",13);
+        CheckBox batch=new CheckBox(this);batch.setChecked(chain.lines);batch.setText(R.string.chain_lines);box.addView(batch);
+        LinearLayout rows=line(this,false);box.addView(rows);
+        Button add=Ui.button(box,getString(R.string.chain_step),null);secondary(add);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(R.string.chain_title).setView(scroll)
+            .setNegativeButton(android.R.string.cancel,null).setPositiveButton(R.string.dev_run,(d,i)->{
+                chain.lines=batch.isChecked();getPreferences(0).edit().putString("chain",chain.save()).apply();convert(chain);
+            }).show();
+        Runnable paint=new Runnable(){
+            public void run(){
+                rows.removeAllViews();
+                add.setEnabled(chain.steps.size()<TransformChain.LIMIT);
+                dialog.getButton(-1).setEnabled(!chain.steps.isEmpty());
+                for(int i=0;i<chain.steps.size();i++){
+                    int at=i;
+                    secondary(Ui.button(rows,(i+1)+"   "+labels[chain.steps.get(i)],v->
+                        new android.app.AlertDialog.Builder(DeveloperToolsActivity.this).setItems(R.array.chain_edit,(d,n)->{
+                            if(n==2)chain.steps.remove(at);
+                            else{
+                                int to=at+(n==0?-1:1);
+                                if(to>=0&&to<chain.steps.size())java.util.Collections.swap(chain.steps,at,to);
+                            }
+                            run();
+                        }).show()));
+                }
+                Motion.rows(rows);
+            }
+        };
+        add.setOnClickListener(v->SearchPicker.show(this,R.string.chain_step,java.util.Arrays.asList(labels),i->{
+            chain.steps.add(i);paint.run();
+        }));
+        paint.run();
+    }
+    private void convert(){convert(null);}
+    private void convert(TransformChain pipeline){
         reset();int key=version,op=mode.getSelectedItemPosition(),bits=8<<Math.max(0,width.getSelectedItemPosition());
         String text=input.getText().toString();
         Shell.background(()->{
             String value=null;int pos=-1;
-            try{value=LocalCodec.run(op,text,bits,ZoneId.systemDefault());}
+            try{value=pipeline==null?LocalCodec.run(op,text,bits,ZoneId.systemDefault()):pipeline.apply(text,bits,ZoneId.systemDefault());}
+            catch(TransformChain.Failed failure){
+                Shell.ui(()->{
+                    if(key!=version||isFinishing()||isDestroyed())return;
+                    input.setError(failure.step==0?getString(R.string.chain_limit):getString(R.string.chain_error,failure.line,failure.step));
+                });return;
+            }
             catch(JsonLayout.Invalid bad){pos=bad.offset;}
             catch(Exception ignored){}
             String converted=value;int position=pos;

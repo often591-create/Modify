@@ -1,0 +1,5 @@
+<resources>
+    <string name="look_grid">Preview looks side by side</string>
+    <string name="look_hint">Built-in looks keep your current sliders. Saved slots use all stored values. Tap to apply and undo if needed.</string>
+    <string name="look_base">Unedited photo</string>
+</resources>

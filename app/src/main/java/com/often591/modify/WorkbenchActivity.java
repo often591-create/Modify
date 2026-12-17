@@ -163,6 +163,55 @@ public final class WorkbenchActivity extends Activity {
             row.addView(label(this,getString(text[i]),14,ink(this),false),flex());
         }
     }
+    private void groups(int mode){
+        java.util.Map<String,List<BenchSession.Item>> groups=new java.util.TreeMap<>();
+        for(BenchSession.Item item:session.items.values()){
+            String label=name(item).toLowerCase(java.util.Locale.ROOT);
+            String key;
+            if(mode==0)key=item.type==null?"—":ConvertLabels.detected(this,item.type.label);
+            else if(mode==1){
+                int dot=label.lastIndexOf('.');
+                key=dot<=0||dot==label.length()-1?"—":label.substring(dot);
+            }else if(mode==2){
+                long n=item.digest==null?item.size:item.digest.bytes;
+                key=n<0?"—":n==0?"0 B":n<1048576?"< 1 MiB":n<104857600?"1 – <100 MiB":n<1073741824?"100 MiB – <1 GiB":"≥ 1 GiB";
+            }else if(mode==3){
+                if(item.name.isEmpty())continue;
+                key=label;
+            }else{
+                if(item.digest==null)continue;
+                key=item.digest.sha256;
+            }
+            groups.computeIfAbsent(key,k->new ArrayList<>()).add(item);
+        }
+        List<String> labels=new ArrayList<>();List<List<BenchSession.Item>> data=new ArrayList<>();
+        for(java.util.Map.Entry<String,List<BenchSession.Item>> entry:groups.entrySet()){
+            List<BenchSession.Item> items=entry.getValue();
+            if(mode>=3&&items.size()<2)continue;
+            if(mode==4&&items.stream().allMatch(i->i.name.equals(items.get(0).name)))continue;
+            long total=0;
+            for(BenchSession.Item item:items){
+                long bytes=item.digest!=null?item.digest.bytes:item.size;
+                if(bytes<0||Long.MAX_VALUE-total<bytes){total=-1;break;}
+                total+=bytes;
+            }
+            labels.add(entry.getKey()+"  × "+items.size()+" · "+size(total));data.add(items);
+        }
+        if(labels.isEmpty()){message(R.string.bulk_none);return;}
+        SearchPicker.show(this,R.string.bulk_title,labels,i->{
+            StringBuilder detail=new StringBuilder();
+            for(BenchSession.Item item:data.get(i)){
+                detail.append(name(item)).append(" · ").append(size(item.digest==null?item.size:item.digest.bytes));
+                if(item.digest!=null)detail.append(" · ").append(item.digest.sha256,0,12);
+                detail.append('\n');
+            }
+            new AlertDialog.Builder(this).setTitle(labels.get(i)).setMessage(detail+"\n"+getString(R.string.bulk_help))
+                .setNegativeButton(android.R.string.cancel,null).setPositiveButton(R.string.bulk_apply,(d,w)->{
+                    session.picked.clear();for(BenchSession.Item item:data.get(i))session.picked.add(item.uri);
+                    session.reference=null;session.notice=0;render();toTop();Motion.rows(body);
+                }).show();
+        });
+    }
     private void selectionBuilder(){
         LinearLayout form=line(this,false);pad(form,16,8);
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(form);
@@ -336,6 +385,8 @@ public final class WorkbenchActivity extends Activity {
         });
         View.OnClickListener arrange=v->{ordering=true;render();toTop();};
         if(session.items.size()>1){
+            secondary(Ui.button(body,getString(R.string.bulk_title),v->new AlertDialog.Builder(this)
+                .setTitle(R.string.bulk_title).setItems(R.array.bulk_modes,(dialog,which)->groups(which)).show()));
             secondary(Ui.button(body,getString(R.string.pick_group),v->
                 new android.app.AlertDialog.Builder(this).setTitle(R.string.pick_group)
                     .setPositiveButton(R.string.bench_query_title,(dialog,which)->selectionBuilder())

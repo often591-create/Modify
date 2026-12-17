@@ -1,0 +1,15 @@
+<resources>
+    <string name="book_title">實驗記錄庫</string>
+    <string name="book_help">僅存本機，最多 16 組。點記錄可回放或比較。各列顯示目前指標。</string>
+    <string name="book_save">儲存這次實驗</string>
+    <string name="book_name">名稱、設定或標籤</string>
+    <string name="book_remove">永久刪除</string>
+    <string name="book_pair">比較兩組已存實驗</string>
+    <string name="book_current">與目前實驗比較</string>
+    <string name="book_full">記錄庫已滿，請先刪除一組。</string>
+    <string name="signal_title">超標時段與關聯分析</string>
+    <string name="signal_note">只計連續達門檻的取樣，間隔超過兩倍週期就切段。點時段定位峰值。皮爾森相關係數 r 需至少 5 對且雙方有變化。相關不代表因果。</string>
+    <string name="signal_time">達門檻時間 / 有效觀測時間 · 斷點</string>
+    <string name="signal_peak">定位峰值</string>
+    <string-array name="signal_phase"><item>全程</item><item>A</item><item>B</item></string-array>
+</resources>

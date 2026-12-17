@@ -1,0 +1,9 @@
+<resources>
+    <string name="chain_title">Conversion pipeline</string>
+    <string name="chain_note">Up to 8 steps. Saves operations only. Each step accepts and returns up to 16,384 characters. Batch output up to 65,536. Integer width follows the current selection.</string>
+    <string name="chain_lines">Process each nonempty line (512 lines max)</string>
+    <string name="chain_step">Add step</string>
+    <string-array name="chain_edit"><item>Move earlier</item><item>Move later</item><item>Remove step</item></string-array>
+    <string name="chain_error">Line %1$d · step %2$d. Check input and size limits.</string>
+    <string name="chain_limit">Batch exceeds 512 lines</string>
+</resources>

@@ -1,0 +1,8 @@
+<resources>
+    <string name="fps_base">Set this snapshot as baseline</string>
+    <string name="fps_diff">Compare with baseline</string>
+    <string name="fps_base_help">Baseline stays in memory across recordings until cleared. Both sides use the same first-frame filter. Δ is current minus baseline. Slow rates use each frame budget.</string>
+    <string name="fps_streak">Longest slow sequence</string>
+    <string name="fps_rate">Over budget</string>
+    <string name="fps_forget">Clear baseline</string>
+</resources>

@@ -61,6 +61,12 @@ public final class ClockActivity extends Activity {
             session=null;lastDay="";control.dismiss();applyLook();Motion.reveal(time,6,0);
         }));
         if(!session.history.isEmpty()){
+            String[] labels=getResources().getStringArray(R.array.lap_details);
+            String summary=labels[0]+"  "+SessionClock.label(session.fastest)+"\n"+labels[1]+"  "+SessionClock.label(session.slowest)
+                +"\n"+labels[2]+"  "+SessionClock.label(session.previous/session.laps)+"  ·  n "+session.laps;
+            if(session.laps>1)summary+="\n"+labels[3]+"  "+(session.delta>0?"+":"")+session.delta+" ms";
+            Ui.text(sheet,summary,15);
+            Desk.secondary(Ui.button(sheet,getString(R.string.lap_csv),v->Desk.copyReport(this,getString(R.string.session_laps),session.csv())));
             Ui.text(sheet,getString(R.string.session_laps),14);
             Ui.text(sheet,String.join("\n",session.history),14).setTextIsSelectable(true);
         }
@@ -97,8 +103,10 @@ public final class ClockActivity extends Activity {
 
     @Override protected void attachBaseContext(Context base) { super.attachBaseContext(Appearance.wrap(base)); }
 
+    @Override public Object onRetainNonConfigurationInstance(){return session;}
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        if(getLastNonConfigurationInstance() instanceof SessionClock)session=(SessionClock)getLastNonConfigurationInstance();
         setTitle(R.string.mod_clock_t);
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

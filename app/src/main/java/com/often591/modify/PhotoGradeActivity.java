@@ -45,6 +45,7 @@ public final class PhotoGradeActivity extends Activity {
     private android.app.Dialog focus;
     private Button enlarge;
     private Button tones;
+    private Button variations;
     private android.widget.FrameLayout stage;
     private android.widget.CheckBox wipe;
     private android.widget.SeekBar divider,saturation,warmth,tint;
@@ -84,6 +85,40 @@ public final class PhotoGradeActivity extends Activity {
         warmth.setProgress(v.length>=7?Integer.parseInt(v[5]):100);
         tint.setProgress(v.length>=7?Integer.parseInt(v[6]):100);
         compare.setChecked(false);restoring=false;refresh();Motion.reveal(stage,4,0);
+    }
+    private void variations(){
+        if(busy||edited==null)return;
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+        LinearLayout panel=Desk.line(this,false);Desk.pad(panel,12,8);scroll.addView(panel);
+        Ui.text(panel,getString(R.string.look_hint),14);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(R.string.look_grid)
+            .setView(scroll).setNegativeButton(android.R.string.cancel,null).create();
+        java.util.Map<String,String> options=new java.util.LinkedHashMap<>();
+        options.put(getString(R.string.look_base),"0,100,80,60,100,100,100");
+        String sliders=values().substring(1);
+        for(int i=0;i<presetLabels.length;i++)options.put(getString(presetLabels[i]),i+sliders);
+        android.content.SharedPreferences prefs=getSharedPreferences("photo_recipes",0);
+        for(int i=1;i<=4;i++){
+            String stored=prefs.getString("slot"+i,null);
+            if(stored!=null)options.put(getString(R.string.view_slot,i),stored);
+        }
+        LinearLayout row=null;int index=0;
+        for(java.util.Map.Entry<String,String> option:options.entrySet()){
+            if(index++%2==0){row=Desk.line(this,true);panel.addView(row);Desk.gap(panel,8);}
+            else Desk.gap(row,8);
+            LinearLayout cell=Desk.line(this,false);row.addView(cell,Desk.flex());
+            ImageView tile=new ImageView(this);tile.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            tile.setImageBitmap(edited);tile.setContentDescription(option.getKey());
+            String state=option.getValue();String[] v=state.split(",");
+            tile.setColorFilter(PhotoGrade.filter(PhotoGrade.Preset.values()[Integer.parseInt(v[0])],
+                Integer.parseInt(v[1]),Integer.parseInt(v[2])-80,Integer.parseInt(v[3])+40,
+                v.length>=7?Integer.parseInt(v[4]):100,v.length>=7?Integer.parseInt(v[5])-100:0,v.length>=7?Integer.parseInt(v[6])-100:0));
+            cell.addView(tile,Desk.lp(-1,Ui.dp(this,126)));
+            Ui.text(cell,option.getKey(),14);
+            Motion.press(cell);
+            cell.setOnClickListener(t->{dialog.dismiss();restoreEdit(state);remember();});
+        }
+        dialog.show();Motion.rows(panel);
     }
     private void recipes(){
         if(busy)return;
@@ -160,6 +195,8 @@ public final class PhotoGradeActivity extends Activity {
             if(!busy&&edited!=null)ToneReview.show(this,edited,filter());
         });
         Desk.secondary(tones);tones.setTag("photo.histogram");
+        variations=Ui.button(box,getString(R.string.look_grid),v->variations());
+        Desk.secondary(variations);variations.setTag("photo.variations");
         stage.setContentDescription(getString(R.string.focus_open));
         wipe=new android.widget.CheckBox(this);wipe.setText(R.string.grade_wipe);box.addView(wipe);
         divider=new android.widget.SeekBar(this);divider.setMax(100);divider.setProgress(50);
@@ -271,6 +308,7 @@ public final class PhotoGradeActivity extends Activity {
         wipe.setEnabled(edited!=null&&strength.isEnabled());split();
         enlarge.setEnabled(!busy&&edited!=null);stage.setEnabled(enlarge.isEnabled());
         tones.setEnabled(enlarge.isEnabled());
+        variations.setEnabled(enlarge.isEnabled());
         save.setEnabled(!busy && edited != null&&!compare.isChecked());
         if(nextTool!=null)nextTool.setVisibility(!busy&&savedFile!=null&&values().equals(savedValues)
             ?android.view.View.VISIBLE:android.view.View.GONE);

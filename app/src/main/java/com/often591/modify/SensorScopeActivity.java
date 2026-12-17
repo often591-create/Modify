@@ -15,6 +15,7 @@ public final class SensorScopeActivity extends Activity implements SensorEventLi
     private final List<Sensor> available=new ArrayList<>();
     private SignalWindow data=new SignalWindow();
     private Button toggle,pick,zero;
+    private Button spectrum,csv;
     private TextView info,readings,speed;
     private Spinner rate;
     private Plot plot;
@@ -73,9 +74,63 @@ public final class SensorScopeActivity extends Activity implements SensorEventLi
         plot=new Plot();card.addView(plot,lp(-1,dp(this,180)));
         Ui.text(card,getString(R.string.sensor_label),13);
         readings=Ui.text(card,"",14);readings.setTypeface(Typeface.MONOSPACE);
+        spectrum=Ui.button(card,getString(R.string.spec_title),v->spectrum());spectrum.setTag("scope.spectrum");
+        csv=Ui.button(card,getString(R.string.spec_csv),v->copyReport(this,getString(R.string.sensor_title),SignalSpectrum.csv(data)));
+        secondary(csv);
+        Ui.text(card,getString(R.string.spec_note),13);
         Ui.text(page,getString(R.string.sensor_note),13);reset();Motion.rows(page);
     }
     private static String format(double value){return Double.isFinite(value)?String.format(Locale.ROOT,"%.4g",value):"—";}
+    private void spectrum(){
+        SignalWindow sample=data;
+        spectrum.setEnabled(false);
+        Shell.background(()->{
+            SignalSpectrum result=new SignalSpectrum(sample);
+            Shell.ui(()->{
+                if(isFinishing()||isDestroyed()||data!=sample||running)return;
+                spectrum.setEnabled(true);
+                LinearLayout panel=line(this,false);pad(panel,16,8);
+                ScrollView scroll=new ScrollView(this);scroll.addView(panel);
+                Ui.text(panel,"n "+result.samples+" · Δf "+format(result.resolution)+" Hz\n"+
+                    getString(R.string.spec_jitter)+" "+format(result.jitter*100)+"%",14);
+                if(result.jitter>.2)Ui.text(panel,getString(R.string.spec_bad),15);
+                else for(int axis=0;axis<data.axes;axis++){
+                    double[] bins=result.amplitudes[axis];int peak=result.peak[axis];
+                    String name="XYZ".substring(axis,axis+1);
+                    Ui.text(panel,name+"   "+(peak==0?"—":format(result.resolution*peak)+" Hz · "+format(bins[peak])+" "+unit(sensor.getType())),16);
+                    View bars=new View(this){
+                        final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+                        @Override protected void onDraw(Canvas canvas){
+                            if(peak==0)return;
+                            float step=(float)getWidth()/(bins.length-1);
+                            for(int k=1;k<bins.length;k++){
+                                paint.setColor(k==peak?ink(getContext()):blue(getContext()));
+                                canvas.drawRect((k-1)*step,(float)(getHeight()*(1-bins[k]/bins[peak])),k*step-.2f,getHeight(),paint);
+                            }
+                        }
+                    };
+                    panel.addView(bars,lp(-1,dp(this,76)));
+                }
+                if(result.jitter<=.2){
+                    TextView label=Ui.text(panel,"",14);SeekBar cursor=new SeekBar(this);
+                    cursor.setMax(result.amplitudes[0].length-2);cursor.setContentDescription(getString(R.string.spec_title));
+                    panel.addView(cursor,lp(-1,dp(this,48)));
+                    SeekBar.OnSeekBarChangeListener listener=new SeekBar.OnSeekBarChangeListener(){
+                        public void onStartTrackingTouch(SeekBar b){}
+                        public void onStopTrackingTouch(SeekBar b){}
+                        public void onProgressChanged(SeekBar b,int i,boolean user){
+                            StringBuilder text=new StringBuilder(format((i+1)*result.resolution)+" Hz");
+                            for(int j=0;j<result.amplitudes.length;j++)text.append(" · ").append("XYZ".charAt(j)).append(' ').append(format(result.amplitudes[j][i+1]));
+                            label.setText(text);
+                        }
+                    };
+                    cursor.setOnSeekBarChangeListener(listener);listener.onProgressChanged(cursor,0,false);
+                }
+                new android.app.AlertDialog.Builder(this).setTitle(R.string.spec_title).setView(scroll)
+                    .setPositiveButton(android.R.string.ok,null).show();Motion.rows(panel);
+            });
+        });
+    }
     private void reset(){
         data=new SignalWindow();reference=null;lastDraw=0;
         String label=sensor.getName()+" · "+unit(sensor.getType())+"\n"+sensor.getVendor()+" · "+sensor.getStringType()+"\n"+
@@ -86,6 +141,8 @@ public final class SensorScopeActivity extends Activity implements SensorEventLi
         plot.removeCallbacks(draw);lastDraw=android.os.SystemClock.uptimeMillis();
         toggle.setText(running?R.string.lab_stop:R.string.fps_start);
         pick.setEnabled(!running);rate.setEnabled(!running);zero.setEnabled(!data.points.isEmpty());
+        spectrum.setEnabled(!running&&data.points.size()>=32);
+        csv.setEnabled(!running&&!data.points.isEmpty());
         zero.setText(reference==null?R.string.sensor_zero:R.string.sensor_raw);
         String label=data.points.size()+" / "+SignalWindow.LIMIT+"  ·  "+format(data.hz())+" Hz";
         speed.setText(label);

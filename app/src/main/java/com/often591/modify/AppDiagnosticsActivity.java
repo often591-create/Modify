@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import java.text.DateFormat;
 import java.util.Date;
 import java.util.concurrent.ExecutorService;
@@ -42,6 +43,13 @@ public final class AppDiagnosticsActivity extends Activity {
         Desk.secondary(processes);
         Ui.button(box,getString(R.string.audit_title),v->startActivity(
                 new Intent(this,DiagnosticHistoryActivity.class).putExtra("package",pkg)));
+        Desk.secondary(Ui.button(box,getString(R.string.case_owner),v->{
+            if(!new java.io.File(getCacheDir(),"report-current/"+ReportBundle.INDEX_FILE).isFile()){
+                Toast.makeText(this,R.string.case_absent,Toast.LENGTH_LONG).show();
+                startActivity(new Intent(this,BugReportActivity.class));return;
+            }
+            startActivity(new Intent(this,ReportOverviewActivity.class).putExtra("case.pkg",pkg));
+        }));
         probe=Ui.button(box,getString(R.string.appdiag_memory),v->sampleMemory(false));
         liveButton=Ui.button(box,getString(R.string.appdiag_live_start),v->{if(live)stopLive(false);else startLive();});
         liveButton.setTag("appdiag.live");

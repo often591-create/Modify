@@ -10,6 +10,16 @@ import org.junit.rules.TemporaryFolder;
 import static org.junit.Assert.*;
 
 public class ReportBundleTest {
+    @Test public void cacheRejectsSameLengthChangeAndMissingPrimary()throws Exception{
+        ReportBundle b=new ReportBundle(tmp.newFolder(),65536);
+        b.input(new ByteArrayInputStream(utf(MAIN)),"report.txt");
+        File file=b.finish();
+        assertTrue(ReportBundle.load(b.dir).verified);
+        byte[] raw=Files.readAllBytes(file.toPath());raw[0]^=1;Files.write(file.toPath(),raw);
+        assertThrows(IOException.class,()->ReportBundle.load(b.dir));
+        Files.delete(file.toPath());
+        assertThrows(IOException.class,()->ReportBundle.load(b.dir));
+    }
     @Test public void doesNotAcceptAmbiguousPointers()throws Exception{
         for(String value:new String[]{""," \nreport.txt","report.txt\nother.txt","report.txt\u0000"}){
             Map<String,String> files=new LinkedHashMap<>();

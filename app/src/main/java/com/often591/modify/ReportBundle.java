@@ -17,6 +17,7 @@ final class ReportBundle {
         boolean primary;
         ReportEvidence evidence;
         File staged;
+        byte[] sha;
         Source(String name,int state){this.name=name;this.state=state;}
     }
     final List<Source> sources=new ArrayList<>();
@@ -193,7 +194,8 @@ final class ReportBundle {
         File stage=new File(dir,"data-"+textCount);
         if(!stage.createNewFile())throw new BugReportFiles.Invalid("workdir");
         ReportEvidence scan=new ReportEvidence();
-        try(OutputStream out=new BufferedOutputStream(new FileOutputStream(stage),65536)){
+        java.security.MessageDigest digest=sha256();
+        try(OutputStream out=new BufferedOutputStream(new java.security.DigestOutputStream(new FileOutputStream(stage),digest),65536)){
             PushbackInputStream stream=new PushbackInputStream(in,512);
             int first=stream.read(),second=stream.read();
             if(first==255&&second==254||first==254&&second==255){
@@ -219,6 +221,7 @@ final class ReportBundle {
                 src.bytes=order==0?drain(stream,out,scan):decode(stream,out,scan,order==1);
             }
         }
+        src.sha=digest.digest();
         scan.finish();
         if(!single&&leaf(name).equalsIgnoreCase("main_entry.txt")&&(scan.binary||src.bytes>4096||scan.damaged!=0||scan.padding!=0))
             throw new BugReportFiles.Invalid("invalidMain");
@@ -350,7 +353,8 @@ final class ReportBundle {
     }
     private void save()throws IOException{
         try(DataOutputStream out=new DataOutputStream(new BufferedOutputStream(new FileOutputStream(new File(dir,INDEX_FILE))))){
-            out.writeInt(0x4d525034);out.writeUTF(sample);out.writeUTF(kind);out.writeInt(omitted);out.writeInt(sources.size());
+            out.writeInt(0x4d525035);out.writeUTF(sample);out.writeUTF(kind);out.writeInt(omitted);out.writeInt(sources.size());
+            out.write(sources.get(0).sha);
             for(Source s:sources){
                 check();
                 out.writeUTF(s.name);out.writeLong(s.bytes);out.writeInt(s.state);out.writeBoolean(s.primary);
@@ -372,17 +376,24 @@ final class ReportBundle {
             }
         }
     }
-    static ReportBundle load(File dir)throws IOException{
+    private static java.security.MessageDigest sha256()throws IOException{
+        try{return java.security.MessageDigest.getInstance("SHA-256");}
+        catch(java.security.NoSuchAlgorithmException e){throw new IOException(e);}
+    }
+    static ReportBundle load(File dir)throws IOException{return load(dir,null);}
+    static ReportBundle load(File dir,java.util.function.IntConsumer progress)throws IOException{
         File f=new File(dir,INDEX_FILE);
         if(f.length()>32L*1024*1024)throw new IOException();
         ReportBundle bundle=new ReportBundle(dir,0);
         try(DataInputStream in=new DataInputStream(new BufferedInputStream(new FileInputStream(f)))){
             int version=in.readInt();
-            if(version!=0x4d525033&&version!=0x4d525034)throw new IOException();
+            if(version<0x4d525033||version>0x4d525035)throw new IOException();
             bundle.sample=in.readUTF();
             bundle.kind=in.readUTF();bundle.omitted=in.readInt();
             int n=in.readInt();
             if(n<=0||n>MAX_SOURCES*2)throw new IOException();
+            byte[] hash=null;
+            if(version==0x4d525035){hash=new byte[32];in.readFully(hash);}
             for(int j=0;j<n;j++){
                 check();
                 String name=in.readUTF();long size=in.readLong();
@@ -392,7 +403,8 @@ final class ReportBundle {
                 if(s.state!=TEXT)continue;
                 ReportEvidence e=new ReportEvidence();s.evidence=e;
                 e.lines=in.readLong();e.skipped=in.readLong();e.dump=in.readBoolean();
-                if(version==0x4d525034){
+                if(version>=0x4d525034){
+                    if(s.primary)s.sha=hash;
                     e.padding=in.readLong();e.damaged=in.readLong();
                     if(s.primary)bundle.verified=e.dump;
                 }
@@ -409,13 +421,32 @@ final class ReportBundle {
             }
             if(in.read()!=-1)throw new IOException();
         }
+        Source main=bundle.sources.get(0);
+        File report=new File(dir,"report.txt");
+        if(!report.isFile()||main.bytes<=0||main.bytes!=report.length())throw new IOException();
+        if(main.sha!=null){
+            java.security.MessageDigest digest=sha256();
+            try(InputStream input=new FileInputStream(report)){
+                byte[] block=new byte[131072];long bytes=0;int last=-1,n;
+                while((n=input.read(block))!=-1){
+                    check();
+                    if(n==0||(bytes+=n)>main.bytes)throw new IOException();
+                    digest.update(block,0,n);
+                    int pct=(int)(bytes*100d/main.bytes);
+                    if(progress!=null&&pct>last){last=pct;progress.accept(pct);}
+                }
+                if(bytes!=main.bytes||!java.security.MessageDigest.isEqual(digest.digest(),main.sha))throw new IOException();
+            }
+        }
+        if(!bundle.current())throw new IOException();
         return bundle;
     }
 
+    String sampleId(){return sample;}
     boolean current(){
         try(DataInputStream in=new DataInputStream(new FileInputStream(new File(dir,INDEX_FILE)))){
             int version=in.readInt();
-            return (version==0x4d525033||version==0x4d525034)&&sample.equals(in.readUTF());
+            return version>=0x4d525033&&version<=0x4d525035&&sample.equals(in.readUTF());
         }catch(IOException missing){return false;}
     }
     // Two lines on either side, bounded even if adjacent records are extremely long.

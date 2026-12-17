@@ -21,7 +21,7 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("home",0); }
     static int speed(Context context) {
         if (!ValueAnimator.areAnimatorsEnabled()) return 0;
-        return prefs(context).getInt("motion", 1);
+        return ToolProfiles.choice(context,"motion",1);
     }
     static void tap(View view) {
         if (prefs(view.getContext()).getBoolean("touchFeedback", false))
@@ -73,6 +73,15 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
         else if(style==2)motion.addAnimation(new ScaleAnimation(.935f,1,.935f,1,
                 Animation.RELATIVE_TO_SELF,.5f,Animation.RELATIVE_TO_SELF,.45f));
         else if(style==0)motion.addAnimation(new TranslateAnimation(0,0,Ui.dp(view.getContext(),22),0));
+        else if(style==4){
+            motion.addAnimation(new ScaleAnimation(1.04f,1,1.04f,1,
+                Animation.RELATIVE_TO_SELF,.5f,Animation.RELATIVE_TO_SELF,.25f));
+            motion.addAnimation(new TranslateAnimation(0,0,-Ui.dp(view.getContext(),10),0));
+        }else if(style==5){
+            float dir=view.getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?-1:1;
+            motion.addAnimation(new TranslateAnimation(dir*Ui.dp(view.getContext(),18),0,Ui.dp(view.getContext(),14),0));
+            motion.addAnimation(new ScaleAnimation(.97f,1,.97f,1,Animation.RELATIVE_TO_SELF,.5f,Animation.RELATIVE_TO_SELF,.5f));
+        }
         motion.setDuration(speed==2?145:280);
         motion.setInterpolator(new android.view.animation.PathInterpolator(.18f,.78f,.22f,1f));
         view.startAnimation(motion);
@@ -108,7 +117,7 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
     @Override public void onActivityStarted(Activity a) {
         if (pending.remove(a) == null || a.isFinishing() || speed(a)==0) return;
         ViewGroup root=a.findViewById(android.R.id.content);
-        if (root!=null && root.getChildCount()>0) enter(root.getChildAt(0),prefs(a).getInt("style",0));
+        if (root!=null && root.getChildCount()>0) enter(root.getChildAt(0),ToolProfiles.choice(a,"style",0));
         if (Build.VERSION.SDK_INT >= 34)
             a.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, R.anim.mod_return, R.anim.mod_leave);
     }

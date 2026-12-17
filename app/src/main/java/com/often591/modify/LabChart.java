@@ -14,6 +14,24 @@ final class LabChart extends View {
     LabChart(Context c){super(c);scale=c.getResources().getDisplayMetrics().density;}
     private LabRun.Stats stats;
     private int selected=-1;
+    java.util.function.IntConsumer seek;
+    @Override public boolean performClick(){super.performClick();return true;}
+    @Override public boolean onTouchEvent(android.view.MotionEvent event){
+        if(selected<0||data==null||data.rows.isEmpty()||seek==null)return false;
+        int action=event.getActionMasked();
+        if(action==android.view.MotionEvent.ACTION_CANCEL)return true;
+        long end=data.rows.get(data.rows.size()-1).ms;
+        long time=Math.round((event.getX()-4*scale)*end/Math.max(1,getWidth()-8*scale));
+        int lo=0,hi=data.rows.size()-1;
+        while(lo<hi){
+            int mid=(lo+hi)>>>1;
+            if(data.rows.get(mid).ms<time)lo=mid+1;else hi=mid;
+        }
+        if(lo>0&&time-data.rows.get(lo-1).ms<data.rows.get(lo).ms-time)lo--;
+        if(lo!=selected)seek.accept(lo);
+        if(action==android.view.MotionEvent.ACTION_UP)performClick();
+        return true;
+    }
     void cursor(int index){selected=index;invalidate();}
     void display(LabRun run,int column,double threshold){
         data=run;metric=column;limit=threshold;
@@ -41,7 +59,7 @@ final class LabChart extends View {
             float y=top+h*(float)((hi-limit)/(hi-lo));
             for(float x=0;x<w;x+=9*scale)canvas.drawLine(x,y,x+5*scale,y,paint);
         }
-        float px=0,py=0;long last=-1;int phase=-1;
+        float px=0,py=0;long last=-1;int phase=-1,source=-1;
         paint.setStrokeWidth(1.8f*scale);
         for(LabRun.Row row:data.rows){
             double value=row.values[metric];
@@ -53,7 +71,8 @@ final class LabChart extends View {
             }
             if(!Double.isFinite(value)){last=-1;continue;}
             float y=top+h*(float)((hi-value)/(hi-lo));
-            if(last>=0&&row.ms-last<=data.interval*3L)canvas.drawLine(px,py,x,y,paint);
+            if(last>=0&&row.ms-last<=data.interval*2L&&(metric!=0||source==row.source))canvas.drawLine(px,py,x,y,paint);
+            source=row.source;
             canvas.drawCircle(x,y,1.8f*scale,paint);px=x;py=y;last=row.ms;
         }
         if(selected>=0&&selected<data.rows.size()){

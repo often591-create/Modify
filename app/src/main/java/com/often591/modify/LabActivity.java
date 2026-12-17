@@ -15,8 +15,8 @@ public final class LabActivity extends Activity {
     @Override protected void attachBaseContext(Context c){super.attachBaseContext(Appearance.wrap(c));}
     private static final int SAVE=84;
     private static final int REPLAY=85,COMPARE=86;
-    private Button replay,compare;
-    private boolean imported,reading;
+    private Button replay,compare,library,store,signals;
+    private boolean imported,reading,full;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final Runnable tick=this::capture;
     private final int[] intervals={1000,2000,5000,10000};
@@ -87,6 +87,7 @@ public final class LabActivity extends Activity {
         metric.setSelection(column);metric.setTag("lab.metric");
         latest=Ui.text(graph,"",20);latest.setTextColor(blue(this));
         chart=new LabChart(this);graph.addView(chart,lp(-1,dp(this,162)));
+        chart.seek=n->{cursor.setProgress(n);showPoint(n);};
         cursor=new SeekBar(this);cursor.setTag("lab.cursor");cursor.setContentDescription(getString(R.string.lab_cursor));
         graph.addView(cursor,lp(-1,dp(this,44)));point=Ui.text(graph,"",14);
         cursor.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
@@ -96,6 +97,12 @@ public final class LabActivity extends Activity {
         });
         threshold=Ui.button(graph,"",v->threshold());secondary((Button)threshold);
         summary=Ui.text(graph,"",14);summary.setTextIsSelectable(true);
+        signals=Ui.button(graph,getString(R.string.signal_title),v->signals());
+        signals.setTag("lab.signals");
+        library=Ui.button(graph,getString(R.string.book_title),v->book(null));
+        library.setTag("lab.library");secondary(library);
+        store=Ui.button(graph,getString(R.string.book_save),v->nameRun());
+        store.setTag("lab.store");secondary(store);
         high=new CheckBox(this);high.setText(R.string.lab_above);graph.addView(high);
         review=Ui.button(graph,getString(R.string.lab_review),v->inspect());secondary(review);
         save=Ui.button(graph,getString(R.string.lab_export),v->export());save.setTag("lab.csv");
@@ -182,6 +189,8 @@ public final class LabActivity extends Activity {
         save.setEnabled(has&&!running&&pending==null&&!writing);
         toggle.setEnabled(!reading);replay.setEnabled(!running&&!reading);
         compare.setEnabled(has&&!running&&!reading);
+        store.setEnabled(inspect&&!reading&&!full);signals.setEnabled(inspect&&!reading);
+        library.setEnabled(!running&&!reading);
         String boundary=getString(R.string.lab_limit)+" ≥ "+fmt(levels[column])+" "+LabRun.UNITS[column];
         threshold.setText(boundary);
         chart.display(run,column,levels[column]);
@@ -233,18 +242,37 @@ public final class LabActivity extends Activity {
     }
     private void compareTo(LabRun other){
         if(run==null){notice(R.string.lab_bad);return;}
+        compareRuns(run,other,"");
+    }
+    private void compareRuns(LabRun run,LabRun other,String title){
         LinearLayout panel=line(this,false);pad(panel,16,8);
+        if(!title.isEmpty())Ui.text(panel,title,17);
         ScrollView scroll=new ScrollView(this);scroll.addView(panel);
         Ui.text(panel,getString(R.string.lab_compare_note),14);
         Ui.text(panel,describe(run)+"\n→ "+describe(other),15);
+        Spinner phase=phaseChoice(panel);
+        TextView report=Ui.text(panel,"",15);report.setTextIsSelectable(true);
+        phase.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            public void onNothingSelected(AdapterView<?> p){}
+            public void onItemSelected(AdapterView<?> p,View v,int pos,long id){
+                report.setText(comparison(run,other,pos-1));Motion.reveal(report,4,0);
+            }
+        });
+        new AlertDialog.Builder(this).setTitle(R.string.lab_compare).setView(scroll)
+            .setNeutralButton(android.R.string.copy,(d,w)->Desk.copyReport(this,getString(R.string.lab_compare),
+                getResources().getStringArray(R.array.signal_phase)[Math.max(0,phase.getSelectedItemPosition())]+"\n"+report.getText()))
+            .setPositiveButton(android.R.string.ok,null).show();
+        Motion.rows(panel);
+    }
+    private String comparison(LabRun run,LabRun other,int phase){
+        StringBuilder out=new StringBuilder();
         for(int i=0;i<names.length;i++){
-            LabRun.Stats a=new LabRun.Stats(run.rows,i,-1,levels[i]),b=new LabRun.Stats(other.rows,i,-1,levels[i]);
+            LabRun.Stats a=new LabRun.Stats(run.rows,i,phase,levels[i]),b=new LabRun.Stats(other.rows,i,phase,levels[i]);
             String text=names[i]+"  ·  "+LabRun.UNITS[i]+"\n"+getString(R.string.lab_average)+"  "+fmt(a.mean)+" → "+fmt(b.mean)+
                 "  (Δ "+fmt(b.mean-a.mean)+")\nP95  "+fmt(a.p95)+" → "+fmt(b.p95)+"\nn  "+a.count+" → "+b.count;
-            Ui.text(panel,text,15).setTextIsSelectable(true);
+            out.append(text).append("\n≥ ").append(fmt(levels[i])).append("   ").append(a.above).append(" → ").append(b.above).append("\n\n");
         }
-        new AlertDialog.Builder(this).setTitle(R.string.lab_compare).setView(scroll).setPositiveButton(android.R.string.ok,null).show();
-        Motion.rows(panel);
+        return out.toString().trim();
     }
     private void loadCsv(android.net.Uri uri,int request){
         if(uri==null||!"content".equals(uri.getScheme())){notice(R.string.lab_bad);return;}
@@ -264,6 +292,134 @@ public final class LabActivity extends Activity {
                 else new AlertDialog.Builder(this).setTitle(R.string.lab_use).setMessage(describe(result))
                     .setNegativeButton(android.R.string.cancel,null).setPositiveButton(R.string.lab_choice,(d,w)->accept.run()).show();
             });
+        });
+    }
+    private void nameRun(){
+        EditText input=new EditText(this);input.setSingleLine();input.setHint(R.string.book_name);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(100)});
+        input.setText(describe(run));input.selectAll();
+        LabRun snapshot=run;
+        new AlertDialog.Builder(this).setTitle(R.string.book_save).setView(input)
+            .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->{
+                String name=input.getText().toString().trim();
+                if(name.isEmpty()){notice(R.string.book_name);return;}
+                book(dir->LabBook.save(dir,name,snapshot));
+            }).show();
+    }
+    private interface Change {void apply(File dir)throws IOException;}
+    private void book(Change change){
+        if(reading||probe!=null)return;
+        reading=true;render();
+        Shell.background(()->{
+            File dir=new File(getNoBackupFilesDir(),"lab");
+            try{
+                if(change!=null)change.apply(dir);
+                List<LabBook.Entry> entries=LabBook.load(dir);
+                main.post(()->{
+                    if(isDestroyed()||isFinishing())return;
+                    reading=false;render();showBook(entries);
+                });
+            }catch(IOException|RuntimeException error){
+                main.post(()->{if(!isDestroyed()&&!isFinishing()){reading=false;render();notice(R.string.lab_failed);}});
+            }
+        });
+    }
+    private Spinner phaseChoice(LinearLayout box){
+        Spinner s=new Spinner(this);box.addView(s);
+        s.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
+            getResources().getStringArray(R.array.signal_phase)));
+        return s;
+    }
+    private void showBook(List<LabBook.Entry> entries){
+        LinearLayout box=line(this,false);pad(box,16,8);
+        ScrollView scroll=new ScrollView(this);scroll.addView(box);
+        Ui.text(box,getString(R.string.book_help),14);
+        full=entries.size()==LabBook.LIMIT;render();
+        if(full)Ui.text(box,getString(R.string.book_full),14);
+        Ui.text(box,names[column]+" · "+LabRun.UNITS[column]+" · "+getString(R.string.lab_average)+" / P95 / n",15);
+        Spinner phase=phaseChoice(box);
+        LinearLayout list=line(this,false);box.addView(list);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(getString(R.string.book_title)+" · "+entries.size())
+            .setView(scroll).setPositiveButton(android.R.string.ok,null).show();
+        phase.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            public void onNothingSelected(AdapterView<?> p){}
+            public void onItemSelected(AdapterView<?> p,View v,int pos,long id){
+                list.removeAllViews();
+                for(LabBook.Entry item:entries){
+                    String label=getString(R.string.lab_bad);
+                    if(item.data!=null){
+                        LabRun.Stats stats=new LabRun.Stats(item.data.rows,column,pos-1,levels[column]);
+                        label=fmt(stats.mean)+" / "+fmt(stats.p95)+" / "+stats.count;
+                    }
+                    Button b=Ui.button(list,item.name+"\n"+label,t->entry(item,entries,dialog));
+                    secondary(b);b.setAllCaps(false);b.setSingleLine(false);
+                }
+                Motion.rows(list);
+            }
+        });
+    }
+    private void entry(LabBook.Entry item,List<LabBook.Entry> entries,AlertDialog parent){
+        LinearLayout menu=line(this,false);pad(menu,16,8);
+        ScrollView scroll=new ScrollView(this);scroll.addView(menu);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(item.name).setView(scroll)
+            .setNegativeButton(android.R.string.cancel,null).show();
+        if(item.data!=null){
+            Ui.text(menu,describe(item.data),14);
+            Ui.button(menu,getString(R.string.lab_choice),v->{
+                Runnable accept=()->{
+                    dialog.dismiss();parent.dismiss();run=item.data;imported=true;render();
+                    chart.requestRectangleOnScreen(new android.graphics.Rect(0,0,chart.getWidth(),chart.getHeight()));
+                    Motion.reveal(chart,6,0);
+                };
+                if(run==null||run.rows.isEmpty())accept.run();
+                else new AlertDialog.Builder(this).setMessage(R.string.lab_replace)
+                    .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->accept.run()).show();
+            });
+            if(run!=null&&!run.rows.isEmpty())secondary(Ui.button(menu,getString(R.string.book_current),v->compareTo(item.data)));
+            List<String> labels=new ArrayList<>();List<LabBook.Entry> others=new ArrayList<>();
+            for(LabBook.Entry e:entries)if(e!=item&&e.data!=null){labels.add(e.name+"\n"+describe(e.data));others.add(e);}
+            if(!others.isEmpty())secondary(Ui.button(menu,getString(R.string.book_pair),v->
+                SearchPicker.show(this,R.string.book_pair,labels,i->compareRuns(item.data,others.get(i).data,item.name+" → "+others.get(i).name))));
+        }
+        secondary(Ui.button(menu,getString(R.string.book_remove),v->new AlertDialog.Builder(this)
+            .setTitle(R.string.book_remove).setMessage(item.name).setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton(R.string.book_remove,(d,w)->{dialog.dismiss();parent.dismiss();book(dir->LabBook.remove(item));}).show()));
+    }
+    private void signals(){
+        LinearLayout head=line(this,false);pad(head,14,8);
+        ListView list=new ListView(this);list.addHeaderView(head,null,false);
+        Ui.text(head,names[column]+" ≥ "+fmt(levels[column])+" "+LabRun.UNITS[column],16);
+        Ui.text(head,getString(R.string.signal_note),13);
+        Spinner phase=phaseChoice(head);
+        TextView info=Ui.text(head,"",14);info.setTextIsSelectable(true);
+        List<String> labels=new ArrayList<>();List<Integer> peaks=new ArrayList<>();
+        ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,labels);
+        list.setAdapter(adapter);
+        AlertDialog dlg=new AlertDialog.Builder(this).setTitle(R.string.signal_title).setView(list)
+            .setPositiveButton(android.R.string.ok,null).show();
+        phase.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            public void onNothingSelected(AdapterView<?> p){}
+            public void onItemSelected(AdapterView<?> p,View v,int pos,long id){
+                LabSignals s=new LabSignals(run,column,pos-1,levels[column]);
+                StringBuilder out=new StringBuilder(getString(R.string.signal_time)).append("\n")
+                    .append(fmt(s.above/1000d)).append(" / ").append(fmt(s.observed/1000d)).append(" s · ").append(s.breaks);
+                for(int j=0;j<names.length;j++)if(j!=column)
+                    out.append('\n').append(names[j]).append("   r ").append(fmt(s.correlation[j])).append("   n ").append(s.count[j]);
+                info.setText(getString(R.string.signal_count,out,getString(R.string.signal_peak),s.spans.size()));
+                labels.clear();peaks.clear();
+                for(LabSignals.Span span:s.spans){
+                    LabRun.Row peak=run.rows.get(span.peak);peaks.add(span.peak);
+                    labels.add((peak.phase==0?"A":"B")+" #"+(span.first+1)+"–"+(span.last+1)+" · "+
+                        fmt(LabSignals.duration(run,span)/1000d)+" s   ↑ "+fmt(peak.values[column])+" "+LabRun.UNITS[column]);
+                }
+                adapter.notifyDataSetChanged();Motion.reveal(info,4,0);
+            }
+        });
+        list.setOnItemClickListener((p,v,i,id)->{
+            if(i<=0||i>peaks.size())return;
+            dlg.dismiss();int n=peaks.get(i-1);cursor.setProgress(n);showPoint(n);
+            chart.requestRectangleOnScreen(new android.graphics.Rect(0,0,chart.getWidth(),chart.getHeight()));
+            Motion.reveal(chart,6,0);
         });
     }
     private void export(){

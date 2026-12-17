@@ -1,0 +1,8 @@
+<resources>
+    <string name="profile_title">工具動畫與快捷鍵</string>
+    <string-array name="profile_more"><item>由上收合</item><item>斜向滑入</item></string-array>
+    <string name="profile_help">各工具獨立儲存。在專業首頁按 Ctrl + 1–9，或在快速啟動輸入數字。每格只能指定一項工具。系統關閉動畫時一律停用。</string>
+    <string name="profile_global">跟隨全域設定</string>
+    <string name="profile_unbound">不指定快捷鍵</string>
+    <string name="profile_reset">重設此工具</string>
+</resources>

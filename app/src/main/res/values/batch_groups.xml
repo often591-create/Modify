@@ -1,0 +1,9 @@
+<resources>
+    <string name="bulk_title">Inspect and select file groups</string>
+    <string-array name="bulk_modes"><item>Detected format</item><item>Extension</item><item>Size</item><item>Name collisions</item><item>Same hash with different names</item></string-array>
+    <string name="bulk_help">All files in this workbench. Only hashed files participate in hash matching. Name collisions ignore case. Selecting a group replaces the selection and can be undone.</string>
+    <string name="bulk_apply">Select this group</string>
+    <string name="bulk_none">No matching groups</string>
+    <string-array name="lap_details"><item>Fastest</item><item>Slowest</item><item>Mean</item><item>Last vs previous</item></string-array>
+    <string name="lap_csv">Copy recent splits as CSV</string>
+</resources>

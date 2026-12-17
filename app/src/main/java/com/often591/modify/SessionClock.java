@@ -8,6 +8,17 @@ final class SessionClock {
     int laps;
     boolean running;
     final Deque<String> history=new ArrayDeque<>();
+    final Deque<long[]> splits=new ArrayDeque<>();
+    long fastest=Long.MAX_VALUE,slowest,last,delta;
+    String csv(){
+        StringBuilder out=new StringBuilder("lap,elapsed_ms,split_ms\r\n");
+        Iterator<long[]> rows=splits.descendingIterator();
+        while(rows.hasNext()){
+            long[] row=rows.next();
+            out.append(row[0]).append(',').append(row[1]).append(',').append(row[2]).append("\r\n");
+        }
+        return out.toString();
+    }
     SessionClock(int minutes){
         if(minutes<0||minutes>1440)throw new IllegalArgumentException();
         duration=minutes*60000L;
@@ -36,6 +47,11 @@ final class SessionClock {
         if(elapsed<=previous)return;
         history.addFirst("#"+(++laps)+"   "+label(elapsed)+" / "+label(elapsed-previous));
         if(history.size()>30)history.removeLast();
+        long split=elapsed-previous;
+        delta=split-last;last=split;
+        fastest=Math.min(fastest,split);slowest=Math.max(slowest,split);
+        splits.addFirst(new long[]{laps,elapsed,split});
+        if(splits.size()>30)splits.removeLast();
         previous=elapsed;
     }
 }

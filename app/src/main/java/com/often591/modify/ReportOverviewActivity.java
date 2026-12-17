@@ -19,6 +19,8 @@ public final class ReportOverviewActivity extends Activity {
     private Thread reader;
     private Thread lookup;
     private IncidentIndex incidents;
+    private CaseNotes notes;
+    @Override public Object onRetainNonConfigurationInstance(){return notes;}
     private Button eventButton;
     private android.app.AlertDialog incidentDialog;
     private android.app.AlertDialog progress;
@@ -38,15 +40,29 @@ public final class ReportOverviewActivity extends Activity {
         File dir=new File(getCacheDir(),"report-current");
         reader=new Thread(()->{
             try{
-                ReportBundle data=ReportBundle.load(dir);
+                ReportBundle data=ReportBundle.load(dir,p->runOnUiThread(()->{
+                    if(!isDestroyed())loading.setText(getString(R.string.report_verifying,p));
+                }));
                 runOnUiThread(()->{
                     if(isDestroyed()||isFinishing())return;
                     box.removeView(loading);
                     bundle=data;
+                    Object old=getLastNonConfigurationInstance();
+                    notes=old instanceof CaseNotes&&((CaseNotes)old).sample.equals(data.sampleId())?
+                        (CaseNotes)old:new CaseNotes(data.sampleId());
                     bind(saved);
+                    if(getIntent().hasExtra("case.pkg")){
+                        if(data.verified)explore(false);
+                        else Toast.makeText(this,R.string.case_absent,Toast.LENGTH_LONG).show();
+                    }
                 });
             }catch(IOException error){
-                runOnUiThread(()->{if(!isDestroyed())loading.setText(R.string.rep_failed);});
+                runOnUiThread(()->{if(!isDestroyed()){
+                    loading.setText(R.string.cache_mismatch);
+                    Ui.button(box,getString(R.string.bug_title),v->{
+                        startActivity(new Intent(this,BugReportActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));finish();
+                    });
+                }});
             }
         },"report-index");
         reader.start();
@@ -247,6 +263,23 @@ public final class ReportOverviewActivity extends Activity {
         LinearLayout head=Desk.line(this,false);Desk.pad(head,14,6);
         ListView table=new ListView(this);table.addHeaderView(head,null,false);
         Ui.text(head,getString(R.string.inc_help),13);
+        String pkg=getIntent().getStringExtra("case.pkg");
+        CheckBox strict=new CheckBox(this);
+        if(pkg!=null&&Guard.validPackage(pkg)){
+            strict.setText(getString(R.string.two_rows,getString(R.string.case_strict),pkg));strict.setChecked(true);head.addView(strict);
+            Desk.secondary(Ui.button(head,getString(R.string.lookup_title)+" · "+pkg,v->runLookup(pkg,false,null,0)));
+        }
+        String[] tags=getResources().getStringArray(R.array.case_labels);
+        Ui.text(head,getString(R.string.case_tip),13);
+        CheckBox marked=new CheckBox(this);head.addView(marked);
+        Button report=Ui.button(head,getString(R.string.case_marks),v->{
+            String text=notes.summary(incidents.events,tags,kinds);
+            new android.app.AlertDialog.Builder(this).setTitle(R.string.case_marks)
+                .setMessage(getString(R.string.case_plain)+"\n\n"+text)
+                .setPositiveButton(R.string.case_copy,(d,w)->Desk.copyReport(this,getString(R.string.case_marks),text))
+                .setNegativeButton(android.R.string.cancel,null).show();
+        });
+        Desk.secondary(report);
         EditText keyword=new EditText(this);keyword.setSingleLine();keyword.setHint(R.string.inc_hint);
         keyword.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         keyword.setFilters(new InputFilter[]{new InputFilter.LengthFilter(128)});head.addView(keyword);
@@ -294,7 +327,10 @@ public final class ReportOverviewActivity extends Activity {
         ArrayAdapter<IncidentIndex.Event> adapter=new ArrayAdapter<IncidentIndex.Event>(this,android.R.layout.simple_list_item_1,filtered){
             @Override public View getView(int pos,View recycled,ViewGroup parent){
                 TextView row=recycled instanceof TextView?(TextView)recycled:new TextView(ReportOverviewActivity.this);
-                row.setText(eventLabel(getItem(pos)));row.setTextColor(Desk.ink(getContext()));Desk.pad(row,14,12);
+                int mark=notes.mark(getItem(pos));
+                String label=eventLabel(getItem(pos));
+                row.setText(mark>0?getString(R.string.mark_label,tags[mark],label):label);
+                row.setTextColor(Desk.ink(getContext()));Desk.pad(row,14,12);
                 row.setMinHeight(Ui.dp(getContext(),48));return row;
             }
         };
@@ -304,6 +340,10 @@ public final class ReportOverviewActivity extends Activity {
             filtered.addAll(incidents.filter(ids.get(Math.max(0,pick.getSelectedItemPosition())),keyword.getText().toString(),reverse.isChecked()));
             int hour=hours.getSelectedItemPosition()-1;
             if(hour>=0)filtered.removeIf(e->!keys.get(hour).equals(IncidentIndex.hour(e)));
+            if(strict.isChecked())filtered.removeIf(e->!CaseNotes.owns(e,pkg));
+            if(marked.isChecked())filtered.removeIf(e->notes.mark(e)==0);
+            report.setEnabled(notes.size()>0);
+            marked.setText(getString(R.string.row_count,getString(R.string.case_only),notes.size()));
             groupsButton.setEnabled(!filtered.isEmpty());
             boolean named=false;
             for(IncidentIndex.Event e:filtered)if(!e.owner.isEmpty()){named=true;break;}
@@ -316,6 +356,20 @@ public final class ReportOverviewActivity extends Activity {
             public void afterTextChanged(Editable text){update.run();}
         });
         reverse.setOnCheckedChangeListener((v,on)->update.run());
+        strict.setOnCheckedChangeListener((v,on)->update.run());
+        marked.setOnCheckedChangeListener((v,on)->update.run());
+        table.setOnItemLongClickListener((p,v,pos,id)->{
+            Object object=table.getItemAtPosition(pos);
+            if(!(object instanceof IncidentIndex.Event))return false;
+            IncidentIndex.Event item=(IncidentIndex.Event)object;
+            android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(R.string.case_marks)
+                .setSingleChoiceItems(tags,notes.mark(item),(d,i)->{
+                    int first=table.getFirstVisiblePosition(),top=table.getChildAt(0)==null?0:table.getChildAt(0).getTop();
+                    notes.set(item,i);d.dismiss();update.run();
+                    table.setSelectionFromTop(Math.min(first,filtered.size()),top);
+                }).setNegativeButton(android.R.string.cancel,null).create();
+            dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);dialog.show();return true;
+        });
         pick.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             public void onItemSelected(AdapterView<?> p,View v,int pos,long id){update.run();}
             public void onNothingSelected(AdapterView<?> p){}
@@ -416,6 +470,11 @@ public final class ReportOverviewActivity extends Activity {
         Ui.text(hero,coverage,15).setTag("reports.coverage");
         if(main.name.contains("!/"))Ui.text(hero,getString(R.string.rep_inner_ready),15);
         Ui.text(hero,getString(bundle.verified?R.string.rep_validated:R.string.rep_fragment),15);
+        if(main.sha==null)Ui.text(hero,getString(R.string.cache_legacy),13);
+        else Desk.secondary(Ui.button(hero,getString(R.string.cache_digest),v->new android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.cache_digest).setMessage(getString(R.string.cache_note)+"\n\n"+FileIntegrity.hex(main.sha))
+            .setNeutralButton(android.R.string.copy,(d,w)->Desk.copyReport(this,"SHA-256",FileIntegrity.hex(main.sha)))
+            .setPositiveButton(android.R.string.ok,null).show()));
         Ui.text(hero,getString(bundle.verified?R.string.rep_main:R.string.rep_piece)+" · "+main.name,13);
         if(main.evidence.padding>0||main.evidence.damaged>0||main.evidence.skipped>0)
             Ui.text(hero,getString(R.string.rep_cleaned,main.evidence.padding,main.evidence.damaged,main.evidence.skipped),13);

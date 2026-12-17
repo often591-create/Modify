@@ -173,7 +173,7 @@ public class MainActivity extends Activity {
         TextView sample=Ui.text(content,getString(R.string.path_style),16);
         android.widget.Spinner style=new android.widget.Spinner(this);
         style.setAdapter(new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
-                getResources().getStringArray(R.array.path_styles)));
+                ToolProfiles.styles(this)));
         style.setSelection(prefs.getInt("style",0));content.addView(style);
         Runnable preview=()->Motion.enter(sample,style.getSelectedItemPosition(),
             Math.max(0,speeds.indexOfChild(speeds.findViewById(speeds.getCheckedRadioButtonId()))));
@@ -193,6 +193,7 @@ public class MainActivity extends Activity {
         layout.setSelection(prefs.getInt("layout",0));content.addView(layout);
         Ui.text(content,getString(R.string.personal_hint),13);
         Ui.text(content,getString(R.string.exp_follow),13);
+        Desk.secondary(Ui.button(content,getString(R.string.profile_title),v->ToolProfiles.show(this)));
         show(new AlertDialog.Builder(this).setTitle(R.string.exp_settings).setView(s)
                 .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->{
                     int choice=speeds.indexOfChild(speeds.findViewById(speeds.getCheckedRadioButtonId()));
@@ -277,6 +278,10 @@ public class MainActivity extends Activity {
         scroll.requestFocus();
     }
     @Override public boolean onKeyShortcut(int code,android.view.KeyEvent event){
+        if(pro&&event.hasModifiers(android.view.KeyEvent.META_CTRL_ON)&&code>=android.view.KeyEvent.KEYCODE_1&&code<=android.view.KeyEvent.KEYCODE_9){
+            Tool bound=ToolProfiles.bound(this,code-android.view.KeyEvent.KEYCODE_1+1);
+            if(bound!=null){launch(bound);return true;}
+        }
         if(pro&&event.isCtrlPressed()&&code==android.view.KeyEvent.KEYCODE_K){
             QuickLaunch.show(this,indexes,this::launch);return true;
         }

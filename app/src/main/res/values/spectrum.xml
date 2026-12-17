@@ -1,0 +1,7 @@
+<resources>
+    <string name="spec_title">Frequency spectrum</string>
+    <string name="spec_note">Stop after 32 or more samples. Uses the latest 300 raw values with mean removed and a Hann window. Peaks are estimates. No spectrum when an interval differs from the mean by over 20%.</string>
+    <string name="spec_jitter">Maximum interval deviation</string>
+    <string name="spec_bad">Irregular timing. Try a continuous sensor or a lower sample rate.</string>
+    <string name="spec_csv">Copy raw window as CSV</string>
+</resources>

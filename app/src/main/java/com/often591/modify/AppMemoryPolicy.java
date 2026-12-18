@@ -7,7 +7,7 @@ import java.util.regex.*;
 final class AppMemoryPolicy {
     private AppMemoryPolicy(){}
     private static final Pattern HEADER=Pattern.compile("^\\*\\* MEMINFO in pid ([1-9][0-9]*) \\[([^]]+)] \\*\\*$");
-    private static final Pattern SUMMARY=Pattern.compile("^TOTAL PSS:[ \\t]*([0-9]+)(?:[ \\t]+TOTAL RSS:[ \\t]*[0-9]+)?(?:[ \\t]+TOTAL SWAP PSS:[ \\t]*[0-9]+)?[ \\t]*$");
+    private static final Pattern SUMMARY=Pattern.compile("^TOTAL PSS:[ \\t]*([0-9]+)(?:[ \\t]+TOTAL RSS:[ \\t]*[0-9]+)?(?:[ \\t]+TOTAL SWAP (?:PSS|\\(KB\\)):[ \\t]*[0-9]+)?[ \\t]*$");
     private static final Pattern TABLE=Pattern.compile("^TOTAL[ \\t]+([0-9]+)(?:[ \\t]+[0-9]+){2,15}$");
     static final class Process {
         final int pid;final String name;final long pssKib;

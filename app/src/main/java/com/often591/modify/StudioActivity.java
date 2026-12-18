@@ -24,7 +24,7 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
     private final List<Long> times=new ArrayList<>();
     private TextView summary;
     private Button overlay;
-    private void refreshOverlay(){
+    void refreshOverlay(){
         if(overlay==null)return;
         String caption=getString(FloatingMonitor.running?R.string.field_stop:R.string.field_overlay);
         if(!caption.contentEquals(overlay.getText()))overlay.setText(caption);
@@ -40,6 +40,11 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         prefs=PulseBoard.prefs(this);
         page=Ui.page(this);flows=new WorkflowView(this);
+        int requested=getIntent().getIntExtra("reportSlot",-1);
+        if(state==null&&PlanService.valid(requested)){
+            JSONObject plan=PlanService.get(this,requested);
+            if(plan.has("rows")&&getIntent().getLongExtra("reportTime",-1L)==plan.optLong("time"))flows.detail=requested;
+        }
         if(state!=null){
             tab=state.getInt("tab");dirty=state.getBoolean("dirty");
             flows.restore(state);pendingExport=state.getString("export");
@@ -50,12 +55,16 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
         super.onSaveInstanceState(out);out.putInt("tab",tab);out.putBoolean("dirty",dirty);
         flows.store(out);out.putString("export",pendingExport);
     }
-    boolean watching(){return tab==1;}
+    boolean watching(){return tab==1&&!paused;}
     @Override protected void onResume(){
-        super.onResume();resumed=true;refreshOverlay();Shell.connect();
+        super.onResume();resumed=true;FloatingMonitor.listen(this);refreshOverlay();Shell.connect();
         if(tab==0&&!flows.editing)flows.observe();
     }
-    @Override protected void onPause(){resumed=false;flows.stop();super.onPause();}
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(request,permissions,results);
+        if(request==230)toast(PlanAlerts.enabled(this)?R.string.studio_saved:R.string.field_alerts_off);
+    }
+    @Override protected void onPause(){resumed=false;FloatingMonitor.unlisten(this);flows.stop();super.onPause();}
     @Override protected void onDestroy(){
         flows.stop();super.onDestroy();
     }
@@ -344,7 +353,7 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
     }
     @Override public void sample(double[] data){
         refreshOverlay();
-        if(!watching()||paused||chart==null)return;
+        if(!watching()||chart==null)return;
         if(data.length<PulseBoard.LABEL.length){
             int n=data.length;data=Arrays.copyOf(data,PulseBoard.LABEL.length);
             Arrays.fill(data,n,data.length,Double.NaN);

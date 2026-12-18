@@ -303,9 +303,9 @@ public final class AdbHostActivity extends Activity {
         boolean on = client != null;
         if(target!=null){
             boolean match=matchesTarget();
-            target.setText(getString(R.string.field_active)+" · "+(on?endpoint:"—")+
-                (on&&!match?"\n"+getString(R.string.field_switch):""));
-            sessions.setText(getString(R.string.field_sessions)+" · "+standby.size());
+            target.setText(getString(R.string.field_target,on?endpoint:"—",
+                on&&!match?"\n"+getString(R.string.field_switch):""));
+            sessions.setText(getString(R.string.field_count,getString(R.string.field_standby),standby.size()));
             sessions.setEnabled(!busy&&!standby.isEmpty()&&!viaUsb);
             park.setEnabled(on&&!busy&&!viaUsb&&standby.size()<2);
             endAll.setEnabled(on||!standby.isEmpty()||!reports.isEmpty()||busy);

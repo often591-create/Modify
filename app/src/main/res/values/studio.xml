@@ -55,7 +55,7 @@
     <string name="studio_devices">ADB devices</string>
     <string name="studio_alias">Device name</string>
     <string name="studio_address">Save current address</string>
-    <string name="studio_targets">Save up to 12 private network targets. Select to fill in the address, then connect to switch. One active session. Switching clears the previous output.</string>
+    <string name="studio_targets">Save 12 private network targets. Connect to switch. Two Wi-Fi sessions can stay on standby. Commands use only the active device. Switching clears old output.</string>
     <string name="studio_dur">Zoom duration</string>
     <string name="studio_corner">Zoom corner radius</string>
     <string name="studio_depth">Background scale</string>

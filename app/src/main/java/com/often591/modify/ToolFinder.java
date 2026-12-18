@@ -15,7 +15,14 @@ public final class ToolFinder {
         top(a,parent,a.getString(title),null);
     }
     public static void attach(Activity a,LinearLayout row){
-        ImageView entry=action(row,R.drawable.desk_search,a.getString(R.string.field_find),v->open(a));
+        Module owner=ToolProfiles.owner(a);
+        android.content.res.Configuration config=a.getResources().getConfiguration();
+        if(owner!=null&&owner!=Module.CLOCK&&owner!=Module.NETWORK&&config.screenWidthDp>=360&&config.fontScale<=1.2f){
+            ImageView analysis=action(row,R.drawable.desk_monitor,a.getString(R.string.field_insight),v->PageStats.show(a,owner));
+            analysis.setTag("tool.metrics");
+            analysis.setColorFilter(blue(a));
+        }
+        ImageView entry=action(row,R.drawable.desk_search,a.getString(R.string.field_actions),v->open(a));
         entry.setTag(TAG);
     }
     static final class Item{
@@ -29,7 +36,7 @@ public final class ToolFinder {
         return result;
     }
     private static void collect(View v,List<Item> result){
-        if(v==null||v.getVisibility()!=View.VISIBLE||TAG.equals(v.getTag())||result.size()>=250)return;
+        if(v==null||v.getVisibility()!=View.VISIBLE||TAG.equals(v.getTag())||"tool.metrics".equals(v.getTag())||result.size()>=250)return;
         CharSequence name=null;
         if(v instanceof EditText)name=((EditText)v).getHint();
         else if(v instanceof Button)name=((Button)v).getText();

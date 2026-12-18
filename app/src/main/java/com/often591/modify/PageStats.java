@@ -92,15 +92,17 @@ public final class PageStats {
         }
         Ui.text(body,a.getResources().getStringArray(R.array.path_tips)[module.ordinal()],14);
         Ui.text(body,module.description(a),13);
-        if(before!=null)secondary(Ui.button(body,a.getString(R.string.power_mark_clear),v->{
-            marks.remove(a);v.setEnabled(false);Toast.makeText(a,R.string.studio_saved,Toast.LENGTH_SHORT).show();
-        }));
+
         AlertDialog.Builder b=new AlertDialog.Builder(a).setTitle(module.title(a)).setView(scroll)
             .setNegativeButton(android.R.string.cancel,null);
         if(!p.values.isEmpty()){
             b.setPositiveButton(R.string.field_base,(d,w)->marks.put(a,p));
             b.setNeutralButton(R.string.field_copy,(d,w)->Desk.copyReport(a,module.title(a),table.toString()));
         }
-        AlertDialog dialog=b.create();dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
+        AlertDialog dialog=b.create();
+        if(before!=null)secondary(Ui.button(body,a.getString(R.string.power_mark_clear),v->{
+            marks.remove(a);dialog.dismiss();show(a,module);
+        }));
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
     }
 }

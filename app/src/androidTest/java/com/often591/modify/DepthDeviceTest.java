@@ -141,6 +141,16 @@ public final class DepthDeviceTest {
                     assertEquals(0f,page.getTranslationY(),.001f);
                     if(Motion.speed(tool)>0&&p.getBoolean("origin",true))assertTrue(Origin.active(tool));
                 });
+                if(android.os.Build.VERSION.SDK_INT>=34&&Motion.speed(tool)>0&&p.getBoolean("origin",true)){
+                    inst.runOnMainSync(()->GestureCheck.cancel(tool));
+                    android.os.SystemClock.sleep(450);
+                    inst.runOnMainSync(()->{
+                        View page=tool.findViewById(android.R.id.content);
+                        assertEquals(1f,page.getScaleX(),.001f);
+                        assertEquals(1f,page.getAlpha(),.001f);
+                        assertEquals(0f,page.getTranslationY(),.001f);
+                    });
+                }
             }finally{inst.runOnMainSync(tool::finishAfterTransition);}
             for(int n=0;n<100&&!tool.isDestroyed();n++)android.os.SystemClock.sleep(60);
             settle();
@@ -958,6 +968,57 @@ public final class DepthDeviceTest {
                 for(int i=0;i<40&&FloatingMonitor.running;i++)Thread.sleep(100);
                 assertFalse(FloatingMonitor.running);
             }finally{c.stopService(intent);}
+        }
+    }
+
+    @Test public void planArchiveCapsAtThreeAndComparesOnlySuccessfulInputs() throws Exception{
+        JSONObject plan=new JSONObject().put("options",PlanAlerts.ARCHIVE);
+        for(int i=1;i<=6;i++){
+            BatchFlow.Row a=new BatchFlow.Row(),b=new BatchFlow.Row();
+            a.sha="sha"+i;a.name="a";a.status="NEW";
+            b.sha=(i==5)?"":"file";b.status=i==5?"ACCESS":"SAME";
+            PlanService.record(plan,Arrays.asList(a,b),i);
+        }
+        JSONArray past=plan.getJSONArray("past");
+        assertEquals(3,past.length());assertEquals(5,past.getJSONObject(0).getLong("time"));
+        assertEquals(3,past.getJSONObject(2).getLong("time"));
+        assertArrayEquals(new int[]{1,1,1},PlanAlerts.compare(PlanService.read(past.getJSONObject(0)),PlanService.read(plan)));
+        assertArrayEquals(new int[]{2,1,0},PlanAlerts.compare(PlanService.read(past.getJSONObject(2)),PlanService.read(plan)));
+        assertEquals(0,PlanAlerts.events(PlanAlerts.ALERTS,0,0,0));
+        assertEquals(PlanAlerts.FAILURE,PlanAlerts.events(PlanAlerts.FAILURE,1,4,5));
+        assertEquals(PlanAlerts.CHANGE|PlanAlerts.DUPLICATE,PlanAlerts.events(PlanAlerts.ALERTS,0,1,1));
+    }
+    @Test public void planFormPreservesConditionsOnRecreateAndTurnsOffInvalidAlerts(){
+        try(ActivityScenario<StudioActivity> s=ActivityScenario.launch(StudioActivity.class)){
+            s.onActivity(a->{
+                a.flows.edit(0);
+                a.flows.hours=6;a.flows.options=PlanAlerts.ARCHIVE|PlanAlerts.CHANGE|PlanService.RETRY;
+                a.draw();
+            });
+            s.recreate();settle();
+            s.onActivity(a->{
+                assertEquals(6,a.flows.hours);
+                CheckBox change=a.getWindow().getDecorView().findViewWithTag("condition.8");
+                assertTrue(change.isEnabled());assertTrue(change.isChecked());
+                assertEquals(76,a.flows.options);
+                for(CheckBox box:all(CheckBox.class))if(a.getString(R.string.studio_diff).contentEquals(box.getText())){
+                    box.performClick();assertFalse(change.isEnabled());return;
+                }
+                fail("missing change tracking");
+            });
+        }
+    }
+
+
+    @android.annotation.TargetApi(34)
+    static class GestureCheck {
+        static void cancel(Activity tool){
+            BackFollow callback=new BackFollow(tool);
+            callback.onBackStarted(new android.window.BackEvent(0,100,0,0));
+            callback.onBackProgressed(new android.window.BackEvent(160,100,.65f,0));
+            View page=tool.findViewById(android.R.id.content);
+            assertTrue(page.getScaleX()>0&&page.getScaleX()<1);
+            callback.onBackCancelled();
         }
     }
 }

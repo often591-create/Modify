@@ -12,6 +12,7 @@ import static com.often591.modify.Desk.*;
 final class WorkflowView {
     final StudioActivity a;
     int options;
+    Runnable ruleUpdate=()->{};
     final Map<Integer,String> displayed=new HashMap<>();
     final SharedPreferences.OnSharedPreferenceChangeListener listener=(prefs,key)->{
         if(key==null||key.startsWith("p"))scheduleRefresh();
@@ -70,7 +71,7 @@ final class WorkflowView {
         if(active)handler.postDelayed(this::observe,850);
     }
     void draw(){
-        labels.clear();running.clear();
+        labels.clear();running.clear();ruleUpdate=()->{};
         if(editing){form();return;}
         for(int i=0;i<PlanService.LIMIT;i++)displayed.put(i,PlanService.prefs(a).getString("p"+i,null));
         if(detail>=0){report();observe();return;}
@@ -94,7 +95,12 @@ final class WorkflowView {
             if((opts&PlanService.RETRY)!=0)period+=" · "+s(R.string.field_retry);
             Ui.text(panel,period+"  ·  × "+p.optJSONArray("docs").length(),14);
             if(h!=0&&PlanService.scheduler(a).getPendingJob(PlanService.BASE+id)==null)
-                Ui.text(panel,s(R.string.studio_queue),14);
+                Ui.button(panel,s(R.string.studio_queue)+" · "+s(R.string.field_queued),v->{
+                    if(!PlanService.schedule(a,id,PlanService.get(a,id)))a.toast(R.string.studio_failed);
+                    a.draw();
+                });
+            if((opts&PlanAlerts.ALERTS)!=0&&h>0&&!PlanAlerts.enabled(a))
+                secondary(Ui.button(panel,s(R.string.field_alerts_off),v->PlanAlerts.request(a)));
             PlanService.Task task=PlanService.active.get(i);
             String status=p.optString("state");
             int state=task!=null?R.string.studio_running:"FAILED".equals(status)?R.string.studio_failedstate:
@@ -164,7 +170,7 @@ final class WorkflowView {
         for(int i=0;i<labels.length;i++){
             int bit=1<<i;
             CheckBox b=new CheckBox(a);b.setText(labels[i]);b.setChecked((flags&bit)!=0);
-            b.setOnCheckedChangeListener((x,on)->flags=on?flags|bit:flags&~bit);p.addView(b);
+            b.setOnCheckedChangeListener((x,on)->{flags=on?flags|bit:flags&~bit;ruleUpdate.run();});p.addView(b);
         }
         LinearLayout settings=a.card(R.string.studio_when);
         String[] times=new String[PlanService.HOURS.length];int selected=0;
@@ -181,7 +187,7 @@ final class WorkflowView {
         condition(settings,R.string.field_retry,PlanService.RETRY);
         period.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             public void onItemSelected(AdapterView<?> p,android.view.View v,int index,long id){
-                hours=PlanService.HOURS[index];charging.setEnabled(hours>0);battery.setEnabled(hours>0);wifi.setEnabled(hours>0);
+                hours=PlanService.HOURS[index];charging.setEnabled(hours>0);battery.setEnabled(hours>0);wifi.setEnabled(hours>0);ruleUpdate.run();
             }
             public void onNothingSelected(AdapterView<?> p){}
         });
@@ -189,13 +195,30 @@ final class WorkflowView {
         now.setOnCheckedChangeListener((v,on)->run=on);settings.addView(now);
         a.note(settings,R.string.field_manual);
         a.note(settings,R.string.studio_jobnote);
-        Ui.button(settings,s(R.string.studio_save),v->{
+        LinearLayout after=a.card(R.string.field_rules);
+        a.note(after,R.string.field_alert_info);
+        CheckBox changes=condition(after,R.string.field_alert_change,PlanAlerts.CHANGE);
+        CheckBox failures=condition(after,R.string.field_alert_fail,PlanAlerts.FAILURE);
+        CheckBox duplicates=condition(after,R.string.field_alert_dup,PlanAlerts.DUPLICATE);
+        Runnable syncRules=()->{
+            changes.setEnabled(hours>0&&(flags&BatchFlow.CHANGES)!=0);
+            failures.setEnabled(hours>0);
+            duplicates.setEnabled(hours>0&&(flags&BatchFlow.DUPLICATES)!=0);
+        };
+        ruleUpdate=syncRules;syncRules.run();
+        if(!PlanAlerts.enabled(a))secondary(Ui.button(after,s(R.string.field_open_settings),v->PlanAlerts.request(a)));
+        condition(after,R.string.field_archive,PlanAlerts.ARCHIVE);
+        a.note(after,R.string.field_archive_tip);
+        Ui.button(after,s(R.string.studio_save),v->{
             title=name.getText().toString().trim();
             if(title.isEmpty()){name.setError(s(R.string.studio_name));return;}
             if(docs.isEmpty()){a.toast(R.string.studio_editgrant);return;}
             JSONObject old=PlanService.get(a,slot);
-            if(old.has("time")&&!new JSONArray(docs).toString().equals(old.optString("docs"))){
-                new AlertDialog.Builder(a).setMessage(R.string.studio_keep).setNegativeButton(android.R.string.cancel,null)
+            boolean changedDocs=!new JSONArray(docs).toString().equals(old.optString("docs"));
+            boolean clears=old.optJSONArray("past")!=null&&old.optJSONArray("past").length()>0
+                &&(changedDocs||(options&PlanAlerts.ARCHIVE)==0);
+            if(clears||old.has("time")&&changedDocs){
+                new AlertDialog.Builder(a).setMessage(clears?R.string.field_clear_archive:R.string.studio_keep).setNegativeButton(android.R.string.cancel,null)
                     .setPositiveButton(android.R.string.ok,(d,k)->save()).show();
             }else save();
         }).setTag("studio.save");
@@ -231,6 +254,9 @@ final class WorkflowView {
         }catch(RuntimeException denied){
             PlanService.releaseUnused(a,acquired);a.toast(R.string.studio_denied);return;
         }
+        if((flags&BatchFlow.CHANGES)==0)options&=~PlanAlerts.CHANGE;
+        if((flags&BatchFlow.DUPLICATES)==0)options&=~PlanAlerts.DUPLICATE;
+        if(hours==0)options&=~PlanAlerts.ALERTS;
         if(!PlanService.save(a,slot,title,docs,flags,hours,charge,options)){
             PlanService.releaseUnused(a,acquired);a.toast(R.string.studio_failed);return;
         }
@@ -241,6 +267,8 @@ final class WorkflowView {
         JSONObject p=PlanService.get(a,detail);
         List<BatchFlow.Row> rows=PlanService.read(p);
         LinearLayout head=a.card(R.string.studio_history);
+        if(p.optJSONArray("past")!=null&&p.optJSONArray("past").length()>0)
+            a.button(head,R.string.field_past,()->PlanAlerts.browse(a,p));
         JSONArray history=p.optJSONArray("history");
         if(history!=null){
             PulseBoard.Trend trend=new PulseBoard.Trend(a);head.addView(trend,lp(-1,dp(a,84)));

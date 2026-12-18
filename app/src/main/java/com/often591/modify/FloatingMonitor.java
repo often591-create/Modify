@@ -16,6 +16,14 @@ public final class FloatingMonitor extends Service {
     static final String STOP="com.often591.modify.STOP_PULSE";
     static final int ID=21831;
     static volatile boolean running;
+    private static java.lang.ref.WeakReference<StudioActivity> observer=new java.lang.ref.WeakReference<>(null);
+    static void listen(StudioActivity a){observer=new java.lang.ref.WeakReference<>(a);}
+    static void unlisten(StudioActivity a){if(observer.get()==a)observer.clear();}
+    private static void update(boolean value){
+        running=value;
+        StudioActivity active=observer.get();
+        if(active!=null)active.refreshOverlay();
+    }
     static void offer(Activity a){
         Intent service=new Intent(a,FloatingMonitor.class);
         if(running){a.stopService(service);return;}
@@ -52,7 +60,7 @@ public final class FloatingMonitor extends Service {
         if(running)return START_NOT_STICKY;
         try{
             String channel="floating_monitor";
-            String title=getString(R.string.field_overlay);
+            String title=getString(R.string.field_metrics);
             NotificationManager nm=getSystemService(NotificationManager.class);
             nm.createNotificationChannel(new NotificationChannel(channel,title,NotificationManager.IMPORTANCE_LOW));
             PendingIntent stop=PendingIntent.getService(this,ID,new Intent(this,FloatingMonitor.class).setAction(STOP),
@@ -66,7 +74,7 @@ public final class FloatingMonitor extends Service {
             if(Build.VERSION.SDK_INT>=33)registerReceiver(screen,filter,RECEIVER_NOT_EXPORTED);else registerReceiver(screen,filter);
             registered=true;
             attach();
-            running=true;expires=SystemClock.elapsedRealtime()+1800000;
+            update(true);expires=SystemClock.elapsedRealtime()+1800000;
             read();
         }catch(RuntimeException unavailable){
             Toast.makeText(this,R.string.studio_unavailable,Toast.LENGTH_LONG).show();
@@ -79,7 +87,7 @@ public final class FloatingMonitor extends Service {
         params=new WindowManager.LayoutParams(-2,-2,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT);
-        params.gravity=Gravity.TOP|Gravity.LEFT;
+        params.gravity=Gravity.TOP|Gravity.START;
         params.x=Ui.dp(this,12);params.y=Ui.dp(this,96);params.setTitle("Modify Pulse");
         panel=Desk.line(this,true);panel.setBackground(Ui.round(0xec15203a,18,this));
         text=Desk.label(this,"RAM  —",12,0xffb9f8ea,true);Desk.pad(text,12,8);
@@ -88,19 +96,26 @@ public final class FloatingMonitor extends Service {
         cancel.setContentDescription(getString(R.string.field_stop));cancel.setGravity(Gravity.CENTER);
         panel.addView(cancel,Desk.lp(Ui.dp(this,48),Ui.dp(this,48)));
         cancel.setOnClickListener(v->stopSelf());
+        text.setOnClickListener(v->{
+            params.x=Ui.dp(this,12);params.y=Ui.dp(this,96);
+            try{manager.updateViewLayout(panel,params);}catch(RuntimeException bad){stopSelf();}
+        });
         text.setOnTouchListener(new View.OnTouchListener(){
-            int left,top;
+            int left,top;boolean dragged;float initialX,initialY;
             public boolean onTouch(View v,MotionEvent e){
                 switch(e.getActionMasked()){
                     case MotionEvent.ACTION_DOWN:
-                        left=params.x-(int)e.getRawX();top=params.y-(int)e.getRawY();return true;
+                        initialX=e.getRawX();initialY=e.getRawY();dragged=false;
+                        left=params.x-(panel.getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?-1:1)*(int)e.getRawX();top=params.y-(int)e.getRawY();return true;
                     case MotionEvent.ACTION_MOVE:
+                        if(!dragged&&Math.hypot(e.getRawX()-initialX,e.getRawY()-initialY)<ViewConfiguration.get(v.getContext()).getScaledTouchSlop())return true;
+                        dragged=true;
                         android.util.DisplayMetrics metrics=getResources().getDisplayMetrics();
-                        params.x=Math.max(0,Math.min(metrics.widthPixels-panel.getWidth(),left+(int)e.getRawX()));
+                        params.x=Math.max(0,Math.min(metrics.widthPixels-panel.getWidth(),left+(panel.getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?-1:1)*(int)e.getRawX()));
                         params.y=Math.max(0,Math.min(metrics.heightPixels-panel.getHeight(),top+(int)e.getRawY()));
                         try{manager.updateViewLayout(panel,params);}catch(RuntimeException bad){stopSelf();}
                         return true;
-                    case MotionEvent.ACTION_UP:v.performClick();return true;
+                    case MotionEvent.ACTION_UP:if(!dragged)v.performClick();return true;
                     default:return true;
                 }
             }
@@ -139,7 +154,7 @@ public final class FloatingMonitor extends Service {
         }catch(RuntimeException e){stopSelf();}
     }
     @Override public void onDestroy(){
-        running=false;stopped.set(true);ui.removeCallbacksAndMessages(null);
+        update(false);stopped.set(true);ui.removeCallbacksAndMessages(null);
         if(registered)unregisterReceiver(screen);
         if(panel!=null&&panel.isAttachedToWindow())try{manager.removeViewImmediate(panel);}catch(RuntimeException ignored){}
         stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();

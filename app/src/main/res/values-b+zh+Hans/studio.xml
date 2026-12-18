@@ -55,7 +55,7 @@
     <string name="studio_devices">我的 ADB 装置</string>
     <string name="studio_alias">装置名称</string>
     <string name="studio_address">储存目前位址</string>
-    <string name="studio_targets">可储存 12 个私人网路目标。点选只填入位址，按连线才切换。一次连线一台，切换时清除旧输出。</string>
+    <string name="studio_targets">可保存 12 个私有网络目标。选择后按连接才切换。可保留两台 Wi-Fi 待命，一次操作一台，切换会清除旧输出。</string>
     <string name="studio_dur">缩放时长</string>
     <string name="studio_corner">缩放圆角</string>
     <string name="studio_depth">背景退缩</string>

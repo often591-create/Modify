@@ -49,7 +49,7 @@ public final class PlanService extends JobService {
         return save(c,slot,title,docs,flags,hours,charge,0);
     }
     static synchronized boolean save(Context c,int slot,String title,List<String> docs,int flags,int hours,boolean charge,int options){
-        if(options<0||options>7)return false;
+        if(options<0||options>127)return false;
         if(!valid(slot)||active.containsKey(slot)||title.trim().isEmpty()||title.length()>60||
            docs.isEmpty()||docs.size()>BatchFlow.MAX||new HashSet<>(docs).size()!=docs.size()||flags<0||flags>15)return false;
         boolean allowed=false;
@@ -62,13 +62,14 @@ public final class PlanService extends JobService {
             JSONArray urls=new JSONArray(docs);
             plan.put("docs",urls).put("title",title.trim()).put("flags",flags).put("hours",hours).put("charge",charge).put("options",options);
             if(urls.toString().equals(old.optString("docs"))){
+                if((options&PlanAlerts.ARCHIVE)!=0)plan.put("past",old.opt("past"));
                 for(String field:new String[]{"baseline","rows","time","history","state"})plan.put(field,old.opt(field));
             }
             if(!schedule(c,slot,plan))return false;
             if(!prefs(c).edit().putString("p"+slot,plan.toString()).commit()){
                 schedule(c,slot,old);prefs(c).edit().putString("p"+slot,old.toString()).apply();return false;
             }
-            releaseUnused(c,old.optJSONArray("docs"));return true;
+            PlanAlerts.clear(c,slot);releaseUnused(c,old.optJSONArray("docs"));return true;
         }catch(Exception bad){return false;}
     }
     static synchronized void releaseUnused(Context c,JSONArray previous){
@@ -90,7 +91,7 @@ public final class PlanService extends JobService {
     static synchronized void remove(Context c,int slot){
         if(!valid(slot)||active.containsKey(slot))return;
         JSONObject old=get(c,slot);
-        scheduler(c).cancel(BASE+slot);
+        PlanAlerts.clear(c,slot);scheduler(c).cancel(BASE+slot);
         prefs(c).edit().remove("p"+slot).apply();
         releaseUnused(c,old.optJSONArray("docs"));
     }
@@ -107,6 +108,7 @@ public final class PlanService extends JobService {
         return rows;
     }
     static JSONObject record(JSONObject plan,List<BatchFlow.Row> rows,long now)throws JSONException{
+        PlanAlerts.remember(plan);
         JSONArray saved=new JSONArray(),base=new JSONArray();
         JSONArray prev=plan.optJSONArray("baseline");
         int i=0,pass=0,changed=0,dupes=0;
@@ -127,6 +129,9 @@ public final class PlanService extends JobService {
             .put("state",pass==i?"OK":"PARTIAL");
     }
     static synchronized Task start(Context context,int slot,Runnable callback){
+        return start(context,slot,callback,false);
+    }
+    private static synchronized Task start(Context context,int slot,Runnable callback,boolean scheduled){
         Context c=context.getApplicationContext();
         JSONObject p=get(c,slot);
         JSONArray docs=p.optJSONArray("docs");
@@ -173,6 +178,7 @@ public final class PlanService extends JobService {
                         try{old.put("state","CANCELLED");}catch(JSONException ignored){}
                         prefs(c).edit().putString("p"+slot,old.toString()).apply();
                     }else prefs(c).edit().putString("p"+slot,p.toString()).apply();
+                    if(scheduled&&!task.cancel.get())PlanAlerts.notifyResult(c,slot,p);
                     active.remove(slot);
                 }
                 if(callback!=null)new Handler(Looper.getMainLooper()).post(callback);
@@ -187,7 +193,7 @@ public final class PlanService extends JobService {
         if(!valid(slot)||get(this,slot).optInt("hours")==0)return false;
         Task t=start(this,slot,()->{
             if(jobs.get(slot)==params){jobs.remove(slot);owners.remove(slot);jobFinished(params,false);}
-        });
+        },true);
         if(t==null)return false;
         jobs.put(slot,params);owners.put(slot,t);return true;
     }

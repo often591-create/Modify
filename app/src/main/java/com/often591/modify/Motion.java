@@ -152,6 +152,9 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
 
     @Override public void onActivityCreated(Activity activity, Bundle state) {
         if(ours(activity))Palette.theme(activity);
+        if(Build.VERSION.SDK_INT>=33&&(activity instanceof WorkbenchActivity||activity instanceof FilesActivity))
+            activity.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,activity::onBackPressed);
         if (state == null && activity.getPackageName().equals(BuildConfig.APPLICATION_ID)
                 && activity.getClass().getName().startsWith(BuildConfig.APPLICATION_ID+"."))
             pending.put(activity, true);

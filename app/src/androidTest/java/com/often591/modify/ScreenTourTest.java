@@ -85,6 +85,7 @@ public class ScreenTourTest {
     }
 
     private static void shoot(Instrumentation inst, Context app, Class<?> screen, File file, float scale, String hint) throws Exception {
+        if(screen==MainActivity.class)app.getSharedPreferences("home",0).edit().putBoolean("pro",false).apply();
         Intent intent = new Intent(app, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         for(Module module:Module.values())if(module.screen()==screen)intent.putExtra("module",module.name());
         try (ActivityScenario<Activity> scenario = ActivityScenario.launch(intent)) {
@@ -110,7 +111,7 @@ public class ScreenTourTest {
                 assertEquals("Wrong language in "+file.getName(),hint,search.getHint().toString());
                 assertEquals("Wrong text scale in "+file.getName(),scale,
                         search.getResources().getConfiguration().fontScale,0.01f);
-                for(String id:new String[]{"INSTALL","CONVERT","DOWNLOAD","INTEGRITY"}){
+                for(String id:new String[]{"INSTALL","CONVERT","DOWNLOAD","NETWORK","TV_REMOTE","WORKBENCH"}){
                     android.view.View tile=root.findViewWithTag("tool."+id);
                     assertNotNull(id,tile);
                     assertTrue("Collapsed tool tile "+id,tile.isShown() && tile.getHeight()>=Ui.dp(a,96)
@@ -139,6 +140,9 @@ public class ScreenTourTest {
                 capture(inst,new File(file.getParentFile(),"SpecialPolicies-zh-TW-1.0.png"));
             }
             if("MainActivity-zh-TW-1.0.png".equals(file.getName())){
+                scenario.onActivity(a->a.getWindow().getDecorView().findViewWithTag("home.more").performClick());
+                inst.waitForIdleSync();Thread.sleep(600);
+                capture(inst,new File(file.getParentFile(),"AllTools-zh-TW-1.0.png"));
                 scenario.onActivity(a->a.getWindow().getDecorView().findViewWithTag("home.device").performClick());
                 inst.waitForIdleSync();Thread.sleep(2600);
                 capture(inst,new File(file.getParentFile(),"NetworkHistory-zh-TW-1.0.png"));

@@ -40,7 +40,6 @@
     <string name="field_empty">No matching rows. Clear the search or change the filter.</string>
     <string name="field_insight">Analyze this page</string>
     <string name="field_base">Set comparison baseline</string>
-    <string name="field_tip">Only current results are counted. Δ compares with the baseline from this visit. Close the tool to clear it.</string>
     <string name="field_total">Items</string>
     <string name="field_picked">Selected</string>
     <string name="field_known">Measured</string>
@@ -92,8 +91,6 @@
     <string name="field_report">Snapshot</string>
     <string name="field_heat">Select CPU, GPU or skin temperature for live Shizuku sensor readings. The hottest available sensor of each type is sampled at most every 5 seconds. A dash means no live reading.</string>
     <string name="field_ops">Android AppOps records for this app. A policy alone does not establish actual use.</string>
-    <string name="field_guide">Guide</string>
-    <string name="field_steps">Steps</string>
     <string name="field_rules">After each scheduled check</string>
     <string name="field_alert_change">Notify when file contents change</string>
     <string name="field_alert_fail">Notify when a read fails</string>

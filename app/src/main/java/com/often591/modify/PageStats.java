@@ -64,31 +64,54 @@ public final class PageStats {
         }
         return p;
     }
+    static String plain(Activity a,String name){
+        String text=name.replace("↓",a.getString(R.string.start_down)).replace("↑",a.getString(R.string.start_up))
+            .replace("Δ",a.getString(R.string.start_lap));
+        return text.replace(" · P10"," · "+a.getString(R.string.start_low))
+            .replace(" · P50"," · "+a.getString(R.string.start_median))
+            .replace(" · P95"," · "+a.getString(R.string.start_high))
+            .replace(" · n"," · "+a.getString(R.string.start_sample));
+    }
     static void show(Activity a,Module module){
         PageStats p=collect(a,module),before=marks.get(a);
         ScrollView scroll=new ScrollView(a);LinearLayout body=line(a,false);scroll.addView(body);pad(body,18,8);
         StringBuilder table=new StringBuilder(a.getString(ToolCatalog.byName(module.name()).title)).append('\t').append(new Date(p.at)).append('\n');
-        Ui.text(body,a.getString(p.values.isEmpty()?R.string.field_idle:R.string.field_tip),14);
+        Ui.text(body,a.getString(p.values.isEmpty()?R.string.field_idle:R.string.start_summary),14);
         if(before!=null){
-            Ui.text(body,"Δ  ·  "+new Date(before.at),13);
+            Ui.text(body,a.getString(R.string.start_base)+"  ·  "+new Date(before.at),13);
             table.append("Δ\t").append(new Date(before.at)).append('\n');
         }
+        LinearLayout details=line(a,false);
         for(String name:p.values.keySet()){
             double value=p.values.get(name);
             String unit=p.units.get(name);
             String current=format(value)+(Double.isFinite(value)?unit:"");
-            String change="";
+            String change="",friendly="";
             Double old=before==null?null:before.values.get(name);
             if(old!=null&&Double.isFinite(old)&&Double.isFinite(value)&&unit.equals(before.units.get(name))){
                 double delta=value-old;
+                friendly=delta==0?a.getString(R.string.start_nochange):
+                    a.getString(delta>0?R.string.start_increase:R.string.start_decrease)+" "+format(Math.abs(delta))+
+                    (unit.equals("%")?" "+a.getString(R.string.start_point):unit);
                 change="Δ "+(delta>0?"+":"")+format(delta)+(unit.equals("%")?" pp":unit);
             }
-            LinearLayout row=line(a,true);body.addView(row);pad(row,9,8);
-            row.addView(label(a,name,14,ink(a),false),flex());
-            TextView cell=label(a,current+(change.isEmpty()?"":"\n"+change),14,blue(a),true);
+            boolean technical=(name.endsWith(" · n")&&value>0)||name.endsWith(" · P10")||name.endsWith(" · P95");
+            LinearLayout group=technical?details:body;
+            LinearLayout row=line(a,true);group.addView(row);pad(row,9,8);
+            row.addView(label(a,plain(a,name)+(technical?" ("+name.substring(name.lastIndexOf(" ")+1)+")":""),14,ink(a),false),flex());
+            TextView cell=label(a,current+(friendly.isEmpty()?"":"\n"+friendly),14,blue(a),true);
             cell.setGravity(Gravity.END);row.addView(cell,flex());
-            if(body.getChildCount()%2==0)surface(row,tint(a),10,false);
+            if(group.getChildCount()%2==0)surface(row,tint(a),10,false);
             table.append(name).append('\t').append(current).append('\t').append(change).append('\n');
+        }
+        if(details.getChildCount()>0){
+            Button toggle=Ui.button(body,a.getString(R.string.start_details),v->{
+                boolean open=details.getVisibility()!=View.VISIBLE;
+                details.setVisibility(open?View.VISIBLE:View.GONE);
+                ((Button)v).setText(open?R.string.start_hide:R.string.start_details);
+                if(open)Motion.reveal(details,6,0);
+            });
+            secondary(toggle);details.setVisibility(View.GONE);body.addView(details);
         }
         Ui.text(body,a.getResources().getStringArray(R.array.path_tips)[module.ordinal()],14);
         Ui.text(body,module.description(a),13);

@@ -40,7 +40,6 @@
     <string name="field_empty">找不到符合項目，請清除搜尋或切換篩選。</string>
     <string name="field_insight">分析這個工具</string>
     <string name="field_base">設為比較基準</string>
-    <string name="field_tip">只統計目前資料。Δ 代表與本次設定的基準差異。離開工具即清除。</string>
     <string name="field_total">項目數</string>
     <string name="field_picked">已選取</string>
     <string name="field_known">已取得數值</string>
@@ -92,8 +91,6 @@
     <string name="field_report">本次分析</string>
     <string name="field_heat">在指標中選擇 CPU、GPU 或機身溫度，可透過 Shizuku 讀取各類最高溫。最多每 5 秒取樣一次，— 表示當下無讀數。</string>
     <string name="field_ops">此應用的 Android AppOps 紀錄。只有政策設定時，無法推斷實際使用情形。</string>
-    <string name="field_guide">引導</string>
-    <string name="field_steps">步驟</string>
     <string name="field_rules">排程完成後</string>
     <string name="field_alert_change">內容變更時通知</string>
     <string name="field_alert_fail">讀取失敗時通知</string>

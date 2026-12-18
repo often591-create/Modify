@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+python3 tools/check_locales.py
 classes="$(mktemp -d)"
 trap 'rm -rf "$classes"' EXIT
 sources=("app/src/main/java/com/often591/modify/wifi/core/Downloader.java")

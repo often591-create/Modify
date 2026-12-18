@@ -1,0 +1,35 @@
+<resources>
+    <string name="start_welcome" formatted="false">你想用哪種模式？</string>
+    <string name="start_pick" formatted="false">以後隨時能從首頁右上角切換。</string>
+    <string name="start_normal" formatted="false">常用六項工具，方便轉檔、下載、檢查網路和操作遙控器。不必先設定權限。</string>
+    <string name="start_pro" formatted="false">完整 19 項工具，可查應用程式權限、監控效能和管理裝置。部分操作需另外授權。</string>
+    <string name="start_ask" formatted="false">你想做什麼？</string>
+    <string name="start_later" formatted="false">先逛首頁</string>
+    <string name="start_steps" formatted="false">帶我一步步操作</string>
+    <string name="start_more" formatted="false">更多工具</string>
+    <string name="start_less" formatted="false">回到常用工具</string>
+    <string name="start_lock" formatted="false">專業模式 · 查看開啟方式</string>
+    <string name="start_reason" formatted="false">這是裝置管理工具。切換到專業模式即可開啟，切換本身不會授權或修改手機設定。</string>
+    <string name="start_why" formatted="false">要讀取受保護的資料，請從專業首頁展開連線面板。Shizuku 是管理系統存取權的輔助程式。先依指示啟動，再回來確認授權。離線功能可略過。</string>
+    <string name="start_adb" formatted="false">ADB 是 Android 的偵錯連線。請只在自己的裝置啟用偵錯，配對並核對目標裝置後再授權。這項工具不必先啟動 Shizuku。</string>
+    <string name="start_advanced" formatted="false">進階設定</string>
+    <string name="start_plain" formatted="false">預設跟隨系統明暗，工具會縮回原卡片。進階設定可調整配色、動畫和個別工具。</string>
+    <string name="start_details" formatted="false">展開詳細數據</string>
+    <string name="start_hide" formatted="false">收起詳細數據</string>
+    <string name="start_summary" formatted="false">只看目前資料。設定比較基準後，就能看到數值變化，離開工具即清除。</string>
+    <string name="start_base" formatted="false">比較時間</string>
+    <string name="start_median" formatted="false">中間值</string>
+    <string name="start_low" formatted="false">至少一成的讀數不超過</string>
+    <string name="start_high" formatted="false">至少 95% 的讀數不超過</string>
+    <string name="start_point" formatted="false">個百分點</string>
+    <string name="start_nochange" formatted="false">沒有變化</string>
+    <string name="start_increase" formatted="false">增加</string>
+    <string name="start_decrease" formatted="false">減少</string>
+    <string name="start_back" formatted="false">重新選擇模式</string>
+    <string name="start_common" formatted="false">常用工具</string>
+    <string name="start_down" formatted="false">下載速度</string>
+    <string name="start_up" formatted="false">上傳速度</string>
+    <string name="start_lap" formatted="false">單圈時間</string>
+    <string name="start_motion" formatted="false">開啟動畫</string>
+    <string name="start_sample" formatted="false">讀數筆數</string>
+</resources>

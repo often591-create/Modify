@@ -1,0 +1,35 @@
+<resources>
+    <string name="start_welcome" formatted="false">How will you use Modify?</string>
+    <string name="start_pick" formatted="false">You can switch modes at the top of the home screen anytime.</string>
+    <string name="start_normal" formatted="false">Six everyday tools for files, downloads, networks and remotes. No special setup.</string>
+    <string name="start_pro" formatted="false">All 19 tools, including app permissions, monitoring and device management. Some actions need extra permission.</string>
+    <string name="start_ask" formatted="false">What would you like to do?</string>
+    <string name="start_later" formatted="false">Explore on my own</string>
+    <string name="start_steps" formatted="false">Guide me step by step</string>
+    <string name="start_more" formatted="false">More tools</string>
+    <string name="start_less" formatted="false">Back to essentials</string>
+    <string name="start_lock" formatted="false">Pro · How to unlock</string>
+    <string name="start_reason" formatted="false">This tool is part of device management. Switch to Pro to open it. Switching does not grant permissions or change your device.</string>
+    <string name="start_why" formatted="false">For protected data, open the connection panel on the Pro home screen. Shizuku lets you approve system access for Modify. Start it first, then return and approve the request. You can skip this for offline features.</string>
+    <string name="start_adb" formatted="false">ADB is the Android debugging connection. Enable debugging only on a device you own, pair with that device and confirm its identity before allowing access. No Shizuku setup is needed for this tool.</string>
+    <string name="start_advanced" formatted="false">Advanced settings</string>
+    <string name="start_plain" formatted="false">The default uses your system appearance and zooms back to the original card. Advanced settings include colors, motion and individual tools.</string>
+    <string name="start_details" formatted="false">Show detailed readings</string>
+    <string name="start_hide" formatted="false">Hide detailed readings</string>
+    <string name="start_summary" formatted="false">Based on the current data. Set a baseline to compare changes until you leave this tool.</string>
+    <string name="start_base" formatted="false">Compared with</string>
+    <string name="start_median" formatted="false">Middle reading</string>
+    <string name="start_low" formatted="false">At least 1 in 10 readings at or below</string>
+    <string name="start_high" formatted="false">At least 95% of readings at or below</string>
+    <string name="start_point" formatted="false">percentage points</string>
+    <string name="start_nochange" formatted="false">No change</string>
+    <string name="start_increase" formatted="false">Up</string>
+    <string name="start_decrease" formatted="false">Down</string>
+    <string name="start_back" formatted="false">Choose a different mode</string>
+    <string name="start_common" formatted="false">Everyday tools</string>
+    <string name="start_down" formatted="false">Download speed</string>
+    <string name="start_up" formatted="false">Upload speed</string>
+    <string name="start_lap" formatted="false">Lap time</string>
+    <string name="start_motion" formatted="false">Use animations</string>
+    <string name="start_sample" formatted="false">Readings</string>
+</resources>

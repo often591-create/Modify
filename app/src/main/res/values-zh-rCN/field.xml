@@ -40,7 +40,6 @@
     <string name="field_empty">找不到符合项目，请清除搜索或切换筛选。</string>
     <string name="field_insight">分析当前工具</string>
     <string name="field_base">设为比较基准</string>
-    <string name="field_tip">只统计当前数据。Δ 代表与本次设置的基准差异。离开工具即清除。</string>
     <string name="field_total">项目数</string>
     <string name="field_picked">已选择</string>
     <string name="field_known">已取得数值</string>
@@ -92,8 +91,6 @@
     <string name="field_report">本次分析</string>
     <string name="field_heat">在指标中选择 CPU、GPU 或机身温度，可通过 Shizuku 读取各类最高温。最多每 5 秒采样一次，— 表示当前无读数。</string>
     <string name="field_ops">此应用的 Android AppOps 记录。仅有策略设置时，无法推断实际使用情况。</string>
-    <string name="field_guide">引导</string>
-    <string name="field_steps">步骤</string>
     <string name="field_rules">计划完成后</string>
     <string name="field_alert_change">内容变更时通知</string>
     <string name="field_alert_fail">读取失败时通知</string>

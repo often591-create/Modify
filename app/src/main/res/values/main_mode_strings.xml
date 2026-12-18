@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="main_mode_normal">Standard mode</string>
-    <string name="main_mode_pro">Professional mode (needs Shizuku / ADB)</string>
+    <string name="main_mode_pro">Professional mode</string>
     <string name="main_switch_pro">Switch to professional mode</string>
     <string name="main_switch_normal">Switch to standard mode</string>
 </resources>

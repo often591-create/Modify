@@ -24,6 +24,10 @@ import static org.junit.Assert.*;
 @RunWith(AndroidJUnit4.class)
 public final class DepthDeviceTest {
     private final Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+    @org.junit.Before public void existingHome(){
+        android.content.SharedPreferences home=inst.getTargetContext().getSharedPreferences("home",0);
+        if(!home.contains("pro"))home.edit().putBoolean("pro",false).apply();
+    }
     private static Field field(Object target,String name){
         try{
             Field f=target.getClass().getDeclaredField(name);f.setAccessible(true);return f;
@@ -252,6 +256,7 @@ public final class DepthDeviceTest {
             p.edit().putString("recent","CONVERT,INSTALL").apply();
             screen(MainActivity.class,a->{
                 View root=a.getWindow().getDecorView();
+                root.findViewWithTag("home.more").performClick();
                 root.findViewWithTag("home.tab.2").performClick();
                 assertEquals("CONVERT,INSTALL",get(a,"recentSnapshot"));
                 p.edit().putString("recent","INSTALL,CONVERT").apply();
@@ -387,6 +392,7 @@ public final class DepthDeviceTest {
             screen(MainActivity.class,a->{
                 assertEquals(0,Motion.speed(a));
                 View root=a.getWindow().getDecorView();
+                root.findViewWithTag("home.more").performClick();
                 for(int n:new int[]{2,1,0,2}){
                     View tab=root.findViewWithTag("home.tab."+n);tab.performClick();
                     assertTrue(tab.isSelected());
@@ -1049,5 +1055,67 @@ public final class DepthDeviceTest {
             assertTrue(page.getScaleX()>0&&page.getScaleX()<1);
             callback.onBackCancelled();
         }
+    }
+
+    @Test public void welcomeSurvivesRotationAndExpandsWithoutGranting(){
+        android.content.SharedPreferences home=inst.getTargetContext().getSharedPreferences("home",0);
+        boolean previous=home.getBoolean("pro",false);
+        home.edit().remove("pro").apply();
+        try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+            settle();
+            s.onActivity(a->{
+                assertNotNull(top().findViewWithTag("start.pro"));
+                assertTrue(top().findViewWithTag("start.normal").performClick());
+            });
+            settle();s.recreate();settle();
+            s.onActivity(a->{
+                assertNotNull(top().findViewWithTag("start.CONVERT"));
+                assertFalse(home.getBoolean("pro",true));
+                ok();
+            });
+            settle();
+            s.onActivity(a->{
+                View root=a.getWindow().getDecorView();
+                int n=0;
+                for(Module m:Module.values())if(root.findViewWithTag("tool."+m.name())!=null)n++;
+                assertEquals(6,n);
+                assertFalse(root.findViewWithTag("home.tab.0").isShown());
+                root.findViewWithTag("home.more").performClick();
+                for(ToolCatalog.Tool tool:ToolCatalog.ALL){
+                    assertNotNull(root.findViewWithTag("tool."+tool.module.name()));
+                    if(tool.advanced)assertNotNull(root.findViewWithTag("lock."+tool.module.name()));
+                }
+                root.findViewWithTag("tool.ADB_HOST").performClick();
+            });
+            settle();
+            s.onActivity(a->{
+                assertTrue(texts().contains(a.getString(R.string.start_adb)));
+                assertFalse(home.getBoolean("pro",true));
+                top().findViewById(android.R.id.button2).performClick();
+            });
+            settle();s.recreate();settle();
+            s.onActivity(a->{
+                assertSame(a.getWindow().getDecorView(),top());
+                assertTrue(top().findViewWithTag("home.less").isShown());
+                a.onBackPressed();
+                assertTrue(top().findViewWithTag("home.more").isShown());
+            });
+        }finally{home.edit().putBoolean("pro",previous).apply();}
+    }
+    @Test public void firstProSelectionAndPlainReadings(){
+        android.content.SharedPreferences home=inst.getTargetContext().getSharedPreferences("home",0);
+        boolean previous=home.getBoolean("pro",false);
+        home.edit().remove("pro").apply();
+        try{
+            screen(MainActivity.class,a->top().findViewWithTag("start.pro").performClick(),a->{
+                assertTrue(home.getBoolean("pro",false));
+                assertNotNull(top().findViewWithTag("start.MONITOR"));ok();
+            },a->{
+                assertNotNull(top().findViewWithTag("tool.ADB_HOST"));
+                assertNull(top().findViewWithTag("lock.ADB_HOST"));
+                assertFalse(PageStats.plain(a,"↓ · P50").contains("P50"));
+                assertTrue(PageStats.plain(a,"↑ · P95").contains(a.getString(R.string.start_high)));
+            });
+        }finally{home.edit().putBoolean("pro",previous).apply();}
     }
 }

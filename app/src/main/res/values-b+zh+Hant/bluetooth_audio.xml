@@ -1,0 +1,15 @@
+<resources>
+    <string name="bt_title">藍牙音訊</string>
+    <string name="bt_desc">查看可用輸出裝置與音訊規格</string>
+    <string name="bt_note">此處顯示系統回報的輸出能力，無法確認目前播放裝置或編碼。如需切換編碼，請查看系統設定。</string>
+    <string name="bt_refresh">重新整理</string>
+    <string name="bt_settings">開啟藍牙設定</string>
+    <string name="bt_unavailable">系統功能無法使用</string>
+    <string name="bt_loading">讀取中…</string>
+    <string name="bt_timeout">讀取逾時，請重試</string>
+    <string name="bt_unknown">未指定</string>
+    <string name="bt_hearing">助聽器</string>
+    <string name="bt_rates">取樣率　%1$s</string>
+    <string name="bt_channels">聲道數　%1$s</string>
+    <string name="bt_empty">找不到藍牙音訊輸出。請連接耳機或喇叭後重新整理。</string>
+</resources>

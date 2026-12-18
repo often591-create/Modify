@@ -57,7 +57,7 @@ final class TaskGuide {
         for(String key:order.split(","))if(ToolCatalog.byName(key)!=null&&!steps.contains(key))steps.add(key);
     }
     void update(){
-        entry.setText(active<0?a.getString(R.string.field_guide):a.getString(R.string.field_steps)+" "+Integer.bitCount(done)+"/"+steps.size());
+        entry.setText(active<0?a.getString(R.string.start_ask)+"  ›":title()+"  ·  "+Integer.bitCount(done)+"/"+steps.size()+"  ›");
         entry.setContentDescription(active<0?a.getString(R.string.path_start):
                 a.getString(R.string.path_status,title(),Integer.bitCount(done),steps.size()));
     }

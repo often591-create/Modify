@@ -427,6 +427,117 @@ public final class DepthDeviceTest {
             }
         });
     }
+    @Test public void studioPickerKeepsOrderRejectsFilesAndSurvivesRotation(){
+        try(ActivityScenario<StudioActivity> scenario=ActivityScenario.launch(StudioActivity.class)){
+            settle();
+            scenario.onActivity(a->{
+                assertTrue(a.getWindow().getDecorView().findViewWithTag("studio.new").performClick());
+                android.content.ClipData files=android.content.ClipData.newRawUri("a",ConvertOutputProvider.GOOD);
+                files.addItem(new android.content.ClipData.Item(ConvertOutputProvider.INPUT));
+                files.addItem(new android.content.ClipData.Item(ConvertOutputProvider.GOOD));
+                a.flows.name.setText("Batch A");
+                a.flows.title="Batch A";
+                Intent payload=new Intent();payload.setClipData(files);a.flows.receive(payload);
+                assertEquals(2,a.flows.docs.size());
+                a.flows.receive(new Intent().setData(Uri.parse("file:///bad")));
+                assertEquals(2,a.flows.docs.size());
+            });
+            scenario.recreate();settle();
+            scenario.onActivity(a->{
+                assertTrue(a.flows.editing);assertEquals("Batch A",a.flows.name.getText().toString());
+                assertEquals(ConvertOutputProvider.GOOD.toString(),a.flows.docs.get(0));
+                assertEquals(ConvertOutputProvider.INPUT.toString(),a.flows.docs.get(1));
+            });
+        }
+    }
+    @Test public void studioPlansScheduleReadRecheckAndRemove()throws Exception{
+        android.content.Context c=inst.getTargetContext();
+        int slot=PlanService.LIMIT-1;
+        assertFalse(PlanService.get(c,slot).has("docs"));
+        List<String> docs=Arrays.asList(ConvertOutputProvider.INPUT.toString(),"content://com.often591.modify.convertfixture/missing.txt");
+        try{
+            assertFalse(PlanService.save(c,slot,"test",docs,15,2,true));
+            assertFalse(PlanService.save(c,slot,"test",Arrays.asList("file:///a"),15,1,true));
+            assertTrue(PlanService.save(c,slot,"test",docs,15,6,true));
+            android.app.job.JobInfo job=PlanService.scheduler(c).getPendingJob(PlanService.BASE+slot);
+            assertNotNull(job);assertTrue(job.isPersisted());assertTrue(job.isRequireCharging());
+            assertEquals(21600000L,job.getIntervalMillis());
+            assertTrue(PlanService.save(c,slot,"test",docs,15,0,false));
+            assertNull(PlanService.scheduler(c).getPendingJob(PlanService.BASE+slot));
+            for(int n=0;n<2;n++){
+                java.util.concurrent.CountDownLatch finished=new java.util.concurrent.CountDownLatch(1);
+                assertNotNull(PlanService.start(c,slot,finished::countDown));
+                assertTrue(finished.await(20,java.util.concurrent.TimeUnit.SECONDS));
+                JSONObject p=PlanService.get(c,slot);
+                assertEquals("PARTIAL",p.getString("state"));
+                List<BatchFlow.Row> rows=PlanService.read(p);assertEquals(2,rows.size());
+                assertEquals(n==0?"NEW":"SAME",rows.get(0).status);assertEquals("READ",rows.get(1).status);
+                assertEquals(ConvertOutputProvider.SOURCE.length,rows.get(0).bytes);
+                assertEquals(1,WorkflowView.eligible(p.getJSONArray("docs"),rows,true,false).size());
+                assertEquals(n==0?1:0,WorkflowView.eligible(p.getJSONArray("docs"),rows,true,true).size());
+                assertEquals(n+1,p.getJSONArray("history").length());
+            }
+        }finally{PlanService.remove(c,slot);}
+        assertFalse(PlanService.get(c,slot).has("docs"));
+    }
+    @Test public void studioHistoryCapsAtThirtyAndFailuresKeepLastGoodHash()throws Exception{
+        JSONObject p=new JSONObject();
+        BatchFlow.Row row=new BatchFlow.Row();row.sha="good";row.status="NEW";
+        PlanService.record(p,Collections.singletonList(row),1);
+        row.sha="";row.status="ACCESS";
+        for(int n=2;n<=60;n++)PlanService.record(p,Collections.singletonList(row),n);
+        assertEquals(30,p.getJSONArray("history").length());
+        assertEquals(31,p.getJSONArray("history").getJSONArray(29).getLong(0));
+        assertEquals("good",p.getJSONArray("baseline").getString(0));
+    }
+    @Test public void studioProfileIsBoundedScopedAndReversible()throws Exception{
+        android.content.SharedPreferences p=inst.getTargetContext().getSharedPreferences("test-profile2",0);
+        p.edit().clear().putBoolean("pro",true).putString("secret","hidden").putInt("duration2",100)
+            .putString("pin2","CONVERT").putStringSet("stars",Collections.singleton("INSTALL")).commit();
+        try{
+            String saved=StudioProfile.encode(p);
+            assertFalse(saved.contains("hidden"));assertFalse(saved.contains("\"pro\""));
+            p.edit().putInt("duration2",80).remove("pin2").commit();
+            assertTrue(StudioProfile.apply(p,saved));assertEquals(100,p.getInt("duration2",0));
+            assertTrue(p.getBoolean("pro",false));assertEquals("CONVERT",p.getString("pin2",""));
+            assertTrue(StudioProfile.apply(p,p.getString(StudioProfile.UNDO,"")));
+            assertEquals(80,p.getInt("duration2",0));assertFalse(p.contains("pin2"));
+            for(String bad:new String[]{saved+"!",saved.replace("100","-1"),saved.replace("duration2","pro"),saved.replace("CONVERT","BAD")}){
+                try{StudioProfile.apply(p,bad);fail("bad profile accepted");}catch(JSONException expected){}
+                assertEquals(80,p.getInt("duration2",0));
+            }
+            assertEquals("MONITOR",HomeStrip.suggest(p,true,9,500,1000).module.name());
+            assertEquals("WORKBENCH",HomeStrip.suggest(p,false,60,1,1000).module.name());
+        }finally{p.edit().clear().commit();}
+    }
+    @Test public void studioNavigationAndLivePanel(){
+        screen(StudioActivity.class,a->{
+            assertTrue(a.getWindow().getDecorView().findViewWithTag("studio.tab.1").performClick());
+            assertTrue(a.watching());
+            a.sample(new double[]{10,20,55,39,52,3,11,2,60});
+            assertTrue(a.getWindow().getDecorView().findViewWithTag("metric.5").performClick());
+            assertTrue(texts().contains("3.0ms"));
+            click(a,R.string.studio_baseline);
+            a.sample(new double[]{10,20,55,39,52,6,11,2,60});
+            assertTrue(texts().contains("Δ 3.0"));
+            assertTrue(a.getWindow().getDecorView().findViewWithTag("studio.tab.2").performClick());
+            assertNotNull(a.getWindow().getDecorView().findViewWithTag("studio.backup"));
+            a.guide();
+        },a->assertEquals(19,table().getCount()));
+    }
+    @Test public void studioTargetsSaveAndFillWithoutConnecting(){
+        android.content.SharedPreferences p=inst.getTargetContext().getSharedPreferences("adbTargets",0);
+        assertTrue(p.getAll().isEmpty());
+        try{
+            screen(AdbHostActivity.class,a->{
+                DepthDeviceTest.<EditText>get(a,"hostInput").setText("192.168.1.23");
+                DepthDeviceTest.<EditText>get(a,"portInput").setText("5555");click(a,R.string.studio_devices);
+            },a->{all(EditText.class).get(0).setText("Tablet");ok();},
+            a->{assertEquals(1,p.getAll().size());DepthDeviceTest.<EditText>get(a,"hostInput").setText("");click(a,R.string.studio_devices);},
+            a->{assertEquals(1,table().getCount());select(0);},a->ok(),
+            a->{assertNull(get(a,"client"));assertEquals("192.168.1.23",DepthDeviceTest.<EditText>get(a,"hostInput").getText().toString());});
+        }finally{p.edit().clear().commit();}
+    }
     @Test public void workbenchChangesOnlySelection(){
         screen(WorkbenchActivity.class,a->{
             BenchSession s=get(a,"session");

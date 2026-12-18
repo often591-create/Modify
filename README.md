@@ -1,5 +1,9 @@
 # Modify
 
+### 2.0.0 工作中心
+
+[批次流程、自動化、分析圖表與個人化](docs/RELEASE-v2.0.0.md) · [驗收範圍](docs/ACCEPTANCE-v2.md)
+
 ### 1.16.0 更新
 
 [19 項工具與進階模式、介面及縮放操作](docs/RELEASE-v1.16.0.md)

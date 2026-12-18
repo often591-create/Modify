@@ -80,6 +80,8 @@
         <activity android:name=".BatchAuditActivity" android:label="@string/pi_scan" android:exported="false"/>
         <activity android:name=".DiagnosticHistoryActivity" android:label="@string/audit_title" android:exported="false"/>
         <activity android:name=".AppDiagnosticsActivity" android:label="@string/appdiag_title" android:exported="false"/>
+        <activity android:name=".StudioActivity" android:exported="false" />
+        <service android:name=".PlanService" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
         <activity android:name=".PermissionsActivity" android:windowSoftInputMode="stateAlwaysHidden|adjustResize" android:label="@string/act_perms" android:exported="false"/>
         <activity android:name=".FilesActivity" android:label="@string/act_files" android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden|keyboard|navigation|uiMode"/>

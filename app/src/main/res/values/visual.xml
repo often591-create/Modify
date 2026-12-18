@@ -3,5 +3,5 @@
     <string name="visual_preview">Preview transition</string>
     <string name="visual_sample">%1$s · %2$s</string>
     <string-array name="visual_names"><item>Ocean</item><item>Jade</item><item>Iris</item><item>Rose</item></string-array>
-    <string name="origin_motion">Expand from the tool and return to it</string>
+    <string name="origin_motion">App zoom · open and close at the tapped tool</string>
 </resources>

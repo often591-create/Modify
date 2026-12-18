@@ -7,7 +7,6 @@ import android.app.Activity;
 import android.app.ActivityOptions;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Outline;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
@@ -15,9 +14,12 @@ import android.transition.TransitionValues;
 import android.transition.Visibility;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewOutlineProvider;
 import android.view.Window;
-import android.view.animation.PathInterpolator;
+import android.view.animation.AnimationUtils;
+import android.view.animation.AnimationSet;
+import android.view.animation.ScaleAnimation;
+import android.view.animation.AlphaAnimation;
+import android.view.animation.Animation;
 
 /** An activity scene transition keeps the actual calling screen underneath the tool.
  * Only window-relative coordinates cross the activity boundary. No screenshots or view references. */
@@ -83,7 +85,7 @@ public final class Origin extends Visibility {
         int speed=Motion.speed(a);
         w.setEnterTransition(new Origin(b,speed));
         w.setReturnTransition(new Origin(b,speed));
-        w.setTransitionBackgroundFadeDuration(speed==2?145:275);
+        w.setTransitionBackgroundFadeDuration(duration(speed,false));
         w.setBackgroundDrawable(new ColorDrawable(android.graphics.Color.TRANSPARENT));
         return true;
     }
@@ -104,46 +106,47 @@ public final class Origin extends Visibility {
         final int width=v.getWidth(),height=v.getHeight();
         Rect card=new Rect(bounds[0]-xy[0],bounds[1]-xy[1],bounds[2]-xy[0],bounds[3]-xy[1]);
         if(!card.intersect(0,0,width,height))return null;
-        float minScale=Math.max((float)card.width()/width,(float)card.height()/height);
+        float scale=startScale(card.width(),card.height(),width,height);
         float dx=card.exactCenterX()-width*.5f,dy=card.exactCenterY()-height*.5f;
-        float corner=Ui.dp(v.getContext(),18);
-        ViewOutlineProvider original=v.getOutlineProvider();
-        boolean clipped=v.getClipToOutline();
-        // Android hides transitioning views before creating the animator and restores them
-        // in onTransitionStart. The temporary alpha is not the final content opacity.
-        class Mask extends ViewOutlineProvider {
-            float insetX,insetY,radius;
-            @Override public void getOutline(View view,Outline out){
-                int x=Math.round(insetX),y=Math.round(insetY);
-                out.setRoundRect(x,y,width-x,height-y,radius);
-            }
-        }
-        Mask mask=new Mask();
-        v.setOutlineProvider(mask);v.setClipToOutline(true);
-        ValueAnimator animator=ValueAnimator.ofFloat(opening?0:1,opening?1:0);
-        animator.setDuration(speed==2?(opening?195:165):(opening?350:295));
-        animator.setInterpolator(opening?new PathInterpolator(.2f,.74f,.18f,1):
-                new PathInterpolator(.35f,0,.24f,1));
-        ValueAnimator.AnimatorUpdateListener draw=frame->{
-            float p=(float)frame.getAnimatedValue(),q=1-p;
-            float scale=p+minScale*q;
-            // A uniform scale keeps circles round while the rounded clip changes aspect ratio.
-            mask.insetX=q*(width*minScale-card.width())/(2*scale);
-            mask.insetY=q*(height*minScale-card.height())/(2*scale);
-            mask.radius=corner*q/scale;
-            v.invalidateOutline();
-            v.setScaleX(scale);v.setScaleY(scale);
-            v.setTranslationX(dx*q);v.setTranslationY(dy*q);
-            v.setAlpha(Math.min(1,p*5));
-        };
-        animator.addUpdateListener(draw);
+        ValueAnimator animator=ValueAnimator.ofFloat(opening?0f:1f,opening?1f:0f);
+        animator.setDuration(duration(speed,opening));
+        animator.setInterpolator(AnimationUtils.loadInterpolator(v.getContext(),android.R.interpolator.fast_out_slow_in));
+        animator.addUpdateListener(frame->{
+            float p=(float)frame.getAnimatedValue();
+            float zoom=scale+(1f-scale)*p;
+            // Move and scale the entire page together. Never reshape or crop its contents.
+            v.setScaleX(zoom);v.setScaleY(zoom);
+            v.setTranslationX(dx*(1f-p));v.setTranslationY(dy*(1f-p));
+            v.setAlpha(Math.min(1f,p*3f));
+        });
         animator.addListener(new AnimatorListenerAdapter(){
             @Override public void onAnimationEnd(Animator a){
-                v.setOutlineProvider(original);v.setClipToOutline(clipped);
-                v.setScaleX(1);v.setScaleY(1);v.setTranslationX(0);v.setTranslationY(0);v.setAlpha(1f);
+                // The platform can temporarily hide the root before calling onAppear.
+                v.setScaleX(1f);v.setScaleY(1f);
+                v.setTranslationX(0f);v.setTranslationY(0f);v.setAlpha(1f);
             }
         });
         animator.setCurrentPlayTime(0);
         return animator;
+    }
+    static float startScale(int cardWidth,int cardHeight,int width,int height){
+        // A wide one-line row must not start at full scale. Keep the initial
+        // frame small even for a large panel, but readable for tiny buttons.
+        return Math.min(.35f,Math.max(.12f,Math.min(cardWidth/(float)width,cardHeight/(float)height)));
+    }
+    static int duration(int speed,boolean opening){
+        if(speed==0)return 0;
+        return speed==2?(opening?185:160):(opening?300:250);
+    }
+    static void preview(View sample,int speed){
+        sample.clearAnimation();
+        if(speed==0||!ValueAnimator.areAnimatorsEnabled())return;
+        AnimationSet set=new AnimationSet(true);
+        set.addAnimation(new ScaleAnimation(.25f,1f,.25f,1f,
+                Animation.RELATIVE_TO_SELF,.5f,Animation.RELATIVE_TO_SELF,.5f));
+        set.addAnimation(new AlphaAnimation(0f,1f));
+        set.setDuration(duration(speed,true));
+        set.setInterpolator(AnimationUtils.loadInterpolator(sample.getContext(),android.R.interpolator.fast_out_slow_in));
+        sample.startAnimation(set);
     }
 }

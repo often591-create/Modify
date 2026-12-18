@@ -169,12 +169,23 @@ public final class DepthDeviceTest {
             assertTrue(a.getWindow().hasFeature(Window.FEATURE_ACTIVITY_TRANSITIONS));
         });
     }
+    @Test public void phoneZoomPreservesThePageForWideAndNarrowSources(){
+        assertEquals(.12f,Origin.startScale(1000,90,1000,2000),.001f);
+        assertEquals(.18f,Origin.startScale(460,360,1000,2000),.001f);
+        assertEquals(.2f,Origin.startScale(400,800,2000,1000),.001f);
+        assertEquals(.35f,Origin.startScale(900,1200,1000,2000),.001f);
+        assertEquals(0,Origin.duration(0,false));
+        assertTrue(Origin.duration(1,false)<Origin.duration(1,true));
+        assertTrue(Origin.duration(2,true)<Origin.duration(1,true));
+    }
     @Test public void originAnimationReturnsToSameCenterAndResets(){
         screen(MainActivity.class,a->{
             ViewGroup decor=(ViewGroup)a.getWindow().getDecorView();
             ViewGroup page=a.findViewById(android.R.id.content);
             int w=decor.getWidth(),h=decor.getHeight();
             int[] bounds={w/2,h/2,3*w/4,3*h/4,w,h};
+            ViewOutlineProvider outline=page.getOutlineProvider();
+            boolean clip=page.getClipToOutline();
             Origin origin=new Origin(bounds,1);
             if(android.animation.ValueAnimator.areAnimatorsEnabled())page.setAlpha(0f);
             android.animation.ValueAnimator enter=(android.animation.ValueAnimator)origin.onAppear(decor,page,null,null);
@@ -184,7 +195,17 @@ public final class DepthDeviceTest {
             assertEquals(.25f,page.getScaleX(),.02f);
             float x=page.getTranslationX(),y=page.getTranslationY();
             assertTrue(x>0&&y>0);
-            enter.start();enter.end();assertEquals(1,page.getAlpha(),0f);
+            enter.start();
+            float last=0;
+            for(int i=1;i<=9;i++){
+                enter.setCurrentPlayTime(enter.getDuration()*i/10);
+                assertEquals(page.getScaleX(),page.getScaleY(),.0001f);
+                assertTrue(page.getScaleX()>=last);
+                last=page.getScaleX();
+                assertSame(outline,page.getOutlineProvider());
+                assertEquals(clip,page.getClipToOutline());
+            }
+            enter.end();assertEquals(1,page.getAlpha(),0f);
             assertEquals(1,page.getScaleX(),0f);
             android.animation.ValueAnimator exit=(android.animation.ValueAnimator)origin.onDisappear(decor,page,null,null);
             exit.start();exit.setCurrentPlayTime(exit.getDuration()-1);

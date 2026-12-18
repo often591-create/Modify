@@ -268,24 +268,28 @@ public class MainActivity extends Activity {
             if(i==prefs.getInt("motion",1))speeds.check(option.getId());
         }
         content.addView(speeds);
+        android.widget.CheckBox origin=new android.widget.CheckBox(this);
+        origin.setText(R.string.origin_motion);origin.setTag("motion.origin");
+        origin.setChecked(prefs.getBoolean("origin",true));content.addView(origin);
         Ui.section(content,getString(R.string.path_style));
         android.widget.Spinner style=new android.widget.Spinner(this);
         style.setAdapter(new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
                 ToolProfiles.styles(this)));
         style.setSelection(prefs.getInt("style",0));content.addView(style);
-        Runnable preview=()->Motion.enter(sample,style.getSelectedItemPosition(),
-            Math.max(0,speeds.indexOfChild(speeds.findViewById(speeds.getCheckedRadioButtonId()))));
+        Runnable preview=()->{
+            int speed=Math.max(0,speeds.indexOfChild(speeds.findViewById(speeds.getCheckedRadioButtonId())));
+            if(origin.isChecked())Origin.preview(sample,speed);
+            else Motion.enter(sample,style.getSelectedItemPosition(),speed);
+        };
+        origin.setOnCheckedChangeListener((v,on)->preview.run());
         sample.setOnClickListener(v->preview.run());
         swatches.setOnCheckedChangeListener((v,id)->{paint.run();preview.run();});
         speeds.setOnCheckedChangeListener((v,id)->preview.run());
         style.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
-            public void onItemSelected(android.widget.AdapterView<?> p,View v,int i,long id){preview.run();}
+            public void onItemSelected(android.widget.AdapterView<?> p,View v,int i,long id){if(!origin.isChecked())preview.run();}
             public void onNothingSelected(android.widget.AdapterView<?> p){}
         });
         android.widget.CheckBox touch=new android.widget.CheckBox(this),dense=new android.widget.CheckBox(this);
-        android.widget.CheckBox origin=new android.widget.CheckBox(this);
-        origin.setText(R.string.origin_motion);origin.setTag("motion.origin");
-        origin.setChecked(prefs.getBoolean("origin",true));content.addView(origin);
         touch.setText(R.string.exp_touch);touch.setChecked(prefs.getBoolean("touchFeedback",false));
         dense.setText(R.string.exp_dense);dense.setChecked(compact);content.addView(touch);content.addView(dense);
         Ui.section(content,getString(R.string.personal_layout));

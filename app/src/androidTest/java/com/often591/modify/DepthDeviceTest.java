@@ -168,7 +168,12 @@ public final class DepthDeviceTest {
                     assertEquals(1f,page.getAlpha(),.001f);
                     assertEquals(1f,page.getScaleX(),.001f);
                     assertEquals(0f,page.getTranslationY(),.001f);
-                    if(Motion.speed(tool)>0&&p.getBoolean("origin",true))assertTrue(Origin.active(tool));
+                    if(Motion.speed(tool)>0&&p.getBoolean("origin",true)){
+                        assertTrue(Origin.active(tool));
+                        android.graphics.drawable.Drawable background=tool.getWindow().getDecorView().getBackground();
+                        assertNotNull(background);
+                        assertTrue(background.getAlpha()>0);
+                    }
                 });
                 if(android.os.Build.VERSION.SDK_INT>=34&&Motion.speed(tool)>0&&p.getBoolean("origin",true)){
                     android.graphics.drawable.Drawable[] background=new android.graphics.drawable.Drawable[1];

@@ -127,7 +127,9 @@ public final class Origin extends Visibility {
             @Override public void onTransitionPause(android.transition.Transition t){}
             @Override public void onTransitionResume(android.transition.Transition t){}
         });
-        w.setBackgroundDrawable(new ColorDrawable(android.graphics.Color.TRANSPARENT));
+        // Android fades this drawable with the scene. A transparent drawable can
+        // reveal black when the caller surface stops before a slow first frame.
+        w.setBackgroundDrawable(new ColorDrawable(Desk.canvas(a)));
         return true;
     }
     @Override public Animator onAppear(ViewGroup scene,View v,TransitionValues start,TransitionValues end){

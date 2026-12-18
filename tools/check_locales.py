@@ -18,7 +18,7 @@ def entries(folder):
 
 if __name__ == "__main__":
     res = Path(__file__).resolve().parents[1] / "app/src/main/res"
-    variants = ["zh-rTW", "zh-rCN", "b+zh+Hans", "b+zh+Hant"]
+    variants = ["zh-rTW", "zh-rCN"]
     packs = [entries(res / ("values-" + lang)) for lang in variants]
     keys = set().union(*packs)
     errors = [key for key in sorted(keys) if any(p.get(key) != packs[0].get(key) for p in packs)]

@@ -1,6 +1,0 @@
-<resources>
-    <string name="cache_mismatch">報告快取缺失、已變更或無法讀取，請重新匯入原始報告。</string>
-    <string name="cache_digest">主文字檔 SHA-256 核對通過</string>
-    <string name="cache_legacy">舊版快取未記錄 SHA-256。重新匯入可啟用核對。</string>
-    <string name="cache_note">這是解碼後主文字檔的雜湊，用來檢查匯入後快取有無變更。無法證明壓縮檔來源。</string>
-</resources>

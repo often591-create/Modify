@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="main_ok_shell">检测通过：已取得 ADB 级权限（shell），可使用需要二级权限的功能。</string>
-    <string name="main_ok_root">检测通过：已取得 root 权限。</string>
-    <string name="main_ok_other">检测通过，当前身份：%1$s</string>
-</resources>

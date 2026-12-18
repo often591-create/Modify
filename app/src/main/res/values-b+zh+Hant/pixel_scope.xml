@@ -1,7 +1,0 @@
-<resources>
-    <string name="pixel_title">像素檢查器</string>
-    <string name="pixel_note">點圖片或調整 X、Y。座標從 0 開始，以編輯器解碼的影像為準。鎖定一點後再選另一點，可比較不透明 sRGB 色彩的對比度。</string>
-    <string name="pixel_pin">鎖定參考點</string>
-    <string name="pixel_unpin">取消鎖定</string>
-    <string name="pixel_ratio">對比度 · 原圖 → 調色後</string>
-</resources>

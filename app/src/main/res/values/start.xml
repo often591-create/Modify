@@ -26,7 +26,6 @@
     <string name="start_increase" formatted="false">Up</string>
     <string name="start_decrease" formatted="false">Down</string>
     <string name="start_back" formatted="false">Choose a different mode</string>
-    <string name="start_common" formatted="false">Everyday tools</string>
     <string name="start_down" formatted="false">Download speed</string>
     <string name="start_up" formatted="false">Upload speed</string>
     <string name="start_lap" formatted="false">Lap time</string>
@@ -54,6 +53,4 @@
     <string name="start_restore" formatted="false">Restore the six defaults</string>
     <string name="start_shortcuts" formatted="false">Edit home shortcuts</string>
     <string name="start_linked" formatted="false">Connect Shizuku for system access</string>
-    <string name="start_help" formatted="false">How do I connect?</string>
-    <string name="start_lap_label" formatted="false">Time per lap</string>
 </resources>

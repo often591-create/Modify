@@ -1,3 +1,0 @@
-<resources>
-    <string name="preflight_totals">安裝預檢 · %1$d 項阻擋 · %2$d 項警告 · %3$d 項待確認\n預估空間 %4$s · 優先列出前五項套件問題</string>
-</resources>

@@ -1,7 +1,0 @@
-<resources>
-    <string-array name="checksum_audit_filters"><item>全部</item><item>相符</item><item>不符</item><item>格式錯誤</item><item>衝突</item><item>重複</item></string-array>
-    <string name="checksum_audit_note">衝突 %1$d 列，重複 %2$d 列。相符數已排除衝突。其他檔案的雜湊不同屬正常現象。</string>
-    <string name="checksum_audit_empty">此篩選條件下沒有項目</string>
-    <string name="checksum_audit_bad">第 %1$d 行格式錯誤。請依序填入 SHA-256 或 SHA-512 雜湊、兩個空格和檔名。</string>
-    <string name="checksum_audit_values">檔案 A\n%1$s\n\n清單\n%2$s</string>
-</resources>

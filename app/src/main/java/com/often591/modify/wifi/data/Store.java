@@ -224,14 +224,6 @@ public final class Store {
         return out;
     }
 
-    public static synchronized int sampleCount(Context c, Session s) {
-        String table = s.kind.startsWith("cell") ? "cell_samples" : "wifi_samples";
-        try (Cursor k = r(c).rawQuery("SELECT COUNT(*) FROM " + table + " WHERE session=?",
-                new String[]{String.valueOf(s.id)})) {
-            return k.moveToFirst() ? k.getInt(0) : 0;
-        }
-    }
-
     // ---------- Wi-Fi samples ----------
 
     public static synchronized long addWifi(Context c, long session, WifiRow row) {
@@ -270,11 +262,6 @@ public final class Store {
             }
         }
         return out;
-    }
-
-    public static synchronized int deleteMark(Context c, long session, long t) {
-        return w(c).delete("wifi_samples", "session=? AND t=? AND mark IS NOT NULL",
-                new String[]{String.valueOf(session), String.valueOf(t)});
     }
 
     public static synchronized int deleteMarkById(Context c, long session, long id) {

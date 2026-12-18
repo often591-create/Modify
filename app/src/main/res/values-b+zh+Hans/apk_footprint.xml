@@ -1,7 +1,0 @@
-<resources>
-    <string name="foot_title">APK 容量分析</string>
-    <string name="foot_hint">依当前列表内已安装的应用统计。只计主 APK 和分包，占比以已知大小为准。点选分组可查看应用。</string>
-    <string name="foot_total">列表内已安装</string>
-    <string name="foot_largest">合计达已知容量八成的最大应用</string>
-    <string name="foot_count">%1$d 个应用 · %2$s · %3$s · 大小未知 %4$d 个</string>
-</resources>

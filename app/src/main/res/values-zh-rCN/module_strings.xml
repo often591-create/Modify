@@ -6,7 +6,6 @@
     <string name="module_3">全部还原</string>
     <string name="module_4">按新到旧还原所有可恢复的改动。遇到不确定或保护限制立即停止；安装、清缓存、删除等不可逆记录会保留，被它们挡住的旧改动会跳过。</string>
     <string name="module_5">确认还原</string>
-    <string name="module_6">取消</string>
     <string name="module_7">导出记录 JSON</string>
     <string name="module_8">文件选择器不可用：%s</string>
     <string name="module_9">清除已还原记录</string>
@@ -14,7 +13,6 @@
     <string name="module_11">清除</string>
     <string name="module_12">正在读取与核对自动还原状态…</string>
     <string name="module_13">记录损坏：第 %s 项</string>
-    <string name="module_14">共 %1$s 项；显示最近 %2$s 项。点选查看结果与单项还原。\n结果待确认不代表成功；请核对手机状态后再操作。</string>
     <string name="module_15">无法读取记录：%s</string>
     <string name="module_16">旧版记录，需核实</string>
     <string name="module_17">结果待确认</string>

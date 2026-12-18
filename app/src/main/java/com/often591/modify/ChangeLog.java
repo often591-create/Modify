@@ -54,11 +54,6 @@ final class ChangeLog {
                 return new Shell.Result(true, "完成");
             }, undo);
         }
-        Plan withDisplayToken(String token) {
-            if (token == null || !token.matches("[a-f0-9]{32}")) throw new IllegalArgumentException("无效显示预览编号");
-            this.displayToken = token;
-            return this;
-        }
         Plan withTargets(String... keys) { this.targets = keys == null ? null : keys.clone(); return this; }
     }
 
@@ -97,30 +92,6 @@ final class ChangeLog {
     /** All currently supported system mutations must use this entry point. */
     static void apply(Context c, String title, String pkg, Planner planner, Shell.Callback cb) {
         applyInternal(c, title, pkg, planner, false, cb);
-    }
-
-    // Only the confirmed APK-install entry may skip disable/uninstall guards.
-    // Android Package Manager still enforces signatures and installation policies.
-    static void applyInstall(Context c, String pkg, java.io.File apk, Shell.Callback cb) {
-        applyInternal(c, "安装 " + pkg, pkg, () -> {
-            if (apk == null || !apk.isFile() || apk.length() <= 0)
-                throw new IllegalStateException("APK 文件已失效，请重新选择");
-            ApkManifest parsed = ApkManifest.read(apk);
-            if (!pkg.equals(parsed.packageName) || !parsed.split.isEmpty()
-                    || parsed.splitRequired || !parsed.requiredSplitTypes.isEmpty() || parsed.vendingSplitsRequired)
-                throw new IllegalStateException("APK 与确认时的包名不一致，已阻止安装");
-            ReviewedApk reviewed=ReviewedApk.capture(apk,()->false,n->{});
-            ArchiveReader.Part part=new ArchiveReader.Part(apk,parsed,reviewed);
-            ApkFacts.Signers signer=ApkFacts.read(apk,android.os.Build.VERSION.SDK_INT).signers;
-            Shell.TransferProgress progress=new Shell.TransferProgress(){
-                public void update(long done,long total,String stage){}
-                public boolean cancelled(){return false;}
-            };
-            return new Plan(()->{
-                Shell.Result result=Shell.installSetNow(java.util.Collections.singletonList(part),progress);
-                return result.ok?verifiedInstall(c,pkg,parsed.versionCode,signer.current,result):result;
-            },null);
-        }, true, cb);
     }
 
     /** One already-confirmed package, possibly consisting of a base and multiple splits. */

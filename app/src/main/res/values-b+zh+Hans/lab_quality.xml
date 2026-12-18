@@ -1,6 +1,0 @@
-<resources>
-    <string name="lab_incompatible">CPU 来源不同或混用，未计算平均差值。</string>
-    <string name="lab_cpu_mixed">混用或未知</string>
-    <string name="lab_pair_spans">达标／有效跨度（秒）\n%1$s / %2$s → %3$s / %4$s\n中断 %5$d → %6$d</string>
-    <string name="lab_breaks">中断原因 · 切换阶段 %1$d · 间隔过长 %2$d · 缺值 %3$d · CPU 来源 %4$d</string>
-</resources>

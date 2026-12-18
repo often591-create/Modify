@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="main_look">外觀：%1$s</string>
-    <string name="main_look_title">選擇外觀</string>
-    <string name="look_system">跟隨系統</string>
-    <string name="look_light">淺色</string>
-    <string name="look_dark">深色</string>
-</resources>

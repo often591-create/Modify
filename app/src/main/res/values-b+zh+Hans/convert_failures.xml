@@ -1,9 +1,0 @@
-<resources>
-    <string name="cv_unreadable">%2$d 个文件中有 %1$d 个无法检查。请重试或编辑列表后再转换。</string>
-    <string name="cv_skip_failed">从草稿移除 %1$d 个读取失败项</string>
-    <string name="cv_skip_hint">请核对剩余顺序后再确认。原文件会保留，剩余文件会重新检查。</string>
-    <string name="cv_read_access">没有访问权限</string>
-    <string name="cv_read_missing">找不到文件或文件无法打开</string>
-    <string name="cv_read_error">读取失败</string>
-    <string name="cv_read_stalled">读取意外停滞</string>
-</resources>

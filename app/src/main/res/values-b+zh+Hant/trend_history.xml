@@ -1,9 +1,0 @@
-<resources>
-    <string name="trend_replay">回看近期讀值</string>
-    <string name="trend_hint">每項保留最近 60 筆的固定副本。各項取樣時間可能不同，缺值不計入統計。</string>
-    <string name="trend_amount">門檻 %1$d%%</string>
-    <string name="trend_values">有效 %1$d 筆 · P50 %2$.1f%% · P95 %3$.1f%% · 達標或超過 %4$d 筆</string>
-    <string name="trend_newest">新到舊</string>
-    <string name="trend_high">由高到低</string>
-    <string name="trend_only">只看達標或超過的讀值</string>
-</resources>

@@ -1,8 +1,0 @@
-<resources>
-    <string name="transfer_detail">下載區間分析</string>
-    <string name="transfer_explain">所選區間的快照。平均速度以總接收量除以實測時間，每列顯示時長、接收量和速度。零接收區間也可能包含磁碟等待。排除服務重新嘗試之間的等待。CSV 不含網址、路徑或檔名。</string>
-    <string name="transfer_elapsed">共 %1$d 次嘗試 · %2$.2f 秒 · 平均 %3$s</string>
-    <string name="transfer_idle">零接收合計 %1$.2f 秒 · 最長連續 %2$.2f 秒</string>
-    <string name="transfer_attempt">第 %1$d 次嘗試</string>
-    <string name="transfer_copy">複製 CSV</string>
-</resources>

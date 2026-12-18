@@ -1,7 +1,0 @@
-<resources>
-    <string name="rep_invalid_main">無法驗證主報告。主檔缺失、損壞或與索引不符，已停止分析，未改用附件。請重新選取手機產生的原檔。</string>
-    <string name="rep_validated">已依內容辨識系統主報告</string>
-    <string name="rep_fragment">未驗證系統主報告，僅顯示日誌片段。請匯入原檔以進行完整分析。</string>
-    <string name="rep_piece">日誌片段</string>
-    <string name="rep_cleaned">本檔已處理 %1$d 個空字元 · %2$d 行編碼異常 · 略過 %3$d 行</string>
-</resources>

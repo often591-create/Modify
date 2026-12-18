@@ -26,7 +26,6 @@
     <string name="start_increase" formatted="false">增加</string>
     <string name="start_decrease" formatted="false">减少</string>
     <string name="start_back" formatted="false">重新选择模式</string>
-    <string name="start_common" formatted="false">常用工具</string>
     <string name="start_down" formatted="false">下载速度</string>
     <string name="start_up" formatted="false">上传速度</string>
     <string name="start_lap" formatted="false">单圈时间</string>
@@ -54,6 +53,4 @@
     <string name="start_restore" formatted="false">恢复默认六项工具</string>
     <string name="start_shortcuts" formatted="false">编辑首页常用工具</string>
     <string name="start_linked" formatted="false">系统访问与 Shizuku 连接</string>
-    <string name="start_help" formatted="false">如何连接？</string>
-    <string name="start_lap_label" formatted="false">每圈时间</string>
 </resources>

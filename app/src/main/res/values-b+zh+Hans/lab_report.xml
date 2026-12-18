@@ -1,8 +1,0 @@
-<resources>
-    <string name="trace_sections">章节索引 · 跳至原文</string>
-    <string name="trace_sections_empty">未识别出章节标题</string>
-    <string name="trace_missing">只索引前 2,048 个章节，另有 %1$d 个标题未列出。</string>
-    <string name="trace_group">将筛选结果按特征分组</string>
-    <string name="trace_method">按类型、进程、异常及首个可识别的堆栈方法分组。缺失字段会合并计算，相似标记仍可能来自不同原因。可搜索方法或章节标题。</string>
-    <string name="trace_hits">标记 %1$d</string>
-</resources>

@@ -1,8 +1,0 @@
-<resources>
-    <string name="pick_group">依條件選取</string>
-    <string-array name="pick_filters"><item>反向選取</item><item>圖片</item><item>可能的安裝包</item><item>至少 10 MiB</item><item>無掃描結果</item></string-array>
-    <string name="pick_issues">搜尋安裝問題</string>
-    <string name="pick_format">搜尋相容輸出格式</string>
-    <string name="pick_console">搜尋目前輸出</string>
-    <string name="pick_remote">搜尋已儲存的遙控器</string>
-</resources>

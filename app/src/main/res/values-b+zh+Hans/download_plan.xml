@@ -1,8 +1,0 @@
-<resources>
-    <string name="dl_plan_single">单一连接，文件只需一个区块，可续传。</string>
-    <string name="dl_plan_limit">设置 %1$d 条连接，实际最多 %2$d 条。共 %3$d 个区块，每块最多 8 MiB。</string>
-    <string name="dl_plan_tag">续传需确认来源和强 ETag 一致。完成后不会比对 SHA-256。</string>
-    <string name="dl_plan_hash">完成前会以你提供的 SHA-256 核对整个文件。</string>
-    <string name="dl_plan_unknown">大小未知或为零。使用单一连接，中断后从头下载。</string>
-    <string name="dl_plan_large">超过 2 TiB 分段上限。使用单一连接，中断后从头下载。</string>
-</resources>

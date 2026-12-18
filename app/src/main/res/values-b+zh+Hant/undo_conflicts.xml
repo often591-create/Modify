@@ -1,4 +1,0 @@
-<resources>
-    <string name="undo_conflicts">查看阻擋還原的改動</string>
-    <string name="undo_conflict_note">這筆較新的記錄與原改動有重疊，或無法確認影響範圍。請先檢查較新的記錄。此畫面只供查閱，不會執行還原。</string>
-</resources>

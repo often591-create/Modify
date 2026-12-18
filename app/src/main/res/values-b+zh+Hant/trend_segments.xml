@@ -1,8 +1,0 @@
-<resources>
-    <string name="trend_boundaries">間隔超過 %1$d 秒、缺值或時間未遞增時會分段。時長只加總相鄰有效讀值的間隔，兩端都達標才計入達標跨度。兩次採樣之間的實際數值未知。</string>
-    <string name="trend_segments">按達標區段查看峰值</string>
-    <string name="trend_breaks">過長間隔 %1$d · 時間重複或倒退 %2$d</string>
-    <string name="trend_spans">達標跨度 %1$.2f 秒 · 有效跨度 %2$.2f 秒</string>
-    <string name="trend_none">沒有讀值達到目前門檻</string>
-    <string name="trend_segment">%1$s – %2$s\n樣本 %3$d · 跨度 %4$.2f 秒 · 峰值 %5$.1f%%</string>
-</resources>

@@ -72,19 +72,6 @@ final class NativeFiles {
         }
     }
 
-    /** Android's public Java O_CLOEXEC constant starts at API 27; NDK supplies the ABI value on 26. */
-    static int closeOnExecFlag() throws IOException {
-        if (!loaded) throw new IOException("无法安全打开文件描述符：" + loadFailure);
-        try {
-            int flag = closeOnExecFlagNative();
-            if (flag <= 0) throw new IOException("原生库未返回有效的 close-on-exec 旗标");
-            return flag;
-        } catch (LinkageError e) {
-            loaded = false; loadFailure = "文件描述符安全库与当前版本不兼容";
-            throw new IOException(loadFailure, e);
-        }
-    }
-
     /** Read-only check; deliberately does not expose flag mutation or arbitrary fcntl. */
     static boolean isCloseOnExec(int descriptor) throws IOException {
         if (descriptor < 0) throw new IOException("无效文件描述符");
@@ -120,7 +107,6 @@ final class NativeFiles {
         } catch (CharacterCodingException e) { throw new IOException("文件名不是有效 Unicode，已停止文件操作", e); }
     }
     private static native void renameNative(byte[] source, byte[] destination) throws IOException;
-    private static native int closeOnExecFlagNative();
     private static native boolean isCloseOnExecNative(int descriptor) throws IOException;
     private static native ParcelFileDescriptor openOwnedNative(byte[] path, int kind) throws IOException;
 }

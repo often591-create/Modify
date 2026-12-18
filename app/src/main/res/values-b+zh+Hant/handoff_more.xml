@@ -1,7 +1,0 @@
-<resources>
-    <string name="handoff_output">繼續處理已儲存的檔案</string>
-    <string name="handoff_image">以照片調色開啟 · JPEG / PNG</string>
-    <string name="handoff_bench_hint">復原和重做只影響清單，恢復已移除的項目會重新讀取，不改動原檔。</string>
-    <string name="handoff_more">選擇下一個工具</string>
-    <string name="handoff_notice">只把此份已儲存的文件交給選擇的工具，不會傳給其他應用。</string>
-</resources>

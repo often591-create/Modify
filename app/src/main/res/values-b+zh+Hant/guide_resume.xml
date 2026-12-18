@@ -1,9 +1,0 @@
-<resources>
-    <string name="guide_switch">切換任務並保留進度</string>
-    <string name="guide_next">繼續 · %1$s</string>
-    <string name="guide_complete">全部步驟已勾選</string>
-    <string name="guide_reset">清除此任務的進度？</string>
-    <string name="guide_custom_slot">我的流程 %1$d</string>
-    <string name="guide_continue">從步驟返回時自動開啟清單</string>
-    <string name="guide_clear">重設本清單</string>
-</resources>

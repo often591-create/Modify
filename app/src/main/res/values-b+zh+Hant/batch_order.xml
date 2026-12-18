@@ -1,9 +1,0 @@
-<resources>
-    <string name="draft_order">檢查輸入順序</string>
-    <string name="draft_hint">點選項目可移動或移出清單。確認後會重新偵測格式，保留所有原檔。</string>
-    <string-array name="draft_move"><item>往前一格</item><item>往後一格</item><item>移到最前</item><item>移到最後</item><item>移出清單</item></string-array>
-    <string name="draft_sort">自然排序 · 1、2、10</string>
-    <string name="draft_reverse">反轉順序</string>
-    <string name="draft_problem">第 %1$d 個輸入無法檢查 · %2$s。請重試或將它移出清單。</string>
-    <string name="draft_retry">重新偵測</string>
-</resources>

@@ -25,7 +25,6 @@
     <string name="desk_open">Open</string>
     <string name="desk_home_back">Back</string>
     <string name="desk_unavailable">Cannot open this tool right now.</string>
-    <string name="desk_access">Shizuku connection</string>
     <string name="desk_normal_note">Local files stay on this device. Network tools, TV remotes and downloads may use the network.</string>
     <string name="desk_convert">Convert</string>
     <string name="desk_convert_d">Images, PDF, media</string>

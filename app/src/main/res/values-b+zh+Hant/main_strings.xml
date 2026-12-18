@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="main_1">授權 Shizuku</string>
-    <string name="main_2">授權失敗：%s</string>
-    <string name="main_3">檢測 Shizuku / ADB 身份</string>
-</resources>

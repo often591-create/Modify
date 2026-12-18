@@ -1,7 +1,0 @@
-<resources>
-    <string name="spec_title">頻譜分析</string>
-    <string name="spec_note">至少取樣 32 點後停止。以最近 300 筆原始值去平均並套用 Hann 窗。峰值是估計值。任一間隔偏離平均超過 20% 就不顯示頻譜。</string>
-    <string name="spec_jitter">最大間隔偏差</string>
-    <string name="spec_bad">取樣時間不均，建議改用連續感測器或調低取樣頻率。</string>
-    <string name="spec_csv">複製原始取樣 CSV</string>
-</resources>

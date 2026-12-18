@@ -1,5 +1,0 @@
-<resources>
-    <string name="hash_retry_a">重新讀取 A</string>
-    <string name="hash_retry_b">重新讀取 B，保留 A 上次的雜湊值</string>
-    <string name="hash_retry_both">重新計算 A 和 B 的雜湊值</string>
-</resources>

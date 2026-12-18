@@ -1,9 +1,0 @@
-<resources>
-    <string name="trend_replay">回看近期读数</string>
-    <string name="trend_hint">每项保留最近 60 条的固定副本。各项采样时间可能不同，缺失值不计入统计。</string>
-    <string name="trend_amount">阈值 %1$d%%</string>
-    <string name="trend_values">有效 %1$d 条 · P50 %2$.1f%% · P95 %3$.1f%% · 达到或超过 %4$d 条</string>
-    <string name="trend_newest">新到旧</string>
-    <string name="trend_high">从高到低</string>
-    <string name="trend_only">只看达到或超过阈值的读数</string>
-</resources>

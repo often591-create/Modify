@@ -1,9 +1,0 @@
-<resources>
-    <string name="bulk_title">檢視與選取檔案群組</string>
-    <string-array name="bulk_modes"><item>偵測格式</item><item>副檔名</item><item>大小</item><item>同名衝突</item><item>同雜湊不同檔名</item></string-array>
-    <string name="bulk_help">涵蓋工作台所有檔案。雜湊比對只計已計算的檔案，同名衝突忽略大小寫。套用群組會取代目前選取，可復原。</string>
-    <string name="bulk_apply">選取此群組</string>
-    <string name="bulk_none">沒有符合的群組</string>
-    <string-array name="lap_details"><item>最快</item><item>最慢</item><item>平均</item><item>本圈與上一圈差值</item></string-array>
-    <string name="lap_csv">複製最近分圈 CSV</string>
-</resources>

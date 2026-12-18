@@ -1,7 +1,0 @@
-<resources>
-    <string name="session_paused">已暂停 · 点击打开控制</string>
-    <string name="session_world">%1$s · %2$s</string>
-    <string name="session_picked">%1$s\n%2$s</string>
-    <string name="cv_pinned_total">收藏兼容格式 · %1$d</string>
-    <string name="session_bt_setting">自动读取 · %1$s</string>
-</resources>

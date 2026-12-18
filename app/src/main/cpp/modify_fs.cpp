@@ -250,11 +250,6 @@ Java_com_often591_modify_NativeFiles_renameNative(JNIEnv* env, jclass,
     catch (...) { failure(env, "原子重命名发生内部错误，未执行替代操作"); }
 }
 
-extern "C" JNIEXPORT jint JNICALL
-Java_com_often591_modify_NativeFiles_closeOnExecFlagNative(JNIEnv*, jclass) {
-    return static_cast<jint>(modify_close_on_exec_flag());
-}
-
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_often591_modify_NativeFiles_isCloseOnExecNative(JNIEnv* env, jclass, jint descriptor) {
     const int result = modify_is_close_on_exec(descriptor);

@@ -50,8 +50,6 @@ public final class Prefs {
     /** Settings that belong to the user rather than the phone, carried in backups. */
     public static final String[] PORTABLE = {"rCompany", "rTech", "rContact", "rLogo", "pro"};
 
-    public static boolean modeChosen(Context c) { return get(c).contains("pro"); }
-
     public static boolean lowLatency(Context c) { return get(c).getBoolean("lowLatency", false); }
 
     /** Mask MAC, IP, network names and coordinates when sharing. */

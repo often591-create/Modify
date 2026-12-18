@@ -1,6 +1,5 @@
 package com.often591.modify.wifi.core;
 
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Masks identifying details before a report leaves the phone. No Android dependency. */
@@ -28,10 +27,5 @@ public final class Redact {
         StringBuilder b = new StringBuilder(name.substring(0, keep));
         for (int i = keep; i < name.length(); i++) b.append('*');
         return b.toString();
-    }
-
-    public static boolean looksLikeMac(String s) {
-        Matcher m = MAC.matcher(s);
-        return m.matches();
     }
 }

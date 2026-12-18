@@ -9,6 +9,4 @@
     <string name="exp_up">长按星标可将收藏移到最前面</string>
     <string name="exp_front">已移到最前面 · %1$s</string>
     <string name="exp_results">找到 %1$d 个工具</string>
-    <string name="exp_none">当前模式没有符合的工具。切换至专业模式可使用系统管理工具。</string>
-    <string name="exp_in">工具 · %1$d</string>
 </resources>

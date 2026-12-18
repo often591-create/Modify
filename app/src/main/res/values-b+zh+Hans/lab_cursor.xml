@@ -1,4 +1,0 @@
-<resources>
-    <string name="lab_cursor">拖动查看采样点</string>
-    <string name="lab_pause_hint">停止后可导出或拖动查看图表。A 段中途离开，可在 24 小时内回到原页面开始 B 段。保留时间间隔，后台不采样。</string>
-</resources>

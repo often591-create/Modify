@@ -1,7 +1,0 @@
-<resources>
-    <string name="report_verifying">核对主文本 · SHA-256 · %1$d%%</string>
-    <string name="two_rows">%1$s\n%2$s</string>
-    <string name="row_count">%1$s · %2$d</string>
-    <string name="mark_label">★ %1$s\n%2$s</string>
-    <string name="signal_count">%1$s\n\n%2$s · %3$d</string>
-</resources>

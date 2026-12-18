@@ -1,5 +1,0 @@
-<resources>
-    <string name="rep_unpack">已找到內層系統報告，正在自動解壓並分析…\n%1$s</string>
-    <string name="rep_inner_ready">已自動解壓並找到內層系統報告</string>
-    <string name="rep_inner_failed">內層找不到可讀的系統報告。請重新儲存完整報告後再試。</string>
-</resources>

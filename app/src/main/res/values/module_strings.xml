@@ -6,7 +6,6 @@
     <string name="module_3">Restore all</string>
     <string name="module_4">Restores every recoverable change from newest to oldest. It stops immediately on anything uncertain or protected; irreversible records such as installs, cache clears and deletions are kept, and older changes blocked by them are skipped.</string>
     <string name="module_5">Confirm restore</string>
-    <string name="module_6">Cancel</string>
     <string name="module_7">Export records as JSON</string>
     <string name="module_8">File picker unavailable: %s</string>
     <string name="module_9">Clear restored records</string>
@@ -14,7 +13,6 @@
     <string name="module_11">Clear</string>
     <string name="module_12">Reading and checking the automatic restore state…</string>
     <string name="module_13">Corrupt record: item %s</string>
-    <string name="module_14">%1$s items in total; showing the latest %2$s. Tap one to see its result and restore it individually.\nAn unconfirmed result does not mean success; check the phone before acting.</string>
     <string name="module_15">Cannot read records: %s</string>
     <string name="module_16">Old-format record, needs verification</string>
     <string name="module_17">Result awaiting confirmation</string>

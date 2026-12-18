@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="main_mode_normal">一般模式</string>
-    <string name="main_mode_pro">專業模式</string>
-    <string name="main_switch_pro">切換到專業模式</string>
-    <string name="main_switch_normal">切換到一般模式</string>
-</resources>

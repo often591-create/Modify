@@ -1,9 +1,0 @@
-<resources>
-    <string name="grade_more">高级色彩调整</string>
-    <string name="grade_sat">饱和度</string>
-    <string name="grade_temp">色温 · 冷到暖</string>
-    <string name="grade_tint">色调 · 绿到洋红</string>
-    <string name="grade_extra">饱和度 %1$d%% · 暖度 %2$+d · 色调 %3$+d</string>
-    <string name="grade_wipe">分割预览 · 左侧原图，右侧调色。导出保存完整调色图。</string>
-    <string name="grade_balance">移动对比分界线</string>
-</resources>

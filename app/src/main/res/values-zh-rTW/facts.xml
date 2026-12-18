@@ -1,5 +1,4 @@
 <resources>
     <string-array name="rep_fact_names"><item>收集時間</item><item>製造商</item><item>品牌</item><item>型號</item><item>裝置代號</item><item>Android 版本</item><item>API 等級</item><item>安全性修補程式</item><item>平台</item><item>硬體</item><item>CPU 架構</item><item>核心版本</item><item>開機原因</item><item>實體記憶體</item><item>可用記憶體</item><item>交換空間</item><item>可用交換空間</item><item>電量</item><item>電量刻度上限</item><item>電池溫度</item><item>電壓</item><item>剩餘電荷</item><item>電池健康代碼</item><item>充電狀態代碼</item></string-array>
     <string name="rep_jump">跳到來源與搜尋</string>
-    <string name="rep_encoding">支援 UTF-8 和帶 BOM 的 UTF-16，也會讀取 .log.1 等輪替日誌。</string>
 </resources>

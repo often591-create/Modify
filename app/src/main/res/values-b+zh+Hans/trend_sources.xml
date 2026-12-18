@@ -1,4 +1,0 @@
-<resources>
-    <string name="trend_source_break">CPU 来源切换中断 %1$d 次</string>
-    <string name="trend_export_source">CSV 加入 CPU 来源列（proc / cpuinfo）</string>
-</resources>

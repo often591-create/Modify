@@ -1,7 +1,0 @@
-<resources>
-    <string name="handoff_output">继续处理已保存的文件</string>
-    <string name="handoff_image">用照片调色打开 · JPEG / PNG</string>
-    <string name="handoff_bench_hint">撤销和重做只影响列表，恢复已移除的项目会重新读取，不修改源文件。</string>
-    <string name="handoff_more">选择下一个工具</string>
-    <string name="handoff_notice">只将已保存的这份文件交给所选工具，不会传给其他应用。</string>
-</resources>

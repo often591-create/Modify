@@ -14,9 +14,7 @@
     <string name="mon_speed">取樣間隔</string>
     <string-array name="mon_speeds"><item>標準</item><item>間隔延長為 2 倍</item><item>間隔延長為 5 倍</item></string-array>
     <string name="mon_stats">%1$s · %2$d 筆 · 最低 %3$.1f%% · 平均 %4$.1f%% · 峰值 %5$.1f%%</string>
-    <string name="mon_roll">各指標最近 60 次有效取樣</string>
     <string name="clock_palette">時鐘顏色</string>
     <string-array name="clock_colors"><item>白色</item><item>冰藍</item><item>薄荷綠</item><item>琥珀</item><item>暗紅</item></string-array>
     <string-array name="clock_opts"><item>24 小時制</item><item>秒數</item><item>日期</item><item>保持螢幕開啟</item><item>緩慢移動數字</item></string-array>
-    <string name="clock_help">點數字切換 12／24 小時制，長按切換秒數。更多選項請點設定圖示。</string>
 </resources>

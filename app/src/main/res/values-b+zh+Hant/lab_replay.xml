@@ -1,9 +1,0 @@
-<resources>
-    <string name="lab_import">重播實驗室 CSV</string>
-    <string name="lab_compare">與另一份實驗室 CSV 比較</string>
-    <string name="lab_average">平均</string>
-    <string name="lab_bad">無法載入，請選完整且未修改的 Modify 實驗室 CSV。已保留原本的數據。</string>
-    <string name="lab_source">由 CSV 載入</string>
-    <string name="lab_use">載入這份數據並取代目前紀錄？</string>
-    <string name="lab_choice">查看圖表</string>
-</resources>

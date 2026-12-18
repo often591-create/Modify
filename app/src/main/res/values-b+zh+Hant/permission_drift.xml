@@ -1,8 +1,0 @@
-<resources>
-    <string name="drift_title">基準後的權限變化</string>
-    <string name="drift_hint">依目前篩選統計，每組內同一應用只計一次。點選應用可比較基準與最近一次掃描。</string>
-    <string name="drift_empty">目前篩選範圍與基準沒有差異。</string>
-    <string name="drift_absent">不可見</string>
-    <string name="drift_none">未宣告</string>
-    <string name="drift_direction">基準 → 最近掃描</string>
-</resources>

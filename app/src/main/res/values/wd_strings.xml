@@ -339,7 +339,6 @@
     <string name="wd_observe_start">Start observing</string>
     <string name="wd_observe_finish">Finish and show result</string>
     <string name="wd_observe_none">No analysis yet.</string>
-    <string name="wd_observe_running">Observing the network</string>
     <string name="wd_observe_running_text">Use your phone as usual, up to 10 minutes</string>
     <string name="wd_observe_refused">The system refused to start observing</string>
     <string name="wd_observe_starting">Starting to sample…</string>
@@ -651,10 +650,6 @@
     <string name="wd_mode_message">Simple: one tap finds why the network lags and what to do, for everyday users.\n\nProfessional: adds site surveys, floor plan reports, ping and traceroute tools and raw measurements, for installers and engineers.\n\nYou can switch later on the Tools tab.</string>
     <string name="wd_mode_simple">Simple</string>
     <string name="wd_mode_pro">Professional</string>
-    <string name="wd_mode_now_pro">Professional mode: all tools, surveys and raw data are shown.</string>
-    <string name="wd_mode_now_simple">Simple mode: only diagnosis results and everyday features are shown.</string>
-    <string name="wd_mode_to_simple">Switch to simple mode</string>
-    <string name="wd_mode_to_pro">Switch to professional mode</string>
     <string name="wd_lang_title">Language / 語言</string>
     <string name="wd_lang_now">Current: %1$s</string>
     <!-- 4.1: scale, calibration, weak zones, before/after -->

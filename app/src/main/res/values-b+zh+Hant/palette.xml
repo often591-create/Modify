@@ -1,7 +1,0 @@
-<resources>
-    <string name="quick_title">快速啟動</string>
-    <string name="quick_help">Ctrl+K · 輸入工具名、別名或格式。app:關鍵字 篩選應用，history:關鍵字 查操作紀錄，pkg:com.example.app 開啟本機診斷。Enter 開啟首項。</string>
-    <string name="quick_frames">畫面耗時 · P95 / P99</string>
-    <string name="quick_lab">裝置實驗室</string>
-    <string name="quick_no">找不到結果，請檢查搜尋詞或套件名稱。</string>
-</resources>

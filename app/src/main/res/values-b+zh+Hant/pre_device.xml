@@ -1,6 +1,0 @@
-<resources>
-    <string name="pre_device_label">裝置顯示名稱 · %1$s</string>
-    <string name="pre_device_safe">通常可停用</string>
-    <string name="pre_device_caution">謹慎操作</string>
-    <string name="pre_device_both">兩版皆可能預裝</string>
-</resources>

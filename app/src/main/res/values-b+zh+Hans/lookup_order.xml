@@ -1,5 +1,0 @@
-<resources>
-    <string name="lookup_head">最前 100 行</string>
-    <string name="lookup_tail">最后 100 行</string>
-    <string name="lookup_tail_stats">命中 %1$d 行 · 倒序显示最后 %2$d 行 · 分段搜索 %3$d 行</string>
-</resources>

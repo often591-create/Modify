@@ -1,4 +1,0 @@
-<resources>
-    <string name="sample_window">圖表範圍 · %1$d 筆取樣</string>
-    <string name="sample_distribution">中位數 %1$s · P10 %2$s · 零速 %3$d/%4$d</string>
-</resources>

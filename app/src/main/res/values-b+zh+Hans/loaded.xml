@@ -1,7 +1,0 @@
-<resources>
-    <string-array name="loaded_modes"><item>原始顺序</item><item>名称排序</item><item>容量从大到小</item></string-array>
-    <string name="loaded_hint">输入名称或包名</string>
-    <string name="loaded_title">只筛选已加载的项目</string>
-    <string name="loaded_count">筛选 · %1$s · 已加载中 %2$d/%3$d</string>
-    <string name="loaded_reset">清除筛选</string>
-</resources>

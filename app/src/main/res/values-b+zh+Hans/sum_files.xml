@@ -1,7 +1,0 @@
-<resources>
-    <string name="sum_load">读取 SHA256SUMS</string>
-    <string name="sum_save">保存 SHA256SUMS</string>
-    <string name="sum_saved">校验清单已保存</string>
-    <string name="sum_note">支持最多 32 条 UTF-8 清单。只重新读取工作台已勾选的文件，不会按清单中的路径打开文件。请使用可信的比对来源。</string>
-    <string name="sum_error">清单不完整、文件名重复或无法确认、选择已更改，或文档读写失败。</string>
-</resources>

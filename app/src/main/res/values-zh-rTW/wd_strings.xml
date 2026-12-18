@@ -339,7 +339,6 @@
     <string name="wd_observe_start">開始觀察</string>
     <string name="wd_observe_finish">結束並看結果</string>
     <string name="wd_observe_none">還沒有分析結果。</string>
-    <string name="wd_observe_running">正在觀察網路</string>
     <string name="wd_observe_running_text">請照常使用手機，最長 10 分鐘</string>
     <string name="wd_observe_refused">系統拒絕啟動觀察</string>
     <string name="wd_observe_starting">開始取樣…</string>
@@ -651,10 +650,6 @@
     <string name="wd_mode_message">簡單模式：一鍵找出網路卡頓的原因和解決方法，適合一般使用者。\n\n專業模式：多了場勘、平面圖報告、Ping／路由追蹤等工具和原始量測數據，適合裝網路的師傅與工程師。\n\n之後可以在「工具」頁切換。</string>
     <string name="wd_mode_simple">簡單模式</string>
     <string name="wd_mode_pro">專業模式</string>
-    <string name="wd_mode_now_pro">目前是專業模式：顯示全部工具、場勘與原始數據。</string>
-    <string name="wd_mode_now_simple">目前是簡單模式：只顯示診斷結果與常用功能。</string>
-    <string name="wd_mode_to_simple">切換到簡單模式</string>
-    <string name="wd_mode_to_pro">切換到專業模式</string>
     <string name="wd_lang_title">語言 / Language</string>
     <string name="wd_lang_now">目前：%1$s</string>
     <!-- 4.1: scale, calibration, weak zones, before/after -->

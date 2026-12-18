@@ -25,7 +25,6 @@
     <string name="desk_open">開啟</string>
     <string name="desk_home_back">返回</string>
     <string name="desk_unavailable">暫時無法開啟，請稍後再試。</string>
-    <string name="desk_access">Shizuku 連線</string>
     <string name="desk_normal_note">本機檔案在裝置上處理。網路工具、電視遙控和下載等功能會使用網路。</string>
     <string name="desk_convert">檔案轉換</string>
     <string name="desk_convert_d">圖片、影音、PDF</string>

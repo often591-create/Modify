@@ -1,9 +1,0 @@
-<resources>
-    <string name="bench_sort_title">批量调整文件顺序</string>
-    <string-array name="bench_sort_set"><item>名称顺序</item><item>容量从大到小</item><item>反转当前顺序</item></string-array>
-    <string-array name="pre_states"><item>所有状态</item><item>已启用</item><item>已停用</item><item>受保护或无法判断</item></string-array>
-    <string name="pre_filter_title">搜索 · %1$s %2$s</string>
-    <string name="cv_recent_format">选用上次成功的格式 · %1$s</string>
-    <string name="rep_reason">%1$s\n（%2$s）</string>
-    <string name="loaded_term">%1$s · %2$s</string>
-</resources>

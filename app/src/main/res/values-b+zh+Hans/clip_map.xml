@@ -1,4 +1,0 @@
-<resources>
-    <string name="clip_map_title">新增的通道截断</string>
-    <string name="clip_map_note">蓝色 · 新落到 0（%1$d）\n红色 · 新达到 255（%2$d）\n比对 %3$d 个不透明预览采样点。标色不会写入成品。</string>
-</resources>

@@ -1,5 +1,0 @@
-<resources>
-    <string name="hash_retry_a">重新读取 A</string>
-    <string name="hash_retry_b">重新读取 B，保留 A 上次的哈希值</string>
-    <string name="hash_retry_both">重新计算 A 和 B 的哈希值</string>
-</resources>

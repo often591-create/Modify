@@ -70,9 +70,6 @@
     <string name="pa_ops">二級管控 · AppOps</string>
     <string name="pa_policy">顯示系統回報的操作策略，不代表實際使用紀錄。僅開放能核實原值的支援項目。</string>
     <string name="pa_system_read">系統應用程式的行為策略僅供查看。</string>
-    <string name="pa_vibrate">震動</string>
-    <string name="pa_audio">音訊播放</string>
-    <string name="pa_effect">將此應用程式的策略從允許改為忽略，可能影響提醒。部分裝置不執行此項策略。可在變更紀錄中還原。</string>
     <string name="pa_nodata">沒有其他可核實的策略。</string>
     <string-array name="pa_names">
         <item>相機</item>

@@ -1,8 +1,0 @@
-<resources>
-    <string name="fps_base">將此快照設為基準</string>
-    <string name="fps_diff">與基準比較</string>
-    <string name="fps_base_help">基準可跨錄製保留在記憶體，直到清除。兩邊套用相同的首幀篩選。Δ 為目前減基準。慢幀比例依各幀時間預算計算。</string>
-    <string name="fps_streak">最長連續慢幀</string>
-    <string name="fps_rate">超出預算</string>
-    <string name="fps_forget">清除基準</string>
-</resources>

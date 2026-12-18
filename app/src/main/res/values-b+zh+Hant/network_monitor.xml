@@ -1,5 +1,0 @@
-<resources>
-    <string name="mon_network_title">網路流量</string>
-    <string name="mon_network_desc">即時收發速率；優先讀取 Shizuku 介面計數器，否則使用 Android 裝置總計。</string>
-    <string name="mon_window">%1$d 區間 · %2$.1f s\n平均 ↓ %3$.2f ↑ %4$.2f KiB/s\n峰值 ↓ %5$.2f ↑ %6$.2f KiB/s</string>
-</resources>

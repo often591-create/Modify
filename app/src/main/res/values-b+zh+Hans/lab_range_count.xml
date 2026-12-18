@@ -1,4 +1,0 @@
-<resources>
-    <string name="lab_selected_counts">样本数 · 第一段 %1$d · 第二段 %2$d · 中间跳过 %3$d</string>
-    <string name="lab_reset_ranges">重置</string>
-</resources>

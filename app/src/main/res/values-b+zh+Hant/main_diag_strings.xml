@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="desk_cat_images">圖片</string>
-    <string name="desk_cat_documents">文件</string>
-    <string name="desk_cat_audio">音訊</string>
-    <string name="desk_cat_video">影片</string>
-    <string name="desk_cat_data">文字與資料</string>
-    <string name="desk_cat_archives">壓縮與打包</string>
-</resources>

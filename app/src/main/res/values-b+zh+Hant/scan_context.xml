@@ -1,7 +1,0 @@
-<resources>
-    <string name="scan_folded">忽略大小寫</string>
-    <string name="scan_earlier">上一筆</string>
-    <string name="scan_later">下一筆</string>
-    <string-array name="scan_context_size"><item>前後各最多 2 行</item><item>前後各最多 10 行</item><item>前後各最多 30 行</item></string-array>
-    <string name="scan_location">第 %1$d 行 · 位元組偏移 %2$d\n本頁第 %3$d / %4$d 筆</string>
-</resources>

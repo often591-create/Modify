@@ -1,8 +1,0 @@
-<resources>
-    <string name="lab_scope_title">實驗比較</string>
-    <string name="lab_scope_note">左側 → 右側。可比較全程或單一階段，請先確認取樣週期、負載與裝置。破折號代表沒有符合的讀值。</string>
-    <string name="lab_scope_live">目前實驗</string>
-    <string name="lab_scope_rate">達門檻筆數 / 有效筆數</string>
-    <string name="lab_scope_missing">缺值</string>
-    <string name="lab_scope_reverse">交換左右兩組</string>
-</resources>

@@ -3,7 +3,6 @@
     <string name="bug_title">Bug report</string>
     <string name="bug_description">Analyse a bug report: battery, temperature, app crashes, hardware</string>
     <string name="bug_privacy">Choose a report yourself. Analysis happens on this phone only and nothing is uploaded. No Shizuku needed.</string>
-    <string name="bug_limit">Select the original report. Embedded bugreport archives are opened automatically.</string>
     <string name="bug_pick">Choose phone report</string>
     <string name="bug_cancel">Cancel</string>
     <string name="bug_cancelling">Cancelling…</string>
@@ -12,13 +11,7 @@
     <string name="bug_working">Reading the report…</string>
     <string name="bug_cancelled">Cancelled.</string>
     <string name="bug_failed">Cannot read this report. Select the original file saved by your phone.</string>
-    <string name="bug_counts">ANR markers: %1$d\nCrash markers: %2$d\nFatal exception markers: %3$d\nLow-memory markers: %4$d\nProcess-kill markers: %5$d</string>
-    <string name="bug_read">Read %1$d bytes; %2$d lines; %3$d skipped.</string>
-    <string name="bug_truncated">Size limit reached. Results are partial.</string>
     <string name="bug_explanation">Reports contain a lot of personal data. Analysis stays on this phone and the summary pages hide accounts, IMEI, Wi-Fi names and locations. Do not share the report file casually. Results are inferred from what the report records; missing items show as not recorded.</string>
-    <string name="bug_progress">Unpacking %1$.0f / %2$.0f MB</string>
-    <string name="bug_progress_unknown">Unpacking %1$.0f MB</string>
-    <string name="bug_opening">Analysing…</string>
     <string name="bug_last">Open last result</string>
     <string name="bug_howto_title">How to get a bug report</string>
     <string name="bug_howto">Developer options → Bug report → Full report. After 2–5 minutes a notification appears; save it to Downloads, then choose it here. Settings names differ by brand.</string>

@@ -1,6 +1,0 @@
-<resources>
-    <string name="bench_query_title">組合選取條件</string>
-    <string name="bench_query_note">可查名稱、辨識類型或已掃描摘要，用空格組合。例如 .jpg -copy kb>=512 mb&lt;2.5。使用二進位單位，未知大小不符合數值條件。</string>
-    <string-array name="bench_sets"><item>取代已選項目</item><item>加入命中項目</item><item>移除命中項目</item><item>只保留已選中的命中項目</item></string-array>
-    <string name="bench_query_preview">命中 %1$d 筆 · 套用後選取 %2$d 筆 · %3$s</string>
-</resources>

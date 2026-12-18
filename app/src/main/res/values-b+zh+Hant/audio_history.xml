@@ -1,6 +1,0 @@
-<resources>
-    <string name="audio_compare_any">比較任兩次讀值</string>
-    <string name="audio_choose_first">選擇較早的讀值</string>
-    <string name="audio_choose_last">選擇較晚的讀值</string>
-    <string name="audio_need_two">需有兩次不同的讀值。僅保留最近十筆變化。</string>
-</resources>

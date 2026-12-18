@@ -1,7 +1,0 @@
-<resources>
-    <string name="quick_title">快速启动</string>
-    <string name="quick_help">Ctrl+K · 输入工具名、别名或格式。app:关键词 筛选应用，history:关键词 查操作记录，pkg:com.example.app 打开本机诊断。Enter 打开首项。</string>
-    <string name="quick_frames">画面耗时 · P95 / P99</string>
-    <string name="quick_lab">设备实验室</string>
-    <string name="quick_no">找不到结果，请检查搜索词或软件包名。</string>
-</resources>

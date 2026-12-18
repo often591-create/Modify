@@ -1,6 +1,0 @@
-<resources>
-    <string name="bench_query_title">组合选择条件</string>
-    <string name="bench_query_note">可查名称、识别类型或已扫描摘要，用空格组合。例如 .jpg -copy kb>=512 mb&lt;2.5。使用二进制单位，未知大小不符合数值条件。</string>
-    <string-array name="bench_sets"><item>替换已选项目</item><item>加入匹配项</item><item>移除匹配项</item><item>只保留已选中的匹配项</item></string-array>
-    <string name="bench_query_preview">匹配 %1$d 条 · 应用后选中 %2$d 条 · %3$s</string>
-</resources>

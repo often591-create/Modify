@@ -1,3 +1,0 @@
-<resources>
-    <string-array name="ad_failure_steps"><item>無法載入本機金鑰。請檢查可用空間，重設金鑰後需重新授權。</item><item>請在對方裝置上核對授權視窗與指紋。</item><item>請核對裝置的位址與連接埠，確認兩台裝置在同一區域網路。</item><item>連線逾時。請檢查連線並解鎖對方裝置查看提示。</item><item>請檢查資料線、USB 主機權限與對方裝置的 USB 偵錯。</item><item>ADB 封包異常。請確認選擇的是傳統 ADB 端點，避開配對連接埠。</item><item>對方已關閉連線。請確認裝置及偵錯狀態。</item><item>請檢查連線與對方裝置的偵錯狀態。</item></string-array>
-</resources>

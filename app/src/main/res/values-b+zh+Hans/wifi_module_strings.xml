@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="mod_wifi_t">Wi-Fi 分析</string>
-    <string name="mod_wifi_d">Wi-Fi 与行动网络诊断、频道图、场勘与平面图、测速、Ping、路由追踪等网络工具</string>
-</resources>

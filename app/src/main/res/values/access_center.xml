@@ -73,9 +73,6 @@
     <string name="pa_ops">Shizuku · AppOps</string>
     <string name="pa_policy">Policies reported by Android. These do not show access history. Only unambiguous, supported modes can be changed.</string>
     <string name="pa_system_read">System app. These controls are read only.</string>
-    <string name="pa_vibrate">Vibration</string>
-    <string name="pa_audio">Audio playback</string>
-    <string name="pa_effect">Change allow to ignore for this app. Alerts may be affected. Some devices ignore this policy. To undo, open change history.</string>
     <string name="pa_nodata">No other confirmed modes.</string>
     <string-array name="pa_names">
         <item>Camera</item>

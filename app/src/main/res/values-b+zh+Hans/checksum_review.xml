@@ -1,7 +1,0 @@
-<resources>
-    <string-array name="checksum_audit_filters"><item>全部</item><item>相符</item><item>不符</item><item>格式错误</item><item>冲突</item><item>重复</item></string-array>
-    <string name="checksum_audit_note">冲突 %1$d 行，重复 %2$d 行。相符数已排除冲突。其他文件的哈希不同属正常现象。</string>
-    <string name="checksum_audit_empty">此筛选条件下没有项目</string>
-    <string name="checksum_audit_bad">第 %1$d 行格式错误。请依次填入 SHA-256 或 SHA-512 哈希、两个空格和文件名。</string>
-    <string name="checksum_audit_values">文件 A\n%1$s\n\n清单\n%2$s</string>
-</resources>

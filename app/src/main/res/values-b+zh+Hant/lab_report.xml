@@ -1,8 +1,0 @@
-<resources>
-    <string name="trace_sections">章節索引 · 跳至原文</string>
-    <string name="trace_sections_empty">未辨識出章節標題</string>
-    <string name="trace_missing">只索引前 2,048 個章節，另有 %1$d 個標題未列出。</string>
-    <string name="trace_group">將篩選結果依特徵分組</string>
-    <string name="trace_method">依類型、程序、例外及第一個可辨識的堆疊方法分組。缺少的欄位會合併計算，相似標記仍可能來自不同原因。可搜尋方法或章節標題。</string>
-    <string name="trace_hits">標記 %1$d</string>
-</resources>

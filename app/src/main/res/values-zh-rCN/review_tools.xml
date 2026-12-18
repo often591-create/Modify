@@ -14,9 +14,7 @@
     <string name="mon_speed">采样间隔</string>
     <string-array name="mon_speeds"><item>标准</item><item>间隔延长为 2 倍</item><item>间隔延长为 5 倍</item></string-array>
     <string name="mon_stats">%1$s · %2$d 条 · 最低 %3$.1f%% · 平均 %4$.1f%% · 峰值 %5$.1f%%</string>
-    <string name="mon_roll">每项最近 60 次有效采样</string>
     <string name="clock_palette">时钟颜色</string>
     <string-array name="clock_colors"><item>白色</item><item>冰蓝</item><item>薄荷绿</item><item>琥珀</item><item>暗红</item></string-array>
     <string-array name="clock_opts"><item>24 小时制</item><item>秒数</item><item>日期</item><item>保持屏幕开启</item><item>缓慢移动数字</item></string-array>
-    <string name="clock_help">点击数字切换 12／24 小时制，长按切换秒数。更多选项请点设置图标。</string>
 </resources>

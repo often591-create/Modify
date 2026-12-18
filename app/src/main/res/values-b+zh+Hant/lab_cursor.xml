@@ -1,4 +1,0 @@
-<resources>
-    <string name="lab_cursor">拖曳檢閱取樣點</string>
-    <string name="lab_pause_hint">停止後可匯出或拖曳檢閱圖表。A 段中途離開，可在 24 小時內回到原頁開始 B 段。保留時間空隙，背景不取樣。</string>
-</resources>

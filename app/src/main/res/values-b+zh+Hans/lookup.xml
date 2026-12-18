@@ -1,7 +1,0 @@
-<resources>
-    <string name="lookup_title">搜索报告原文</string>
-    <string name="lookup_tip">请输入至少 2 个字符</string>
-    <string name="lookup_stats">命中 %1$d 行 · 显示前 %2$d 行 · 分段搜索 %3$d 行</string>
-    <string name="marker_title">比较异常标记次数</string>
-    <string name="marker_hint">只在本地保存次数与保存时间，新参考值会替换旧值。请比较收集期间相近的报告，同一事件可能重复计数。</string>
-</resources>

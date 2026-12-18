@@ -1,5 +1,0 @@
-<resources>
-    <string name="feedback_mask">遮蔽常见地址、链接、凭据及长数字</string>
-    <string name="feedback_include_device">附上厂商与型号</string>
-    <string name="feedback_review_mask">分享前请检查预览，自动遮蔽可能遗漏敏感文字。返回可继续编辑原稿。</string>
-</resources>

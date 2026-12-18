@@ -4,4 +4,8 @@
     <string name="visual_sample">%1$s · %2$s</string>
     <string-array name="visual_names"><item>Ocean</item><item>Jade</item><item>Iris</item><item>Rose</item></string-array>
     <string name="origin_motion">App zoom · open and close at the tapped tool</string>
+    <string name="zoom_title">Zoom style</string>
+    <string name="zoom_play">Tap to preview opening and closing</string>
+    <string name="zoom_explain">Style references only. Choose Classic for the previous zoom.</string>
+    <string-array name="zoom_styles"><item>Classic · 1.14</item><item>Crisp · HyperOS</item><item>Float · ColorOS</item><item>Spring · OriginOS</item><item>Soft · iOS</item></string-array>
 </resources>

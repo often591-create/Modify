@@ -21,7 +21,7 @@ final class ToolArtwork {
     private ToolArtwork(){}
 
     static ImageView badge(Context context,ToolCatalog.Tool tool,int size){
-        ImageView view=new ImageView(context);
+        ImageView view=new ImageView(context);view.setTag("zoom.badge");
         GradientDrawable background=background(tool);
         background.setCornerRadius(Desk.dp(context,Math.round(size*0.28f)));
         view.setBackground(background);

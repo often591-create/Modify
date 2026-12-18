@@ -40,6 +40,9 @@ final class ToolProfiles {
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("home",0);}
     private static String key(Module m,String field){return "tool."+m.name()+"."+field;}
     static int destinationSpeed(Context c,Intent intent){
+        return destinationChoice(c,intent,"motion",1);
+    }
+    static int destinationChoice(Context c,Intent intent,String field,int fallback){
         String type=intent.getComponent().getClassName();
         Module owner=null;
         if(type.equals(DeveloperToolsActivity.class.getName()))
@@ -47,8 +50,8 @@ final class ToolProfiles {
         else for(Map.Entry<Class<?>,Module> entry:pages.entrySet()){
             if(entry.getKey().getName().equals(type)){owner=entry.getValue();break;}
         }
-        int global=prefs(c).getInt("motion",1);
-        return owner==null?global:prefs(c).getInt(key(owner,"motion"),global);
+        int global=prefs(c).getInt(field,fallback);
+        return owner==null?global:prefs(c).getInt(key(owner,field),global);
     }
     static int choice(Context c,String field,int fallback){
         SharedPreferences p=prefs(c);
@@ -79,6 +82,9 @@ final class ToolProfiles {
             String label=a.getString(t.title)+(n==0?"":"   Ctrl + "+n);
             if(style>=0&&style<effects.length)label+=" · "+effects[style];
             if(speed>=0&&speed<speeds.length)label+=" · "+speeds[speed];
+            int zoom=prefs(a).getInt(key(t.module,ZoomMotion.KEY),-1);
+            if(zoom>=0&&prefs(a).getBoolean("origin",true))
+                label+=" · "+a.getResources().getStringArray(R.array.zoom_styles)[ZoomMotion.safe(zoom)];
             rows.add(label);
         }
         SearchPicker.show(a,R.string.profile_title,rows,i->edit(a,ToolCatalog.ALL[i]));
@@ -97,7 +103,11 @@ final class ToolProfiles {
         String motion=key(t.module,"motion"),style=key(t.module,"style");
         Ui.section(box,a.getString(R.string.exp_speed));
         Spinner speed=spinner(a,box,a.getResources().getStringArray(R.array.exp_choices),p.getInt(motion,-1)+1,R.string.profile_global);
-        Ui.section(box,a.getString(R.string.path_style));
+        String zoomKey=key(t.module,ZoomMotion.KEY);
+        ZoomPicker zoom=new ZoomPicker(box,t,p.getInt(zoomKey,-1),()->speed.getSelectedItemPosition()-1);
+        boolean useZoom=p.getBoolean("origin",true);
+        zoom.enabled(useZoom);
+        android.widget.TextView fallback=Ui.section(box,a.getString(R.string.path_style));
         Spinner effect=spinner(a,box,styles(a),p.getInt(style,-1)+1,R.string.profile_global);
         Button sample=Ui.button(box,a.getString(t.title)+"   ▶",v->{
             int s=speed.getSelectedItemPosition()-1,e=effect.getSelectedItemPosition()-1;
@@ -109,6 +119,14 @@ final class ToolProfiles {
             Motion.previewExit(sample,e<0?p.getInt("style",0):e,s<0?p.getInt("motion",1):s);
         });
         returning.setTag("profiles.return");secondary(returning);
+        if(useZoom){
+            for(android.view.View view:new android.view.View[]{fallback,effect,sample,returning})
+                view.setVisibility(android.view.View.GONE);
+            speed.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+                public void onItemSelected(AdapterView<?> p,android.view.View v,int i,long id){zoom.play();}
+                public void onNothingSelected(AdapterView<?> p){}
+            });
+        }
         String[] slots=new String[9];
         int previous=slot(a,t);
         for(int i=1;i<=9;i++){
@@ -118,12 +136,13 @@ final class ToolProfiles {
         Spinner binding=spinner(a,box,slots,previous,R.string.profile_unbound);
         new AlertDialog.Builder(a).setTitle(t.title).setView(scroll).setNegativeButton(android.R.string.cancel,null)
             .setNeutralButton(R.string.profile_reset,(d,w)->{
-                SharedPreferences.Editor change=p.edit().remove(motion).remove(style);
+                SharedPreferences.Editor change=p.edit().remove(motion).remove(style).remove(zoomKey);
                 if(previous>0)change.remove("slot."+previous);
                 change.apply();show(a);
             }).setPositiveButton(android.R.string.ok,(d,w)->{
                 int n=binding.getSelectedItemPosition(),s=speed.getSelectedItemPosition()-1,e=effect.getSelectedItemPosition()-1;
-                SharedPreferences.Editor change=p.edit().remove(motion).remove(style);
+                SharedPreferences.Editor change=p.edit().remove(motion).remove(style).remove(zoomKey);
+                if(zoom.selection()>=0)change.putInt(zoomKey,ZoomMotion.safe(zoom.selection()));
                 if(s>=0)change.putInt(motion,s);
                 if(e>=0)change.putInt(style,e);
                 if(previous>0)change.remove("slot."+previous);

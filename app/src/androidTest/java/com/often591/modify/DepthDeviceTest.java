@@ -234,6 +234,74 @@ public final class DepthDeviceTest {
             });
         }finally{p.edit().putString("recent",before).apply();}
     }
+    @Test public void zoomSelectorPreviewsWithoutSaving(){
+        screen(MainActivity.class,a->call(a,"experience"),a->{
+            int before=ZoomMotion.current(a);
+            CheckBox enabled=top().findViewWithTag("motion.origin");
+            enabled.setChecked(true);
+            Spinner styles=top().findViewWithTag("zoom.styles");
+            assertEquals(5,styles.getCount());
+            assertEquals(before,styles.getSelectedItemPosition());
+            View stage=top().findViewWithTag("zoom.stage");
+            for(int i=0;i<5;i++){
+                styles.setSelection(i);
+                assertTrue(stage.performClick());
+                assertEquals(before,ZoomMotion.current(a));
+            }
+            enabled.setChecked(false);assertFalse(stage.isShown());
+            top().findViewById(android.R.id.button2).performClick();
+            assertEquals(before,ZoomMotion.current(a));
+        });
+    }
+    @Test public void zoomModesCancelCleanlyAndPreserveScale(){
+        screen(MainActivity.class,a->{
+            assertEquals(ZoomMotion.SOFT,ZoomMotion.safe(77));
+            assertEquals(1f,ZoomMotion.spring(1),0);
+            assertTrue(ZoomMotion.spring(.47f)>1);
+            ViewGroup page=a.findViewById(android.R.id.content);
+            ViewOutlineProvider outline=page.getOutlineProvider();
+            boolean clip=page.getClipToOutline();
+            View home=new View(a);
+            android.graphics.Rect anchor=new android.graphics.Rect(20,50,92,122);
+            for(int mode=0;mode<=4;mode++){
+                assertTrue(ZoomMotion.duration(mode,2,true)<ZoomMotion.duration(mode,1,true));
+                assertNull(ZoomMotion.create(page,home,anchor,null,mode,0,true));
+                for(boolean opening:new boolean[]{true,false}){
+                    android.animation.ValueAnimator animator=ZoomMotion.create(page,home,anchor,
+                            ToolCatalog.byName("CONVERT"),mode,1,opening);
+                    if(!android.animation.ValueAnimator.areAnimatorsEnabled()){assertNull(animator);continue;}
+                    animator.start();animator.setCurrentPlayTime(animator.getDuration()/3);
+                    assertEquals(page.getScaleX(),page.getScaleY(),.0001f);
+                    if(mode>0){assertTrue(home.getScaleX()<1);assertTrue(home.getAlpha()<1);}
+                    animator.cancel();
+                    assertSame(outline,page.getOutlineProvider());assertEquals(clip,page.getClipToOutline());
+                    for(View v:new View[]{page,home}){
+                        assertEquals(1f,v.getAlpha(),0);assertEquals(1f,v.getScaleX(),0);
+                        assertEquals(1f,v.getScaleY(),0);assertEquals(0f,v.getTranslationX(),0);
+                        assertEquals(0f,v.getTranslationY(),0);
+                    }
+                }
+            }
+        });
+    }
+    @Test public void toolZoomOverrideAndReset(){
+        android.content.Context c=inst.getTargetContext();
+        android.content.SharedPreferences prefs=c.getSharedPreferences("home",0);
+        String key="tool.CONVERT."+ZoomMotion.KEY;
+        int old=prefs.getInt(key,-1);
+        int global=ZoomMotion.current(c);
+        int distinct=(global+1)%5;
+        Intent i=new Intent(c,ConvertActivity.class);
+        try{
+            prefs.edit().putInt(key,distinct).apply();
+            assertEquals(distinct,ToolProfiles.destinationChoice(c,i,ZoomMotion.KEY,ZoomMotion.SOFT));
+            assertEquals(global,ZoomMotion.current(c));
+            prefs.edit().remove(key).apply();
+            assertEquals(global,ToolProfiles.destinationChoice(c,i,ZoomMotion.KEY,ZoomMotion.SOFT));
+        }finally{
+            if(old==-1)prefs.edit().remove(key).apply();else prefs.edit().putInt(key,old).apply();
+        }
+    }
     @Test public void palettePreviewLeavesSavedThemeUntouchedOnCancel(){
         int initial=Palette.choice(inst.getTargetContext());
         int next=(initial+1)%4;
@@ -253,10 +321,13 @@ public final class DepthDeviceTest {
         Map<String,?> before=p.getAll();
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
             scenario.onActivity(a->call(a,"experience"));settle();
-            scenario.onActivity(a->{top().findViewWithTag("palette."+next).performClick();ok();});
+            scenario.onActivity(a->{
+                top().findViewWithTag("palette."+next).performClick();
+                ((Spinner)top().findViewWithTag("zoom.styles")).setSelection(2);ok();
+            });
             settle();
             scenario.onActivity(a->{
-                assertEquals(next,Palette.choice(a));
+                assertEquals(next,Palette.choice(a));assertEquals(2,ZoomMotion.current(a));
                 android.util.TypedValue value=new android.util.TypedValue();
                 assertTrue(a.getTheme().resolveAttribute(android.R.attr.colorAccent,value,true));
                 assertEquals(Desk.blue(a),value.data);
@@ -264,7 +335,7 @@ public final class DepthDeviceTest {
             });
         }finally{
             android.content.SharedPreferences.Editor e=p.edit();
-            for(String key:new String[]{"palette","style","layout","motion","compact","touchFeedback","origin"}){
+            for(String key:new String[]{"palette","style","layout","motion","compact","touchFeedback","origin",ZoomMotion.KEY}){
                 Object v=before.get(key);
                 if(v instanceof Integer)e.putInt(key,(Integer)v);
                 else if(v instanceof Boolean)e.putBoolean(key,(Boolean)v);

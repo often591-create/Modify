@@ -1,7 +1,6 @@
 package com.often591.modify;
 
 import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.ActivityOptions;
@@ -15,11 +14,8 @@ import android.transition.Visibility;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
-import android.view.animation.AnimationUtils;
-import android.view.animation.AnimationSet;
-import android.view.animation.ScaleAnimation;
-import android.view.animation.AlphaAnimation;
-import android.view.animation.Animation;
+import java.lang.ref.WeakReference;
+import java.util.WeakHashMap;
 
 /** An activity scene transition keeps the actual calling screen underneath the tool.
  * Only window-relative coordinates cross the activity boundary. No screenshots or view references. */
@@ -27,6 +23,13 @@ public final class Origin extends Visibility {
     private static final String KEY="com.often591.modify.origin";
     private final int[] bounds;
     private final int speed;
+    private int mode=ZoomMotion.CLASSIC;
+    private WeakReference<View> previous;
+    private ToolCatalog.Tool tool;
+    // A caller can disappear while its child is open. Never retain the activity or its view tree.
+    private static final WeakHashMap<View,Long> callers=new WeakHashMap<>();
+    private static long sequence;
+    private static final String TOKEN=KEY+".token", ART=KEY+".art";
     Origin(int[] bounds,int speed){
         this.bounds=bounds;
         this.speed=speed;
@@ -57,6 +60,19 @@ public final class Origin extends Visibility {
         }
         int speed=ToolProfiles.destinationSpeed(a,intent);
         if(speed==0){a.startActivity(intent);return;}
+        int mode=ZoomMotion.safe(ToolProfiles.destinationChoice(a,intent,ZoomMotion.KEY,ZoomMotion.SOFT));
+        if(mode!=ZoomMotion.CLASSIC){
+            View icon=source.findViewWithTag("zoom.badge");
+            int[] art=capture(a,icon);
+            if(valid(art)&&art[2]-art[0]==art[3]-art[1]&&source.getTag() instanceof String){
+                String name=(String)source.getTag();
+                if(name.startsWith("tool.")&&ToolCatalog.byName(name.substring(5))!=null){
+                    b=art;intent.putExtra(ART,name.substring(5));
+                }
+            }
+            View root=a.findViewById(android.R.id.content);
+            if(root!=null){callers.put(root,++sequence);intent.putExtra(TOKEN,sequence);}
+        }
         window.setExitTransition(null);
         window.setReenterTransition(null);
         Bundle options=ActivityOptions.makeSceneTransitionAnimation(a).toBundle();
@@ -83,9 +99,21 @@ public final class Origin extends Visibility {
         root.setTransitionGroup(true);
         if(root.getBackground()==null)root.setBackgroundColor(Desk.canvas(a));
         int speed=Motion.speed(a);
-        w.setEnterTransition(new Origin(b,speed));
-        w.setReturnTransition(new Origin(b,speed));
-        w.setTransitionBackgroundFadeDuration(duration(speed,false));
+        int mode=ZoomMotion.current(a);
+        Origin enter=new Origin(b,speed),exit=new Origin(b,speed);
+        enter.mode=exit.mode=mode;
+        if(mode!=ZoomMotion.CLASSIC){
+            long token=a.getIntent().getLongExtra(TOKEN,0);
+            for(java.util.Map.Entry<View,Long> e:callers.entrySet()){
+                if(e.getValue()==token){
+                    enter.previous=exit.previous=new WeakReference<>(e.getKey());
+                    enter.tool=exit.tool=ToolCatalog.byName(a.getIntent().getStringExtra(ART));
+                    break;
+                }
+            }
+        }
+        w.setEnterTransition(enter);w.setReturnTransition(exit);
+        w.setTransitionBackgroundFadeDuration(ZoomMotion.duration(mode,speed,false));
         w.setBackgroundDrawable(new ColorDrawable(android.graphics.Color.TRANSPARENT));
         return true;
     }
@@ -106,28 +134,9 @@ public final class Origin extends Visibility {
         final int width=v.getWidth(),height=v.getHeight();
         Rect card=new Rect(bounds[0]-xy[0],bounds[1]-xy[1],bounds[2]-xy[0],bounds[3]-xy[1]);
         if(!card.intersect(0,0,width,height))return null;
-        float scale=startScale(card.width(),card.height(),width,height);
-        float dx=card.exactCenterX()-width*.5f,dy=card.exactCenterY()-height*.5f;
-        ValueAnimator animator=ValueAnimator.ofFloat(opening?0f:1f,opening?1f:0f);
-        animator.setDuration(duration(speed,opening));
-        animator.setInterpolator(AnimationUtils.loadInterpolator(v.getContext(),android.R.interpolator.fast_out_slow_in));
-        animator.addUpdateListener(frame->{
-            float p=(float)frame.getAnimatedValue();
-            float zoom=scale+(1f-scale)*p;
-            // Move and scale the entire page together. Never reshape or crop its contents.
-            v.setScaleX(zoom);v.setScaleY(zoom);
-            v.setTranslationX(dx*(1f-p));v.setTranslationY(dy*(1f-p));
-            v.setAlpha(Math.min(1f,p*3f));
-        });
-        animator.addListener(new AnimatorListenerAdapter(){
-            @Override public void onAnimationEnd(Animator a){
-                // The platform can temporarily hide the root before calling onAppear.
-                v.setScaleX(1f);v.setScaleY(1f);
-                v.setTranslationX(0f);v.setTranslationY(0f);v.setAlpha(1f);
-            }
-        });
-        animator.setCurrentPlayTime(0);
-        return animator;
+        View back=previous==null?null:previous.get();
+        if(back==v||back!=null&&!back.isAttachedToWindow())back=null;
+        return ZoomMotion.create(v,back,card,tool,mode,speed,opening);
     }
     static float startScale(int cardWidth,int cardHeight,int width,int height){
         // A wide one-line row must not start at full scale. Keep the initial
@@ -137,16 +146,5 @@ public final class Origin extends Visibility {
     static int duration(int speed,boolean opening){
         if(speed==0)return 0;
         return speed==2?(opening?185:160):(opening?300:250);
-    }
-    static void preview(View sample,int speed){
-        sample.clearAnimation();
-        if(speed==0||!ValueAnimator.areAnimatorsEnabled())return;
-        AnimationSet set=new AnimationSet(true);
-        set.addAnimation(new ScaleAnimation(.25f,1f,.25f,1f,
-                Animation.RELATIVE_TO_SELF,.5f,Animation.RELATIVE_TO_SELF,.5f));
-        set.addAnimation(new AlphaAnimation(0f,1f));
-        set.setDuration(duration(speed,true));
-        set.setInterpolator(AnimationUtils.loadInterpolator(sample.getContext(),android.R.interpolator.fast_out_slow_in));
-        sample.startAnimation(set);
     }
 }

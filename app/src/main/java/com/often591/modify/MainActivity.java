@@ -271,17 +271,26 @@ public class MainActivity extends Activity {
         android.widget.CheckBox origin=new android.widget.CheckBox(this);
         origin.setText(R.string.origin_motion);origin.setTag("motion.origin");
         origin.setChecked(prefs.getBoolean("origin",true));content.addView(origin);
-        Ui.section(content,getString(R.string.path_style));
+        ZoomPicker zoom=new ZoomPicker(content,null,ZoomMotion.current(this),
+                ()->Math.max(0,speeds.indexOfChild(speeds.findViewById(speeds.getCheckedRadioButtonId()))));
+        zoom.enabled(origin.isChecked());
+        TextView pathLabel=Ui.section(content,getString(R.string.path_style));
         android.widget.Spinner style=new android.widget.Spinner(this);
         style.setAdapter(new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
                 ToolProfiles.styles(this)));
         style.setSelection(prefs.getInt("style",0));content.addView(style);
         Runnable preview=()->{
             int speed=Math.max(0,speeds.indexOfChild(speeds.findViewById(speeds.getCheckedRadioButtonId())));
-            if(origin.isChecked())Origin.preview(sample,speed);
+            if(origin.isChecked()){sample.clearAnimation();zoom.play();}
             else Motion.enter(sample,style.getSelectedItemPosition(),speed);
         };
-        origin.setOnCheckedChangeListener((v,on)->preview.run());
+        Runnable paths=()->{
+            int show=origin.isChecked()?View.GONE:View.VISIBLE;
+            style.setVisibility(show);pathLabel.setVisibility(show);
+            zoom.enabled(origin.isChecked());
+        };
+        paths.run();
+        origin.setOnCheckedChangeListener((v,on)->{paths.run();preview.run();});
         sample.setOnClickListener(v->preview.run());
         swatches.setOnCheckedChangeListener((v,id)->{paint.run();preview.run();});
         speeds.setOnCheckedChangeListener((v,id)->preview.run());
@@ -303,7 +312,7 @@ public class MainActivity extends Activity {
         show(new AlertDialog.Builder(this).setTitle(R.string.exp_settings).setView(s)
                 .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->{
                     int choice=speeds.indexOfChild(speeds.findViewById(speeds.getCheckedRadioButtonId()));
-                    prefs.edit().putBoolean("origin",origin.isChecked()).putInt("palette",Math.max(0,swatches.indexOfChild(swatches.findViewById(swatches.getCheckedRadioButtonId()))))
+                    prefs.edit().putBoolean("origin",origin.isChecked()).putInt(ZoomMotion.KEY,ZoomMotion.safe(zoom.selection())).putInt("palette",Math.max(0,swatches.indexOfChild(swatches.findViewById(swatches.getCheckedRadioButtonId()))))
                             .putInt("style",Math.max(0,style.getSelectedItemPosition())).putInt("motion",Math.max(0,choice)).putBoolean("compact",dense.isChecked())
                             .putInt("layout",Math.max(0,layout.getSelectedItemPosition())).putBoolean("touchFeedback",touch.isChecked()).apply();
                     recreate();

@@ -4,4 +4,8 @@
     <string name="visual_sample">%1$s · %2$s</string>
     <string-array name="visual_names"><item>海蓝</item><item>翡翠</item><item>鸢紫</item><item>玫瑰</item></string-array>
     <string name="origin_motion">应用缩放 · 从点选的工具打开与收回</string>
+    <string name="zoom_title">缩放风格</string>
+    <string name="zoom_play">点按预览打开与返回</string>
+    <string name="zoom_explain">系统名称仅表示风格参考。经典保留上一版缩放。</string>
+    <string-array name="zoom_styles"><item>经典 · 1.14</item><item>利落 · HyperOS</item><item>轻盈 · ColorOS</item><item>回弹 · OriginOS</item><item>柔和 · iOS</item></string-array>
 </resources>

@@ -83,7 +83,7 @@ run_stage 'List configured AVDs' 20s "$ANDROID_HOME/emulator/emulator" -list-avd
 if [ -e /dev/kvm ]; then run_stage 'Enable KVM access' 15s sudo -n chmod a+rw /dev/kvm; fi
 stage 'Launch emulator: start'
 # The supervisor also bounds the intentional long-lived background process.
-timeout --kill-after=5s 20m "$ANDROID_HOME/emulator/emulator" -avd modify-smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none >smoke-results/emulator.log 2>&1 &
+timeout --kill-after=5s 20m "$ANDROID_HOME/emulator/emulator" -avd modify-smoke -memory 4096 -cores 2 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none >smoke-results/emulator.log 2>&1 &
 emulator_pid=$!
 stage "Wait for Android boot: start (360s total; supervisor PID $emulator_pid)"
 booted=0
@@ -179,6 +179,37 @@ PY
   stage "$result_name: all configured assertions passed"
 }
 run_suite instrumentation -e class 'com.often591.modify.OfficialSignatureTest,com.often591.modify.OfflineSmokeTest,com.often591.modify.NativeSmokeTest,com.often591.modify.InstallerCacheTest,com.often591.modify.ExtendedArchiveTest,com.often591.modify.ArchiveCompressionTest,com.often591.modify.ConvertDeviceTest,com.often591.modify.ExtendedConvertDeviceTest,com.often591.modify.PublicSampleTest,com.often591.modify.PhotoGradeDeviceTest'
+# A busy first boot can leave a launcher or system ANR above the entire test app.
+# Only use the visible Wait action on these two known emulator windows.
+# Preserve all diagnostics and never dismiss errors belonging to Modify.
+timeout --kill-after=5s 80s python3 - <<'PY'
+import re, subprocess, time, xml.etree.ElementTree as ET
+
+def shell(*args):
+    return subprocess.check_output(['adb','-e','shell',*args], text=True, timeout=15)
+
+def focus():
+    return next((line.strip() for line in shell('dumpsys','activity','activities').splitlines()
+                 if 'mCurrentFocus=' in line), '')
+
+for attempt in range(3):
+    before=focus()
+    print('Emulator focus before depth suite', before, flush=True)
+    if not re.search(r'Application Not Responding: (?:com\.google\.android\.apps\.nexuslauncher|system)\}',before):
+        break
+    shell('uiautomator','dump','/data/local/tmp/modify-boot.xml')
+    xml=ET.fromstring(shell('cat','/data/local/tmp/modify-boot.xml'))
+    wait=[n for n in xml.iter('node') if n.get('package')=='android' and
+          (n.get('resource-id')=='android:id/aerr_wait' or n.get('text','').lower()=='wait')]
+    if len(wait)!=1 or focus()!=before:
+        time.sleep(2)
+        continue
+    x,y,r,b=map(int,re.findall(r'\d+',wait[0].get('bounds')))
+    shell('input','tap',str((x+r)//2),str((y+b)//2))
+    time.sleep(3)
+if 'Application Not Responding:' in focus():
+    raise SystemExit('An unresponsive window is blocking the device test')
+PY
 run_suite depth-instrumentation -e class com.often591.modify.DepthDeviceTest
 run_suite download-instrumentation -e class 'com.often591.modify.wifi.ui.DownloadActivityProbeTest,com.often591.modify.wifi.service.DownloadRecoveryTest'
 run_stage 'Initialize official Shizuku' 600s bash tools/start_ci_shizuku.sh

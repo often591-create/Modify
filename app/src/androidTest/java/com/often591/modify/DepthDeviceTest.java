@@ -831,6 +831,15 @@ public final class DepthDeviceTest {
                     assertTrue(open.performClick());
                 });
                 settle();
+                // A newly attached picker may not yet have rendered its first frame.
+                for(int frame=0;frame<100;frame++){
+                    boolean[] ready={false};
+                    s.onActivity(a->{
+                        for(View window:roots())if(window!=a.getWindow().getDecorView()&&window.isShown()&&window.hasWindowFocus())ready[0]=true;
+                    });
+                    if(ready[0])break;
+                    android.os.SystemClock.sleep(40);
+                }
                 s.onActivity(a->{
                     List<ListView> lists=new ArrayList<>();
                     for(View root:roots())if(root!=a.getWindow().getDecorView()&&root.isShown())collect(root,ListView.class,lists);

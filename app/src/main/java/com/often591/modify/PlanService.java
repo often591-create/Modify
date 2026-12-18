@@ -36,7 +36,7 @@ public final class PlanService extends JobService {
             JobScheduler jobs=scheduler(c);
             if(p.optInt("hours")==0){jobs.cancel(BASE+slot);return true;}
             JobInfo job=new JobInfo.Builder(BASE+slot,new ComponentName(c,PlanService.class))
-                .setPeriodic(p.getInt("hours")*3600000L).setRequiresCharging(p.getBoolean("charge"))
+                .setPeriodic(p.getInt("hours")*3600000L, Math.max(300000L,p.getInt("hours")*180000L)).setRequiresCharging(p.getBoolean("charge"))
                 .setPersisted(true).build();
             return jobs.schedule(job)==JobScheduler.RESULT_SUCCESS;
         }catch(Exception unavailable){return false;}

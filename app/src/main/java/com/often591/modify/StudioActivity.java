@@ -30,6 +30,7 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
     @Override protected void attachBaseContext(Context base){super.attachBaseContext(Appearance.wrap(base));}
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
+        requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         prefs=PulseBoard.prefs(this);
         page=Ui.page(this);flows=new WorkflowView(this);

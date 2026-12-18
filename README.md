@@ -1,8 +1,8 @@
 # Modify
 
-### 2.0.1 工作中心
+### 2.0.2 工作中心
 
-[批次流程、自動化、分析圖表與個人化](docs/RELEASE-v2.0.1.md) · [驗收範圍](docs/ACCEPTANCE-v2.md)
+[批次流程、自動化、分析圖表與個人化](docs/RELEASE-v2.0.2.md) · [驗收範圍](docs/ACCEPTANCE-v2.md)
 
 ### 1.16.1 更新
 

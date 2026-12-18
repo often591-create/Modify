@@ -462,6 +462,7 @@ public final class DepthDeviceTest {
             android.app.job.JobInfo job=PlanService.scheduler(c).getPendingJob(PlanService.BASE+slot);
             assertNotNull(job);assertTrue(job.isPersisted());assertTrue(job.isRequireCharging());
             assertEquals(21600000L,job.getIntervalMillis());
+            assertEquals(1080000L,job.getFlexMillis());
             assertTrue(PlanService.save(c,slot,"test",docs,15,0,false));
             assertNull(PlanService.scheduler(c).getPendingJob(PlanService.BASE+slot));
             for(int n=0;n<2;n++){
@@ -525,15 +526,24 @@ public final class DepthDeviceTest {
             a.guide();
         },a->assertEquals(19,table().getCount()));
     }
+    private static void clickDevices(Activity a){
+        // On API 26 transient toast windows can be the last visible window.
+        List<Button> buttons=new ArrayList<>();
+        collect(a.getWindow().getDecorView(),Button.class,buttons);
+        for(Button b:buttons)if(a.getString(R.string.studio_devices).contentEquals(b.getText())){
+            assertTrue(b.isEnabled());assertTrue(b.performClick());return;
+        }
+        throw new AssertionError("Missing device selector");
+    }
     @Test public void studioTargetsSaveAndFillWithoutConnecting(){
         android.content.SharedPreferences p=inst.getTargetContext().getSharedPreferences("adbTargets",0);
         assertTrue(p.getAll().isEmpty());
         try{
             screen(AdbHostActivity.class,a->{
                 DepthDeviceTest.<EditText>get(a,"hostInput").setText("192.168.1.23");
-                DepthDeviceTest.<EditText>get(a,"portInput").setText("5555");click(a,R.string.studio_devices);
+                DepthDeviceTest.<EditText>get(a,"portInput").setText("5555");clickDevices(a);
             },a->{all(EditText.class).get(0).setText("Tablet");ok();},
-            a->{assertEquals(1,p.getAll().size());DepthDeviceTest.<EditText>get(a,"hostInput").setText("");click(a,R.string.studio_devices);},
+            a->{assertEquals(1,p.getAll().size());DepthDeviceTest.<EditText>get(a,"hostInput").setText("");clickDevices(a);},
             a->{assertEquals(1,table().getCount());select(0);},a->ok(),
             a->{assertNull(get(a,"client"));assertEquals("192.168.1.23",DepthDeviceTest.<EditText>get(a,"hostInput").getText().toString());});
         }finally{p.edit().clear().commit();}

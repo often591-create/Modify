@@ -113,7 +113,7 @@ public final class Origin extends Visibility {
             }
         }
         w.setEnterTransition(enter);w.setReturnTransition(exit);
-        w.setTransitionBackgroundFadeDuration(ZoomMotion.duration(mode,speed,false));
+        w.setTransitionBackgroundFadeDuration(Math.round(ZoomMotion.duration(mode,speed,false)*PulseBoard.prefs(a).getInt("duration2",100)/100f));
         w.setBackgroundDrawable(new ColorDrawable(android.graphics.Color.TRANSPARENT));
         return true;
     }

@@ -84,7 +84,11 @@ final class ZoomMotion {
             glyph.measure(spec,spec);glyph.layout(0,0,size,size);
         }
         ValueAnimator animator=ValueAnimator.ofFloat(opening?0f:1f,opening?1f:0f);
-        animator.setDuration(duration(mode,speed,opening));
+        android.content.SharedPreferences options=PulseBoard.prefs(v.getContext());
+        float timing=options.getInt("duration2",100)/100f;
+        float depthScale=options.getInt("depth2",100)/100f;
+        float cornerScale=options.getInt("corner2",28)/28f;
+        animator.setDuration(Math.round(duration(mode,speed,opening)*timing));
         animator.setInterpolator(new android.view.animation.LinearInterpolator());
         animator.addUpdateListener(frame->{
             float t=(float)frame.getAnimatedValue();
@@ -100,14 +104,14 @@ final class ZoomMotion {
                 float crop=(1-reveal)*(1-reveal);
                 corners.insetX=inset(w,h,reveal);
                 corners.insetY=inset(h,w,reveal);
-                corners.radius=(Math.min(w,h)*.28f*crop+maxRadius*reveal)*(1-reveal);
+                corners.radius=(Math.min(w,h)*.28f*crop+maxRadius*reveal)*(1-reveal)*cornerScale;
                 v.invalidateOutline();
             }
             v.setScaleX(scale);v.setScaleY(scale);
             v.setTranslationX(x);v.setTranslationY(y);
             v.setAlpha(classic?clamp(p*3):clamp((travel-.025f)*3.8f));
             if(back!=null){
-                float depth=DEPTH[mode]*p;
+                float depth=DEPTH[mode]*p*depthScale;
                 back.setScaleX(sx*(1-depth));back.setScaleY(sy*(1-depth));
                 back.setAlpha(alpha*(1-depth*3f));
             }

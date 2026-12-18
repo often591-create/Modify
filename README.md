@@ -1,5 +1,9 @@
 # Modify
 
+### 2.0.1 工作中心
+
+[批次流程、自動化、分析圖表與個人化](docs/RELEASE-v2.0.1.md) · [驗收範圍](docs/ACCEPTANCE-v2.md)
+
 ### 1.16.1 更新
 
 移动网络页的信号卡与记录按钮标示目前是 SIM 1 或 SIM 2。详见[发布说明](docs/RELEASE-v1.16.1.md)。

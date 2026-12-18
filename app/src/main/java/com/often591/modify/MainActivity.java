@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
     private SegmentBar tools;
     private DevicePanel device;
     private TaskGuide tasks;
+    private LinearLayout shortcuts;
     private ScrollView scroll;
     private TextView status,output,guide,accessLabel,mode;
     private Button action,test,openShizuku,getShizuku,download;
@@ -90,6 +91,7 @@ public class MainActivity extends Activity {
         scroll.requestFocus();
         page.setPadding(dp(this,18),dp(this,8),dp(this,18),dp(this,30));
         bar();
+        shortcuts=line(this,false);page.addView(shortcuts,lp(-1,-2));
         device=new DevicePanel(this);device.setTag("home.device");device.setOnClickListener(v->metrics());
         page.addView(device,lp(-1,-2));
         buildAccess();
@@ -355,6 +357,16 @@ public class MainActivity extends Activity {
                 .setPositiveButton(R.string.desk_monitor,(d,w)->launch(ToolCatalog.byName("MONITOR"),device))
                 .setNegativeButton(android.R.string.cancel,null));
     }
+    @Override protected void onActivityResult(int request,int code,Intent data){
+        super.onActivityResult(request,code,data);
+        if(request==2000&&code==RESULT_OK){
+            String tool=data==null?null:data.getStringExtra("launch");
+            if(tool!=null){
+                launching=false;
+                page.post(()->{if(!isFinishing()&&!isDestroyed())launch(ToolCatalog.byName(tool));});
+            }else recreate();
+        }
+    }
     private void settings(){
         int[] looks={R.string.look_system,R.string.look_light,R.string.look_dark};
         boolean remember=prefs.getBoolean("remember",true);
@@ -477,8 +489,10 @@ public class MainActivity extends Activity {
     }
     private void render(){
         String q=query.getText().toString().trim();boolean searching=!q.isEmpty();
-        device.setVisibility(searching?View.GONE:View.VISIBLE);
-        if(searching)device.stop();else if(resumed)device.start();
+        boolean overview=!searching&&prefs.getBoolean("device2",true);
+        device.setVisibility(overview?View.VISIBLE:View.GONE);
+        shortcuts.setVisibility(searching||tab!=0?View.GONE:View.VISIBLE);
+        if(!overview)device.stop();else if(resumed)device.start();
         access.setVisibility(!searching&&pro?View.VISIBLE:View.GONE);
         clear.setVisibility(query.length()>0?View.VISIBLE:View.GONE);tools.setVisibility(searching?View.GONE:View.VISIBLE);
         for(int i=0;i<tabs.length;i++){
@@ -651,6 +665,11 @@ public class MainActivity extends Activity {
             if(words.isEmpty())prefs.edit().remove(key).apply();else prefs.edit().putString(key,words).apply();
             index(tool);popup.dismiss();render();Motion.rows(grid);
         }));
+        Desk.secondary(Ui.button(body,getString(R.string.studio_pin),v->{
+            prefs.edit().putString("pin2",tool.module.name()).apply();
+            HomeStrip.fill(this,shortcuts,prefs,pro,this::launch);
+            popup.dismiss();Toast.makeText(this,R.string.studio_saved,Toast.LENGTH_SHORT).show();
+        }));
         Ui.section(body,getString(R.string.personal_link));
         for(Tool other:ToolCatalog.ALL)if(other!=tool&&group(other.module)==group(tool.module))
             Desk.secondary(Ui.button(body,getString(other.title),v->{popup.dismiss();launch(other);}));
@@ -731,6 +750,7 @@ public class MainActivity extends Activity {
     private void unavailable(){Toast.makeText(this,R.string.desk_unavailable,Toast.LENGTH_SHORT).show();}
     @Override protected void onResume(){
         super.onResume();resumed=true;launching=false;Shell.listen(shellChanged);Shell.connect();refresh();
+        HomeStrip.fill(this,shortcuts,prefs,pro,this::launch);
         tasks.resume();
         if(device.getVisibility()==View.VISIBLE)device.start();
         download.removeCallbacks(transferTick);transferTick.run();

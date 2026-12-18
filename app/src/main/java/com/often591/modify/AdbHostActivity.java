@@ -146,6 +146,7 @@ public final class AdbHostActivity extends Activity {
         hostInput.setInputType(android.text.InputType.TYPE_CLASS_PHONE); page.addView(hostInput);
         portInput = new EditText(this); portInput.setHint(R.string.ad_port_hint); portInput.setSingleLine();
         portInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER); page.addView(portInput);
+        AdbTargets.attach(this,page,hostInput,portInput);
         Ui.button(page, getString(R.string.ad_wifi_connect), v -> connectWifi());
         Ui.section(page, getString(R.string.ad_usb_section));
         deviceList = new LinearLayout(this); deviceList.setOrientation(LinearLayout.VERTICAL); page.addView(deviceList);
@@ -201,7 +202,7 @@ public final class AdbHostActivity extends Activity {
 
     private void closeClient() {
         AdbClient c = client; client = null; generation++;
-        activeDevice=null;viaUsb=false;busy=false;recent.clear();held=null;outputRevision++;
+        activeDevice=null;viaUsb=false;busy=false;if(output!=null)output.setText("");if(command!=null)command.setText("");recent.clear();held=null;outputRevision++;
         if (c != null) io.execute(c::close);
     }
 

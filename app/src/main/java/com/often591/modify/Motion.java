@@ -167,7 +167,7 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
     }
     @SuppressWarnings("deprecation")
     @Override public void onActivityPaused(Activity a) {
-        FrameProfiler.detach(a);
+        PulseBoard.pause(a);FrameProfiler.detach(a);
         if (Build.VERSION.SDK_INT < 34 && a.isFinishing() && !a.isTaskRoot() && ours(a) && !Origin.active(a)){
             int s=speed(a);
             a.overridePendingTransition(returnResource(s),exitResource(ToolProfiles.choice(a,"style",0),s));
@@ -184,9 +184,9 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
                     exitResource(ToolProfiles.choice(a,"style",0),s));
         }
         if(a instanceof MainActivity||a instanceof LabActivity)FrameProfiler.update(a);
-        FrameProfiler.attach(a);
+        FrameProfiler.attach(a);if(ours(a))PulseBoard.resume(a);
     }
     @Override public void onActivityStopped(Activity a) {}
     @Override public void onActivitySaveInstanceState(Activity a,Bundle out) {}
-    @Override public void onActivityDestroyed(Activity a) { pending.remove(a);FrameProfiler.detach(a); }
+    @Override public void onActivityDestroyed(Activity a) { pending.remove(a);PulseBoard.pause(a);FrameProfiler.detach(a); }
 }

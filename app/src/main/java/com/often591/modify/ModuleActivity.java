@@ -263,6 +263,15 @@ public class ModuleActivity extends Activity {
                 Shell.ui(() -> {
                     if (isDestroyed()||isFinishing()) return;
                     busy=false;ready=true;records=list;this.positions=positions;labels=rows;filter();buttons();
+                    String wanted=getIntent().getStringExtra("review.id");
+                    if(wanted!=null){
+                        getIntent().removeExtra("review.id");
+                        for(int n=0;n<indices.size();n++){
+                            JSONObject row=records.optJSONObject(indices.get(n));
+                            if(row!=null&&wanted.equals(row.optString("id"))){inspect(n);return;}
+                        }
+                        message(getString(R.string.studio_emptyhistory));
+                    }
                 });
             } catch (Exception e) { Shell.ui(() -> { if (!isDestroyed()&&!isFinishing()) { busy=false; buttons(); status.setText(S.get(R.string.module_15, e.getMessage())); } }); }
         });

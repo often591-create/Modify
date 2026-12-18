@@ -21,7 +21,7 @@ import java.util.Locale;
 /** Mobile network of SIM 1 or 2: operator, serving cell, signal with rating, neighbours, recording. */
 final class CellPage extends Page {
     private final Button[] sims = new Button[2];
-    private TextView operator, serving, signal, neighbours, rating;
+    private TextView operator, serving, signal, neighbours, rating, simLabel;
     private LineChart chart;
     private Button record;
     private int slot;
@@ -49,6 +49,8 @@ final class CellPage extends Page {
         serving.setTextIsSelectable(true);
         Ui.card(page, a.getString(R.string.wd_cell_serving)).addView(serving);
         LinearLayout sig = Ui.card(page, a.getString(R.string.wd_cell_signal));
+        simLabel = Ui.body(a, "");
+        sig.addView(simLabel);
         rating = Ui.big(a);
         rating.setTextSize(26);
         sig.addView(rating);
@@ -101,7 +103,7 @@ final class CellPage extends Page {
         } else if (!reading) {
             read();
         }
-        record.setText(rec ? R.string.wd_record_stop : R.string.wd_record_cell);
+        record.setText(rec ? a.getString(R.string.wd_record_stop) : a.getString(R.string.wd_record_cell, slot + 1));
         record.setEnabled(rec || !RecordService.running);
     }
 
@@ -128,6 +130,9 @@ final class CellPage extends Page {
         for (int i = 0; i < 2; i++) sims[i].setTextColor(a.getColor(i == slot ? R.color.wd_accent : R.color.wd_text));
         chart.set(history[slot], -998);
         CellReader.Snapshot s = last;
+        // The SIM switch sits at the top of a scrolling page, so name the SIM on the signal card too.
+        String carrier = s == null || s.problem != null ? "" : Texts.operator(a, s.simOperator, "");
+        simLabel.setText(a.getString(R.string.wd_sim_n, slot + 1) + (carrier.isEmpty() || "-".equals(carrier) ? "" : " · " + carrier));
         if (s == null) { operator.setText(R.string.wd_cell_waiting); return; }
         if (s.problem != null) {
             int msg = "no_sim".equals(s.problem) ? R.string.wd_cell_no_sim

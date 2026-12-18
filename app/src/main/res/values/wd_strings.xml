@@ -323,7 +323,7 @@
     <string name="wd_cell_no_neighbours">None reported by the system</string>
     <string name="wd_cell_channel_short">ARFCN</string>
     <string name="wd_rsrp_legend">RSRP: excellent ≥ -80 | good -81 to -90 | fair -91 to -100 | weak -101 to -110 | very poor ≤ -111</string>
-    <string name="wd_record_cell">Record this SIM</string>
+    <string name="wd_record_cell">Record SIM %1$d</string>
     <string name="wd_share_state">Share current status</string>
     <string name="wd_net_nr_sa">5G (standalone, SA)</string>
     <string name="wd_net_nr_nsa">5G (non-standalone, NSA, LTE + NR)</string>

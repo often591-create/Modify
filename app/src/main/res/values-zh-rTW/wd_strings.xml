@@ -323,7 +323,7 @@
     <string name="wd_cell_no_neighbours">系統沒有回傳</string>
     <string name="wd_cell_channel_short">頻點</string>
     <string name="wd_rsrp_legend">RSRP：極佳 -80 以上｜良好 -81～-90｜普通 -91～-100｜偏弱 -101～-110｜很差 -111 以下</string>
-    <string name="wd_record_cell">開始記錄這張卡</string>
+    <string name="wd_record_cell">開始記錄 SIM %1$d</string>
     <string name="wd_share_state">分享目前狀態</string>
     <string name="wd_net_nr_sa">5G（獨立組網 SA）</string>
     <string name="wd_net_nr_nsa">5G（非獨立組網 NSA，LTE＋NR）</string>

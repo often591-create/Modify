@@ -264,6 +264,13 @@ public final class DepthDeviceTest {
             View home=new View(a);
             android.graphics.Rect anchor=new android.graphics.Rect(20,50,92,122);
             for(int mode=0;mode<=4;mode++){
+                for(int speed=0;speed<=2;speed++)for(int percent:new int[]{60,100,150}){
+                    int open=Math.round(ZoomMotion.duration(mode,speed,true)*(percent/100f));
+                    assertTrue(Origin.backgroundMillis(mode,speed,percent,true)>=open);
+                    if(speed==0)assertEquals(0,Origin.backgroundMillis(mode,speed,percent,true));
+                    assertEquals(Math.round(ZoomMotion.duration(mode,speed,false)*(percent/100f)),
+                        Origin.backgroundMillis(mode,speed,percent,false));
+                }
                 assertTrue(ZoomMotion.duration(mode,2,true)<ZoomMotion.duration(mode,1,true));
                 assertNull(ZoomMotion.create(page,home,anchor,null,mode,0,true));
                 for(boolean opening:new boolean[]{true,false}){

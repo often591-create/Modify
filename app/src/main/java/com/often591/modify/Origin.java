@@ -113,7 +113,20 @@ public final class Origin extends Visibility {
             }
         }
         w.setEnterTransition(enter);w.setReturnTransition(exit);
-        w.setTransitionBackgroundFadeDuration(Math.round(ZoomMotion.duration(mode,speed,false)*PulseBoard.prefs(a).getInt("duration2",100)/100f));
+        int percent=PulseBoard.prefs(a).getInt("duration2",100);
+        // Keep the caller visible until the longer opening animation has filled
+        // the window. The system starts its background fade before our first draw.
+        w.setTransitionBackgroundFadeDuration(backgroundMillis(mode,speed,percent,true));
+        enter.addListener(new android.transition.Transition.TransitionListener(){
+            @Override public void onTransitionEnd(android.transition.Transition t){
+                t.removeListener(this);
+                w.setTransitionBackgroundFadeDuration(backgroundMillis(mode,speed,percent,false));
+            }
+            @Override public void onTransitionCancel(android.transition.Transition t){onTransitionEnd(t);}
+            @Override public void onTransitionStart(android.transition.Transition t){}
+            @Override public void onTransitionPause(android.transition.Transition t){}
+            @Override public void onTransitionResume(android.transition.Transition t){}
+        });
         w.setBackgroundDrawable(new ColorDrawable(android.graphics.Color.TRANSPARENT));
         return true;
     }
@@ -137,6 +150,10 @@ public final class Origin extends Visibility {
         View back=previous==null?null:previous.get();
         if(back==v||back!=null&&!back.isAttachedToWindow())back=null;
         return ZoomMotion.create(v,back,card,tool,mode,speed,opening);
+    }
+    static int backgroundMillis(int mode,int speed,int percent,boolean opening){
+        int ms=Math.round(ZoomMotion.duration(mode,speed,opening)*(percent/100f));
+        return opening&&ms>0?ms+96:ms;
     }
     static float startScale(int cardWidth,int cardHeight,int width,int height){
         // A wide one-line row must not start at full scale. Keep the initial

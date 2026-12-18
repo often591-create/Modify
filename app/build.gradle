@@ -43,7 +43,7 @@ android {
     packaging { jniLibs { useLegacyPackaging true } }
 }
 dependencies {
-    implementation 'com.tom-roush:pdfbox-android:2.0.37.0'
+    implementation 'com.tom-roush:pdfbox-android:2.0.27.0'
     // Local archive decoding; no network or external executable at runtime.
     implementation 'me.zhanghai.android.libarchive:library:1.1.7'
     implementation 'dev.rikka.shizuku:api:13.1.5'

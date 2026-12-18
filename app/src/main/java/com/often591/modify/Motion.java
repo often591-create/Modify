@@ -151,7 +151,7 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
     }
 
     @Override public void onActivityCreated(Activity activity, Bundle state) {
-        if(ours(activity))Palette.theme(activity);
+        if(ours(activity)){Palette.theme(activity);SearchPicker.restore(activity,state);}
         if(Build.VERSION.SDK_INT>=33&&(activity instanceof WorkbenchActivity||activity instanceof FilesActivity))
             activity.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,activity::onBackPressed);
@@ -183,6 +183,7 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
         return a.getClass().getName().startsWith(BuildConfig.APPLICATION_ID+".");
     }
     @Override public void onActivityResumed(Activity a) {
+        SearchPicker.resume(a);
         // A recreated activity does not replay its entrance, but still needs the close transition.
         if(Build.VERSION.SDK_INT>=34&&ours(a)&&!a.isTaskRoot()&&!Origin.active(a)){
             int s=speed(a);
@@ -193,6 +194,6 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
         FrameProfiler.attach(a);if(ours(a))PulseBoard.resume(a);
     }
     @Override public void onActivityStopped(Activity a) {}
-    @Override public void onActivitySaveInstanceState(Activity a,Bundle out) {}
-    @Override public void onActivityDestroyed(Activity a) { pending.remove(a);PulseBoard.pause(a);FrameProfiler.detach(a); }
+    @Override public void onActivitySaveInstanceState(Activity a,Bundle out) {SearchPicker.save(a,out);}
+    @Override public void onActivityDestroyed(Activity a) { SearchPicker.close(a);pending.remove(a);PulseBoard.pause(a);FrameProfiler.detach(a); }
 }

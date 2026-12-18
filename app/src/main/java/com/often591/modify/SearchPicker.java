@@ -6,6 +6,43 @@ import java.util.*;
 
 /** Preserve the original index even when labels repeat or results are filtered. */
 public final class SearchPicker {
+    // Window ownership follows the Activity. Never retain labels, callbacks or typed queries across rotation.
+    private static final String RESTORE="modify.find.open";
+    private static final Map<Activity,Set<AlertDialog>> windows=new IdentityHashMap<>();
+    private static final Set<Activity> finders=Collections.newSetFromMap(new IdentityHashMap<>());
+    private static void present(Activity a,AlertDialog d,boolean finder){
+        if(a.isFinishing()||a.isDestroyed())return;
+        d.show();
+        windows.computeIfAbsent(a,key->new LinkedHashSet<>()).add(d);
+        if(finder)finders.add(a);
+        d.setOnDismissListener(ignored->{
+            Set<AlertDialog> active=windows.get(a);
+            if(active==null||!active.remove(d))return;
+            if(finder)finders.remove(a);
+            if(active.isEmpty())windows.remove(a);
+        });
+    }
+    static void save(Activity a,android.os.Bundle state){
+        if(finders.contains(a))state.putBoolean(RESTORE,true);
+    }
+    private static final Set<Activity> pending=new HashSet<>();
+    static void restore(Activity a,android.os.Bundle state){
+        if(state!=null&&state.getBoolean(RESTORE))pending.add(a);
+    }
+    static void resume(Activity a){
+        if(!pending.remove(a))return;
+        a.getWindow().getDecorView().post(()->{
+            if(a.isFinishing()||a.isDestroyed()||finders.contains(a))return;
+            android.view.View search=a.getWindow().getDecorView().findViewWithTag(ToolFinder.TAG);
+            if(search!=null)search.performClick();
+        });
+    }
+    static void close(Activity a){
+        pending.remove(a);
+        finders.remove(a);
+        Set<AlertDialog> active=windows.remove(a);
+        if(active!=null)for(AlertDialog d:active)if(d.isShowing())d.dismiss();
+    }
     public static void show(Activity a,int title,List<String> labels,java.util.function.IntConsumer choose){
         show(a,title,labels,labels,choose);
     }
@@ -31,12 +68,12 @@ public final class SearchPicker {
             TextView order=Desk.label(a,a.getString(R.string.field_sort),13,Desk.blue(a),true);
             order.setMinHeight(Ui.dp(a,44));order.setGravity(android.view.Gravity.CENTER);
             Desk.pad(order,8,4);row.addView(order);order.setTag("picker.order");
-            order.setOnClickListener(v->new AlertDialog.Builder(a).setTitle(R.string.field_sort)
+            order.setOnClickListener(v->present(a,new AlertDialog.Builder(a).setTitle(R.string.field_sort)
                 .setSingleChoiceItems(choices,sort[0],(d,i)->{
                     sort[0]=i;d.dismiss();order.setText(choices[i]);
                     int cursor=search.getSelectionStart();search.setText(search.getText().toString());
                     search.setSelection(Math.max(0,Math.min(cursor,search.length())));
-                }).setNegativeButton(android.R.string.cancel,null).show());
+                }).setNegativeButton(android.R.string.cancel,null).create(),false));
         }else count=Ui.text(box,"",13);
         TextView empty=Ui.text(box,a.getString(R.string.field_empty),14);empty.setVisibility(android.view.View.GONE);
         int[] anchor={-1};
@@ -97,7 +134,7 @@ public final class SearchPicker {
             AlertDialog preview=new AlertDialog.Builder(a).setTitle(R.string.compare_title)
                     .setMessage(delta).setPositiveButton(android.R.string.ok,null).create();
             preview.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
-            preview.show();
+            present(a,preview,false);
             return true;
         });
         list.setOnItemClickListener((parent,v,pos,id)->{
@@ -108,6 +145,6 @@ public final class SearchPicker {
         dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         if(title==R.string.field_find||a instanceof AdbHostActivity||a instanceof IntegrityActivity||a instanceof InstallActivity||a instanceof ReportOverviewActivity||(a.getWindow().getAttributes().flags&android.view.WindowManager.LayoutParams.FLAG_SECURE)!=0)
             dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
-        dialog.show();Motion.reveal(box,8,0);
+        present(a,dialog,title==R.string.field_find);Motion.reveal(box,8,0);
     }
 }

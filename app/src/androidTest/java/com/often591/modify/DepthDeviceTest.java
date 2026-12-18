@@ -1144,4 +1144,21 @@ public final class DepthDeviceTest {
             },a->assertEquals(custom,home.getString(HomeShortcuts.KEY,null)));
         }finally{home.edit().putString(HomeShortcuts.KEY,old).apply();}
     }
+
+    @Test public void toolSearchRebuildsFromNewActivityAfterRotation(){
+        try(ActivityScenario<CapabilityActivity> scenario=ActivityScenario.launch(CapabilityActivity.class)){
+            settle();
+            View[] old=new View[1];
+            scenario.onActivity(a->assertTrue(a.getWindow().getDecorView().findViewWithTag(ToolFinder.TAG).performClick()));
+            settle();
+            scenario.onActivity(a->{old[0]=top();assertTrue(table().getCount()>1);});
+            scenario.recreate();settle();
+            scenario.onActivity(a->{
+                assertFalse(old[0].isAttachedToWindow());
+                assertNotSame(old[0],top());assertTrue(table().getCount()>1);
+                select(1);
+            });
+            settle();scenario.onActivity(a->assertSame(a.getWindow().getDecorView(),top()));
+        }
+    }
 }

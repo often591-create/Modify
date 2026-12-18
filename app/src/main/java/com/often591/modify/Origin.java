@@ -136,10 +136,32 @@ public final class Origin extends Visibility {
     @Override public Animator onDisappear(ViewGroup scene,View v,TransitionValues start,TransitionValues end){
         return animate(v,false);
     }
-    float committed;
-    ValueAnimator preview(View v){return animate(v,false,true);}
+    // The activity below an interactive preview may still have a stopped surface.
+    // Cover that gap without capturing the caller or retaining its view hierarchy.
+    private ValueAnimator gesture;
+    void commit(ValueAnimator animator){gesture=animator;}
+    ValueAnimator preview(View v){
+        ValueAnimator animator=animate(v,false,true);
+        if(animator==null||!(v.getParent() instanceof View))return animator;
+        View parent=(View)v.getParent();
+        android.graphics.drawable.Drawable original=parent.getBackground();
+        ColorDrawable backdrop=new ColorDrawable(Desk.canvas(v.getContext()));
+        parent.setBackground(backdrop);
+        animator.addListener(new android.animation.AnimatorListenerAdapter(){
+            @Override public void onAnimationEnd(Animator animation){
+                if(parent.getBackground()==backdrop)parent.setBackground(original);
+            }
+        });
+        return animator;
+    }
     private Animator animate(View v,boolean opening){return animate(v,opening,false);}
     private ValueAnimator animate(View v,boolean opening,boolean preview){
+        float committed=0;
+        if(!opening&&!preview&&gesture!=null){
+            committed=gesture.getAnimatedFraction();
+            gesture.cancel();
+            gesture=null;
+        }
         if(speed==0||!ValueAnimator.areAnimatorsEnabled()||v.getWidth()==0||v.getHeight()==0)return null;
         View decor=v.getRootView();
         if(decor.getWidth()!=bounds[4]||decor.getHeight()!=bounds[5]){
@@ -156,7 +178,7 @@ public final class Origin extends Visibility {
         if(anim!=null&&!opening&&!preview&&committed>0){
             anim.setFloatValues(1f-committed,0f);
             anim.setDuration(Math.round(anim.getDuration()*(1f-committed)));
-            anim.setCurrentPlayTime(0);committed=0;
+            anim.setCurrentPlayTime(0);
         }
         return anim;
     }

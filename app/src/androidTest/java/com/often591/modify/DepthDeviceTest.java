@@ -171,10 +171,15 @@ public final class DepthDeviceTest {
                     if(Motion.speed(tool)>0&&p.getBoolean("origin",true))assertTrue(Origin.active(tool));
                 });
                 if(android.os.Build.VERSION.SDK_INT>=34&&Motion.speed(tool)>0&&p.getBoolean("origin",true)){
-                    inst.runOnMainSync(()->GestureCheck.cancel(tool));
+                    android.graphics.drawable.Drawable[] background=new android.graphics.drawable.Drawable[1];
+                    inst.runOnMainSync(()->{
+                        background[0]=((View)tool.findViewById(android.R.id.content).getParent()).getBackground();
+                        GestureCheck.cancel(tool);
+                    });
                     android.os.SystemClock.sleep(450);
                     inst.runOnMainSync(()->{
                         View page=tool.findViewById(android.R.id.content);
+                        assertSame(background[0],((View)page.getParent()).getBackground());
                         assertEquals(1f,page.getScaleX(),.001f);
                         assertEquals(1f,page.getAlpha(),.001f);
                         assertEquals(0f,page.getTranslationY(),.001f);
@@ -1060,6 +1065,9 @@ public final class DepthDeviceTest {
             callback.onBackProgressed(new android.window.BackEvent(160,100,.65f,0));
             View page=tool.findViewById(android.R.id.content);
             assertTrue(page.getScaleX()>0&&page.getScaleX()<1);
+            android.graphics.drawable.Drawable surface=((View)page.getParent()).getBackground();
+            assertTrue(surface instanceof android.graphics.drawable.ColorDrawable);
+            assertEquals(Desk.canvas(tool),((android.graphics.drawable.ColorDrawable)surface).getColor());
             callback.onBackCancelled();
         }
     }

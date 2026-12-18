@@ -68,9 +68,15 @@ final class BackFollow implements OnBackAnimationCallback {
     }
     @SuppressWarnings("deprecation")
     @Override public void onBackInvoked(){
-        float fraction=preview==null?0:preview.getAnimatedFraction();
-        reset();
-        if(fraction>0)origin.committed=fraction;
+        if(preview==null||preview.getAnimatedFraction()==0){
+            reset();
+        }else{
+            // Keep the last visible transform until the return transition takes over.
+            ValueAnimator held=preview;
+            preview=null;
+            origin.commit(held);
+            page.postDelayed(held::cancel,650);
+        }
         host.onBackPressed();
     }
 }

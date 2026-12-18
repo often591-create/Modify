@@ -32,4 +32,28 @@
     <string name="start_lap" formatted="false">单圈时间</string>
     <string name="start_motion" formatted="false">开启动画</string>
     <string name="start_sample" formatted="false">读数个数</string>
+    <string name="start_shell_off" formatted="false">Shizuku 未启动：请先打开 Shizuku 启动服务</string>
+    <string name="start_shell_check" formatted="false">正在检查 Shizuku 连接与授权…</string>
+    <string name="start_shell_lost" formatted="false">Shizuku 已断开，请重新启动服务</string>
+    <string name="start_shell_connecting" formatted="false">正在连接已授权的 Shizuku…</string>
+    <string name="start_shell_denied" formatted="false">Shizuku 授权未通过</string>
+    <string name="start_shell_request" formatted="false">正在请求 Shizuku 授权…</string>
+    <string name="start_shell_ready" formatted="false">Shizuku / ADB 权限已就绪</string>
+    <string name="start_shell_probe" formatted="false">正在检查并连接 Shizuku…</string>
+    <string name="start_shell_busy" formatted="false">连接请求仍在等待响应，请稍后重试或重新启动 Shizuku</string>
+    <string name="start_shell_timeout" formatted="false">Shizuku 响应超时，界面仍可使用；请停止并重新启动 Shizuku 后重连</string>
+    <string name="start_shell_prompt" formatted="false">已请求授权，请在 Shizuku 提示中确认</string>
+    <string name="start_shell_pending" formatted="false">Shizuku 已启动，尚未授权</string>
+    <string name="start_shell_binding" formatted="false">Shizuku 已授权，正在连接命令服务…</string>
+    <string name="start_shell_waiting" formatted="false">Shizuku 命令服务已断开，正在等待重新连接…</string>
+    <string name="start_shell_revoked" formatted="false">Shizuku 授权已撤销，请重新授权</string>
+    <string name="start_shell_invalid" formatted="false">无法核实 Shizuku 授权，请重新连接</string>
+    <string name="start_shell_failure" formatted="false">Shizuku 连接未完成：</string>
+    <string name="start_replace" formatted="false">替换首页常用工具</string>
+    <string name="start_which" formatted="false">选择要替换的位置</string>
+    <string name="start_restore" formatted="false">恢复默认六项工具</string>
+    <string name="start_shortcuts" formatted="false">编辑首页常用工具</string>
+    <string name="start_linked" formatted="false">系统访问与 Shizuku 连接</string>
+    <string name="start_help" formatted="false">如何连接？</string>
+    <string name="start_lap_label" formatted="false">每圈时间</string>
 </resources>

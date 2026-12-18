@@ -32,4 +32,28 @@
     <string name="start_lap" formatted="false">Lap time</string>
     <string name="start_motion" formatted="false">Use animations</string>
     <string name="start_sample" formatted="false">Readings</string>
+    <string name="start_shell_off" formatted="false">Shizuku is not running. Start it to use protected actions.</string>
+    <string name="start_shell_check" formatted="false">Checking the Shizuku connection and permissions…</string>
+    <string name="start_shell_lost" formatted="false">Disconnected. Restart Shizuku to reconnect.</string>
+    <string name="start_shell_connecting" formatted="false">Authorized. Connecting to Shizuku…</string>
+    <string name="start_shell_denied" formatted="false">Shizuku permission was not granted.</string>
+    <string name="start_shell_request" formatted="false">Requesting Shizuku access…</string>
+    <string name="start_shell_ready" formatted="false">Shizuku / ADB is ready.</string>
+    <string name="start_shell_probe" formatted="false">Connecting to Shizuku…</string>
+    <string name="start_shell_busy" formatted="false">Still waiting. Try again later or restart Shizuku.</string>
+    <string name="start_shell_timeout" formatted="false">Shizuku timed out. Restart it and reconnect. Other tools remain available.</string>
+    <string name="start_shell_prompt" formatted="false">Confirm the request in Shizuku.</string>
+    <string name="start_shell_pending" formatted="false">Shizuku is running. Permission is still needed.</string>
+    <string name="start_shell_binding" formatted="false">Authorized. Connecting to the command service…</string>
+    <string name="start_shell_waiting" formatted="false">Command service disconnected. Waiting to reconnect…</string>
+    <string name="start_shell_revoked" formatted="false">Shizuku access was revoked. Grant access again to continue.</string>
+    <string name="start_shell_invalid" formatted="false">Could not confirm Shizuku access. Reconnect to retry.</string>
+    <string name="start_shell_failure" formatted="false">Could not connect to Shizuku.</string>
+    <string name="start_replace" formatted="false">Replace a home shortcut</string>
+    <string name="start_which" formatted="false">Choose a slot to replace</string>
+    <string name="start_restore" formatted="false">Restore the six defaults</string>
+    <string name="start_shortcuts" formatted="false">Edit home shortcuts</string>
+    <string name="start_linked" formatted="false">Connect Shizuku for system access</string>
+    <string name="start_help" formatted="false">How do I connect?</string>
+    <string name="start_lap_label" formatted="false">Time per lap</string>
 </resources>

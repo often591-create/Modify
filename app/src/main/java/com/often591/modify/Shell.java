@@ -44,7 +44,7 @@ final class Shell {
     private static volatile int generation;
     /** Identity of the published Shizuku server: 0 = root, 2000 = ADB shell, -1 = not connected. */
     private static volatile int serviceUid = -1;
-    private static volatile Snapshot snapshot = new Snapshot(null, false, false, "Shizuku 未启动：请先打开 Shizuku 启动服务");
+    private static volatile Snapshot snapshot = new Snapshot(null, false, false, R.string.start_shell_off);
     // UI-owned lifecycle; activeJob is retained until the RPC really returns.
     private static IBinder knownServer;
     private static Attempt activeJob, bindingAttempt, handleOwner;
@@ -54,8 +54,12 @@ final class Shell {
     private static final Runnable POLL = () -> { connect(); schedulePoll(); };
 
     private static final class Snapshot {
-        final IBinder server; final boolean running, granted; final String message;
-        Snapshot(IBinder server, boolean running, boolean granted, String message) {
+        final IBinder server; final boolean running, granted; final int message; final String detail;
+        Snapshot(IBinder server, boolean running, boolean granted, int message) {
+            this(server,running,granted,message,"");
+        }
+        Snapshot(IBinder server, boolean running, boolean granted, int message,String detail) {
+            this.detail=detail;
             this.server = server; this.running = running; this.granted = granted; this.message = message;
         }
     }
@@ -112,19 +116,20 @@ final class Shell {
         Attempt old = handleOwner; handleOwner = null;
         if (old != null) old.closeLink();
     }
-    private static void invalidate(String message) {
+    private static void invalidate(int message) {invalidate(message,"");}
+    private static void invalidate(int message,String detail) {
         ++generation; bindingAttempt = null; clearService(); lastProbe = 0;
-        snapshot = new Snapshot(Shizuku.getBinder(), alive(Shizuku.getBinder()), false, message);
+        snapshot = new Snapshot(Shizuku.getBinder(), alive(Shizuku.getBinder()), false, message,detail);
     }
     static {
         Shizuku.addBinderReceivedListenerSticky(() -> UI.post(() -> {
-            invalidate("正在检查 Shizuku 连接与授权…"); retryAfter = 0; connect(); changed();
+            invalidate(R.string.start_shell_check); retryAfter = 0; connect(); changed();
         }));
         Shizuku.addBinderDeadListener(() -> UI.post(() -> {
-            invalidate("Shizuku 已断开，请重新启动服务"); retryAfter = 0; changed();
+            invalidate(R.string.start_shell_lost); retryAfter = 0; changed();
         }));
         Shizuku.addRequestPermissionResultListener((code, result) -> UI.post(() -> {
-            invalidate(result == PackageManager.PERMISSION_GRANTED ? "正在连接已授权的 Shizuku…" : "Shizuku 授权未通过");
+            invalidate(result == PackageManager.PERMISSION_GRANTED ? R.string.start_shell_connecting : R.string.start_shell_denied);
             retryAfter = 0; connect(); changed();
         }));
     }
@@ -143,7 +148,7 @@ final class Shell {
         IShellService current = service;
         return granted() && current != null && alive(current.asBinder());
     }
-    static String connectionMessage() { return snapshot.message; }
+    static String connectionMessage() { Snapshot state=snapshot;return S.get(state.message)+(state.detail.isEmpty()?"":"\n"+state.detail); }
     // Stable across status probes; monitor samples use identity only, never this handle for IPC.
     static Object connectionIdentity() { return ready() ? service : null; }
 
@@ -152,10 +157,10 @@ final class Shell {
         IBinder server = Shizuku.getBinder();
         if (server != knownServer) {
             knownServer = server; retryAfter = 0;
-            invalidate(alive(server) ? "正在检查 Shizuku 连接与授权…" : "Shizuku 未启动：请先打开 Shizuku 启动服务");
+            invalidate(alive(server) ? R.string.start_shell_check : R.string.start_shell_off);
         }
         if (!alive(server)) {
-            if (snapshot.running || service != null) invalidate("Shizuku 未启动：请先打开 Shizuku 启动服务");
+            if (snapshot.running || service != null) invalidate(R.string.start_shell_off);
             return;
         }
         if (activeJob != null || CONNECTION.busy() || bindingAttempt != null) return;
@@ -175,14 +180,14 @@ final class Shell {
         activeJob = attempt;
         if (bind) { clearService(); bindingAttempt = attempt; }
         snapshot = new Snapshot(server, true, snapshot.server == server && snapshot.granted,
-                requestCode >= 0 ? "正在请求 Shizuku 授权…" : ready()
-                        ? "Shizuku / ADB 权限已就绪" : "正在检查并连接 Shizuku…");
+                requestCode >= 0 ? R.string.start_shell_request : ready()
+                        ? R.string.start_shell_ready : R.string.start_shell_probe);
         // Covers both the RPC and a missing asynchronous service callback.
         UI.postDelayed(() -> timeout(attempt), 15000);
         boolean queued = CONNECTION.execute(() -> probeAndConnect(attempt), 15000,
                 () -> timeout(attempt), failure -> complete(attempt, failure));
         if (!queued) {
-            activeJob = null; invalidate("连接请求仍在等待响应，请稍后重试或重新启动 Shizuku");
+            activeJob = null; invalidate(R.string.start_shell_busy);
             retryAfter = SystemClock.elapsedRealtime() + 3000;
         }
         changed();
@@ -190,7 +195,7 @@ final class Shell {
     private static void timeout(Attempt attempt) {
         if (!valid(attempt) || (activeJob != attempt && bindingAttempt != attempt)) return;
         attempt.retired = true; attempt.closeLink();
-        invalidate("Shizuku 响应超时，界面仍可使用；请停止并重新启动 Shizuku 后重连");
+        invalidate(R.string.start_shell_timeout);
         retryAfter = SystemClock.elapsedRealtime() + 3000; changed();
         // Do not clear activeJob or replace its thread while Binder is blocked.
     }
@@ -255,20 +260,20 @@ final class Shell {
         if (!valid(attempt)) { attempt.closeLink(); connect(); changed(); return; }
         attempt.finished = true; lastProbe = SystemClock.elapsedRealtime();
         if (failure != null || !attempt.probed) {
-            String detail = failure == null ? "连接已失效" : failure.getClass().getSimpleName() + ": " + failure.getMessage();
+            String detail = failure == null ? "" : failure.getClass().getSimpleName() + ": " + failure.getMessage();
             if (detail.length() > 240) detail = detail.substring(0, 240);
             attempt.retired = true; attempt.closeLink();
-            invalidate("Shizuku 连接未完成：" + detail);
+            invalidate(R.string.start_shell_failure,detail);
             retryAfter = SystemClock.elapsedRealtime() + 3000;
         } else if (!attempt.allowed) {
             bindingAttempt = null; clearService();
             retryAfter = SystemClock.elapsedRealtime() + 3000;
             snapshot = new Snapshot(attempt.server, true, false,
-                    attempt.requestCode >= 0 ? "已请求授权，请在 Shizuku 提示中确认" : "Shizuku 已启动，尚未授权");
+                    attempt.requestCode >= 0 ? R.string.start_shell_prompt : R.string.start_shell_pending);
         } else {
-            snapshot = new Snapshot(attempt.server, true, true, "Shizuku 已授权，正在连接命令服务…");
+            snapshot = new Snapshot(attempt.server, true, true, R.string.start_shell_binding);
             if (attempt.bind) publishReady(attempt);
-            else if (ready()) snapshot = new Snapshot(attempt.server, true, true, "Shizuku / ADB 权限已就绪");
+            else if (ready()) snapshot = new Snapshot(attempt.server, true, true, R.string.start_shell_ready);
             else { lastProbe = 0; UI.post(Shell::connect); }
         }
         changed();
@@ -280,13 +285,13 @@ final class Shell {
         if (!alive(link.binder)) { lost(attempt); return; }
         service = IShellService.Stub.asInterface(link.binder); handleOwner = attempt; bindingAttempt = null;
         serviceUid = attempt.uid;
-        snapshot = new Snapshot(attempt.server, true, true, "Shizuku / ADB 权限已就绪");
+        snapshot = new Snapshot(attempt.server, true, true, R.string.start_shell_ready);
         changed();
     }
     private static void lost(Attempt attempt) {
         if (handleOwner != attempt && bindingAttempt != attempt) return;
         attempt.retired = true; attempt.closeLink();
-        invalidate("Shizuku 命令服务已断开，正在等待重新连接…");
+        invalidate(R.string.start_shell_waiting);
         retryAfter = SystemClock.elapsedRealtime() + 1000; changed();
     }
 
@@ -300,7 +305,7 @@ final class Shell {
             boolean allowed = moe.shizuku.server.IShizukuService.Stub.asInterface(server).checkSelfPermission();
             if (!allowed) UI.post(() -> {
                 if (expected == service && server == Shizuku.getBinder()) {
-                    invalidate("Shizuku 授权已撤销，请重新授权"); retryAfter = 0; changed();
+                    invalidate(R.string.start_shell_revoked); retryAfter = 0; changed();
                 }
             });
             return allowed && expected == service && server == Shizuku.getBinder()
@@ -308,7 +313,7 @@ final class Shell {
         } catch (Exception failure) {
             UI.post(() -> {
                 if (expected == service && server == Shizuku.getBinder()) {
-                    invalidate("无法核实 Shizuku 授权，请重新连接"); retryAfter = 0; changed();
+                    invalidate(R.string.start_shell_invalid); retryAfter = 0; changed();
                 }
             });
             return false;

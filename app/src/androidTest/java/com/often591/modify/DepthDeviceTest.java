@@ -24,9 +24,16 @@ import static org.junit.Assert.*;
 @RunWith(AndroidJUnit4.class)
 public final class DepthDeviceTest {
     private final Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+    private static View welcomeWindow(MainActivity a){
+        android.app.AlertDialog dialog=get(a,"popup");
+        assertNotNull(dialog);assertTrue(dialog.isShowing());
+        View decor=dialog.getWindow().getDecorView();
+        assertTrue(decor.isAttachedToWindow());assertTrue(decor.isShown());
+        return decor;
+    }
     @org.junit.Before public void existingHome(){
         android.content.SharedPreferences home=inst.getTargetContext().getSharedPreferences("home",0);
-        if(!home.contains("pro"))home.edit().putBoolean("pro",false).apply();
+        home.edit().putBoolean("pro",false).apply();
     }
     private static Field field(Object target,String name){
         try{
@@ -1064,14 +1071,14 @@ public final class DepthDeviceTest {
         try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
             settle();
             s.onActivity(a->{
-                assertNotNull(top().findViewWithTag("start.pro"));
-                assertTrue(top().findViewWithTag("start.normal").performClick());
+                assertNotNull(welcomeWindow(a).findViewWithTag("start.pro"));
+                assertTrue(welcomeWindow(a).findViewWithTag("start.normal").performClick());
             });
             settle();s.recreate();settle();
             s.onActivity(a->{
-                assertNotNull(top().findViewWithTag("start.CONVERT"));
+                assertNotNull(welcomeWindow(a).findViewWithTag("start.CONVERT"));
                 assertFalse(home.getBoolean("pro",true));
-                ok();
+                welcomeWindow(a).findViewById(android.R.id.button1).performClick();
             });
             settle();
             s.onActivity(a->{
@@ -1107,9 +1114,9 @@ public final class DepthDeviceTest {
         boolean previous=home.getBoolean("pro",false);
         home.edit().remove("pro").apply();
         try{
-            screen(MainActivity.class,a->top().findViewWithTag("start.pro").performClick(),a->{
+            screen(MainActivity.class,a->welcomeWindow(a).findViewWithTag("start.pro").performClick(),a->{
                 assertTrue(home.getBoolean("pro",false));
-                assertNotNull(top().findViewWithTag("start.MONITOR"));ok();
+                assertNotNull(welcomeWindow(a).findViewWithTag("start.MONITOR"));welcomeWindow(a).findViewById(android.R.id.button1).performClick();
             },a->{
                 assertNotNull(top().findViewWithTag("tool.ADB_HOST"));
                 assertNull(top().findViewWithTag("lock.ADB_HOST"));
@@ -1117,5 +1124,24 @@ public final class DepthDeviceTest {
                 assertTrue(PageStats.plain(a,"↑ · P95").contains(a.getString(R.string.start_high)));
             });
         }finally{home.edit().putBoolean("pro",previous).apply();}
+    }
+
+    @Test public void dailySlotsRejectProDuplicatesAndRestoreOnCancel(){
+        android.content.SharedPreferences home=inst.getTargetContext().getSharedPreferences("home",0);
+        String old=home.getString(HomeShortcuts.KEY,null);
+        try{
+            home.edit().putString(HomeShortcuts.KEY,"MONITOR,INSTALL,INSTALL,BAD").apply();
+            assertEquals(Arrays.asList(Welcome.DAILY),HomeShortcuts.read(home));
+            String custom="CLOCK,INSTALL,NETWORK,DOWNLOAD,TV_REMOTE,WORKBENCH";
+            home.edit().putString(HomeShortcuts.KEY,custom).apply();
+            screen(MainActivity.class,a->{
+                assertNotNull(top().findViewWithTag("tool.CLOCK"));
+                assertNull(top().findViewWithTag("tool.CONVERT"));
+                call(a,"basicSettings");
+            },a->click(a,R.string.start_shortcuts),a->{
+                click(a,R.string.start_restore);
+                top().findViewById(android.R.id.button2).performClick();
+            },a->assertEquals(custom,home.getString(HomeShortcuts.KEY,null)));
+        }finally{home.edit().putString(HomeShortcuts.KEY,old).apply();}
     }
 }

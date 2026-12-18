@@ -102,7 +102,7 @@ public final class OfflineSmokeTest {
         String before=ChangeLog.all(context).toString();
         assertBlockedConnectionKeepsMainResponsive();
         try(ActivityScenario<Activity> main=ActivityScenario.launch(intent(MainActivity.class))){
-            main.onActivity(activity->{assertPage(activity);assertTrue(contents(activity.getWindow().getDecorView()).contains("Shizuku 未启动"));
+            main.onActivity(activity->{assertPage(activity);assertTrue(contents(activity.getWindow().getDecorView()).contains(activity.getString(R.string.start_shell_off)));
                 assertNull("Removed optimization must not remain on the home screen",button(activity.getWindow().getDecorView(),"优化"));
                 Button test=button(activity.getWindow().getDecorView(),activity.getString(R.string.main_3));assertNotNull(test);assertFalse(test.isEnabled());});
             main.recreate();main.onActivity(a->{
@@ -767,7 +767,7 @@ public final class OfflineSmokeTest {
                 Button paste=button(decor,activity.getString(R.string.files_8));assertNotNull(paste);assertFalse(paste.isEnabled());});
         }
         try(ActivityScenario<Activity> install=ActivityScenario.launch(intent(InstallActivity.class))){
-            install.onActivity(activity->{View decor=activity.getWindow().getDecorView();assertTrue(contents(decor).contains("Shizuku 未启动"));
+            install.onActivity(activity->{View decor=activity.getWindow().getDecorView();assertTrue(contents(decor).contains(activity.getString(R.string.start_shell_off)));
                 Button confirm=button(decor,activity.getString(R.string.inst_8));assertNotNull(confirm);assertFalse(confirm.isEnabled());});
         }
     }

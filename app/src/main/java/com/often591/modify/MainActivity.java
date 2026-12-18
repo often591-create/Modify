@@ -267,6 +267,11 @@ public class MainActivity extends Activity {
     }
     private void basicSettings(){
         LinearLayout box=line(this,false);pad(box,20,10);
+        if(!pro)secondary(Ui.button(box,getString(R.string.start_shortcuts),v->{
+            show(new HomeShortcuts(this,prefs).edit(prefs,()->{
+                query.setText("");catalogue(false);
+            }));
+        }));
         Ui.text(box,getString(R.string.start_plain),15);
         android.widget.Switch motion=new android.widget.Switch(this);
         motion.setText(R.string.start_motion);motion.setMinHeight(dp(this,52));
@@ -399,7 +404,7 @@ public class MainActivity extends Activity {
     private void setPro(boolean on){
         if(on||welcome==1)Shell.connect();
         if(!on){FrameProfiler.stop();FrameProfiler.update(this);}
-        pro=on;more=false;prefs.edit().putBoolean("pro",on).apply();expanded=on&&!Shell.ready();tab=0;category=0;
+        pro=on;more=false;prefs.edit().putBoolean("pro",on).apply();expanded=false;tab=0;category=0;
         categories.scrollTo(0,0);
         beforeSearch=null;scrollGeneration++;
         if(query.length()>0)query.setText("");else render();
@@ -486,7 +491,7 @@ public class MainActivity extends Activity {
         quick.setTag("home.quick");quick.setLayoutParams(flex());secondary(quick);
         FrameProfiler.button(this,access);
         LinearLayout card=panel(access);pad(card,12,3);
-        connection=line(this,true);connection.setMinimumHeight(dp(this,45));card.addView(connection,lp(-1,-2));
+        connection=line(this,true);connection.setTag("home.connection");connection.setMinimumHeight(dp(this,45));card.addView(connection,lp(-1,-2));
         connection.setOnClickListener(v->{
             Motion.tap(v);
             if(Motion.speed(this)>0)android.transition.TransitionManager.beginDelayedTransition(page,
@@ -502,7 +507,7 @@ public class MainActivity extends Activity {
             try{if(Shell.running()&&!Shell.granted())Shell.requestPermission(1);else Shell.connect();}
             catch(RuntimeException e){feedbackCategory=FeedbackPolicy.Category.SHIZUKU_AUTH_FAILED;output.setText(getString(R.string.main_2,e));}
         });
-        guide=Ui.text(inner,getString(R.string.start_why)+"\n\n"+getString(R.string.main_steps),13);
+        guide=Ui.text(inner,getString(R.string.main_steps),13);
         openShizuku=Ui.button(inner,getString(R.string.main_open_shizuku),v->{
             try{Intent i=getPackageManager().getLaunchIntentForPackage(SHIZUKU);
                 if(i!=null)startActivity(i);else unavailable();}
@@ -529,7 +534,7 @@ public class MainActivity extends Activity {
         access.setVisibility(pro&&query.getText().toString().trim().isEmpty()?View.VISIBLE:View.GONE);
         access.findViewWithTag("home.access").setVisibility(expanded?View.VISIBLE:View.GONE);
         accessLabel.setText(ok?getString(R.string.desk_connected,Shell.rootServer()?"Root":"ADB")
-                :getString(R.string.desk_disconnected,getString(R.string.desk_access)));
+                :getString(R.string.desk_disconnected,getString(R.string.start_linked)));
         accessLabel.setTextColor(ok?(Ui.dark(this)?0xff71e1bb:0xff047658):blue(this));
         Motion.turn(disclosure,expanded);
         status.setText(Shell.connectionMessage());
@@ -573,7 +578,7 @@ public class MainActivity extends Activity {
             }
             if(tab==1)for(Tool t:ToolCatalog.ALL)if(stars.contains(t.module.name())&&!visible.contains(t))visible.add(t);
         }else if(simple){
-            for(Module module:Welcome.DAILY)visible.add(ToolCatalog.byName(module.name()));
+            for(Module module:HomeShortcuts.read(prefs))visible.add(ToolCatalog.byName(module.name()));
         }else{
             if(pro)for(Tool t:ToolCatalog.ALL)if(t.advanced)visible.add(t);
             for(Tool t:ToolCatalog.ALL)if(!t.advanced)visible.add(t);

@@ -779,4 +779,99 @@ public final class DepthDeviceTest {
             assertEquals(0,sliders.get(0).getProgress());assertEquals(0,sliders.get(1).getProgress());
         });
     }
+
+    @Test public void fieldAllNineteenFindControlsWithoutRunningThem(){
+        assertEquals(19,ToolCatalog.ALL.length);
+        for(ToolCatalog.Tool t:ToolCatalog.ALL){
+            Intent intent=new Intent(inst.getTargetContext(),t.module.screen()).putExtra("module",t.module.name())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try(ActivityScenario<Activity> s=ActivityScenario.launch(intent)){
+                settle();
+                s.onActivity(a->{
+                    assertEquals(t.module,ToolProfiles.owner(a));
+                    View root=a.getWindow().getDecorView();
+                    View open=root.findViewWithTag(ToolFinder.TAG);
+                    assertNotNull(t.module.name(),open);
+                    List<ToolFinder.Item> entries=ToolFinder.scan(a);
+                    assertFalse(t.module.name(),entries.isEmpty());
+                    for(ToolFinder.Item item:entries){
+                        assertTrue(item.target.isAttachedToWindow());
+                        assertFalse(item.label.isEmpty());
+                        assertNotSame(open,item.target);
+                    }
+                    assertTrue(open.performClick());
+                });
+                settle();
+                s.onActivity(a->{
+                    List<ListView> lists=new ArrayList<>();
+                    for(View root:roots())if(root!=a.getWindow().getDecorView()&&root.isShown())collect(root,ListView.class,lists);
+                    assertFalse(t.module.name(),lists.isEmpty());
+                    ListView list=lists.get(lists.size()-1);
+                    assertTrue(t.module.name(),list.getCount()>1);
+                    assertTrue(list.performItemClick(list.getChildAt(1),1,1));
+                    assertFalse(a.isFinishing());
+                });
+            }
+        }
+    }
+    @Test public void fieldConditionsCopyAndRemoval(){
+        android.content.Context c=inst.getTargetContext();
+        int slot=PlanService.LIMIT-2;
+        assertFalse(PlanService.get(c,slot).has("docs"));
+        try{
+            assertTrue(PlanService.save(c,slot,"conditions",Collections.singletonList(ConvertOutputProvider.INPUT.toString()),15,12,true,7));
+            android.app.job.JobInfo job=PlanService.scheduler(c).getPendingJob(PlanService.BASE+slot);
+            assertNotNull(job);assertTrue(job.isRequireBatteryNotLow());assertTrue(job.isRequireCharging());
+            assertEquals(android.app.job.JobInfo.NETWORK_TYPE_UNMETERED,job.getNetworkType());
+            assertEquals(7,PlanService.get(c,slot).optInt("options"));
+            screen(StudioActivity.class,a->{
+                a.flows.edit(slot,0);assertEquals(0,a.flows.hours);
+                assertFalse(a.flows.run);assertFalse(a.flows.charge);assertEquals(7,a.flows.options);
+                CheckBox retry=a.getWindow().getDecorView().findViewWithTag("condition.4");
+                assertTrue(retry.isChecked());retry.performClick();assertEquals(3,a.flows.options);
+                assertEquals(7,PlanService.get(c,slot).optInt("options"));
+            });
+        }finally{PlanService.remove(c,slot);}
+        assertNull(PlanService.scheduler(c).getPendingJob(PlanService.BASE+slot));
+    }
+    private static AdbClient offline(){
+        return new AdbClient(new AdbTransport(){
+            public void close(){}
+            public int read(byte[] b,int offset,int length,int ms){throw new AssertionError("unexpected read");}
+            public void write(byte[] b,int offset,int length,int ms){throw new AssertionError("unexpected write");}
+        },null,"fixture");
+    }
+    @Test public void fieldStandbySwitchRejectsMismatchedAddressAndClearsCommand(){
+        screen(AdbHostActivity.class,a->{
+            EditText host=get(a,"hostInput"),port=get(a,"portInput"),cmd=get(a,"command");
+            AdbClient one=offline(),two=offline();
+            set(a,"client",one);set(a,"endpoint","192.168.1.2:5555");
+            host.setText("192.168.1.2");port.setText("5555");cmd.setText("fixture");
+            assertTrue(DepthDeviceTest.<Button>get(a,"run").isEnabled());
+            host.setText("192.168.1.3");
+            assertFalse(DepthDeviceTest.<Button>get(a,"run").isEnabled());
+            call(a,"execute",new Class[]{String.class},"fixture");
+            assertFalse(DepthDeviceTest.<Boolean>get(a,"busy"));
+            call(a,"parkCurrent");assertEquals(0,cmd.length());
+            set(a,"client",two);set(a,"endpoint","192.168.1.3:5555");
+            call(a,"activate",new Class[]{String.class},"192.168.1.2:5555");
+            assertSame(one,get(a,"client"));assertEquals("192.168.1.2",host.getText().toString());
+            assertSame(two,DepthDeviceTest.<Map<String,AdbClient>>get(a,"standby").get("192.168.1.3:5555"));
+            call(a,"closeAll");assertNull(get(a,"client"));assertTrue(DepthDeviceTest.<Map<?,?>>get(a,"standby").isEmpty());
+        });
+    }
+    @Test public void fieldOverlayRequiresExplicitConfirmation(){
+        screen(StudioActivity.class,a->{
+            assertFalse(FloatingMonitor.running);FloatingMonitor.offer(a);
+        },a->{assertTrue(texts().contains(a.getString(R.string.field_outside)));
+            assertTrue(top().findViewById(android.R.id.button2).performClick());},
+        a->{assertFalse(FloatingMonitor.running);
+            assertEquals(a.getString(R.string.studio_show),a.settingName("device2"));});
+    }
+    @Test public void fieldSortedSearchKeepsSourceIndex(){
+        int[] picked={-1};
+        screen(StudioActivity.class,a->SearchPicker.show(a,R.string.field_find,Arrays.asList("A","B","A"),i->picked[0]=i),
+            a->assertTrue(top().findViewWithTag("picker.order").performClick()),
+            a->select(1),a->select(0),a->assertEquals(2,picked[0]));
+    }
 }

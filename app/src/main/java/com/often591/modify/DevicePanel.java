@@ -23,6 +23,7 @@ import java.util.concurrent.TimeUnit;
 
 /** One read at a time while the home screen is in front. The three tracks show actual values. */
 final class DevicePanel extends LinearLayout {
+    private final boolean slim;
     private final TextView[] values=new TextView[3];
     private final Meter[] meters=new Meter[3];
     private final Paint contour=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -43,13 +44,14 @@ final class DevicePanel extends LinearLayout {
         bg.setCornerRadius(dp(c,23));setBackground(bg);
         setForeground(new RippleDrawable(ColorStateList.valueOf(0x30ffffff),null,Ui.round(Color.WHITE,23,c)));
         contour.setStyle(Paint.Style.STROKE);contour.setColor(0x18a5ceff);contour.setStrokeWidth(dp(c,1));
-        pad(this,18,17);
+        slim=PulseBoard.prefs(c).getBoolean("slim21",true);
+        pad(this,slim?12:18,slim?11:17);
         LinearLayout top=line(c,true);addView(top,lp(-1,-2));
         ImageView phone=icon(c,R.drawable.desk_phone,0xffbad6ff);top.addView(phone,lp(dp(c,18),dp(c,18)));gap(top,7);
         TextView model=single(label(c,Build.MODEL,15,Color.WHITE,true));top.addView(model,flex());
         gap(top,6);top.addView(label(c,"Android "+Build.VERSION.RELEASE,12,0xffd7e5ff,true));
         gap(top,5);top.addView(icon(c,R.drawable.desk_chevron,0xffd7e5ff),lp(dp(c,14),dp(c,14)));
-        gap(this,13);
+        if(slim)top.setVisibility(GONE);else gap(this,13);
         int[] names={R.string.desk_battery,R.string.desk_ram,R.string.desk_disk};
         int[] palette={0xff60edd0,0xff95caff,0xffd6b9ff};
         LinearLayout row=line(c,true);addView(row,lp(-1,-2));
@@ -57,15 +59,18 @@ final class DevicePanel extends LinearLayout {
             if(i>0)gap(row,7);
             LinearLayout cell=line(c,false);row.addView(cell,flex());
             FrameLayout ring=new FrameLayout(c);
-            cell.addView(ring,lp(-1,dp(c,80)));
+            cell.addView(ring,lp(-1,dp(c,slim?32:80)));
             meters[i]=new Meter(c,palette[i]);ring.addView(meters[i],new FrameLayout.LayoutParams(-1,-1));
+            if(slim)meters[i].setVisibility(GONE);
             values[i]=label(c,"—",19,Color.WHITE,true);values[i].setTypeface(Typeface.DEFAULT_BOLD);
             values[i].setAutoSizeTextTypeUniformWithConfiguration(10,20,1,android.util.TypedValue.COMPLEX_UNIT_SP);
             values[i].setMaxLines(1);values[i].setGravity(Gravity.CENTER);pad(values[i],10,0);
-            ring.addView(values[i],new FrameLayout.LayoutParams(-1,dp(c,35),Gravity.CENTER));
+            ring.addView(values[i],new FrameLayout.LayoutParams(-1,dp(c,slim?30:35),Gravity.CENTER));
+            if(slim)values[i].setTextColor(palette[i]);
             TextView caption=label(c,c.getString(names[i]),12,0xffe1e9ff,false);
             caption.setGravity(Gravity.CENTER);cell.addView(caption,lp(-1,-2));
         }
+        if(slim)return;
         gap(this,13);
         View divider=new View(c);divider.setBackgroundColor(0x2bffffff);addView(divider,lp(-1,dp(c,1)));
         gap(this,9);
@@ -92,6 +97,8 @@ final class DevicePanel extends LinearLayout {
         w.scheduleWithFixedDelay(new Runnable(){
             int tick;
             @Override public void run(){
+                boolean quiet=slim&&plot==null;
+                if(quiet&&tick%3!=0){tick++;return;}
                 DeviceSnapshot s=tick++%3==0?DeviceSnapshot.read(app):null;
                 long rx=-1,tx=-1;
                 try{
@@ -106,7 +113,7 @@ final class DevicePanel extends LinearLayout {
                     }
                     history.add(now,received,sent);
                     Context c=getContext();
-                    for(int i=0;i<2;i++){
+                    if(!slim)for(int i=0;i<2;i++){
                         String rate=TrafficPlot.rate(c,history.latest(i==0?history.down:history.up));
                         speeds[i].setText(c.getString(i==0?R.string.bench_down:R.string.bench_up,rate));
                         speeds[i].setContentDescription(c.getString(i==0?R.string.bench_rx:R.string.bench_tx)+" "+rate);
@@ -120,7 +127,7 @@ final class DevicePanel extends LinearLayout {
     @Override protected void onDetachedFromWindow(){stop();super.onDetachedFromWindow();}
     private void show(int idx,int value){
         if(meters[idx].value==value)return;
-        values[idx].setText(DeviceSnapshot.percent(value));meters[idx].change(value);
+        values[idx].setText(DeviceSnapshot.percent(value));if(slim)meters[idx].value=value;else meters[idx].change(value);
     }
     String detail(){
         Context c=getContext();DeviceSnapshot s=last;

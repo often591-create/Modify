@@ -11,6 +11,15 @@ import static com.often591.modify.Desk.*;
 
 final class WorkflowView {
     final StudioActivity a;
+    int options;
+    final Map<Integer,String> displayed=new HashMap<>();
+    final SharedPreferences.OnSharedPreferenceChangeListener listener=(prefs,key)->{
+        if(key==null||key.startsWith("p"))scheduleRefresh();
+    };
+    private void scheduleRefresh(){
+        handler.removeCallbacksAndMessages(null);
+        handler.post(this::observe);
+    }
     int detail=-1,slot=-1,flags=15,hours;
     String title="";
     boolean editing,charge,run;
@@ -22,12 +31,12 @@ final class WorkflowView {
     WorkflowView(StudioActivity a){this.a=a;}
     void store(Bundle b){
         if(editing&&name!=null)title=name.getText().toString();
-        b.putInt("detail",detail);b.putInt("slot",slot);b.putInt("flags",flags);b.putInt("hours",hours);
+        b.putInt("options",options);b.putInt("detail",detail);b.putInt("slot",slot);b.putInt("flags",flags);b.putInt("hours",hours);
         b.putBoolean("editing",editing);b.putBoolean("charge",charge);b.putBoolean("run",run);
         b.putString("name",title);b.putStringArrayList("docs",docs);
     }
     void restore(Bundle b){
-        detail=b.getInt("detail",-1);slot=b.getInt("slot",-1);
+        options=b.getInt("options");detail=b.getInt("detail",-1);slot=b.getInt("slot",-1);
         flags=b.getInt("flags",15);hours=b.getInt("hours");
         editing=b.getBoolean("editing");charge=b.getBoolean("charge");run=b.getBoolean("run");
         title=b.getString("name","");docs=b.getStringArrayList("docs");if(docs==null)docs=new ArrayList<>();
@@ -37,24 +46,34 @@ final class WorkflowView {
             .setPositiveButton(android.R.string.ok,(d,n)->{editing=false;docs.clear();next.run();}).show();
     }
     String s(int id){return a.getString(id);}
-    void stop(){handler.removeCallbacksAndMessages(null);}
+    void stop(){PlanService.prefs(a).unregisterOnSharedPreferenceChangeListener(listener);handler.removeCallbacksAndMessages(null);}
     void observe(){
         stop();
         if(!a.resumed||editing||a.tab!=0)return;
+        SharedPreferences storage=PlanService.prefs(a);
+        storage.registerOnSharedPreferenceChangeListener(listener);
+        for(int i=0;i<PlanService.LIMIT;i++){
+            if(!Objects.equals(displayed.get(i),storage.getString("p"+i,null))){
+                if(detail<0||detail==i){a.draw();return;}
+            }
+        }
+        boolean active=false;
         for(int id:labels.keySet()){
             PlanService.Task work=PlanService.active.get(id);
             if(work!=running.get(id)){a.draw();return;}
             if(work!=null){
+                active=true;
                 String text=s(R.string.studio_progress)+"  "+work.done+" / "+PlanService.get(a,id).optJSONArray("docs").length();
                 labels.get(id).setText(text);
             }
         }
-        if(!labels.isEmpty())handler.postDelayed(this::observe,850);
+        if(active)handler.postDelayed(this::observe,850);
     }
     void draw(){
         labels.clear();running.clear();
         if(editing){form();return;}
-        if(detail>=0){report();return;}
+        for(int i=0;i<PlanService.LIMIT;i++)displayed.put(i,PlanService.prefs(a).getString("p"+i,null));
+        if(detail>=0){report();observe();return;}
         int free=-1;
         for(int i=0;i<PlanService.LIMIT;i++)if(!PlanService.get(a,i).has("docs")){free=i;break;}
         if(free>=0){
@@ -69,6 +88,10 @@ final class WorkflowView {
             panel.addView(label(a,p.optString("title"),19,ink(a),true));
             int h=p.optInt("hours");
             String period=h==0?s(R.string.studio_manual):h+" h"+(p.optBoolean("charge")?" · "+s(R.string.studio_power):"");
+            int opts=p.optInt("options");
+            if(h>0&&(opts&PlanService.BATTERY)!=0)period+=" · "+s(R.string.field_battery);
+            if(h>0&&(opts&PlanService.UNMETERED)!=0)period+=" · "+s(R.string.field_wifi);
+            if((opts&PlanService.RETRY)!=0)period+=" · "+s(R.string.field_retry);
             Ui.text(panel,period+"  ·  × "+p.optJSONArray("docs").length(),14);
             if(h!=0&&PlanService.scheduler(a).getPendingJob(PlanService.BASE+id)==null)
                 Ui.text(panel,s(R.string.studio_queue),14);
@@ -83,6 +106,13 @@ final class WorkflowView {
             else{
                 Ui.button(panel,s(R.string.studio_run),v->start(id)).setTag("run."+id);
                 if(p.has("rows"))a.button(panel,R.string.studio_report,()->{detail=id;a.draw();});
+                if(free>=0){
+                    final int dest=free;
+                    secondary(Ui.button(panel,s(R.string.field_clone),v->{
+                        if(PlanService.get(a,dest).has("docs")){a.draw();return;}
+                        edit(id,dest);a.toast(R.string.field_clone_note);
+                    }));
+                }
                 LinearLayout actions=line(a,true);panel.addView(actions);
                 a.button(actions,R.string.studio_edit,()->edit(id)).setLayoutParams(flex());gap(actions,8);
                 a.button(actions,R.string.studio_delete,()->new AlertDialog.Builder(a)
@@ -100,10 +130,12 @@ final class WorkflowView {
         if(PlanService.start(a,id,null)==null)a.toast(R.string.studio_busy);
         detail=-1;a.draw();
     }
-    void edit(int id){
+    void edit(int id){edit(id,id);}
+    void edit(int id,int dest){
         JSONObject p=PlanService.get(a,id);
-        slot=id;editing=true;charge=p.optBoolean("charge");run=!p.has("docs");flags=p.optInt("flags",15);
+        options=p.optInt("options");slot=dest;editing=true;charge=p.optBoolean("charge");run=!p.has("docs");flags=p.optInt("flags",15);
         hours=p.optInt("hours");title=p.optString("title",s(R.string.studio_reportname)+" "+(id+1));
+        if(dest!=id){title="×2 "+title;hours=0;charge=false;run=false;}
         docs=new ArrayList<>();JSONArray list=p.optJSONArray("docs");
         if(list!=null)for(int i=0;i<list.length();i++)docs.add(list.optString(i));
         a.draw();
@@ -144,14 +176,18 @@ final class WorkflowView {
         period.setSelection(selected);settings.addView(period,lp(-1,dp(a,52)));
         CheckBox charging=new CheckBox(a);charging.setChecked(charge);charging.setText(R.string.studio_power);
         charging.setOnCheckedChangeListener((v,on)->charge=on);settings.addView(charging);
+        CheckBox battery=condition(settings,R.string.field_battery,PlanService.BATTERY);
+        CheckBox wifi=condition(settings,R.string.field_wifi,PlanService.UNMETERED);
+        condition(settings,R.string.field_retry,PlanService.RETRY);
         period.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             public void onItemSelected(AdapterView<?> p,android.view.View v,int index,long id){
-                hours=PlanService.HOURS[index];charging.setEnabled(hours>0);
+                hours=PlanService.HOURS[index];charging.setEnabled(hours>0);battery.setEnabled(hours>0);wifi.setEnabled(hours>0);
             }
             public void onNothingSelected(AdapterView<?> p){}
         });
         CheckBox now=new CheckBox(a);now.setChecked(run);now.setText(R.string.studio_auto_run);
         now.setOnCheckedChangeListener((v,on)->run=on);settings.addView(now);
+        a.note(settings,R.string.field_manual);
         a.note(settings,R.string.studio_jobnote);
         Ui.button(settings,s(R.string.studio_save),v->{
             title=name.getText().toString().trim();
@@ -163,6 +199,12 @@ final class WorkflowView {
                     .setPositiveButton(android.R.string.ok,(d,k)->save()).show();
             }else save();
         }).setTag("studio.save");
+    }
+    CheckBox condition(LinearLayout parent,int text,int flag){
+        CheckBox b=new CheckBox(a);b.setText(text);b.setChecked((options&flag)!=0);
+        b.setTag("condition."+flag);
+        b.setOnCheckedChangeListener((v,on)->options=on?options|flag:options&~flag);
+        parent.addView(b);return b;
     }
     void receive(Intent data){
         LinkedHashSet<String> all=new LinkedHashSet<>();
@@ -189,7 +231,7 @@ final class WorkflowView {
         }catch(RuntimeException denied){
             PlanService.releaseUnused(a,acquired);a.toast(R.string.studio_denied);return;
         }
-        if(!PlanService.save(a,slot,title,docs,flags,hours,charge)){
+        if(!PlanService.save(a,slot,title,docs,flags,hours,charge,options)){
             PlanService.releaseUnused(a,acquired);a.toast(R.string.studio_failed);return;
         }
         editing=false;docs.clear();
@@ -234,7 +276,7 @@ final class WorkflowView {
             for(BatchFlow.Row r:rows){
                 i++;if(errors.isChecked()&&r.ok())continue;
                 String line="#"+i+"   "+r.name+"\n"+r.status+"   "+r.kind+(r.ok()?" · "+r.bytes+" B":"")+
-                    (r.duplicate>0?"   ≡ #"+r.duplicate:"");
+                    (r.retries>0?" · "+s(R.string.field_attempt):"")+(r.duplicate>0?"   ≡ #"+r.duplicate:"");
                 Button item=Ui.button(results,line,v->message(line+"\n\n"+r.sha+"\n\n"+r.extra));
                 secondary(item);item.setSingleLine(false);item.setGravity(android.view.Gravity.START|android.view.Gravity.CENTER_VERTICAL);
             }

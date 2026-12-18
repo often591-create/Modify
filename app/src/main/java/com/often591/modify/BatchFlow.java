@@ -16,17 +16,24 @@ final class BatchFlow {
     static final class Row {
         String name="",kind="",sha="",extra="",status="";
         long bytes;
-        int duplicate;
+        int duplicate,retries;
         boolean ok(){return !sha.isEmpty();}
     }
     static List<Row> run(Source source,int count,int flags,Map<Integer,String> baseline,
                          BooleanSupplier cancelled,IntConsumer complete)throws InterruptedIOException{
+        return run(source,count,flags,baseline,cancelled,complete,null);
+    }
+    interface Recovery {void waitBeforeRetry() throws InterruptedIOException;}
+    static List<Row> run(Source source,int count,int flags,Map<Integer,String> baseline,
+                         BooleanSupplier cancelled,IntConsumer complete,Recovery recovery)throws InterruptedIOException{
         if(count<1||count>MAX||flags<0||flags>15)throw new IllegalArgumentException();
         List<Row> result=new ArrayList<>();
         Map<String,Integer> known=new HashMap<>();
         for(int i=0;i<count;i++){
             if(cancelled.getAsBoolean())throw new InterruptedIOException();
-            Row row=new Row();
+            Row row;
+            for(int attempt=0;;attempt++){
+            row=new Row();row.retries=attempt;
             row.name="#"+(i+1);
             try{
                 String name=BenchPolicy.clean(source.name(i));
@@ -42,7 +49,7 @@ final class BatchFlow {
                         row.kind=FileDetector.detect(prefix,n,"",row.name).kind.name();
                         input.reset();
                     }
-                    hash=FileIntegrity.read(input,cancelled,n->{});
+                    hash=FileIntegrity.read(input,cancelled,n->{},(flags&(SHA512|DUPLICATES))!=0);
                 }
                 row.bytes=hash.bytes;
                 row.sha=hash.sha256;
@@ -54,7 +61,17 @@ final class BatchFlow {
                 String previous=baseline.get(i);
                 row.status=(flags&CHANGES)==0?"OK":previous==null?"NEW":previous.equals(row.sha)?"SAME":"CHANGED";
             }catch(SecurityException denied){row.status="ACCESS";}
-            catch(IOException|RuntimeException failure){row.status="READ";}
+            catch(IOException failure){
+                if(cancelled.getAsBoolean())throw new InterruptedIOException();
+                if(recovery!=null&&attempt==0&&!(failure instanceof FileNotFoundException)){
+                    recovery.waitBeforeRetry();
+                    if(cancelled.getAsBoolean())throw new InterruptedIOException();
+                    continue;
+                }
+                row.status="READ";
+            }catch(RuntimeException failure){row.status="READ";}
+            break;
+            }
             if(cancelled.getAsBoolean())throw new InterruptedIOException();
             result.add(row);complete.accept(i+1);
         }

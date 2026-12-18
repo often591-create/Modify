@@ -1,0 +1,83 @@
+package com.often591.modify;
+
+import android.app.*;
+import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
+import android.view.*;
+import android.widget.*;
+import java.util.*;
+import static com.often591.modify.Desk.*;
+
+/** Search the attached page only. Never persist labels, expose text entered by the user or replay an action. */
+public final class ToolFinder {
+    static final String TAG="tool.find";
+    public static void bar(Activity a,LinearLayout parent,int title){
+        top(a,parent,a.getString(title),null);
+    }
+    public static void attach(Activity a,LinearLayout row){
+        ImageView entry=action(row,R.drawable.desk_search,a.getString(R.string.field_find),v->open(a));
+        entry.setTag(TAG);
+    }
+    static final class Item{
+        final View target;
+        final String label;
+        Item(View target,String name){this.target=target;label=name;}
+    }
+    static List<Item> scan(Activity a){
+        List<Item> result=new ArrayList<>();
+        collect(a.findViewById(android.R.id.content),result);
+        return result;
+    }
+    private static void collect(View v,List<Item> result){
+        if(v==null||v.getVisibility()!=View.VISIBLE||TAG.equals(v.getTag())||result.size()>=250)return;
+        CharSequence name=null;
+        if(v instanceof EditText)name=((EditText)v).getHint();
+        else if(v instanceof Button)name=((Button)v).getText();
+        else if(v instanceof Spinner)name=((Spinner)v).getContentDescription();
+        else if(v.isClickable()&&v.getContentDescription()!=null)name=v.getContentDescription();
+        if(name!=null){
+            String s=name.toString().trim();
+            if(!s.isEmpty()&&!s.equals(v.getContext().getString(R.string.desk_home_back)))
+                result.add(new Item(v,s.substring(0,Math.min(128,s.length()))));
+        }
+        if(v instanceof ViewGroup&&!(v instanceof AdapterView)){
+            ViewGroup group=(ViewGroup)v;
+            for(int i=0;i<group.getChildCount();i++)collect(group.getChildAt(i),result);
+        }
+    }
+    static void open(Activity a){
+        Module module=ToolProfiles.owner(a);
+        if(module==null)return;
+        List<Item> rows=scan(a);
+        List<String> labels=new ArrayList<>();
+        labels.add(a.getString(R.string.field_smart)+" · "+module.title(a));
+        for(Item r:rows)labels.add((r.target.isEnabled()?"":"· "+a.getString(R.string.field_unready)+" · ")+r.label);
+        SearchPicker.show(a,R.string.field_find,labels,i->{
+            if(i==0){
+                AlertDialog dialog=new AlertDialog.Builder(a).setTitle(module.title(a))
+                    .setMessage(a.getResources().getStringArray(R.array.path_tips)[module.ordinal()]+"\n\n"+
+                        module.description(a)+"\n\n"+a.getString(R.string.field_jump))
+                    .setPositiveButton(android.R.string.ok,null).create();
+                dialog.show();return;
+            }
+            highlight(a,rows.get(i-1));
+        });
+    }
+    static void highlight(Activity a,Item item){
+        View v=item.target;
+        if(!v.isAttachedToWindow()||!v.isShown()){
+            Toast.makeText(a,R.string.field_unready,Toast.LENGTH_SHORT).show();return;
+        }
+        v.requestRectangleOnScreen(new Rect(0,0,v.getWidth(),v.getHeight()),true);
+        v.post(()->{
+            if(!v.isAttachedToWindow())return;
+            GradientDrawable focus=new GradientDrawable();
+            focus.setColor(0x21518aff);focus.setCornerRadius(dp(a,12));focus.setStroke(dp(a,3),blue(a));
+            focus.setBounds(0,0,v.getWidth(),v.getHeight());v.getOverlay().add(focus);
+            v.postDelayed(()->v.getOverlay().remove(focus),1800);
+            String msg=a.getString(v.isEnabled()?R.string.field_found:R.string.field_unready)+" · "+item.label;
+            v.announceForAccessibility(msg);
+            if(!v.isEnabled())Toast.makeText(a,msg,Toast.LENGTH_SHORT).show();
+        });
+    }
+}

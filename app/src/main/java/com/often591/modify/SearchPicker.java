@@ -20,7 +20,24 @@ public final class SearchPicker {
         Desk.pad(box,12,4);
         LinearLayout entry=Desk.searchBox(box,search);
         Desk.action(entry,R.drawable.desk_clear,a.getString(R.string.desk_clear),v->search.setText(""));
-        TextView count=Ui.text(box,"",13);
+        int[] sort={0};
+        TextView count;
+        if(labels.size()>1){
+            LinearLayout row=Desk.line(a,true);box.addView(row);
+            count=Ui.text(row,"",13);count.setLayoutParams(Desk.flex());
+            String[] choices={a.getString(R.string.field_order),a.getString(R.string.field_reverse),
+                a.getString(R.string.field_abc),a.getString(R.string.field_unique)};
+            TextView order=Desk.label(a,a.getString(R.string.field_sort),13,Desk.blue(a),true);
+            order.setMinHeight(Ui.dp(a,44));order.setGravity(android.view.Gravity.CENTER);
+            Desk.pad(order,8,4);row.addView(order);order.setTag("picker.order");
+            order.setOnClickListener(v->new AlertDialog.Builder(a).setTitle(R.string.field_sort)
+                .setSingleChoiceItems(choices,sort[0],(d,i)->{
+                    sort[0]=i;d.dismiss();order.setText(choices[i]);
+                    int cursor=search.getSelectionStart();search.setText(search.getText().toString());
+                    search.setSelection(Math.max(0,Math.min(cursor,search.length())));
+                }).setNegativeButton(android.R.string.cancel,null).show());
+        }else count=Ui.text(box,"",13);
+        TextView empty=Ui.text(box,a.getString(R.string.field_empty),14);empty.setVisibility(android.view.View.GONE);
         int[] anchor={-1};
 
         ListView list=new ListView(a);
@@ -45,7 +62,18 @@ public final class SearchPicker {
                 results.setNotifyOnChange(false);
                 results.clear();indices.clear();
                 for(int i=0;i<labels.size();i++)if(query.matches(details.get(i),-1,-1,-1,-1)){
-                    results.add(labels.get(i));indices.add(i);
+                    indices.add(i);
+                }
+                if(sort[0]==1)Collections.reverse(indices);
+                if(sort[0]==2)indices.sort((i,j)->String.CASE_INSENSITIVE_ORDER.compare(labels.get(i),labels.get(j)));
+                if(sort[0]==3){
+                    Map<String,Integer> seen=new HashMap<>();
+                    for(int index:indices)seen.merge(labels.get(index).trim().toLowerCase(Locale.ROOT),1,Integer::sum);
+                    indices.removeIf(i->seen.get(labels.get(i).trim().toLowerCase(Locale.ROOT))<2);
+                }
+                empty.setVisibility(indices.isEmpty()?android.view.View.VISIBLE:android.view.View.GONE);
+                for(int i:indices){
+                    results.add(labels.get(i));
                 }
                 results.notifyDataSetChanged();list.setSelection(0);
                 summary.run();
@@ -77,7 +105,7 @@ public final class SearchPicker {
             dialog.dismiss();choose.accept(original);
         });
         dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        if(a instanceof AdbHostActivity||a instanceof IntegrityActivity||a instanceof InstallActivity||a instanceof ReportOverviewActivity||(a.getWindow().getAttributes().flags&android.view.WindowManager.LayoutParams.FLAG_SECURE)!=0)
+        if(title==R.string.field_find||a instanceof AdbHostActivity||a instanceof IntegrityActivity||a instanceof InstallActivity||a instanceof ReportOverviewActivity||(a.getWindow().getAttributes().flags&android.view.WindowManager.LayoutParams.FLAG_SECURE)!=0)
             dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         dialog.show();Motion.reveal(box,8,0);
     }

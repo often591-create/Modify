@@ -581,6 +581,7 @@ public final class WorkbenchActivity extends Activity {
             }
         }
     }
+    boolean isOrdering(){return ordering;}
     @Override public void onBackPressed(){
         if(ordering){ordering=false;render();toTop();return;}
         super.onBackPressed();

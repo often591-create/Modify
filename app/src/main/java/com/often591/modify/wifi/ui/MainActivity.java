@@ -127,6 +127,7 @@ public class MainActivity extends BaseActivity {
         speed.setPadding(0, Ui.dp(this, 8), Ui.dp(this, 16), 0);
         LinearLayout head = Ui.row(this);
         head.addView(title, Ui.weight());
+        com.often591.modify.ToolFinder.attach(this,head);
         head.addView(speed);
         root.addView(head);
         downChart = new com.often591.modify.wifi.ui.view.LineChart(this).window(HISTORY).emptyText("↓ " + getString(R.string.wd_speed_unit));

@@ -109,7 +109,99 @@ public final class AdbHostActivity extends Activity {
         dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
     }
     private EditText command, hostInput, portInput;
-    private Button tcpip;
+    private Button tcpip,park,sessions,endAll,summary,compare;
+    private TextView target;
+    private String endpoint="";
+    private final java.util.Map<String,AdbClient> standby=new java.util.LinkedHashMap<>();
+    private final java.util.Map<String,String> reports=new java.util.LinkedHashMap<>();
+    private String address(){
+        return hostInput.getText().toString().trim()+":"+AdbHostPolicy.port(portInput.getText().toString());
+    }
+    private boolean matchesTarget(){
+        return client!=null&&(viaUsb?hostInput.length()==0&&portInput.length()==0:endpoint.equals(address()));
+    }
+    private void closeAll(){
+        closeClient();
+        for(AdbClient c:standby.values())io.execute(c::close);
+        standby.clear();reports.clear();
+    }
+    private void parkCurrent(){
+        if(client==null||viaUsb||busy||standby.size()>=2)return;
+        standby.put(endpoint,client);client=null;closeClient();
+        status.setText(R.string.field_standby);refresh();
+    }
+    private void activate(String key){
+        if(busy||!standby.containsKey(key))return;
+        AdbClient next=standby.remove(key);
+        if(client!=null&&!viaUsb){standby.put(endpoint,client);client=null;}
+        closeClient();
+        int split=key.lastIndexOf(':');
+        hostInput.setText(key.substring(0,split));portInput.setText(key.substring(split+1));
+        client=next;endpoint=key;status.setText(getString(R.string.ad_connected,next.banner()));refresh();
+    }
+    private void chooseSession(){
+        java.util.List<String> keys=new java.util.ArrayList<>(standby.keySet());
+        SearchPicker.show(this,R.string.field_sessions,keys,i->{
+            String k=keys.get(i);
+            new AlertDialog.Builder(this).setTitle(k).setMessage(R.string.field_park_help)
+                .setPositiveButton(R.string.field_available,(d,w)->activate(k))
+                .setNeutralButton(R.string.ad_disconnect,(d,w)->{
+                    AdbClient removed=standby.remove(k);if(removed!=null)io.execute(removed::close);refresh();
+                }).setNegativeButton(android.R.string.cancel,null).show();
+        });
+    }
+    private void snapshot(){
+        if(!matchesTarget()||busy)return;
+        final AdbClient current=client;
+        final String key=endpoint;
+        final int token=generation;
+        busy=true;status.setText(R.string.ad_running);refresh();
+        io.execute(()->{
+            String data=null;
+            try{
+                String model=current.shell("getprop ro.product.model",2048,10000).trim();
+                String version=current.shell("getprop ro.build.version.release",2048,10000).trim();
+                String power=current.shell("dumpsys battery",16384,10000);
+                String level="—";
+                for(String line:power.split("\n"))if(line.trim().matches("level: *[0-9]+"))level=line.split(":")[1].trim()+"%";
+                data=key+"\n"+model+" · Android "+version+" · "+level;
+            }catch(IOException|RuntimeException ignored){}
+            final String result=data;
+            runOnUiThread(()->{
+                if(isDestroyed()||generation!=token)return;
+                busy=false;
+                if(result==null){closeClient();status.setText(R.string.studio_failed);}
+                else{
+                    if(reports.size()>=12&&!reports.containsKey(key))reports.remove(reports.keySet().iterator().next());
+                    reports.put(key,result);status.setText(R.string.studio_saved);output.setText(result);
+                }
+                refresh();
+            });
+        });
+    }
+    private void setupDevices(LinearLayout page){
+        target=Ui.text(page,"",16);
+        Ui.text(page,getString(R.string.field_park_help),13);
+        park=Ui.button(page,getString(R.string.field_park),v->parkCurrent());
+        sessions=Ui.button(page,getString(R.string.field_sessions),v->chooseSession());
+        endAll=Ui.button(page,getString(R.string.field_endall),v->{closeAll();status.setText(R.string.ad_disconnected);refresh();});
+        summary=Ui.button(page,getString(R.string.field_capture),v->new AlertDialog.Builder(this)
+            .setTitle(endpoint).setMessage(R.string.field_summary).setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton(android.R.string.ok,(d,w)->snapshot()).show());
+        compare=Ui.button(page,getString(R.string.field_compare),v->{
+            AlertDialog dialog=new AlertDialog.Builder(this).setTitle(R.string.field_compare)
+                .setMessage(String.join("\n\n",reports.values())).setPositiveButton(android.R.string.ok,null).create();
+            dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
+        });
+        for(Button b:new Button[]{park,sessions,endAll,summary,compare})Desk.secondary(b);
+        android.text.TextWatcher watch=new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int i,int n,int count){}
+            public void onTextChanged(CharSequence s,int i,int n,int count){}
+            public void afterTextChanged(android.text.Editable s){refresh();}
+        };
+        hostInput.addTextChangedListener(watch);portInput.addTextChangedListener(watch);
+    }
+
     private Button run, disconnect;
     private volatile AdbClient client;
     private volatile boolean busy;
@@ -133,10 +225,10 @@ public final class AdbHostActivity extends Activity {
     };
 
     @Override protected void onCreate(Bundle saved) {
-        super.onCreate(saved);
+        super.onCreate(saved);requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         usb = (UsbManager) getSystemService(Context.USB_SERVICE);
         LinearLayout page = Ui.page(this);
-        Ui.section(page, getString(R.string.ad_title));
+        ToolFinder.bar(this,page,R.string.ad_title);
         Ui.text(page, getString(R.string.ad_note), 14).setTextColor(Ui.muted(this));
         keyText = Ui.text(page, "", 13);
         Ui.button(page, getString(R.string.ad_reset_key), v -> askResetKey());
@@ -178,6 +270,7 @@ public final class AdbHostActivity extends Activity {
             command.setText("");output.setText("");hostInput.setText("");portInput.setText("");
             status.setText(R.string.console_cleared);
         }));
+        setupDevices(page);
         showKey();
         refresh();
     }
@@ -198,17 +291,27 @@ public final class AdbHostActivity extends Activity {
         super.onStop();
     }
 
-    @Override protected void onDestroy() { closeClient(); io.shutdown(); super.onDestroy(); }
+    @Override protected void onDestroy() { closeAll(); io.shutdown(); super.onDestroy(); }
 
     private void closeClient() {
         AdbClient c = client; client = null; generation++;
-        activeDevice=null;viaUsb=false;busy=false;if(output!=null)output.setText("");if(command!=null)command.setText("");recent.clear();held=null;outputRevision++;
+        activeDevice=null;endpoint="";viaUsb=false;busy=false;if(output!=null)output.setText("");if(command!=null)command.setText("");recent.clear();held=null;outputRevision++;
         if (c != null) io.execute(c::close);
     }
 
     private void refresh() {
         boolean on = client != null;
-        run.setEnabled(on && !busy); disconnect.setEnabled(on); tcpip.setEnabled(on && !busy && viaUsb);
+        if(target!=null){
+            boolean match=matchesTarget();
+            target.setText(getString(R.string.field_active)+" · "+(on?endpoint:"—")+
+                (on&&!match?"\n"+getString(R.string.field_switch):""));
+            sessions.setText(getString(R.string.field_sessions)+" · "+standby.size());
+            sessions.setEnabled(!busy&&!standby.isEmpty()&&!viaUsb);
+            park.setEnabled(on&&!busy&&!viaUsb&&standby.size()<2);
+            endAll.setEnabled(on||!standby.isEmpty()||!reports.isEmpty()||busy);
+            summary.setEnabled(match&&!busy);compare.setEnabled(!reports.isEmpty());
+        }
+        run.setEnabled(matchesTarget() && !busy); disconnect.setEnabled(on); tcpip.setEnabled(matchesTarget() && !busy && viaUsb);
     }
 
     private void scan() {
@@ -264,7 +367,7 @@ public final class AdbHostActivity extends Activity {
     private void askResetKey() {
         new AlertDialog.Builder(this).setMessage(R.string.ad_reset_msg)
                 .setPositiveButton(R.string.ad_reset_yes, (d, w) -> {
-                    closeClient();
+                    closeAll();refresh();
                     io.execute(() -> {
                         new File(getFilesDir(), KEY_FILE).delete();
                         runOnUiThread(() -> { if(isDestroyed())return;status.setText(R.string.ad_reset_done); refresh(); showKey(); });
@@ -282,6 +385,10 @@ public final class AdbHostActivity extends Activity {
         if (!AdbHostPolicy.isPrivate(host)) { status.setText(R.string.ad_bad_host); return; }
         int port = AdbHostPolicy.port(portInput.getText().toString());
         if (port < 0) { status.setText(R.string.ad_bad_port); return; }
+        if(standby.containsKey(address())){
+            if(viaUsb){status.setText(R.string.ad_disconnect);return;}
+            activate(address());return;
+        }
         connectTarget(null,host,port);
     }
 
@@ -319,6 +426,10 @@ public final class AdbHostActivity extends Activity {
                     return;
                 }
                 busy=false;
+                if(result!=null){
+                    endpoint=device==null?host+":"+port:"USB "+device.getDeviceName();
+                    if(device!=null){hostInput.setText("");portInput.setText("");}
+                }
                 client=result;
                 if(result==null)activeDevice=null;
                 viaUsb=activeDevice!=null;
@@ -329,7 +440,7 @@ public final class AdbHostActivity extends Activity {
 
     private void enableTcpip() {
         AdbClient c = client;
-        if (c == null || !viaUsb || busy) return;
+        if (c == null || !viaUsb || busy || !matchesTarget()) return;
         busy = true; refresh(); status.setText(R.string.ad_running);
         final int id = generation;
         io.execute(() -> {
@@ -348,6 +459,7 @@ public final class AdbHostActivity extends Activity {
     private void execute(String cmd) {
         AdbClient c = client;
         if (c == null) { status.setText(R.string.ad_not_connected); return; }
+        if(!matchesTarget()){status.setText(R.string.field_switch);return;}
         if (cmd.isEmpty() || busy) return;
         final long start=android.os.SystemClock.elapsedRealtime();
         busy = true; refresh(); status.setText(R.string.ad_running);

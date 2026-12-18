@@ -16,6 +16,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
     <uses-permission android:name="android.permission.TRANSMIT_IR"/>
@@ -40,10 +41,10 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <activity android:name=".ModuleActivity"/>
-        <activity android:name=".WorkbenchActivity" android:label="@string/bench_title" android:exported="false"/>
-        <activity android:name=".IntegrityActivity" android:label="@string/integrity_title" android:exported="false"/>
-        <activity android:name=".ConvertActivity" android:label="@string/act_convert" android:exported="true" android:launchMode="singleTop"
+        <activity android:name=".ModuleActivity" android:enableOnBackInvokedCallback="true"/>
+        <activity android:name=".WorkbenchActivity" android:enableOnBackInvokedCallback="true" android:label="@string/bench_title" android:exported="false"/>
+        <activity android:name=".IntegrityActivity" android:enableOnBackInvokedCallback="true" android:label="@string/integrity_title" android:exported="false"/>
+        <activity android:name=".ConvertActivity" android:enableOnBackInvokedCallback="true" android:label="@string/act_convert" android:exported="true" android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden|keyboard|navigation|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
@@ -76,22 +77,27 @@
                 <data android:mimeType="application/x-tar"/>
             </intent-filter>
         </activity>
-        <activity android:name=".AppsActivity" android:label="@string/act_apps" android:exported="false"/>
+        <activity android:name=".AppsActivity" android:enableOnBackInvokedCallback="true" android:label="@string/act_apps" android:exported="false"/>
         <activity android:name=".BatchAuditActivity" android:label="@string/pi_scan" android:exported="false"/>
         <activity android:name=".DiagnosticHistoryActivity" android:label="@string/audit_title" android:exported="false"/>
         <activity android:name=".AppDiagnosticsActivity" android:label="@string/appdiag_title" android:exported="false"/>
         <activity android:name=".StudioActivity" android:exported="false" />
+        <service android:name=".FloatingMonitor" android:exported="false" android:stopWithTask="true"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-started temporary floating battery and memory meter with explicit stop controls"/>
+        </service>
         <service android:name=".PlanService" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
         <activity android:name=".PermissionsActivity" android:windowSoftInputMode="stateAlwaysHidden|adjustResize" android:label="@string/act_perms" android:exported="false"/>
-        <activity android:name=".FilesActivity" android:label="@string/act_files" android:exported="false"
+        <activity android:name=".FilesActivity" android:enableOnBackInvokedCallback="true" android:label="@string/act_files" android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden|keyboard|navigation|uiMode"/>
-        <activity android:name=".RecycleActivity" android:label="@string/act_recycle" android:exported="false"
+        <activity android:name=".RecycleActivity" android:enableOnBackInvokedCallback="true" android:label="@string/act_recycle" android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden|keyboard|navigation|uiMode"/>
-        <activity android:name=".PreinstalledActivity" android:label="@string/act_preinstalled" android:exported="false"/>
-        <activity android:name=".PhotoGradeActivity" android:label="@string/photo_title" android:exported="false"/>
-        <activity android:name=".BluetoothAudioActivity" android:label="@string/bt_title" android:exported="false"/>
-        <activity android:name=".AdbHostActivity" android:label="@string/ad_title" android:exported="false"/>
-        <activity android:name=".BugReportActivity" android:label="@string/bug_title" android:exported="false"/>
+        <activity android:name=".PreinstalledActivity" android:enableOnBackInvokedCallback="true" android:label="@string/act_preinstalled" android:exported="false"/>
+        <activity android:name=".PhotoGradeActivity" android:enableOnBackInvokedCallback="true" android:label="@string/photo_title" android:exported="false"/>
+        <activity android:name=".BluetoothAudioActivity" android:enableOnBackInvokedCallback="true" android:label="@string/bt_title" android:exported="false"/>
+        <activity android:name=".AdbHostActivity" android:enableOnBackInvokedCallback="true" android:label="@string/ad_title" android:exported="false"/>
+        <activity android:name=".BugReportActivity" android:enableOnBackInvokedCallback="true" android:label="@string/bug_title" android:exported="false"/>
         <activity android:name=".ReportShareActivity" android:label="@string/share_diagnostic" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
@@ -107,20 +113,20 @@
         </activity>
         <activity android:name=".ReportOverviewActivity" android:label="@string/rep_title" android:exported="false"/>
         <activity android:name=".LogReportActivity" android:label="@string/lr_title" android:exported="false" android:process=":logreport"/>
-        <activity android:name=".MonitorActivity" android:label="@string/act_monitor" android:exported="false"/>
+        <activity android:name=".MonitorActivity" android:enableOnBackInvokedCallback="true" android:label="@string/act_monitor" android:exported="false"/>
         <activity android:name=".LabActivity" android:label="@string/lab_title" android:exported="false"/>
         <activity android:name=".DeveloperToolsActivity" android:label="@string/dev_title" android:exported="false"/>
         <activity android:name=".SensorScopeActivity" android:label="@string/sensor_title" android:exported="false"/>
         <activity android:name=".SpecialAccessActivity" android:windowSoftInputMode="stateAlwaysHidden|adjustResize" android:label="@string/pa_audit" android:exported="false"/>
-        <activity android:name=".CapabilityActivity" android:windowSoftInputMode="stateAlwaysHidden|adjustResize" android:label="@string/act_capability" android:exported="false"/>
-        <activity android:name="com.often591.modify.wifi.ui.MainActivity" android:exported="false" android:launchMode="singleTop" android:theme="@style/wd_AppTheme"
+        <activity android:name=".CapabilityActivity" android:enableOnBackInvokedCallback="true" android:windowSoftInputMode="stateAlwaysHidden|adjustResize" android:label="@string/act_capability" android:exported="false"/>
+        <activity android:name="com.often591.modify.wifi.ui.MainActivity" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="singleTop" android:theme="@style/wd_AppTheme"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"/>
         <activity android:name="com.often591.modify.wifi.ui.HistoryActivity" android:exported="false" android:theme="@style/wd_AppTheme"/>
         <activity android:name="com.often591.modify.wifi.ui.SessionActivity" android:exported="false" android:theme="@style/wd_AppTheme"/>
         <activity android:name="com.often591.modify.wifi.ui.FloorPlanActivity" android:exported="false" android:theme="@style/wd_AppTheme"/>
         <activity android:name="com.often591.modify.wifi.ui.SettingsActivity" android:exported="false" android:theme="@style/wd_AppTheme"/>
         <activity android:name="com.often591.modify.wifi.ui.AboutActivity" android:exported="false" android:theme="@style/wd_AppTheme"/>
-        <activity android:name="com.often591.modify.wifi.ui.DownloadActivity" android:exported="false" android:launchMode="singleTop" android:theme="@style/wd_AppTheme"/>
+        <activity android:name="com.often591.modify.wifi.ui.DownloadActivity" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="singleTop" android:theme="@style/wd_AppTheme"/>
         <service android:name="com.often591.modify.wifi.service.MonitorService" android:exported="false" android:foregroundServiceType="specialUse|location">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Continuous Wi-Fi quality monitoring that alerts the user when the connection degrades"/>
         </service>
@@ -138,15 +144,15 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
             </intent-filter>
         </receiver>
-        <activity android:name=".ClockActivity" android:label="@string/mod_clock_t" android:exported="false"
+        <activity android:name=".ClockActivity" android:enableOnBackInvokedCallback="true" android:label="@string/mod_clock_t" android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"/>
-        <activity android:name="com.often591.modify.tv.MainActivity" android:label="@string/mod_tv_t" android:exported="false"/>
+        <activity android:name="com.often591.modify.tv.MainActivity" android:enableOnBackInvokedCallback="true" android:label="@string/mod_tv_t" android:exported="false"/>
         <activity android:name="com.often591.modify.tv.RemoteActivity" android:exported="false" android:screenOrientation="portrait"/>
         <activity android:name="com.often591.modify.tv.IrRemoteActivity" android:exported="false" android:screenOrientation="portrait"/>
         <activity android:name="com.often591.modify.tv.AcActivity" android:exported="false" android:screenOrientation="portrait"/>
         <service android:name=".InstallService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <service android:name=".ArchiveService" android:process=":archive" android:exported="false"/>
-        <activity android:name=".InstallActivity" android:label="@string/act_install" android:exported="true" android:launchMode="singleTop">
+        <activity android:name=".InstallActivity" android:enableOnBackInvokedCallback="true" android:label="@string/act_install" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>

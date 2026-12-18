@@ -53,7 +53,7 @@ public final class IntegrityActivity extends Activity {
 
     @Override protected void attachBaseContext(Context base) { super.attachBaseContext(Appearance.wrap(base)); }
     @Override protected void onCreate(Bundle saved) {
-        super.onCreate(saved);
+        super.onCreate(saved);requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         setTitle(R.string.integrity_title);
         if (saved != null) {
             a = restore(saved, "a"); b = restore(saved, "b");

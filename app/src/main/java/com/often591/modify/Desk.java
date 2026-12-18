@@ -90,8 +90,10 @@ final class Desk {
     }
     static void top(Activity a,LinearLayout parent,String title,View.OnClickListener info) {
         LinearLayout row=line(a,true);parent.addView(row,lp(-1,-2));
-        action(row,R.drawable.desk_back,a.getString(R.string.desk_home_back),x->a.finishAfterTransition());
+        action(row,R.drawable.desk_back,a.getString(R.string.desk_home_back),x->a.onBackPressed());
         TextView t=label(a,title,21,ink(a),true);row.addView(t,flex());
+        Module module=ToolProfiles.owner(a);
+        if(module!=null&&module.screen()==a.getClass())ToolFinder.attach(a,row);
         if(info!=null)action(row,R.drawable.desk_info,a.getString(R.string.desk_tools_help),info);
         gap(parent,12);
     }

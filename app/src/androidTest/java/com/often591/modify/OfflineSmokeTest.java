@@ -1221,7 +1221,7 @@ public final class OfflineSmokeTest {
         }
         assertEquals(new java.util.TreeSet<>(Arrays.asList("android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_NETWORK_STATE","android.permission.ACCESS_WIFI_STATE","android.permission.CHANGE_WIFI_STATE","android.permission.FOREGROUND_SERVICE",
                 "android.permission.FOREGROUND_SERVICE_DATA_SYNC","android.permission.FOREGROUND_SERVICE_LOCATION","android.permission.FOREGROUND_SERVICE_SPECIAL_USE","android.permission.READ_PHONE_STATE","android.permission.RECEIVE_BOOT_COMPLETED","android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS","android.permission.WAKE_LOCK","android.permission.VIBRATE","android.permission.CHANGE_WIFI_MULTICAST_STATE","android.permission.TRANSMIT_IR","android.permission.INTERNET",
-                "android.permission.POST_NOTIFICATIONS","android.permission.QUERY_ALL_PACKAGES","android.permission.REQUEST_INSTALL_PACKAGES")),requested);
+                "android.permission.SYSTEM_ALERT_WINDOW","android.permission.POST_NOTIFICATIONS","android.permission.QUERY_ALL_PACKAGES","android.permission.REQUEST_INSTALL_PACKAGES")),requested);
         assertNotNull(info.activities);
         java.util.Set<String> exported=new java.util.TreeSet<>();
         for(ActivityInfo activity:info.activities){

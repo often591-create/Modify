@@ -9,7 +9,7 @@ final class StudioProfile {
     static final String UNDO="undoProfile2";
     private static final Map<String,Integer> limits=new HashMap<>();
     static{
-        for(String k:new String[]{"compact","origin","touchFeedback","device2","float2"})limits.put(k,-1);
+        for(String k:new String[]{"compact","origin","touchFeedback","device2","float2","follow21","slim21"})limits.put(k,-1);
         for(String k:new String[]{"appearance","layout","motion","cadence2"})limits.put(k,2);
         limits.put("palette",3);limits.put("style",5);limits.put("zoomStyle",4);
         limits.put("metrics2",PulseBoard.ALL);

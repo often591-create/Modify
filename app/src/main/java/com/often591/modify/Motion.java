@@ -159,7 +159,10 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
     @Override public void onActivityStarted(Activity a) {
         if(ours(a)){
             Palette.systemBars(a);
-            if(Origin.prepare(a)){pending.remove(a);return;}
+            if(Origin.prepare(a)){
+                if(Build.VERSION.SDK_INT>=34&&pending.containsKey(a))BackFollow.attach(a);
+                pending.remove(a);return;
+            }
         }
         if (pending.remove(a) == null || a.isFinishing() || speed(a)==0) return;
         ViewGroup root=a.findViewById(android.R.id.content);

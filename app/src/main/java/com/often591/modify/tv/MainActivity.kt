@@ -131,12 +131,13 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
         window.statusBarColor = Ui.BG
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(24), dp(18), dp(24))
         }
-        root.addView(text(getString(R.string.remote_ui_title), 28f, bold = true))
+        com.often591.modify.ToolFinder.bar(this,root,R.string.remote_ui_title)
         root.addView(text(getString(R.string.remote_ui_same_wifi), 13f, Ui.SUB).apply { setPadding(0, dp(4), 0, dp(18)) })
 
         root.addView(text(getString(R.string.remote_ui_saved), 15f, Ui.SUB).apply { setPadding(0, 0, 0, dp(8)) })

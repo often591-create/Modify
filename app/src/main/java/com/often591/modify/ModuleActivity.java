@@ -35,7 +35,7 @@ public class ModuleActivity extends Activity {
     private List<Integer> positions=new ArrayList<>();
     private boolean ready;
     @Override protected void onCreate(Bundle saved) {
-        super.onCreate(saved);
+        super.onCreate(saved);requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         Module module;
         try { module = Module.valueOf(getIntent().getStringExtra("module")); }
         catch (RuntimeException e) { module = Module.HISTORY; }

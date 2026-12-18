@@ -489,7 +489,7 @@ public class MainActivity extends Activity {
     }
     private void render(){
         String q=query.getText().toString().trim();boolean searching=!q.isEmpty();
-        boolean overview=!searching&&prefs.getBoolean("device2",true);
+        boolean overview=tab==0&&!searching&&prefs.getBoolean("device2",true);
         device.setVisibility(overview?View.VISIBLE:View.GONE);
         shortcuts.setVisibility(searching||tab!=0?View.GONE:View.VISIBLE);
         if(!overview)device.stop();else if(resumed)device.start();

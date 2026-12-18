@@ -58,7 +58,7 @@ public final class BugReportActivity extends Activity {
     };
 
     @Override protected void onCreate(Bundle saved) {
-        super.onCreate(saved);
+        super.onCreate(saved);requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         setTitle(R.string.bug_title);
         LinearLayout box = Ui.page(this);
         Desk.top(this,box,getString(R.string.bug_title),null);

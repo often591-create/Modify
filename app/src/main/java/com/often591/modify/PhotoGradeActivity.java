@@ -155,10 +155,10 @@ public final class PhotoGradeActivity extends Activity {
         dialog.show();
     }
     @Override protected void onCreate(Bundle state) {
-        super.onCreate(state);
+        super.onCreate(state);requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         setTitle(R.string.photo_title);
         LinearLayout box = Ui.page(this);
-        Ui.text(box, getString(R.string.photo_title), 24);
+        ToolFinder.bar(this,box,R.string.photo_title);
         Ui.text(box, getString(R.string.photo_info), 14);
         presets = new Spinner(this);
         String[] labels = new String[presetLabels.length];

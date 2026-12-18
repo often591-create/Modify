@@ -151,12 +151,8 @@ final class PulseBoard {
         hud.setOnClickListener(v->{index=(index+1)%LABEL.length;});
         hud.setOnLongClickListener(v->{prefs(a).edit().putBoolean("float2",false).apply();resume(a);return true;});
     }
-    void read(){
-        if(stopped.get())return;
-        long now=SystemClock.elapsedRealtime(),elapsed=now-tick,used=android.os.Process.getElapsedCpuTime();
+    static double[] device(Context a){
         double[] d=new double[LABEL.length];Arrays.fill(d,Double.NaN);
-        if(elapsed>0)d[0]=100d*(used-cpu)/elapsed;
-        cpu=used;tick=now;
         ActivityManager.MemoryInfo mem=new ActivityManager.MemoryInfo();
         a.getSystemService(ActivityManager.class).getMemoryInfo(mem);
         if(mem.totalMem>0)d[1]=100d*(mem.totalMem-mem.availMem)/mem.totalMem;
@@ -166,6 +162,14 @@ final class PulseBoard {
             if(scale>0&&level>=0)d[2]=100d*level/scale;
             if(power.hasExtra(BatteryManager.EXTRA_TEMPERATURE))d[3]=power.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,0)/10d;
         }
+        return d;
+    }
+    void read(){
+        if(stopped.get())return;
+        long now=SystemClock.elapsedRealtime(),elapsed=now-tick,used=android.os.Process.getElapsedCpuTime();
+        double[] d=device(a);
+        if(elapsed>0)d[0]=100d*(used-cpu)/elapsed;
+        cpu=used;tick=now;
         if(attached)System.arraycopy(frames.consume(elapsed),0,d,4,4);
         int mask=prefs(a).getInt("metrics2",ALL);
         Object session=Shell.connectionIdentity();

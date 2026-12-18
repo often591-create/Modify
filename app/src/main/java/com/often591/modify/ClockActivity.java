@@ -204,6 +204,10 @@ public final class ClockActivity extends Activity {
         options.setOnClickListener(v->options());
         int side=Ui.dp(this,48);
         root.addView(options,new android.widget.FrameLayout.LayoutParams(side,side,Gravity.TOP|Gravity.END));
+        LinearLayout findRow=Desk.line(this,true);
+        ToolFinder.attach(this,findRow);
+        ((android.widget.ImageView)findRow.getChildAt(0)).setColorFilter(0xffa3a6b2);
+        root.addView(findRow,new android.widget.FrameLayout.LayoutParams(side,side,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
         TextView globe=new TextView(this);
         globe.setGravity(Gravity.CENTER);globe.setText("🌐");globe.setTextSize(20);
         globe.setContentDescription(getString(R.string.clock_zones));Motion.press(globe);

@@ -56,7 +56,7 @@ public class FilesActivity extends Activity {
     };
 
     @Override protected void onCreate(Bundle saved) {
-        super.onCreate(saved); setTitle(S.get(R.string.files_3));
+        super.onCreate(saved);requestWindowFeature(android.view.Window.FEATURE_NO_TITLE); setTitle(S.get(R.string.files_3));
         if (saved != null) {
             String path = saved.getString("path");
             if (FilePolicy.allowed(path, true)) current = path;
@@ -64,6 +64,7 @@ public class FilesActivity extends Activity {
             if (FilePolicy.allowed(copy, false)) copied = copy;
         }
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
+        ToolFinder.bar(this,box,R.string.files_3);
         int pad = (int)(12 * getResources().getDisplayMetrics().density); box.setPadding(pad,pad,pad,pad);
         box.setOnApplyWindowInsetsListener((v, insets) -> {
             if (android.os.Build.VERSION.SDK_INT >= 30) {
@@ -135,6 +136,7 @@ public class FilesActivity extends Activity {
         button.setOnClickListener(v -> { if (!busy && !loading) click.run(); });
         row.addView(button,new LinearLayout.LayoutParams(0,-2,1)); return button;
     }
+    boolean willNavigate(){return FilePolicy.parent(current)!=null&&!busy&&!loading&&Shell.ready();}
     @Override public void onBackPressed(){
         String parent=FilePolicy.parent(current);
         if(parent!=null&&!busy&&!loading&&Shell.ready()){navigate(parent);return;}

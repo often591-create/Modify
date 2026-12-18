@@ -15,6 +15,7 @@ import org.json.*;
 /** A plan contains only read grants chosen in the system picker. No shell operations. */
 public final class PlanService extends JobService {
     static final int BASE=20100, LIMIT=8;
+    static final int BATTERY=1, UNMETERED=2, RETRY=4;
     static final int[] HOURS={0,1,6,12,24,168};
     private static final ExecutorService pool=Executors.newFixedThreadPool(2);
     static final class Task {
@@ -35,13 +36,20 @@ public final class PlanService extends JobService {
         try{
             JobScheduler jobs=scheduler(c);
             if(p.optInt("hours")==0){jobs.cancel(BASE+slot);return true;}
+            int options=p.optInt("options");
             JobInfo job=new JobInfo.Builder(BASE+slot,new ComponentName(c,PlanService.class))
                 .setPeriodic(p.getInt("hours")*3600000L, Math.max(300000L,p.getInt("hours")*180000L)).setRequiresCharging(p.getBoolean("charge"))
+                .setRequiresBatteryNotLow((options&BATTERY)!=0)
+                .setRequiredNetworkType((options&UNMETERED)!=0?JobInfo.NETWORK_TYPE_UNMETERED:JobInfo.NETWORK_TYPE_NONE)
                 .setPersisted(true).build();
             return jobs.schedule(job)==JobScheduler.RESULT_SUCCESS;
         }catch(Exception unavailable){return false;}
     }
     static synchronized boolean save(Context c,int slot,String title,List<String> docs,int flags,int hours,boolean charge){
+        return save(c,slot,title,docs,flags,hours,charge,0);
+    }
+    static synchronized boolean save(Context c,int slot,String title,List<String> docs,int flags,int hours,boolean charge,int options){
+        if(options<0||options>7)return false;
         if(!valid(slot)||active.containsKey(slot)||title.trim().isEmpty()||title.length()>60||
            docs.isEmpty()||docs.size()>BatchFlow.MAX||new HashSet<>(docs).size()!=docs.size()||flags<0||flags>15)return false;
         boolean allowed=false;
@@ -52,9 +60,9 @@ public final class PlanService extends JobService {
         try{
             JSONObject plan=new JSONObject();
             JSONArray urls=new JSONArray(docs);
-            plan.put("docs",urls).put("title",title.trim()).put("flags",flags).put("hours",hours).put("charge",charge);
+            plan.put("docs",urls).put("title",title.trim()).put("flags",flags).put("hours",hours).put("charge",charge).put("options",options);
             if(urls.toString().equals(old.optString("docs"))){
-                for(String field:new String[]{"baseline","rows","time","history"})plan.put(field,old.opt(field));
+                for(String field:new String[]{"baseline","rows","time","history","state"})plan.put(field,old.opt(field));
             }
             if(!schedule(c,slot,plan))return false;
             if(!prefs(c).edit().putString("p"+slot,plan.toString()).commit()){
@@ -94,7 +102,7 @@ public final class PlanService extends JobService {
             BatchFlow.Row r=new BatchFlow.Row();
             r.name=data.optString("name");r.kind=data.optString("kind");r.sha=data.optString("sha");
             r.extra=data.optString("extra");r.status=data.optString("status");r.bytes=data.optLong("bytes");
-            r.duplicate=data.optInt("duplicate");rows.add(r);
+            r.retries=data.optInt("retries");r.duplicate=data.optInt("duplicate");rows.add(r);
         }
         return rows;
     }
@@ -105,7 +113,7 @@ public final class PlanService extends JobService {
         long size=0;
         for(BatchFlow.Row r:rows){
             saved.put(new JSONObject().put("name",r.name).put("kind",r.kind).put("sha",r.sha).put("extra",r.extra)
-                .put("status",r.status).put("bytes",r.bytes).put("duplicate",r.duplicate));
+                .put("status",r.status).put("bytes",r.bytes).put("retries",r.retries).put("duplicate",r.duplicate));
             base.put(r.ok()?r.sha:prev==null?"":prev.optString(i));
             if(r.ok()){pass++;size+=r.bytes;}
             if(r.duplicate>0)dupes++;
@@ -149,7 +157,13 @@ public final class PlanService extends JobService {
                         if(fd==null)throw new FileNotFoundException();
                         try{return fd.createInputStream();}catch(IOException|RuntimeException e){fd.close();throw e;}
                     }
-                },docs.length(),p.optInt("flags"),last,task.cancel::get,n->task.done=n);
+                },docs.length(),p.optInt("flags"),last,task.cancel::get,n->task.done=n,
+                    (p.optInt("options")&RETRY)==0?null:()->{
+                        for(int i=0;i<20;i++){
+                            if(task.cancel.get())throw new InterruptedIOException();
+                            SystemClock.sleep(100);
+                        }
+                    });
                 if(!task.cancel.get())record(p,rows,System.currentTimeMillis());
             }catch(Exception failed){try{p.put("state","FAILED");}catch(JSONException ignored){}}
             finally{

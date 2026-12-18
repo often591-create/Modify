@@ -18,13 +18,16 @@ final class FileIntegrity {
             this.bytes = bytes; this.sha256 = sha256; this.sha512 = sha512;
         }
         boolean sameContent(Result other) {
-            return other != null && bytes == other.bytes && sha256.equals(other.sha256)
+            return other != null && !sha512.isEmpty() && bytes == other.bytes && sha256.equals(other.sha256)
                     && sha512.equals(other.sha512);
         }
     }
     private static final char[] HEX = "0123456789abcdef".toCharArray();
     static Result read(InputStream in, BooleanSupplier cancelled, LongConsumer progress) throws IOException {
-        MessageDigest a = digest("SHA-256"), b = digest("SHA-512");
+        return read(in,cancelled,progress,true);
+    }
+    static Result read(InputStream in, BooleanSupplier cancelled, LongConsumer progress, boolean strong) throws IOException {
+        MessageDigest a = digest("SHA-256"), b = strong ? digest("SHA-512") : null;
         byte[] buffer = new byte[128 * 1024];
         long total = 0;
         while (true) {
@@ -38,12 +41,12 @@ final class FileIntegrity {
             }
             check(cancelled);
             if (Long.MAX_VALUE - total < n) throw new IOException("File size overflow");
-            a.update(buffer, 0, n); b.update(buffer, 0, n);
+            a.update(buffer, 0, n); if(b!=null)b.update(buffer, 0, n);
             total += n;
             progress.accept(total);
         }
         check(cancelled);
-        return new Result(total, hex(a.digest()), hex(b.digest()));
+        return new Result(total, hex(a.digest()), b==null?"":hex(b.digest()));
     }
     static String expected(String raw) {
         if (raw == null) return null;

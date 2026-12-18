@@ -45,8 +45,9 @@ public class RecycleActivity extends Activity {
     private final Runnable connection = () -> { if (!isFinishing() && !isDestroyed()) updateButtons(); };
 
     @Override protected void onCreate(Bundle saved) {
-        super.onCreate(saved); setTitle(getString(R.string.rb_title));
+        super.onCreate(saved);requestWindowFeature(android.view.Window.FEATURE_NO_TITLE); setTitle(getString(R.string.rb_title));
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
+        ToolFinder.bar(this,box,R.string.rb_title);
         int pad = (int) (12 * getResources().getDisplayMetrics().density); box.setPadding(pad, pad, pad, pad);
         box.setOnApplyWindowInsetsListener((v, insets) -> {
             if (android.os.Build.VERSION.SDK_INT >= 30) {

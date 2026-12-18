@@ -126,6 +126,7 @@ public abstract class BaseActivity extends Activity {
         t.setPadding(back ? 0 : Ui.dp(this, 12), 0, 0, 0);
         Ui.heading(t);
         bar.addView(t, new LinearLayout.LayoutParams(0, Ui.dp(this, 48), 1));
+        if(this instanceof DownloadActivity)com.often591.modify.ToolFinder.attach(this,bar);
         frame.addView(bar);
         frame.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(frame);

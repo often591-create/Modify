@@ -91,7 +91,7 @@ public final class BluetoothAudioActivity extends Activity {
     };
 
     @Override protected void onCreate(Bundle state) {
-        super.onCreate(state);
+        super.onCreate(state);requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         audio = getApplicationContext().getSystemService(AudioManager.class);
         LinearLayout page = Ui.page(this);
         Desk.top(this,page,getString(R.string.bt_title),null);

@@ -136,7 +136,10 @@ public final class Origin extends Visibility {
     @Override public Animator onDisappear(ViewGroup scene,View v,TransitionValues start,TransitionValues end){
         return animate(v,false);
     }
-    private Animator animate(View v,boolean opening){
+    float committed;
+    ValueAnimator preview(View v){return animate(v,false,true);}
+    private Animator animate(View v,boolean opening){return animate(v,opening,false);}
+    private ValueAnimator animate(View v,boolean opening,boolean preview){
         if(speed==0||!ValueAnimator.areAnimatorsEnabled()||v.getWidth()==0||v.getHeight()==0)return null;
         View decor=v.getRootView();
         if(decor.getWidth()!=bounds[4]||decor.getHeight()!=bounds[5]){
@@ -149,7 +152,13 @@ public final class Origin extends Visibility {
         if(!card.intersect(0,0,width,height))return null;
         View back=previous==null?null:previous.get();
         if(back==v||back!=null&&!back.isAttachedToWindow())back=null;
-        return ZoomMotion.create(v,back,card,tool,mode,speed,opening);
+        ValueAnimator anim=ZoomMotion.create(v,preview?null:back,card,preview?null:tool,mode,speed,opening);
+        if(anim!=null&&!opening&&!preview&&committed>0){
+            anim.setFloatValues(1f-committed,0f);
+            anim.setDuration(Math.round(anim.getDuration()*(1f-committed)));
+            anim.setCurrentPlayTime(0);committed=0;
+        }
+        return anim;
     }
     static int backgroundMillis(int mode,int speed,int percent,boolean opening){
         int ms=Math.round(ZoomMotion.duration(mode,speed,opening)*(percent/100f));

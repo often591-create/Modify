@@ -53,8 +53,9 @@ public class PreinstalledActivity extends Activity {
     private final Runnable connection = () -> { if (!isFinishing() && !isDestroyed()) status.setText(statusText()); };
 
     @Override protected void onCreate(Bundle saved) {
-        super.onCreate(saved); setTitle(S.get(R.string.pre_7));
+        super.onCreate(saved);requestWindowFeature(android.view.Window.FEATURE_NO_TITLE); setTitle(S.get(R.string.pre_7));
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
+        ToolFinder.bar(this,box,R.string.pre_7);
         int pad = (int) (12 * getResources().getDisplayMetrics().density); box.setPadding(pad, pad, pad, pad);
         view=new ListView(this);
         view.setOnApplyWindowInsetsListener((v, insets) -> {

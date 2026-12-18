@@ -23,6 +23,12 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
     private final List<double[]> history=new ArrayList<>();
     private final List<Long> times=new ArrayList<>();
     private TextView summary;
+    private Button overlay;
+    private void refreshOverlay(){
+        if(overlay==null)return;
+        String caption=getString(FloatingMonitor.running?R.string.field_stop:R.string.field_overlay);
+        if(!caption.contentEquals(overlay.getText()))overlay.setText(caption);
+    }
     private int metric;
     private PulseBoard.Trend chart;
     private TextView[] cells;
@@ -46,7 +52,7 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
     }
     boolean watching(){return tab==1;}
     @Override protected void onResume(){
-        super.onResume();resumed=true;Shell.connect();
+        super.onResume();resumed=true;refreshOverlay();Shell.connect();
         if(tab==0&&!flows.editing)flows.observe();
     }
     @Override protected void onPause(){resumed=false;flows.stop();super.onPause();}
@@ -144,10 +150,15 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
     void personal(){
         LinearLayout p=card(R.string.studio_top);
         check(p,R.string.studio_show,"device2",true);
+        check(p,R.string.field_compact,"slim21",true);
         button(p,R.string.studio_pin,this::guide);
         button(p,R.string.studio_auto,()->{prefs.edit().remove("pin2").apply();dirty=true;toast(R.string.studio_saved);});
         note(p,R.string.studio_why);
         LinearLayout zoom=card(R.string.studio_chips);
+        if(Build.VERSION.SDK_INT>=34){
+            check(zoom,R.string.field_gesture,"follow21",true);
+            note(zoom,R.string.field_gesture_help);
+        }
         slider(zoom,R.string.studio_dur,"duration2",100,50,160);
         slider(zoom,R.string.studio_corner,"corner2",28,0,45);
         slider(zoom,R.string.studio_depth,"depth2",100,0,150);
@@ -173,6 +184,21 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
         });
         if(prefs.contains(StudioProfile.UNDO))button(backup,R.string.studio_rollback,()->confirm(prefs.getString(StudioProfile.UNDO,"")));
     }
+    String settingValue(String value){
+        if(value.equals("—"))return getString(R.string.field_fallback);
+        if(value.equals("true"))return getString(R.string.field_on);
+        if(value.equals("false"))return getString(R.string.field_off);
+        ToolCatalog.Tool tool=ToolCatalog.byName(value);
+        return tool==null?value:getString(tool.title);
+    }
+    String settingName(String k){
+        String[] keys={"device2","slim21","float2","metrics2","cadence2","pin2","duration2","depth2","corner2","follow21","compact","stars","zoomStyle"};
+        int[] names={R.string.studio_show,R.string.field_compact,R.string.studio_hud,R.string.studio_metrics,
+            R.string.studio_clock,R.string.studio_pin,R.string.studio_dur,R.string.studio_depth,R.string.studio_corner,
+            R.string.field_gesture,R.string.exp_dense,R.string.desk_stars,R.string.profile_title};
+        for(int i=0;i<keys.length;i++)if(keys[i].equals(k))return getString(names[i]);
+        return k;
+    }
     void confirm(String raw){
         try{
             JSONObject data=StudioProfile.check(raw);
@@ -183,7 +209,7 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
             int count=0;
             for(String k:keys){
                 String old=before.optString(k,"—"),value=data.optString(k,"—");
-                if(!old.equals(value)){count++;changes.append(k).append("   ").append(old).append(" → ").append(value).append('\n');}
+                if(!old.equals(value)){count++;changes.append(settingName(k)).append("   ").append(settingValue(old)).append(" → ").append(settingValue(value)).append('\n');}
             }
             if(count==0){toast(R.string.depth_same);return;}
             new AlertDialog.Builder(this).setTitle(R.string.studio_confirm).setMessage(changes)
@@ -279,6 +305,13 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
                 d.dismiss();prefs.edit().putInt("cadence2",n).apply();draw();
             }).show());
         check(top,R.string.studio_hud,"float2",false);note(top,R.string.studio_hudnote);
+        overlay=Ui.button(top,getString(R.string.field_overlay),v->{
+            if(!FloatingMonitor.running&&getString(R.string.field_stop).contentEquals(((Button)v).getText())){
+                refreshOverlay();return;
+            }
+            FloatingMonitor.offer(this);
+        });
+        overlay.setTag("monitor.external");refreshOverlay();
         button(top,R.string.studio_devicesample,()->{
             if(history.isEmpty()){toast(R.string.studio_nodata);return;}
             StringBuilder csv=new StringBuilder("unix_ms,").append(String.join(",",PulseBoard.LABEL)).append("\r\n");
@@ -305,6 +338,7 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
         button(advanced,R.string.studio_devices,()->jump("ADB_HOST"));
     }
     @Override public void sample(double[] data){
+        refreshOverlay();
         if(!watching()||paused||chart==null)return;
         if(history.size()>=60){history.remove(0);times.remove(0);}
         history.add(data);times.add(System.currentTimeMillis());chart.add(data[metric]);repaint();

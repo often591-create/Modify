@@ -76,6 +76,11 @@ run_stage 'Prepare AVD directory' 20s mkdir -p "$ANDROID_AVD_HOME"
 avd_path="$ANDROID_AVD_HOME/modify-smoke.avd"
 run_stage 'Create AVD' 90s avdmanager create avd --force --name modify-smoke --package "$image" --device pixel --path "$avd_path" <<< 'no'
 test -s "$avd_path/config.ini"
+if [ "$api" = 35 ]; then
+  # Keep the phone width at 411 dp while reducing first-boot software rendering cost.
+  sed -i -E '/^hw\.lcd\.(width|height|density) *=/d' "$avd_path/config.ini"
+  printf 'hw.lcd.width=720\nhw.lcd.height=1280\nhw.lcd.density=280\n' >> "$avd_path/config.ini"
+fi
 # Pin the index to the same directory for command-line-tools and emulator versions
 # that otherwise choose different default user configuration locations.
 printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-%s\n' "$avd_path" "$api" > "$ANDROID_AVD_HOME/modify-smoke.ini"
@@ -118,6 +123,10 @@ run_stage 'Disable window animations' 20s adb -e shell settings put global windo
 run_stage 'Disable transition animations' 20s adb -e shell settings put global transition_animation_scale 0
 run_stage 'Disable animator animations' 20s adb -e shell settings put global animator_duration_scale 0
 run_stage 'Unlock emulator' 20s adb -e shell input keyevent 82
+if [ "$api" = 35 ]; then
+  # Avoid launching test activities during package and launcher initialization.
+  run_stage 'Wait for boot broadcasts' 120s adb -e shell am wait-for-broadcast-idle
+fi
 apk_files=(ci-apks/Modify-v*.apk)
 test "${#apk_files[@]}" -eq 1
 # Fresh install of a copy signed by an unrelated test-only key must fail at startup.

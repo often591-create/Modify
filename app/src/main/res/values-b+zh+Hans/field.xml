@@ -114,4 +114,9 @@
     <string name="field_actions">分析与操作</string>
     <string name="field_metrics">电量与内存监控</string>
     <string name="field_clear_archive">保存后会删除之前保留的报告明细。要继续吗？</string>
+    <string name="field_output_file">转换文件</string>
+    <string name="field_output_pages">PDF页面</string>
+    <string name="field_output_merge">合并图片</string>
+    <string name="field_output_image">转换图片</string>
+    <string name="field_output_count">请选择符合格式的文件数量，批量处理最多 32 个。</string>
 </resources>

@@ -114,4 +114,9 @@
     <string name="field_actions">Analysis and controls</string>
     <string name="field_metrics">Battery and memory monitor</string>
     <string name="field_clear_archive">Saving will remove previous report snapshots. Continue?</string>
+    <string name="field_output_file">Converted-file</string>
+    <string name="field_output_pages">PDF-pages</string>
+    <string name="field_output_merge">Merged-images</string>
+    <string name="field_output_image">Converted-image</string>
+    <string name="field_output_count">Choose a compatible number of files. Select up to 32 for batch conversion.</string>
 </resources>

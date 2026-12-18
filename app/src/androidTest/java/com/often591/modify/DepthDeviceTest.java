@@ -613,6 +613,8 @@ public final class DepthDeviceTest {
     }
     @Test public void convertPreviewCanBeCancelled(){
         screen(ConvertActivity.class,a->{
+            assertEquals("Modify-"+a.getString(R.string.field_output_file)+".html",a.suggestedName(ConvertPolicy.Mode.TEXT_HTML));
+            assertEquals("Modify-"+a.getString(R.string.field_output_image)+".png",a.suggestedName(ConvertPolicy.Mode.PNG));
             List<Uri> sources=get(a,"sources");List<String> names=get(a,"sourceNames");
             for(int i=1;i<=3;i++){sources.add(Uri.parse("content://test/"+i));names.add("item"+i);}
             call(a,"arrangeInputs");

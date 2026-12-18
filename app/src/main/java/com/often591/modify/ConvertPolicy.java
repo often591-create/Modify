@@ -79,8 +79,10 @@ final class ConvertPolicy {
         return factor;
     }
     static String filename(Mode mode,int count) {
-        return "Modify-"+(mode.extended()?"转换文件":mode.pdfInput?"PDF页面":mode.multiple?"合并图片":"转换图片")
-                + (mode.multiple?"-"+count+"个":"")+mode.suffix;
+        return filename(mode,count,"Converted");
+    }
+    static String filename(Mode mode,int count,String label) {
+        return "Modify-"+label+(mode.multiple?"-"+count:"")+mode.suffix;
     }
     private ConvertPolicy(){}
 }

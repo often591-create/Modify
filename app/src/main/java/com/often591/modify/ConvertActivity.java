@@ -253,12 +253,17 @@ public final class ConvertActivity extends Activity {
         generation++;detecting=false;sources.clear();offered.clear();selected=null;pending=null;restoreChoice=null;
         choices.removeAllViews();detected.setText("");resultUri=null;bar.setProgress(0);
     }
+    String suggestedName(ConvertPolicy.Mode mode){
+        int label=mode.extended()?R.string.field_output_file:mode.pdfInput?R.string.field_output_pages:
+            mode.multiple?R.string.field_output_merge:R.string.field_output_image;
+        return ConvertPolicy.filename(mode,sources.size(),getString(label));
+    }
     private void save(){
         if(busy||picker!=0||detecting||sources.isEmpty())return;
-        try{
-            if(selected==null||!offered.contains(selected))throw new IllegalArgumentException(getString(R.string.cv_pick_format));
-            pending=selected;ConvertPolicy.validate(pending,sources.size());
-        }catch(IllegalArgumentException e){state.setText(e.getMessage());return;}
+        if(selected==null||!offered.contains(selected)){state.setText(R.string.cv_pick_format);return;}
+        try{ConvertPolicy.validate(selected,sources.size());}
+        catch(IllegalArgumentException e){state.setText(R.string.field_output_count);return;}
+        pending=selected;
         if(pending.folder()){
             Intent tree=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
             state.setText(getString(R.string.cv_pick_folder));
@@ -266,7 +271,7 @@ public final class ConvertActivity extends Activity {
             return;
         }
         Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                .setType(pending.mime).putExtra(Intent.EXTRA_TITLE,ConvertPolicy.filename(pending,sources.size()));
+                .setType(pending.mime).putExtra(Intent.EXTRA_TITLE,suggestedName(pending));
         try{picker=SAVE;refresh();startActivityForResult(intent,SAVE);}catch(RuntimeException e){picker=0;pending=null;refresh();state.setText(getString(R.string.cv_save_fail,e.getMessage()));}
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
@@ -651,7 +656,7 @@ public final class ConvertActivity extends Activity {
         favorites.setText(getString(R.string.cv_pinned_total,count));
         outcome.setVisibility(selected!=null&&has&&!busy&&!detecting?View.VISIBLE:View.GONE);
         if(selected!=null)outcome.setText(getString(R.string.cv_outcome,ConvertLabels.mode(this,selected),sources.size(),
-            selected.folder()?getString(R.string.cv_folder_result):ConvertPolicy.filename(selected,sources.size())));
+            selected.folder()?getString(R.string.cv_folder_result):suggestedName(selected)));
         bar.setVisibility(busy||detecting?View.VISIBLE:View.GONE);
         if(detecting)bar.setIndeterminate(true);
         choose.setVisibility(busy?View.GONE:View.VISIBLE);choose.setEnabled(idle);

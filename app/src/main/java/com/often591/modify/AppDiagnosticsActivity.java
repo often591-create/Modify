@@ -60,7 +60,7 @@ public final class AppDiagnosticsActivity extends Activity {
         copy=Ui.button(box,getString(R.string.appdiag_copy),v->{
             if(snapshot!=null)Desk.copyReport(this,getString(R.string.appdiag_title),report(snapshot,0,snapshot.components.size(),96_000)+"\n\n"+memory.getText());
         });
-        Ui.button(box,getString(R.string.perm_0),v->startActivity(new Intent(this,PermissionsActivity.class).putExtra("package",pkg)));
+        Ui.button(box,getString(R.string.perm_0),v->Origin.open(this,v,new Intent(this,PermissionsActivity.class).putExtra("package",pkg)));
         LinearLayout navigation=Desk.line(this,true);box.addView(navigation);
         previous=Ui.button(navigation,getString(R.string.appdiag_previous),v->{if(page>0){page--;renderPage();}});
         previous.setLayoutParams(Desk.flex());

@@ -60,7 +60,7 @@ public final class LabActivity extends Activity {
         top(this,page,getString(R.string.lab_title),v->new AlertDialog.Builder(this)
             .setTitle(R.string.lab_title).setMessage(R.string.lab_help).setPositiveButton(android.R.string.ok,null).show());
         LinearLayout card=panel(page);
-        Desk.secondary(Ui.button(card,getString(R.string.sensor_title),v->startActivity(new Intent(this,SensorScopeActivity.class))));
+        Desk.secondary(Ui.button(card,getString(R.string.sensor_title),v->Origin.open(this,v,new Intent(this,SensorScopeActivity.class))));
         Ui.text(card,getString(R.string.lab_note),13);
         LinearLayout row=line(this,true);card.addView(row);
         row.addView(label(this,getString(R.string.lab_every),14,ink(this),true),flex());

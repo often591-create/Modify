@@ -152,7 +152,7 @@ public class HistoryActivity extends BaseActivity {
         box.setFocusable(true);
         box.setBackgroundResource(android.R.drawable.list_selector_background);
         box.setContentDescription(name + com.often591.modify.wifi.data.Lang.fw(c, "，") + line);
-        box.setOnClickListener(v -> c.startActivity(new Intent(c, SessionActivity.class).putExtra(SessionActivity.ID, s.id)));
+        box.setOnClickListener(v -> com.often591.modify.Origin.open(c,v,new Intent(c, SessionActivity.class).putExtra(SessionActivity.ID, s.id)));
         return box;
     }
 }

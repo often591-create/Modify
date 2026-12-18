@@ -117,7 +117,7 @@ public class SessionActivity extends BaseActivity {
                             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
                     finish();
                 }));
-            actions.addView(Ui.button(this, getString(R.string.wd_floor_plan), v -> startActivity(new Intent(this, FloorPlanActivity.class)
+            actions.addView(Ui.button(this, getString(R.string.wd_floor_plan), v -> com.often591.modify.Origin.open(this,v,new Intent(this, FloorPlanActivity.class)
                     .putExtra(FloorPlanActivity.SESSION, s.id))));
         }
         actions.addView(Ui.button(this, getString(R.string.wd_share_summary), v -> Share.text(this, summaryText, names())));

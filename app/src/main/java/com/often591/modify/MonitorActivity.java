@@ -69,7 +69,7 @@ public class MonitorActivity extends Activity {
                     .setPositiveButton(android.R.string.ok,null).show();
         });
         if(getSharedPreferences("home",0).getBoolean("pro",false))
-            Ui.button(box,getString(R.string.lab_title),v->startActivity(new Intent(this,LabActivity.class)));
+            Ui.button(box,getString(R.string.lab_title),v->Origin.open(this,v,new Intent(this,LabActivity.class)));
         trend=LiveTrend.attachTo(box);
         android.widget.CheckBox sourceColumn=new android.widget.CheckBox(this);
         sourceColumn.setTag("monitor.csv.source");

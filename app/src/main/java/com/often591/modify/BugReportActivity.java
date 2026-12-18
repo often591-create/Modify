@@ -101,8 +101,8 @@ public final class BugReportActivity extends Activity {
         last=Ui.button(box,getString(R.string.bug_last),v->{
             if(worker!=null)return;
             if(new File(getCacheDir(),"report-current/"+ReportBundle.INDEX_FILE).isFile())
-                startActivity(new Intent(this,ReportOverviewActivity.class));
-            else startActivity(new Intent(this, LogReportActivity.class).putExtra("reopen", true));
+                Origin.open(this,v,new Intent(this,ReportOverviewActivity.class));
+            else Origin.open(this,v,new Intent(this, LogReportActivity.class).putExtra("reopen", true));
         });
         Desk.secondary(last);
         clear=Ui.button(box,getString(R.string.rep_clear),v->new android.app.AlertDialog.Builder(this)

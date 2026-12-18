@@ -71,7 +71,7 @@ final class SurveyPage extends Page {
         LinearLayout list = Ui.card(page, a.getString(R.string.wd_survey_recent));
         recent = Ui.column(a);
         list.addView(recent);
-        list.addView(Ui.button(a, a.getString(R.string.wd_open_history), v -> a.startActivity(new Intent(a, HistoryActivity.class))));
+        list.addView(Ui.button(a, a.getString(R.string.wd_open_history), v -> com.often591.modify.Origin.open(a,v,new Intent(a, HistoryActivity.class))));
         return Ui.scroll(page);
     }
 

@@ -80,7 +80,7 @@ final class HomePage extends Page {
         LinearLayout al = Ui.card(page, a.getString(R.string.wd_recent_alerts));
         alerts = Ui.body(a, "");
         al.addView(alerts);
-        al.addView(Ui.button(a, a.getString(R.string.wd_open_history), v -> a.startActivity(new Intent(a, HistoryActivity.class))));
+        al.addView(Ui.button(a, a.getString(R.string.wd_open_history), v -> com.often591.modify.Origin.open(a,v,new Intent(a, HistoryActivity.class))));
         return Ui.scroll(page);
     }
 

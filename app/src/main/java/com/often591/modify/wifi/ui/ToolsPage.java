@@ -106,7 +106,7 @@ final class ToolsPage extends Page {
         dev.addView(devices);
 
         LinearLayout more = Ui.card(page, a.getString(R.string.wd_more_card));
-        more.addView(Ui.button(a, a.getString(R.string.wd_download_mode), v -> a.startActivity(new Intent(a, DownloadActivity.class))));
+        more.addView(Ui.button(a, a.getString(R.string.wd_download_mode), v -> com.often591.modify.Origin.open(a,v,new Intent(a, DownloadActivity.class))));
         CheckBox latency = new CheckBox(a);
         latency.setText(R.string.wd_low_latency);
         latency.setTextColor(a.getColor(R.color.wd_text));
@@ -114,9 +114,9 @@ final class ToolsPage extends Page {
         latency.setOnCheckedChangeListener((b, on) -> { Prefs.put(a, "lowLatency", on); a.lowLatency(true); });
         more.addView(latency);
         more.addView(Ui.note(a, a.getString(R.string.wd_low_latency_note)));
-        more.addView(Ui.pair(a, Ui.button(a, a.getString(R.string.wd_open_history), v -> a.startActivity(new Intent(a, HistoryActivity.class))),
-                Ui.button(a, a.getString(R.string.wd_settings), v -> a.startActivity(new Intent(a, SettingsActivity.class)))));
-        more.addView(Ui.button(a, a.getString(R.string.wd_about), v -> a.startActivity(new Intent(a, AboutActivity.class))));
+        more.addView(Ui.pair(a, Ui.button(a, a.getString(R.string.wd_open_history), v -> com.often591.modify.Origin.open(a,v,new Intent(a, HistoryActivity.class))),
+                Ui.button(a, a.getString(R.string.wd_settings), v -> com.often591.modify.Origin.open(a,v,new Intent(a, SettingsActivity.class)))));
+        more.addView(Ui.button(a, a.getString(R.string.wd_about), v -> com.often591.modify.Origin.open(a,v,new Intent(a, AboutActivity.class))));
         return Ui.scroll(page);
     }
 

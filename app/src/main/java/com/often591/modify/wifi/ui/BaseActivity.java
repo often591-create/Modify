@@ -114,7 +114,7 @@ public abstract class BaseActivity extends Activity {
             up.setColorFilter(getColor(R.color.wd_text));
             up.setBackground(null);
             up.setContentDescription(getString(R.string.wd_back));
-            up.setOnClickListener(v -> finish());
+            up.setOnClickListener(v -> finishAfterTransition());
             bar.addView(up, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
         }
         TextView t = new TextView(this);

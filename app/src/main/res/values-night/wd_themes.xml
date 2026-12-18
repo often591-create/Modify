@@ -4,6 +4,7 @@
         <item name="android:colorPrimary">@color/wd_accent</item>
         <item name="android:colorAccent">@color/wd_accent</item>
         <item name="android:windowBackground">@color/wd_bg</item>
+        <item name="android:windowActivityTransitions">true</item>
         <item name="android:statusBarColor">@color/wd_bg</item>
         <item name="android:navigationBarColor">@color/wd_surface</item>
         <item name="android:windowLightStatusBar">false</item>

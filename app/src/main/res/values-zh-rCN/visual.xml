@@ -3,4 +3,5 @@
     <string name="visual_preview">预览转场</string>
     <string name="visual_sample">%1$s · %2$s</string>
     <string-array name="visual_names"><item>海蓝</item><item>翡翠</item><item>鸢紫</item><item>玫瑰</item></string-array>
+    <string name="origin_motion">从工具展开，返回时缩回原位</string>
 </resources>

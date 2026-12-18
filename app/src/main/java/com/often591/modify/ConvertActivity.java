@@ -69,7 +69,7 @@ public final class ConvertActivity extends Activity {
         LinearLayout page=Ui.page(this);
         Desk.top(this,page,getString(R.string.cv_title),v->help());
         if(getSharedPreferences("home",0).getBoolean("pro",false))
-            Desk.secondary(Ui.button(page,getString(R.string.dev_title),v->startActivity(new Intent(this,DeveloperToolsActivity.class))));
+            Desk.secondary(Ui.button(page,getString(R.string.dev_title),v->Origin.open(this,v,new Intent(this,DeveloperToolsActivity.class))));
         steps=Desk.steps(page,R.string.desk_picked,R.string.desk_format,R.string.desk_output);
         intro=Desk.line(this,false);page.addView(intro);
         Desk.banner(intro,R.drawable.desk_convert,getString(R.string.cv_head),getString(R.string.desk_cv_tip));

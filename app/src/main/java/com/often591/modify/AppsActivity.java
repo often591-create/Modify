@@ -233,7 +233,7 @@ public final class AppsActivity extends Activity {
         appList.setOnItemLongClickListener((p,v,pos,id)->{
             App app=adapter.getItem(pos);
             if(!busy()&&!selecting&&app!=null&&app.installed){
-                startActivity(new Intent(this,AppDiagnosticsActivity.class).putExtra("package",app.pkg));
+                Origin.open(this,v,new Intent(this,AppDiagnosticsActivity.class).putExtra("package",app.pkg));
                 return true;
             }
             return false;

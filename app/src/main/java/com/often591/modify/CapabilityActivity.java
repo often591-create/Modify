@@ -107,7 +107,7 @@ public final class CapabilityActivity extends Activity {
         auth.setTextSize(14);pad(auth,12,9);
         gap(root,8);LinearLayout actions=stack?line(this,false):row(root);
         if(stack)root.addView(actions,lp(-1,-2));
-        audit=button(actions,R.string.pa_audit,v->startActivity(new Intent(this,SpecialAccessActivity.class)),false);
+        audit=button(actions,R.string.pa_audit,v->Origin.open(this,v,new Intent(this,SpecialAccessActivity.class)),false);
         audit.setTag("pa.audit");
         baseline=button(actions,R.string.pa_baseline,v->manageBaseline(),false);
         save=button(actions,R.string.pa_export,v->export(),false);
@@ -514,7 +514,7 @@ public final class CapabilityActivity extends Activity {
         TextView name=label(this,row.label,16,ink(this),true);name.setMaxLines(2);title.addView(name,flex());
         if(pair.now!=null){
             title.addView(icon(this,R.drawable.desk_chevron,blue(this)),lp(dp(this,19),dp(this,19)));
-            card.setOnClickListener(v->startActivity(new Intent(this,PermissionsActivity.class).putExtra("package",row.pkg)));
+            card.setOnClickListener(v->Origin.open(this,v,new Intent(this,PermissionsActivity.class).putExtra("package",row.pkg)));
         }
         TextView id=label(this,row.pkg,12,Ui.muted(this),false);id.setTextIsSelectable(true);card.addView(id);
         gap(card,6);

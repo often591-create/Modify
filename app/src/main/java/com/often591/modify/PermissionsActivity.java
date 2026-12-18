@@ -74,7 +74,7 @@ public final class PermissionsActivity extends Activity {
         LinearLayout actions=line(this,true);card.addView(actions);
         Button links=Ui.button(actions,getString(R.string.pa_special),v->AccessLinks.show(this,pkg));links.setLayoutParams(flex());
         action(actions,R.drawable.desk_history,getString(R.string.pa_history),v->
-                startActivity(new Intent(this,ModuleActivity.class).putExtra("module",Module.HISTORY.name())));
+                Origin.open(this,v,new Intent(this,ModuleActivity.class).putExtra("module",Module.HISTORY.name())));
         ops=Ui.button(card,getString(R.string.pa_ops),v->inspect());ops.setTag("perm.ops");secondary(ops);ops.setEnabled(false);
         gap(box,12);
         search=new EditText(this);search.setTag("perm.search");search.setHint(R.string.pa_find);

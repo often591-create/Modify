@@ -110,6 +110,67 @@ public final class DepthDeviceTest {
             });
         }
     }
+    @Test public void originUsesVisibleCardNotItsRow(){
+        screen(MainActivity.class,a->{
+            View decor=a.getWindow().getDecorView();
+            View card=decor.findViewWithTag("tool.WORKBENCH");
+            assertNotNull(card);
+            card.requestRectangleOnScreen(new android.graphics.Rect(0,0,card.getWidth(),card.getHeight()),true);
+            int[] bounds=Origin.capture(a,card);
+            assertTrue(Origin.valid(bounds));
+            android.graphics.Rect actual=new android.graphics.Rect();
+            assertTrue(card.getGlobalVisibleRect(actual));
+            assertEquals(actual,new android.graphics.Rect(bounds[0],bounds[1],bounds[2],bounds[3]));
+            assertNull(Origin.capture(a,new View(a)));
+            assertFalse(Origin.valid(new int[]{2,1,1,5,8,8}));
+            assertFalse(Origin.valid(new int[]{0,1,12,8,8,8}));
+            assertFalse(Origin.valid(new int[]{1,2}));
+            assertTrue(a.getWindow().hasFeature(Window.FEATURE_ACTIVITY_TRANSITIONS));
+        });
+    }
+    @Test public void originAnimationReturnsToSameCenterAndResets(){
+        screen(MainActivity.class,a->{
+            ViewGroup decor=(ViewGroup)a.getWindow().getDecorView();
+            ViewGroup page=a.findViewById(android.R.id.content);
+            int w=decor.getWidth(),h=decor.getHeight();
+            int[] bounds={w/2,h/2,3*w/4,3*h/4,w,h};
+            Origin origin=new Origin(bounds,1);
+            android.animation.ValueAnimator enter=(android.animation.ValueAnimator)origin.onAppear(decor,page,null,null);
+            if(!android.animation.ValueAnimator.areAnimatorsEnabled()){assertNull(enter);return;}
+            assertNotNull(enter);
+            assertEquals(page.getScaleX(),page.getScaleY(),0f);
+            assertEquals(.25f,page.getScaleX(),.02f);
+            float x=page.getTranslationX(),y=page.getTranslationY();
+            assertTrue(x>0&&y>0);
+            enter.start();enter.end();
+            assertEquals(1,page.getScaleX(),0f);
+            android.animation.ValueAnimator exit=(android.animation.ValueAnimator)origin.onDisappear(decor,page,null,null);
+            exit.start();exit.setCurrentPlayTime(exit.getDuration()-1);
+            assertEquals(x,page.getTranslationX(),2f);assertEquals(y,page.getTranslationY(),2f);
+            exit.cancel();
+            assertEquals(0,page.getTranslationX(),0f);assertEquals(0,page.getTranslationY(),0f);
+            assertEquals(1,page.getAlpha(),0f);assertEquals(1,page.getScaleX(),0f);
+            bounds[4]++;
+            assertNull(origin.onDisappear(decor,page,null,null));
+        });
+    }
+    @Test public void recentOrderStaysUntilTabIsReopened(){
+        android.content.SharedPreferences p=inst.getTargetContext().getSharedPreferences("home",0);
+        String before=p.getString("recent",null);
+        try{
+            p.edit().putString("recent","CONVERT,INSTALL").apply();
+            screen(MainActivity.class,a->{
+                View root=a.getWindow().getDecorView();
+                root.findViewWithTag("home.tab.2").performClick();
+                assertEquals("CONVERT,INSTALL",get(a,"recentSnapshot"));
+                p.edit().putString("recent","INSTALL,CONVERT").apply();
+                call(a,"render");
+                assertEquals("CONVERT,INSTALL",get(a,"recentSnapshot"));
+                root.findViewWithTag("home.tab.2").performClick();
+                assertEquals("INSTALL,CONVERT",get(a,"recentSnapshot"));
+            });
+        }finally{p.edit().putString("recent",before).apply();}
+    }
     @Test public void palettePreviewLeavesSavedThemeUntouchedOnCancel(){
         int initial=Palette.choice(inst.getTargetContext());
         int next=(initial+1)%4;
@@ -140,7 +201,7 @@ public final class DepthDeviceTest {
             });
         }finally{
             android.content.SharedPreferences.Editor e=p.edit();
-            for(String key:new String[]{"palette","style","layout","motion","compact","touchFeedback"}){
+            for(String key:new String[]{"palette","style","layout","motion","compact","touchFeedback","origin"}){
                 Object v=before.get(key);
                 if(v instanceof Integer)e.putInt(key,(Integer)v);
                 else if(v instanceof Boolean)e.putBoolean(key,(Boolean)v);

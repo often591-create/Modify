@@ -87,7 +87,7 @@ public final class BatchAuditActivity extends Activity {
     }
     private void add(Result result){
         if(changed.isChecked()&&!result.different)return;
-        Ui.card(rows,result.pkg,result.report,v->startActivity(new Intent(this,DiagnosticHistoryActivity.class)
+        Ui.card(rows,result.pkg,result.report,v->Origin.open(this,v,new Intent(this,DiagnosticHistoryActivity.class)
                 .putExtra("package",result.pkg)));
     }
     private void start(){

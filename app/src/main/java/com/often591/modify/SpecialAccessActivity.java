@@ -187,17 +187,17 @@ public final class SpecialAccessActivity extends Activity {
             LinearLayout card=panel(list);gap(list,10);
             LinearLayout title=line(this,true);card.addView(title,lp(-1,-2));
             TextView t=label(this,row.label,16,ink(this),true);t.setMaxLines(2);title.addView(t,flex());
-            action(title,R.drawable.desk_chevron,getString(R.string.perm_0),v->details(row));
+            action(title,R.drawable.desk_chevron,getString(R.string.perm_0),v->details(row,v));
             TextView id=label(this,row.pkg,12,Ui.muted(this),false);id.setTextIsSelectable(true);card.addView(id);
             gap(card,8);
             TextView mode=label(this,getString(R.string.pa_unchecked),14,blue(this),true);
             values.add(mode);card.addView(mode);
             secondary(Ui.button(card,getString(R.string.pa_open),v->AccessLinks.open(this,row.pkg,selected.page)));
-            card.setOnClickListener(v->details(row));
+            card.setOnClickListener(v->details(row,v));
         }
     }
-    private void details(AccessPolicy.Row row){
-        startActivity(new Intent(this,PermissionsActivity.class).putExtra("package",row.pkg));
+    private void details(AccessPolicy.Row row,android.view.View from){
+        Origin.open(this,from,new Intent(this,PermissionsActivity.class).putExtra("package",row.pkg));
     }
     private void stop(){
         generation++;reading=false;

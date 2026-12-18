@@ -39,6 +39,17 @@ final class ToolProfiles {
     }
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("home",0);}
     private static String key(Module m,String field){return "tool."+m.name()+"."+field;}
+    static int destinationSpeed(Context c,Intent intent){
+        String type=intent.getComponent().getClassName();
+        Module owner=null;
+        if(type.equals(DeveloperToolsActivity.class.getName()))
+            owner=intent.getBooleanExtra("time",false)?Module.CLOCK:Module.CONVERT;
+        else for(Map.Entry<Class<?>,Module> entry:pages.entrySet()){
+            if(entry.getKey().getName().equals(type)){owner=entry.getValue();break;}
+        }
+        int global=prefs(c).getInt("motion",1);
+        return owner==null?global:prefs(c).getInt(key(owner,"motion"),global);
+    }
     static int choice(Context c,String field,int fallback){
         SharedPreferences p=prefs(c);
         int global=p.getInt(field,fallback);

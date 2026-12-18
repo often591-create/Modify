@@ -157,7 +157,10 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
             pending.put(activity, true);
     }
     @Override public void onActivityStarted(Activity a) {
-        if(ours(a))Palette.systemBars(a);
+        if(ours(a)){
+            Palette.systemBars(a);
+            if(Origin.prepare(a)){pending.remove(a);return;}
+        }
         if (pending.remove(a) == null || a.isFinishing() || speed(a)==0) return;
         ViewGroup root=a.findViewById(android.R.id.content);
         if (root!=null && root.getChildCount()>0) enter(root.getChildAt(0),ToolProfiles.choice(a,"style",0));
@@ -165,7 +168,7 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
     @SuppressWarnings("deprecation")
     @Override public void onActivityPaused(Activity a) {
         FrameProfiler.detach(a);
-        if (Build.VERSION.SDK_INT < 34 && a.isFinishing() && !a.isTaskRoot() && ours(a)){
+        if (Build.VERSION.SDK_INT < 34 && a.isFinishing() && !a.isTaskRoot() && ours(a) && !Origin.active(a)){
             int s=speed(a);
             a.overridePendingTransition(returnResource(s),exitResource(ToolProfiles.choice(a,"style",0),s));
         }
@@ -175,7 +178,7 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
     }
     @Override public void onActivityResumed(Activity a) {
         // A recreated activity does not replay its entrance, but still needs the close transition.
-        if(Build.VERSION.SDK_INT>=34&&ours(a)&&!a.isTaskRoot()){
+        if(Build.VERSION.SDK_INT>=34&&ours(a)&&!a.isTaskRoot()&&!Origin.active(a)){
             int s=speed(a);
             a.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE,returnResource(s),
                     exitResource(ToolProfiles.choice(a,"style",0),s));

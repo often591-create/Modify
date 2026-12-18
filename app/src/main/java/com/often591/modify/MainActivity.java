@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
     private ImageView clear,disclosure;
     private boolean pro,expanded,resumed;
     private int tab;
+    private String recentSnapshot;
     private int category;
     private android.widget.HorizontalScrollView categories;
     private final List<TextView> filters=new ArrayList<>();
@@ -79,7 +80,7 @@ public class MainActivity extends Activity {
         compact=prefs.getBoolean("compact",false);
         category=saved==null?0:saved.getInt("category",0);
         stars=new HashSet<>(prefs.getStringSet("stars",java.util.Collections.emptySet()));
-        if(saved!=null){tab=saved.getInt("tab");expanded=saved.getBoolean("expanded");}
+        if(saved!=null){recentSnapshot=saved.getString("recentSnapshot");tab=saved.getInt("tab");expanded=saved.getBoolean("expanded");}
         page=Ui.page(this);
         // Focusing the tall content child scrolls it past the status-bar inset on API 35.
         // Keep the viewport focused until the user actually taps the search field.
@@ -92,13 +93,13 @@ public class MainActivity extends Activity {
         device=new DevicePanel(this);device.setTag("home.device");device.setOnClickListener(v->metrics());
         page.addView(device,lp(-1,-2));
         buildAccess();
-        download=Ui.button(page,"",v->launch(ToolCatalog.byName("DOWNLOAD")));
+        download=Ui.button(page,"",v->launch(ToolCatalog.byName("DOWNLOAD"),v));
         download.setVisibility(View.GONE);secondary(download);
         gap(page,14);
         query=new EditText(this);query.setHint(R.string.desk_search);query.setTag("home.query");
         query.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(96)});
         searchBar=searchBox(page,query);
-        tasks=new TaskGuide(this,page,this::launch);
+        tasks=new TaskGuide(this,page,t->launch(t,tasks.entry));
         clear=action(searchBar,R.drawable.desk_clear,getString(R.string.desk_clear),v->{query.setText("");endInput();});
         clear.setVisibility(View.GONE);
         tools=new SegmentBar(this);page.addView(tools,lp(-1,-2));gap(page,1);
@@ -109,7 +110,7 @@ public class MainActivity extends Activity {
             t.setTag("home.tab."+i);t.setMinHeight(dp(this,50));t.setGravity(Gravity.CENTER);
             Motion.press(t);
             t.setOnClickListener(v->{
-                Motion.tap(v);int dir=n-tab;tab=n;
+                Motion.tap(v);int dir=n-tab;tab=n;recentSnapshot=null;
                 if(n==0){category=0;categories.scrollTo(0,0);}
                 endInput();render();Motion.page(grid,dir);
             });
@@ -282,6 +283,9 @@ public class MainActivity extends Activity {
             public void onNothingSelected(android.widget.AdapterView<?> p){}
         });
         android.widget.CheckBox touch=new android.widget.CheckBox(this),dense=new android.widget.CheckBox(this);
+        android.widget.CheckBox origin=new android.widget.CheckBox(this);
+        origin.setText(R.string.origin_motion);origin.setTag("motion.origin");
+        origin.setChecked(prefs.getBoolean("origin",true));content.addView(origin);
         touch.setText(R.string.exp_touch);touch.setChecked(prefs.getBoolean("touchFeedback",false));
         dense.setText(R.string.exp_dense);dense.setChecked(compact);content.addView(touch);content.addView(dense);
         Ui.section(content,getString(R.string.personal_layout));
@@ -295,7 +299,7 @@ public class MainActivity extends Activity {
         show(new AlertDialog.Builder(this).setTitle(R.string.exp_settings).setView(s)
                 .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->{
                     int choice=speeds.indexOfChild(speeds.findViewById(speeds.getCheckedRadioButtonId()));
-                    prefs.edit().putInt("palette",Math.max(0,swatches.indexOfChild(swatches.findViewById(swatches.getCheckedRadioButtonId()))))
+                    prefs.edit().putBoolean("origin",origin.isChecked()).putInt("palette",Math.max(0,swatches.indexOfChild(swatches.findViewById(swatches.getCheckedRadioButtonId()))))
                             .putInt("style",Math.max(0,style.getSelectedItemPosition())).putInt("motion",Math.max(0,choice)).putBoolean("compact",dense.isChecked())
                             .putInt("layout",Math.max(0,layout.getSelectedItemPosition())).putBoolean("touchFeedback",touch.isChecked()).apply();
                     recreate();
@@ -335,7 +339,7 @@ public class MainActivity extends Activity {
     }
     private void metrics(){
         show(new AlertDialog.Builder(this).setTitle(R.string.desk_device).setView(device.trafficDetail()).setOnDismissListener(d->device.dismissDetail())
-                .setPositiveButton(R.string.desk_monitor,(d,w)->launch(ToolCatalog.byName("MONITOR")))
+                .setPositiveButton(R.string.desk_monitor,(d,w)->launch(ToolCatalog.byName("MONITOR"),device))
                 .setNegativeButton(android.R.string.cancel,null));
     }
     private void settings(){
@@ -364,6 +368,7 @@ public class MainActivity extends Activity {
     private void erase(boolean disable){
         show(new AlertDialog.Builder(this).setTitle(R.string.desk_erase).setMessage(R.string.desk_erase_hint)
                 .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->{
+                    recentSnapshot=null;
                     SharedPreferences.Editor e=prefs.edit().remove("recent");
                     if(disable)e.putBoolean("remember",false);
                     e.apply();render();
@@ -396,9 +401,9 @@ public class MainActivity extends Activity {
     private void buildAccess(){
         access=line(this,false);page.addView(access,lp(-1,-2));gap(access,10);
         LinearLayout lab=line(this,true);access.addView(lab,lp(-1,-2));
-        Button labButton=Ui.button(lab,getString(R.string.quick_lab),v->startActivity(new Intent(this,LabActivity.class)));
+        Button labButton=Ui.button(lab,getString(R.string.quick_lab),v->Origin.open(this,v,new Intent(this,LabActivity.class)));
         labButton.setTag("home.lab");labButton.setLayoutParams(flex());gap(lab,8);
-        Button quick=Ui.button(lab,getString(R.string.quick_title),v->QuickLaunch.show(this,indexes,this::launch));
+        Button quick=Ui.button(lab,getString(R.string.quick_title),v->QuickLaunch.show(this,indexes,t->launch(t,v)));
         quick.setTag("home.quick");quick.setLayoutParams(flex());secondary(quick);
         FrameProfiler.button(this,access);
         LinearLayout card=panel(access);pad(card,12,3);
@@ -476,7 +481,8 @@ public class MainActivity extends Activity {
             if(visible.equals(searchResults))return;
             searchResults=new ArrayList<>(visible);
         }else if(tab>0){
-            String raw=prefs.getString(tab==1?"pinOrder":"recent","");
+            if(tab==2&&recentSnapshot==null)recentSnapshot=prefs.getString("recent","");
+            String raw=tab==2?recentSnapshot:prefs.getString("pinOrder","");
             for(String name:raw.split(",")){
                 Tool t=ToolCatalog.byName(name);
                 if(t!=null&&(tab==2||stars.contains(name))&&!visible.contains(t))visible.add(t);
@@ -575,7 +581,7 @@ public class MainActivity extends Activity {
         LinearLayout text=line(this,false);card.addView(text,flex());
         text.addView(label(this,getString(tool.title),17,ink(this),true));gap(text,3);
         text.addView(label(this,getString(tool.note),13,Ui.dark(this)?0xffc9c6ff:0xff4a4984,false));
-        pinAction(card,tool);Motion.press(card);card.setOnClickListener(v->{Motion.tap(v);launch(tool);});
+        pinAction(card,tool);Motion.press(card);card.setOnClickListener(v->{Motion.tap(v);launch(tool,v);});
         card.setOnLongClickListener(v->toolOptions(tool));
         return card;
     }
@@ -588,7 +594,7 @@ public class MainActivity extends Activity {
         LinearLayout copy=line(this,false);row.addView(copy,flex());
         copy.addView(label(this,getString(tool.title),16,ink(this),true));
         if(!compact||tool.advanced&&!pro)copy.addView(label(this,getString(tool.advanced&&!pro?R.string.desk_pro:tool.note),13,Ui.muted(this),false));
-        pinAction(row,tool);Motion.press(row);row.setOnClickListener(v->{Motion.tap(v);launch(tool);});
+        pinAction(row,tool);Motion.press(row);row.setOnClickListener(v->{Motion.tap(v);launch(tool,v);});
         row.setOnLongClickListener(v->toolOptions(tool));return row;
     }
     private void arrange(List<Tool> current){
@@ -660,7 +666,7 @@ public class MainActivity extends Activity {
         if(action==null||!action.startsWith(key))return;
         Tool t=ToolCatalog.byName(action.substring(key.length()));
         // Route only by known module. Do not forward caller extras, URIs, grants or commands.
-        if(t!=null)launch(t);
+        if(t!=null)launch(t,null);
     }
     @Override protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);shortcut(intent);
@@ -680,7 +686,7 @@ public class MainActivity extends Activity {
         tile.addView(label,lp(-1,-2));gap(tile,5);
         TextView note=label(this,tool.advanced&&!pro?getString(R.string.desk_pro):getString(tool.note),12,Ui.muted(this),false);
         if(!compact||tool.advanced&&!pro)tile.addView(note);
-        Motion.press(tile);tile.setOnClickListener(v->{Motion.tap(v);launch(tool);});
+        Motion.press(tile);tile.setOnClickListener(v->{Motion.tap(v);launch(tool,v);});
         tile.setOnLongClickListener(v->toolOptions(tool));
         return tile;
     }
@@ -692,6 +698,9 @@ public class MainActivity extends Activity {
         star.setSelected(saved);star.setContentDescription(getString(saved?R.string.desk_unpin:R.string.desk_pin)+" · "+getString(t.title));
     }
     private void launch(Tool t){
+        launch(t,t==null?null:grid.findViewWithTag("tool."+t.module.name()));
+    }
+    private void launch(Tool t,View from){
         if(launching||t==null)return;
         endInput();
         if(!pro&&t.advanced){
@@ -701,7 +710,7 @@ public class MainActivity extends Activity {
         }
         try{
             launching=true;
-            startActivity(new Intent(this,t.module.screen()).putExtra("module",t.module.name()));
+            Origin.open(this,from,new Intent(this,t.module.screen()).putExtra("module",t.module.name()));
             if(prefs.getBoolean("remember",true))prefs.edit().putString("recent",
                     ToolSearch.promote(prefs.getString("recent",""),t.module.name(),8)).apply();
         }catch(RuntimeException ignored){launching=false;unavailable();}
@@ -711,7 +720,7 @@ public class MainActivity extends Activity {
         super.onResume();resumed=true;launching=false;Shell.listen(shellChanged);Shell.connect();refresh();
         tasks.resume();
         if(device.getVisibility()==View.VISIBLE)device.start();
-        if(tab==2)render();download.removeCallbacks(transferTick);transferTick.run();
+        download.removeCallbacks(transferTick);transferTick.run();
     }
     @Override protected void onPause(){
         resumed=false;Shell.unlisten(shellChanged);device.stop();download.removeCallbacks(transferTick);super.onPause();
@@ -722,6 +731,7 @@ public class MainActivity extends Activity {
         out.putBoolean("expanded",expanded);out.putBundle("viewport",position());
         out.putInt("queryStart",query.getSelectionStart());out.putInt("queryEnd",query.getSelectionEnd());
         if(beforeSearch!=null)out.putBundle("beforeSearch",beforeSearch);
+        if(tab==2&&recentSnapshot!=null)out.putString("recentSnapshot",recentSnapshot);
         out.putInt("category",category);
     }
     @Override public void onBackPressed(){

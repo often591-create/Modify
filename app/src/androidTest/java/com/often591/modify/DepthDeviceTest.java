@@ -103,9 +103,23 @@ public final class DepthDeviceTest {
             View[] page=new View[1];
             scenario.onActivity(a->page[0]=a.getWindow().getDecorView());
             for(int attempt=0;attempt<=8;attempt++){
-                boolean[] clean={false};
-                inst.runOnMainSync(()->clean[0]=top()==page[0]);
-                if(clean[0])break;
+                View[] focused={null};
+                // A dialog enters the window list before the system routes input to it.
+                // During dismissal the reverse can happen. Never send Back in either gap.
+                for(int tick=0;tick<120&&focused[0]==null;tick++){
+                    inst.runOnMainSync(()->{
+                        List<View> windows=roots();
+                        for(int i=windows.size()-1;i>=0;i--){
+                            View root=windows.get(i);
+                            if(root.getVisibility()!=View.VISIBLE||!root.isAttachedToWindow())continue;
+                            if(root.hasWindowFocus())focused[0]=root;
+                            break;
+                        }
+                    });
+                    if(focused[0]==null)android.os.SystemClock.sleep(50);
+                }
+                assertNotNull("No focused window in "+type.getSimpleName(),focused[0]);
+                if(focused[0]==page[0])break;
                 assertTrue("Modal still open in "+type.getSimpleName(),attempt<8);
                 inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
                 android.os.SystemClock.sleep(350);

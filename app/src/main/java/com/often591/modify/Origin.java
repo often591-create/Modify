@@ -109,7 +109,8 @@ public final class Origin extends Visibility {
         float corner=Ui.dp(v.getContext(),18);
         ViewOutlineProvider original=v.getOutlineProvider();
         boolean clipped=v.getClipToOutline();
-        float alpha=v.getAlpha();
+        // Android hides transitioning views before creating the animator and restores them
+        // in onTransitionStart. The temporary alpha is not the final content opacity.
         class Mask extends ViewOutlineProvider {
             float insetX,insetY,radius;
             @Override public void getOutline(View view,Outline out){
@@ -133,13 +134,13 @@ public final class Origin extends Visibility {
             v.invalidateOutline();
             v.setScaleX(scale);v.setScaleY(scale);
             v.setTranslationX(dx*q);v.setTranslationY(dy*q);
-            v.setAlpha(alpha*Math.min(1,p*5));
+            v.setAlpha(Math.min(1,p*5));
         };
         animator.addUpdateListener(draw);
         animator.addListener(new AnimatorListenerAdapter(){
             @Override public void onAnimationEnd(Animator a){
                 v.setOutlineProvider(original);v.setClipToOutline(clipped);
-                v.setScaleX(1);v.setScaleY(1);v.setTranslationX(0);v.setTranslationY(0);v.setAlpha(alpha);
+                v.setScaleX(1);v.setScaleY(1);v.setTranslationX(0);v.setTranslationY(0);v.setAlpha(1f);
             }
         });
         animator.setCurrentPlayTime(0);

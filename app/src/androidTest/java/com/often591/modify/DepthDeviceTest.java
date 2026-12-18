@@ -110,6 +110,47 @@ public final class DepthDeviceTest {
             });
         }
     }
+    @Test public void cardOpensVisibleToolAndReturnsToSameBounds(){
+        android.content.SharedPreferences p=inst.getTargetContext().getSharedPreferences("home",0);
+        String recent=p.getString("recent",null);
+        Instrumentation.ActivityMonitor monitor=inst.addMonitor(ConvertActivity.class.getName(),null,false);
+        final int[][] from={null};
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+            settle();
+            scenario.onActivity(a->{
+                View card=a.getWindow().getDecorView().findViewWithTag("tool.CONVERT");
+                assertNotNull(card);
+                card.requestRectangleOnScreen(new android.graphics.Rect(0,0,card.getWidth(),card.getHeight()),true);
+            });
+            settle();
+            scenario.onActivity(a->{
+                View card=a.getWindow().getDecorView().findViewWithTag("tool.CONVERT");
+                from[0]=Origin.capture(a,card);assertNotNull(from[0]);
+                assertTrue(card.performClick());
+            });
+            Activity tool=inst.waitForMonitorWithTimeout(monitor,10000);
+            assertNotNull(tool);
+            try{
+                settle();
+                android.os.SystemClock.sleep(900);
+                inst.runOnMainSync(()->{
+                    View page=tool.findViewById(android.R.id.content);
+                    assertTrue(page.isShown());
+                    assertEquals(1f,page.getAlpha(),.001f);
+                    assertEquals(1f,page.getScaleX(),.001f);
+                    assertEquals(0f,page.getTranslationY(),.001f);
+                    if(Motion.speed(tool)>0&&p.getBoolean("origin",true))assertTrue(Origin.active(tool));
+                });
+            }finally{inst.runOnMainSync(tool::finishAfterTransition);}
+            for(int n=0;n<100&&!tool.isDestroyed();n++)android.os.SystemClock.sleep(60);
+            settle();
+            scenario.onActivity(a->{
+                View card=a.getWindow().getDecorView().findViewWithTag("tool.CONVERT");
+                assertArrayEquals(from[0],Origin.capture(a,card));
+                assertEquals(1f,a.findViewById(android.R.id.content).getAlpha(),.001f);
+            });
+        }finally{inst.removeMonitor(monitor);p.edit().putString("recent",recent).apply();}
+    }
     @Test public void originUsesVisibleCardNotItsRow(){
         screen(MainActivity.class,a->{
             View decor=a.getWindow().getDecorView();
@@ -135,6 +176,7 @@ public final class DepthDeviceTest {
             int w=decor.getWidth(),h=decor.getHeight();
             int[] bounds={w/2,h/2,3*w/4,3*h/4,w,h};
             Origin origin=new Origin(bounds,1);
+            if(android.animation.ValueAnimator.areAnimatorsEnabled())page.setAlpha(0f);
             android.animation.ValueAnimator enter=(android.animation.ValueAnimator)origin.onAppear(decor,page,null,null);
             if(!android.animation.ValueAnimator.areAnimatorsEnabled()){assertNull(enter);return;}
             assertNotNull(enter);
@@ -142,7 +184,7 @@ public final class DepthDeviceTest {
             assertEquals(.25f,page.getScaleX(),.02f);
             float x=page.getTranslationX(),y=page.getTranslationY();
             assertTrue(x>0&&y>0);
-            enter.start();enter.end();
+            enter.start();enter.end();assertEquals(1,page.getAlpha(),0f);
             assertEquals(1,page.getScaleX(),0f);
             android.animation.ValueAnimator exit=(android.animation.ValueAnimator)origin.onDisappear(decor,page,null,null);
             exit.start();exit.setCurrentPlayTime(exit.getDuration()-1);

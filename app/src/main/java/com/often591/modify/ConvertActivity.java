@@ -669,5 +669,17 @@ public final class ConvertActivity extends Activity {
         AtomicBoolean token=job;if(token!=null){deleteOnCancel=true;token.set(true);}
         super.onDestroy();
     }
+    public void measurePage(com.often591.modify.PageStats p){
+        if(sources.isEmpty())return;
+        java.util.Set<String> stems=new java.util.HashSet<>(),exts=new java.util.HashSet<>();int collisions=0;
+        for(String name:sourceNames){
+            if(name==null)continue;
+            String lower=name.trim().toLowerCase(java.util.Locale.ROOT);
+            int i=lower.lastIndexOf('.');
+            if(i>0)exts.add(lower.substring(i+1));
+            if(!stems.add(i>0?lower.substring(0,i):lower))collisions++;
+        }
+        p.add(R.string.field_picked,sources.size());p.add(R.string.field_extension,exts.size());
+        p.add(R.string.field_names,collisions);p.add(R.string.field_output,offered.size());
+    }
 }
-

@@ -484,4 +484,9 @@ public final class AdbHostActivity extends Activity {
             });
         });
     }
+    public void measurePage(com.often591.modify.PageStats p){
+        p.add(R.string.studio_devices,getSharedPreferences("adbTargets",0).getAll().size());
+        p.add(R.string.field_standby,standby.size());p.add(R.string.field_active,client==null?0:1);
+        p.add(R.string.field_report,reports.size());
+    }
 }

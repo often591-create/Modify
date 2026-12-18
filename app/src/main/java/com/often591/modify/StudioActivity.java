@@ -266,7 +266,7 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
         });
     }
     private void live(){
-        int mask=prefs.getInt("metrics2",PulseBoard.ALL);
+        int mask=prefs.getInt("metrics2",PulseBoard.DEFAULT);
         if((mask&(1<<metric))==0)metric=Integer.numberOfTrailingZeros(mask);
         LinearLayout top=card(R.string.studio_chart);
         summary=Ui.text(top,"—",16);
@@ -300,6 +300,7 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
                     prefs.edit().putInt("metrics2",next).apply();draw();
                 }).show();
         });
+        note(top,R.string.field_heat);
         button(top,R.string.studio_clock,()->new AlertDialog.Builder(this).setTitle(R.string.studio_clock)
             .setSingleChoiceItems(new String[]{"1 s","2 s","5 s"},prefs.getInt("cadence2",0),(d,n)->{
                 d.dismiss();prefs.edit().putInt("cadence2",n).apply();draw();
@@ -314,10 +315,14 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
         overlay.setTag("monitor.external");refreshOverlay();
         button(top,R.string.studio_devicesample,()->{
             if(history.isEmpty()){toast(R.string.studio_nodata);return;}
-            StringBuilder csv=new StringBuilder("unix_ms,").append(String.join(",",PulseBoard.LABEL)).append("\r\n");
+            StringBuilder csv=new StringBuilder("unix_ms");
+            for(int k=0;k<PulseBoard.LABEL.length;k++)if((mask&(1<<k))!=0)csv.append(',').append(PulseBoard.LABEL[k]);
+            csv.append("\r\n");
             for(int i=0;i<history.size();i++){
                 csv.append(times.get(i));
-                for(double v:history.get(i))csv.append(',').append(Double.isFinite(v)?Double.toString(v):"");
+                for(int k=0;k<PulseBoard.LABEL.length;k++)if((mask&(1<<k))!=0){
+                    double v=history.get(i)[k];csv.append(',').append(Double.isFinite(v)?Double.toString(v):"");
+                }
                 csv.append("\r\n");
             }
             export("Modify-live.csv","text/csv",csv.toString());
@@ -340,6 +345,10 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
     @Override public void sample(double[] data){
         refreshOverlay();
         if(!watching()||paused||chart==null)return;
+        if(data.length<PulseBoard.LABEL.length){
+            int n=data.length;data=Arrays.copyOf(data,PulseBoard.LABEL.length);
+            Arrays.fill(data,n,data.length,Double.NaN);
+        }
         if(history.size()>=60){history.remove(0);times.remove(0);}
         history.add(data);times.add(System.currentTimeMillis());chart.add(data[metric]);repaint();
     }

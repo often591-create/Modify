@@ -290,4 +290,14 @@ public final class BluetoothAudioActivity extends Activity {
         }
         return sb.toString();
     }
+    public void measurePage(com.often591.modify.PageStats p){
+        int gaps=0,count=0;long max=0,total=0;
+        for(AudioTimeline.Span span:timeline.spans()){
+            if(span.first.sample==null){gaps+=span.count;continue;}
+            count++;long t=span.end-span.first.at;total+=t;max=Math.max(max,t);
+        }
+        if(gaps+count==0)return;
+        p.add(R.string.field_span,count);p.add(R.string.field_breaks,gaps);p.add(R.string.field_stable,max," ms");
+        if(total>0)p.add("Σ",total," ms");
+    }
 }

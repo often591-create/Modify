@@ -260,4 +260,14 @@ public class InstallActivity extends Activity {
         dialog.show();
     }
     private void message(String value) { showDialog(new AlertDialog.Builder(this).setMessage(value).setPositiveButton(S.get(R.string.inst_19), null)); }
+    public void measurePage(com.often591.modify.PageStats p){
+        if(work==null||work.packages.isEmpty())return;
+        long apk=0,obb=0;int parts=0,data=0;
+        for(ArchiveReader.InstallSet set:work.packages){
+            for(ArchiveReader.Part part:set.parts){apk+=part.reviewed.bytes;parts++;}
+            for(ArchiveReader.Obb part:set.obbs){obb+=part.reviewed.bytes;data++;}
+        }
+        p.add(R.string.field_total,work.packages.size());p.add("APK",parts,"");p.add("OBB",data,"");
+        p.add("Σ APK",apk," B");p.add("Σ OBB",obb," B");p.add(R.string.field_size,apk+obb," B");
+    }
 }

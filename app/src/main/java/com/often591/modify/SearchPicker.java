@@ -18,6 +18,7 @@ public final class SearchPicker {
         search.setSingleLine(true);
         search.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         Desk.pad(box,12,4);
+        if(title==R.string.field_find)Ui.text(box,a.getString(R.string.field_jump),13);
         LinearLayout entry=Desk.searchBox(box,search);
         Desk.action(entry,R.drawable.desk_clear,a.getString(R.string.desk_clear),v->search.setText(""));
         int[] sort={0};
@@ -41,7 +42,7 @@ public final class SearchPicker {
         int[] anchor={-1};
 
         ListView list=new ListView(a);
-        int height=Math.max(96,Math.min(390,a.getResources().getConfiguration().screenHeightDp-240));
+        int height=Math.max(96,Math.min(390,a.getResources().getConfiguration().screenHeightDp-(title==R.string.field_find?314:240)));
         box.addView(list,new LinearLayout.LayoutParams(-1,Ui.dp(a,height)));
         ArrayAdapter<String> results=new ArrayAdapter<>(a,android.R.layout.simple_list_item_1);
         list.setAdapter(results);

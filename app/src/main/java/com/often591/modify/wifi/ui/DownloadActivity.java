@@ -547,4 +547,13 @@ public class DownloadActivity extends BaseActivity {
         traceDialog.setOnDismissListener(d->{if(traceDialog==d)traceDialog=null;});
         traceDialog.show();
     }
+    public void measurePage(com.often591.modify.PageStats p){
+        TransferTrace.Window w=DownloadService.transferWindow(visibleSamples);
+        if(w==null||w.duration<=0)return;
+        p.add(R.string.field_window,w.duration/1e9," s");p.add(R.string.field_stall,100d*w.zero/w.duration,"%");
+        p.add(R.string.field_attempts,w.attempts);
+        java.util.List<Double> rates=new java.util.ArrayList<>();
+        for(TransferTrace.Interval sample:w.samples)rates.add(sample.rate()/1024);
+        p.distribution("↓",rates," KiB/s");
+    }
 }

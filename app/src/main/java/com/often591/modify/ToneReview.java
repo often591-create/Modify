@@ -6,12 +6,12 @@ import android.view.*;
 import android.widget.*;
 
 final class ToneReview {
-    private static final class Sample {
+    static final class Sample {
         final int[] colors;
         final int width,height;
         Sample(int[] colors,int width,int height){this.colors=colors;this.width=width;this.height=height;}
     }
-    private static Sample sample(Bitmap source,ColorFilter filter){
+    static Sample sample(Bitmap source,ColorFilter filter){
         int width=source.getWidth(),height=source.getHeight();
         double factor=Math.min(1,192.0/Math.max(width,height));
         int w=Math.max(1,(int)Math.round(width*factor)),h=Math.max(1,(int)Math.round(height*factor));

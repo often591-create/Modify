@@ -458,4 +458,12 @@ public class MainActivity extends BaseActivity {
         if (latencyLock != null && latencyLock.isHeld()) latencyLock.release();
         super.onDestroy();
     }
+    public void measurePage(com.often591.modify.PageStats p){
+        if(downHistory.isEmpty())return;
+        int start=Math.max(0,downHistory.size()-visibleSamples);
+        java.util.List<Float> down=downHistory.subList(start,downHistory.size()),up=upHistory.subList(start,upHistory.size());
+        p.distribution("↓",down," Mbps");p.distribution("↑",up," Mbps");
+        double d=0,u=0;for(float f:down)d+=f;for(float f:up)u+=f;
+        if(d+u>0)p.add(R.string.field_ratio,100*u/(d+u),"%");
+    }
 }

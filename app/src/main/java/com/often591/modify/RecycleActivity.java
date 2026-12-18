@@ -298,4 +298,15 @@ public class RecycleActivity extends Activity {
     private void message(String title, String text) {
         show(new AlertDialog.Builder(this).setTitle(title).setMessage(text).setPositiveButton(getString(R.string.rb_ok), null));
     }
+    public void measurePage(com.often591.modify.PageStats p){
+        if(busy||rows.isEmpty())return;
+        long now=System.currentTimeMillis(),week=0,max=-1,aged=0;int n=0,unknown=0;
+        for(Row r:rows)if(!r.item.empty&&r.item.deleted>0&&r.item.deleted<=now){
+            long days=(now-r.item.deleted)/86400000L;max=Math.max(days,max);n++;
+            if(days>=7){week++;if(r.item.size>=0)aged+=r.item.size;else unknown++;}
+        }
+        p.add(R.string.field_known,n);p.add(R.string.field_week,week);
+        if(max>=0)p.add(R.string.field_oldest,max," d");
+        p.add("≥ 7 d · Σ",aged," B");p.add(R.string.field_missing,unknown);
+    }
 }

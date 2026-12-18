@@ -681,4 +681,19 @@ public final class WorkbenchActivity extends Activity {
         params=flex();right.setLayoutParams(params);
         return left;
     }
+    public void measurePage(com.often591.modify.PageStats p){
+        java.util.Set<String> digests=new java.util.HashSet<>();
+        long bytes=0,waste=0;int same=0,known=0;
+        for(android.net.Uri id:session.picked){
+            BenchSession.Item item=session.items.get(id);
+            if(item==null||item.digest==null)continue;
+            known++;bytes+=item.digest.bytes;
+            if(!digests.add(item.digest.sha256+item.digest.sha512)){same++;waste+=item.digest.bytes;}
+        }
+        p.add(R.string.field_picked,session.picked.size());p.add(R.string.field_known,known);
+        if(known>0){
+            p.add(R.string.field_size,bytes," B");p.add(R.string.field_dupes,same);
+            p.add(R.string.field_waste,waste," B");p.add("≡",bytes==0?0:100d*waste/bytes,"%");
+        }
+    }
 }

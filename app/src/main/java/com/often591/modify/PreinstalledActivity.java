@@ -308,4 +308,14 @@ public class PreinstalledActivity extends Activity {
         AlertDialog next = builder.create(); dialog = next;
         next.setOnDismissListener(d -> { if (dialog == d) dialog = null; }); next.show();
     }
+    public void measurePage(com.often591.modify.PageStats p){
+        if(rows.isEmpty())return;
+        int installed=0,disabled=0,protectedRows=0;
+        for(Row r:rows){
+            if(!r.installed)continue;
+            installed++;if(r.disabled)disabled++;if(r.protection!=null)protectedRows++;
+        }
+        p.add(R.string.field_total,rows.size());p.add(R.string.field_installed,installed);
+        p.add(R.string.field_disabled,disabled);p.add(R.string.field_protected,protectedRows);
+    }
 }

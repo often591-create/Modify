@@ -33,7 +33,10 @@ final class TaskGuide {
         read(prefs.getString("steps",""));
         if(steps.isEmpty()||active>=titles.length)active=-1;
         entry=Ui.button(parent,"",v->{if(active<0)choose();else detail();});
-        entry.setTag("guide.start");Desk.secondary(entry);save();
+        entry.setTag("guide.start");Desk.secondary(entry);
+        entry.setLayoutParams(Desk.lp(-2,Ui.dp(a,44)));entry.setMinWidth(0);entry.setMinimumWidth(0);
+        entry.setTextSize(14);Desk.pad(entry,11,0);entry.setSingleLine(true);
+        entry.setMaxWidth(Ui.dp(a,108));save();
     }
     private String custom(int index){return index==0?"custom":"custom"+index;}
     private String progressKey(int route,int index){return "checked_"+route+"_"+(route==ROUTES.length?index:0);}
@@ -54,7 +57,8 @@ final class TaskGuide {
         for(String key:order.split(","))if(ToolCatalog.byName(key)!=null&&!steps.contains(key))steps.add(key);
     }
     void update(){
-        entry.setText(active<0?a.getString(R.string.path_start):
+        entry.setText(active<0?a.getString(R.string.field_guide):a.getString(R.string.field_steps)+" "+Integer.bitCount(done)+"/"+steps.size());
+        entry.setContentDescription(active<0?a.getString(R.string.path_start):
                 a.getString(R.string.path_status,title(),Integer.bitCount(done),steps.size()));
     }
     void save(){
@@ -156,7 +160,7 @@ final class TaskGuide {
             check.setChecked((done&bit)!=0);check.setTextColor(Desk.ink(a));row.addView(check,Desk.flex());
             check.setOnCheckedChangeListener((v,on)->{
                 done=on?done|bit:done&~bit;save();bar.setProgress(Integer.bitCount(done),Motion.speed(a)>0);
-                dialog.setTitle(entry.getText());
+                dialog.setTitle(entry.getContentDescription());
                 updateNext.run();Motion.reveal(next,5,0);
             });
             Button go=Ui.button(row,a.getString(R.string.path_open),v->open(tool));
@@ -167,7 +171,7 @@ final class TaskGuide {
         Desk.secondary(Ui.button(box,a.getString(R.string.guide_clear),v->
             new AlertDialog.Builder(a).setTitle(R.string.guide_reset).setNegativeButton(android.R.string.cancel,null)
                 .setPositiveButton(android.R.string.ok,(d,i)->{done=0;save();detail();}).show()));
-        AlertDialog.Builder b=new AlertDialog.Builder(a).setTitle(entry.getText()).setView(scroll)
+        AlertDialog.Builder b=new AlertDialog.Builder(a).setTitle(entry.getContentDescription()).setView(scroll)
             .setNegativeButton(android.R.string.cancel,null).setNeutralButton(R.string.path_exit,(d,i)->{
                 active=-1;done=0;steps.clear();save();
             });

@@ -792,6 +792,7 @@ public final class DepthDeviceTest {
                     View root=a.getWindow().getDecorView();
                     View open=root.findViewWithTag(ToolFinder.TAG);
                     assertNotNull(t.module.name(),open);
+                    assertNotNull(PageStats.collect(a,t.module));
                     List<ToolFinder.Item> entries=ToolFinder.scan(a);
                     assertFalse(t.module.name(),entries.isEmpty());
                     for(ToolFinder.Item item:entries){
@@ -873,5 +874,90 @@ public final class DepthDeviceTest {
         screen(StudioActivity.class,a->SearchPicker.show(a,R.string.field_find,Arrays.asList("A","B","A"),i->picked[0]=i),
             a->assertTrue(top().findViewWithTag("picker.order").performClick()),
             a->select(1),a->select(0),a->assertEquals(2,picked[0]));
+    }
+
+    private static void reading(Activity a,Module module,int key,double expected){
+        assertEquals(expected,PageStats.collect(a,module).values.get(a.getString(key)),.001);
+    }
+    @Test public void measuredToolsUseSelectionAndKnownSizes(){
+        screen(WorkbenchActivity.class,a->{
+            BenchSession s=get(a,"session");s.items.clear();s.picked.clear();
+            for(int i=0;i<4;i++){
+                Uri uri=Uri.parse("content://example/"+i);BenchSession.Item item=new BenchSession.Item(uri);
+                if(i!=2)item.digest=new FileIntegrity.Result(20,repeat("a",64),repeat("b",128));
+                s.items.put(uri,item);if(i<3)s.picked.add(uri);
+            }
+            reading(a,Module.WORKBENCH,R.string.field_waste,20);
+            reading(a,Module.WORKBENCH,R.string.field_known,2);
+            reading(a,Module.WORKBENCH,R.string.field_size,40);
+            reading(a,Module.WORKBENCH,R.string.field_picked,3);
+        });
+        screen(IntegrityActivity.class,a->{
+            set(a,"a",new FileIntegrity.Result(20,repeat("a",64),repeat("b",128)));
+            set(a,"b",new FileIntegrity.Result(14,repeat("a",63)+"b",repeat("a",128)));
+            reading(a,Module.INTEGRITY,R.string.field_different,-6);
+            reading(a,Module.INTEGRITY,R.string.field_matching,0);
+        });
+        screen(ConvertActivity.class,a->{
+            List<String> names=get(a,"sourceNames");names.clear();names.addAll(Arrays.asList("A.png","a.jpeg","b.png"));
+            List<Uri> docs=get(a,"sources");docs.clear();
+            for(String name:names)docs.add(Uri.parse("content://sample/"+name));
+            reading(a,Module.CONVERT,R.string.field_names,1);
+            reading(a,Module.CONVERT,R.string.field_extension,2);
+        });
+    }
+    @Test public void measuredToolsSeparateMissingReadingsAndIntervals(){
+        screen(BluetoothAudioActivity.class,a->{
+            AudioTimeline line=get(a,"timeline");line.clear();
+            line.add(100,new AudioSnapshot("","same"));line.add(800,new AudioSnapshot("","same"));line.add(900,null);
+            line.add(5000,new AudioSnapshot("","same"));
+            reading(a,Module.BLUETOOTH,R.string.field_stable,700);
+            reading(a,Module.BLUETOOTH,R.string.field_breaks,1);
+        });
+        screen(ClockActivity.class,a->{
+            SessionClock timer=new SessionClock(0);timer.toggle(100);timer.lap(1100);timer.lap(2900);
+            set(a,"session",timer);reading(a,Module.CLOCK,R.string.field_spread,800);
+            reading(a,Module.CLOCK,R.string.field_laps,2);
+        });
+        screen(BugReportActivity.class,a->{
+            set(a,"total",123L);set(a,"counted",23L);
+            reading(a,Module.BUG_REPORT,R.string.field_unread,100);
+        });
+        screen(StudioActivity.class,a->{
+            PageStats p=new PageStats(a);
+            p.distribution("test",Arrays.asList(5d,3d,Double.NaN,10d,1d),"ms");
+            assertEquals(4,p.values.get("test · n"),0);
+            assertEquals(3,p.values.get("test · P50"),0);assertEquals(10,p.values.get("test · P95"),0);
+        });
+    }
+    @Test public void overlayExplicitOptInOnDedicatedEmulator()throws Exception{
+        android.content.Context c=inst.getTargetContext();
+        if(!"true".equals(InstrumentationRegistry.getArguments().getString("overlayTest"))){
+            assertFalse(FloatingMonitor.running);return;
+        }
+        assertTrue(android.provider.Settings.canDrawOverlays(c));
+        Intent intent=new Intent(c,FloatingMonitor.class);
+        try(ActivityScenario<StudioActivity> s=ActivityScenario.launch(StudioActivity.class)){
+            try{
+                s.onActivity(a->FloatingMonitor.offer(a));settle();
+                s.onActivity(a->ok());settle();
+                for(int i=0;i<40&&!FloatingMonitor.running;i++)Thread.sleep(100);
+                assertTrue(FloatingMonitor.running);
+                s.moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
+                Thread.sleep(4500);
+                assertTrue(FloatingMonitor.running);
+                boolean shown[]=new boolean[1];
+                inst.runOnMainSync(()->{
+                    for(View root:roots()){
+                        List<TextView> texts=new ArrayList<>();collect(root,TextView.class,texts);
+                        for(TextView t:texts)if(t.isShown()&&t.getText().toString().startsWith("RAM  ")&&t.getText().toString().contains("%"))shown[0]=true;
+                    }
+                });
+                assertTrue(shown[0]);s.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
+                s.onActivity(a->FloatingMonitor.offer(a));settle();
+                for(int i=0;i<40&&FloatingMonitor.running;i++)Thread.sleep(100);
+                assertFalse(FloatingMonitor.running);
+            }finally{c.stopService(intent);}
+        }
     }
 }

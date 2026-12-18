@@ -237,4 +237,17 @@ final class LiveTrend extends View {
             c.drawPath(stroke,pen);
         }
     }
+    public void measurePage(com.often591.modify.PageStats p){
+        for(int i=0;i<2;i++){
+            String name=i==0?"CPU":"RAM";int all=0;
+            java.util.List<Float> valid=new java.util.ArrayList<>();
+            for(int n=0;n<N;n++)if(times[i][n]>0){
+                all++;if(Float.isFinite(levels[i][n]))valid.add(levels[i][n]);
+            }
+            if(all>0){
+                p.add(name+" · "+getContext().getString(R.string.field_channels),100d*valid.size()/all,"%");
+                p.distribution(name,valid,"%");
+            }
+        }
+    }
 }

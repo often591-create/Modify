@@ -24,6 +24,7 @@ import java.util.concurrent.TimeUnit;
 /** One read at a time while the home screen is in front. The three tracks show actual values. */
 final class DevicePanel extends LinearLayout {
     private final boolean slim;
+    private final android.widget.ProgressBar[] bars=new android.widget.ProgressBar[3];
     private final TextView[] values=new TextView[3];
     private final Meter[] meters=new Meter[3];
     private final Paint contour=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -31,7 +32,7 @@ final class DevicePanel extends LinearLayout {
     private DeviceSnapshot last=new DeviceSnapshot();
     private final TrafficHistory history=new TrafficHistory();
     private final TextView[] speeds=new TextView[2];
-    private TrafficPlot plot;
+    private volatile TrafficPlot plot;
     View trafficDetail(){
         plot=new TrafficPlot(getContext());
         return plot.content(this,history);
@@ -69,6 +70,14 @@ final class DevicePanel extends LinearLayout {
             if(slim)values[i].setTextColor(palette[i]);
             TextView caption=label(c,c.getString(names[i]),12,0xffe1e9ff,false);
             caption.setGravity(Gravity.CENTER);cell.addView(caption,lp(-1,-2));
+            if(slim){
+                gap(cell,5);
+                android.widget.ProgressBar track=new android.widget.ProgressBar(c,null,android.R.attr.progressBarStyleHorizontal);
+                track.setProgressTintList(ColorStateList.valueOf(palette[i]));
+                track.setProgressBackgroundTintList(ColorStateList.valueOf(0x36ffffff));
+                track.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+                cell.addView(track,lp(-1,dp(c,5)));bars[i]=track;
+            }
         }
         if(slim)return;
         gap(this,13);
@@ -127,7 +136,7 @@ final class DevicePanel extends LinearLayout {
     @Override protected void onDetachedFromWindow(){stop();super.onDetachedFromWindow();}
     private void show(int idx,int value){
         if(meters[idx].value==value)return;
-        values[idx].setText(DeviceSnapshot.percent(value));if(slim)meters[idx].value=value;else meters[idx].change(value);
+        values[idx].setText(DeviceSnapshot.percent(value));if(slim){meters[idx].value=value;bars[idx].setProgress(Math.max(0,value));}else meters[idx].change(value);
     }
     String detail(){
         Context c=getContext();DeviceSnapshot s=last;

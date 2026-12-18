@@ -351,4 +351,17 @@ public class ModuleActivity extends Activity {
         });
     }
     private void message(String text) { new AlertDialog.Builder(this).setMessage(text).setPositiveButton(S.get(R.string.module_30),null).show(); }
+    public void measurePage(com.often591.modify.PageStats p){
+        if(records==null||!ready)return;
+        int outstanding=0,shown=0;
+        java.util.Set<Integer> filtered=new java.util.HashSet<>(indices);
+        for(int i=0;i<records.length();i++){
+            JSONObject record=records.optJSONObject(i);
+            if(record!=null&&ChangeLog.outstanding(record)){
+                outstanding++;if(filtered.contains(i))shown++;
+            }
+        }
+        p.add(R.string.field_total,records.length());p.add(R.string.field_pending,outstanding);
+        p.add(R.string.field_visible,shown);
+    }
 }

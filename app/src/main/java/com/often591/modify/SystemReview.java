@@ -119,11 +119,20 @@ final class SystemReview {
                 }
                 result.append("\nUID ").append(info.applicationInfo.uid).append(" · SDK ").append(info.applicationInfo.targetSdkVersion);
                 result.append("\n\n").append(a.getString(R.string.studio_apphealth)).append("\n\n").append(BackgroundPolicy.OP).append("\n");
-                if(identity!=null&&info.applicationInfo.uid<100000&&android.os.Process.myUid()<100000){
+                if(identity!=null&&a.prefs.getBoolean("pro",false)&&info.applicationInfo.uid<100000&&android.os.Process.myUid()<100000){
                     Shell.Result r=Shell.runNow("cmd","appops","get","--user","0",pkg,BackgroundPolicy.OP);
                     AppOpPolicy.Observation op=r.ok?BackgroundPolicy.parse(r.output):AppOpPolicy.UNKNOWN;
                     if(identity==Shell.connectionIdentity())result.append(op.source).append("  ").append(op.mode==null?"—":op.mode);
                     else result.append("—");
+                    if(identity==Shell.connectionIdentity()){
+                        result.append("\n\n").append(a.getString(R.string.field_ops)).append("\n");
+                        for(String opName:new String[]{"RUN_ANY_IN_BACKGROUND","RUN_IN_BACKGROUND","CAMERA","RECORD_AUDIO","FINE_LOCATION"}){
+                            if(identity!=Shell.connectionIdentity()||!a.prefs.getBoolean("pro",false))break;
+                            Shell.Result entry=opName.equals(BackgroundPolicy.OP)?r:Shell.runNow("cmd","appops","get","--user","0",pkg,opName);
+                            if(identity!=Shell.connectionIdentity())break;
+                            result.append("\n").append(opName).append("\n").append(entry.ok?MonitorData.bounded(entry.output,500):"—").append("\n");
+                        }
+                    }
                 }else result.append("— · Shizuku");
                 result.append("\n\n✓ ").append(granted).append(" / ").append(n).append("\n\n").append(names);
             }catch(Exception error){result.append("\n").append(a.getString(R.string.studio_unavailable));}

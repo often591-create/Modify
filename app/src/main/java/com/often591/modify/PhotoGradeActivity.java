@@ -398,4 +398,20 @@ public final class PhotoGradeActivity extends Activity {
         edited=null; source=null;
         super.onDestroy();
     }
+    public void measurePage(com.often591.modify.PageStats p){
+        if(edited==null||busy||edited.isRecycled()||edited.getConfig()==Bitmap.Config.HARDWARE)return;
+        int white=0,black=0,count=0;
+        ToneReview.Sample sample=ToneReview.sample(edited,compare.isChecked()?null:filter());
+        float[] hsv=new float[3];double sum=0;
+        for(int pixel:sample.colors){
+            if(android.graphics.Color.alpha(pixel)==0)continue;
+            int rgb=pixel&0xffffff;if(rgb==0xffffff)white++;if(rgb==0)black++;
+            android.graphics.Color.colorToHSV(pixel,hsv);sum+=hsv[1];count++;
+        }
+        p.add(R.string.field_pixels,count);
+        if(count>0){
+            p.add(R.string.field_highlight,100d*white/count,"%");p.add(R.string.field_shadow,100d*black/count,"%");
+            p.add(R.string.field_saturation,100d*sum/count,"%");
+        }
+    }
 }

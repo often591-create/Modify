@@ -328,4 +328,11 @@ public final class ClockActivity extends Activity {
         handler.removeCallbacks(tick);
         super.onPause();
     }
+    public void measurePage(com.often591.modify.PageStats p){
+        if(session==null||session.splits.isEmpty())return;
+        java.util.List<Long> samples=new java.util.ArrayList<>();
+        for(long[] lap:session.splits)samples.add(lap[2]);
+        p.add(R.string.field_laps,session.laps);p.add(R.string.field_spread,session.slowest-session.fastest," ms");
+        p.distribution("Δ",samples," ms");
+    }
 }

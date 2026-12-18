@@ -875,5 +875,17 @@ public final class AppsActivity extends Activity {
                     Desk.copyReport(this,S.get(R.string.apps_81),safe);
                 }).show();
     }
+    public void measurePage(com.often591.modify.PageStats p){
+        if(!inventoryReady||adapter==null)return;
+        int hidden=selected.size(),system=0,disabled=0,missing=0;long size=0,max=-1;
+        for(int i=0;i<adapter.getCount();i++){
+            App app=adapter.getItem(i);if(app==null)continue;
+            if(selected.contains(app.pkg))hidden--;
+            if(app.system)system++;if(!app.enabled)disabled++;
+            if(app.bytes<0)missing++;else{size+=app.bytes;max=Math.max(max,app.bytes);}
+        }
+        p.add(R.string.field_visible,adapter.getCount());p.add(R.string.field_outsidefilter,Math.max(0,hidden));
+        p.add(R.string.field_system,system);p.add(R.string.field_disabled,disabled);
+        p.sizes(size,missing,max);
+    }
 }
-

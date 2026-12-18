@@ -40,7 +40,11 @@ public final class ToolFinder {
             if(!s.isEmpty()&&!s.equals(v.getContext().getString(R.string.desk_home_back)))
                 result.add(new Item(v,s.substring(0,Math.min(128,s.length()))));
         }
-        if(v instanceof ViewGroup&&!(v instanceof AdapterView)){
+        if(v instanceof ListView){
+            ListView list=(ListView)v;
+            for(int i=0;i<list.getChildCount()&&list.getFirstVisiblePosition()+i<list.getHeaderViewsCount();i++)
+                collect(list.getChildAt(i),result);
+        }else if(v instanceof ViewGroup&&!(v instanceof AdapterView)){
             ViewGroup group=(ViewGroup)v;
             for(int i=0;i<group.getChildCount();i++)collect(group.getChildAt(i),result);
         }
@@ -50,15 +54,11 @@ public final class ToolFinder {
         if(module==null)return;
         List<Item> rows=scan(a);
         List<String> labels=new ArrayList<>();
-        labels.add(a.getString(R.string.field_smart)+" · "+module.title(a));
+        labels.add(a.getString(R.string.field_insight)+" · "+module.title(a));
         for(Item r:rows)labels.add((r.target.isEnabled()?"":"· "+a.getString(R.string.field_unready)+" · ")+r.label);
         SearchPicker.show(a,R.string.field_find,labels,i->{
             if(i==0){
-                AlertDialog dialog=new AlertDialog.Builder(a).setTitle(module.title(a))
-                    .setMessage(a.getResources().getStringArray(R.array.path_tips)[module.ordinal()]+"\n\n"+
-                        module.description(a)+"\n\n"+a.getString(R.string.field_jump))
-                    .setPositiveButton(android.R.string.ok,null).create();
-                dialog.show();return;
+                PageStats.show(a,module);return;
             }
             highlight(a,rows.get(i-1));
         });

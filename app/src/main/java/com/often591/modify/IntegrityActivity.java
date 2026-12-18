@@ -496,4 +496,14 @@ public final class IntegrityActivity extends Activity {
         Uri source,follow;
         Job(int request) { this.request = request; }
     }
+    public void measurePage(com.often591.modify.PageStats p){
+        if(a!=null)p.add("A",a.bytes," B");
+        if(b!=null)p.add("B",b.bytes," B");
+        if(a==null||b==null)return;
+        p.add(R.string.field_different,b.bytes-a.bytes," B");p.add(R.string.field_matching,a.sameContent(b)?1:0);
+        for(String[] pair:new String[][]{{a.sha256,b.sha256},{a.sha512,b.sha512}}){
+            int i=0;while(i<pair[0].length()&&pair[0].charAt(i)==pair[1].charAt(i))i++;
+            if(i<pair[0].length())p.add("SHA-"+(pair[0].length()*4)+" · "+getString(R.string.field_mismatch),i+1,"");
+        }
+    }
 }

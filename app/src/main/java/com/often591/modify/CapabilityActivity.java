@@ -578,4 +578,18 @@ public final class CapabilityActivity extends Activity {
         Button stop=Ui.button(bar,getString(R.string.pa_stop),v->{queue.stop();v.setEnabled(false);});
         stop.setEnabled(!queue.stopped);secondary(stop);
     }
+    public void measurePage(com.often591.modify.PageStats p){
+        if(loading||sample==null)return;
+        int changes=0,grants=0,unknown=0,hidden=selected.size();
+        for(AccessStore.Pair item:visible){
+            if(!item.changes.isEmpty())changes++;
+            if(item.now==null)continue;
+            if(selected.containsKey(item.now.pkg))hidden--;
+            grants+=Long.bitCount(item.now.granted);
+            unknown+=Long.bitCount(item.now.declared&~item.now.known);
+        }
+        p.add(R.string.field_visible,visible.size());p.add(R.string.field_changes,changes);
+        p.add(R.string.field_grantcount,grants);p.add(R.string.field_missing,unknown);
+        p.add(R.string.field_outsidefilter,Math.max(0,hidden));
+    }
 }

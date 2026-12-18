@@ -12,8 +12,9 @@ import static com.often591.modify.Desk.*;
 
 /** A window-local sampler. No overlay permission, no drawing outside this app. */
 final class PulseBoard {
-    static final String[] LABEL={"CPU · Modify","RAM","Battery","Battery °C","FPS · Modify","GPU ms","P95 ms","Jank","CPU · Shizuku"};
-    static final String[] UNITS={"%","%","%","°C","","ms","ms","","%"};
+    static final String[] LABEL={"CPU · Modify","RAM","Battery","Battery °C","FPS · Modify","GPU ms","P95 ms","Jank","CPU · Shizuku","CPU °C","GPU °C","Skin °C"};
+    static final String[] UNITS={"%","%","%","°C","","ms","ms","","%","°C","°C","°C"};
+    static final int DEFAULT=511;
     static final int ALL=(1<<LABEL.length)-1;
     static final int[] PERIOD={1000,2000,5000};
     static final Map<Activity,PulseBoard> boards=new WeakHashMap<>();
@@ -96,6 +97,9 @@ final class PulseBoard {
     MonitorData.Cpu previous;
     Object source;
     double system=Double.NaN;
+    boolean heatPending;
+    long heatAt;
+    double[] heat;
     PulseBoard(Activity a){
         this.a=a;
         float hz=a.getWindowManager().getDefaultDisplay().getRefreshRate();
@@ -171,9 +175,29 @@ final class PulseBoard {
         if(elapsed>0)d[0]=100d*(used-cpu)/elapsed;
         cpu=used;tick=now;
         if(attached)System.arraycopy(frames.consume(elapsed),0,d,4,4);
-        int mask=prefs(a).getInt("metrics2",ALL);
+        int mask=prefs(a).getInt("metrics2",DEFAULT);
         Object session=Shell.connectionIdentity();
-        if(session!=source){source=session;system=Double.NaN;previous=null;}
+        if(session!=source){source=session;system=Double.NaN;previous=null;heat=null;heatAt=0;}
+        if(session!=null&&(mask&~DEFAULT)!=0&&prefs(a).getBoolean("pro",false)){
+            if(heat!=null){System.arraycopy(heat,0,d,9,3);heat=null;}
+            if(!heatPending&&(heatAt==0||now-heatAt>=5000)){
+                heatAt=now;heatPending=true;
+                Shell.background(()->{
+                    double[] result=null;
+                    try{
+                        if(!stopped.get()){
+                            Shell.Result reading=Shell.runNow("dumpsys","thermalservice");
+                            if(reading.ok)result=ThermalReadings.parse(reading.output);
+                        }
+                    }catch(RuntimeException ignored){}
+                    double[] sample=result;
+                    Shell.ui(()->{
+                        heatPending=false;
+                        if(!stopped.get()&&session==Shell.connectionIdentity())heat=sample;
+                    });
+                });
+            }
+        }
         if(session!=null&&!pending&&(mask&256)!=0&&prefs(a).getBoolean("pro",false)){
             d[8]=system;system=Double.NaN;pending=true;
             Shell.background(()->{

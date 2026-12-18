@@ -101,7 +101,7 @@ public class MainActivity extends Activity {
         query=new EditText(this);query.setHint(R.string.desk_search);query.setTag("home.query");
         query.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(96)});
         searchBar=searchBox(page,query);
-        tasks=new TaskGuide(this,page,t->launch(t,tasks.entry));
+        tasks=new TaskGuide(this,searchBar,t->launch(t,tasks.entry));
         clear=action(searchBar,R.drawable.desk_clear,getString(R.string.desk_clear),v->{query.setText("");endInput();});
         clear.setVisibility(View.GONE);
         tools=new SegmentBar(this);page.addView(tools,lp(-1,-2));gap(page,1);

@@ -350,5 +350,7 @@ public class MonitorActivity extends Activity {
         if (isFinishing() || isDestroyed()) return;
         new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton(S.get(R.string.mon_57),null).show();
     }
+    public void measurePage(com.often591.modify.PageStats p){
+        if(trend!=null)trend.measurePage(p);
+    }
 }
-

@@ -399,4 +399,15 @@ public class FilesActivity extends Activity {
         if (value >= 1024) return String.format(Locale.ROOT,"%.1f KiB",value/1024d);
         return value + " B";
     }
+    public void measurePage(com.often591.modify.PageStats p){
+        if(loading||shown.isEmpty())return;
+        int folders=0,unknown=0;long bytes=0,max=-1;
+        for(Entry item:shown){
+            if("directory".equals(item.type)){folders++;continue;}
+            if(item.size<0){unknown++;continue;}
+            bytes+=item.size;max=Math.max(max,item.size);
+        }
+        p.add(R.string.field_limit,shown.size());p.add(R.string.field_folders,folders);
+        p.add(R.string.field_files,shown.size()-folders);p.sizes(bytes,unknown,max);
+    }
 }

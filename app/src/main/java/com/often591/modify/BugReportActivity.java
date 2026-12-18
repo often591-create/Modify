@@ -336,4 +336,9 @@ public final class BugReportActivity extends Activity {
         if (b >= 1024) return String.format(Locale.ROOT, "%.0f KB", b / 1024d);
         return b + " B";
     }
+    public void measurePage(com.often591.modify.PageStats p){
+        long current=counted,limit=total;if(current<=0&&limit<=0)return;
+        p.add(R.string.field_read,current," B");
+        if(limit>0){p.add(R.string.field_unread,Math.max(0,limit-current)," B");p.add("Σ",100d*current/limit,"%");}
+    }
 }

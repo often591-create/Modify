@@ -439,4 +439,14 @@ class MainActivity : Activity() {
             }
         }
     }
+    fun measurePage(p: com.often591.modify.PageStats) {
+        val devices = DeviceStore.all(this)
+        val ir = IrStore.all(this)
+        val names = devices.map { title(it.id,it.name) } + ir.map { title(it.id,it.name) }
+        p.add(R.string.field_paired,names.size.toDouble())
+        p.add("Wi-Fi",devices.size.toDouble(),"")
+        p.add("IR",ir.size.toDouble(),"")
+        p.add(R.string.field_foundtv,found.size.toDouble())
+        p.add(R.string.field_names,(names.size-names.map { it.removePrefix("★ ").trim().lowercase() }.distinct().size).toDouble())
+    }
 }

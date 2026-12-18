@@ -37,4 +37,15 @@ public class FieldFlowTest {
         assertEquals(a.sha256,b.sha256);assertEquals("",a.sha512);
         assertFalse(a.sameContent(a));assertFalse(a.sameContent(b));assertTrue(b.sameContent(b));
     }
+    @Test public void thermalUsesLiveHardwareOnly(){
+        String cpu="Temperature{mValue=44.2, mType=0, mName=little, mStatus=0}\n";
+        String hot=cpu.replace("44.2","60.7");
+        String text="Cached temperatures:\n"+cpu.replace("44.2","101.5")+
+            "Current temperatures from HAL:\n"+cpu+hot+cpu.replace("mType=0","mType=3")+
+            "Temperature static thresholds from HAL:\n"+cpu.replace("mType=0","mType=1");
+        double[] d=ThermalReadings.parse(text);
+        assertEquals(60.7,d[0],.01);assertTrue(Double.isNaN(d[1]));assertEquals(44.2,d[2],.01);
+        assertTrue(Double.isNaN(ThermalReadings.parse(cpu)[0]));
+        assertTrue(Double.isNaN(ThermalReadings.parse(text+"\n"+BoundedCommandOutput.HEAD_MARKER)[0]));
+    }
 }

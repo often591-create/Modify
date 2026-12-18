@@ -167,6 +167,17 @@ public class DeviceTest {
         try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
             s.onActivity(a -> a.show(MainActivity.HOME));
             click(s, R.string.wd_diagnose);
+            // A fresh install must make a choice before diagnosis can start.
+            s.onActivity(a -> {
+                if (a.has(android.Manifest.permission.ACCESS_FINE_LOCATION)) return;
+                try {
+                    java.lang.reflect.Field f = BaseActivity.class.getDeclaredField("permissionDialog");
+                    f.setAccessible(true);
+                    android.app.AlertDialog dialog = (android.app.AlertDialog) f.get(a);
+                    assertNotNull(dialog);
+                    dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick();
+                } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+            });
             long end = SystemClock.elapsedRealtime() + 90_000;
             final boolean[] done = {false};
             while (!done[0] && SystemClock.elapsedRealtime() < end) {

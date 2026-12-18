@@ -233,4 +233,7 @@ run_stage 'Capture home screen' 30s adb -e exec-out screencap -p > smoke-results
 run_stage 'Open installer screen' 30s adb -e shell am start -W -n com.often591.modify/.InstallActivity > smoke-results/installer-launch.txt
 sleep 1
 run_stage 'Capture installer screen' 30s adb -e exec-out screencap -p > smoke-results/installer.png
+# Run after release checks so the probe cannot affect any shipped-app assertion.
+run_stage 'Install test-only lifecycle host' 90s adb -e install -t -r ci-apks/Permission-probe.apk
+run_suite permission-lifecycle -e class com.often591.modify.wifi.ui.PermissionLifecycleTest
 stage "Android API $api smoke validation: completed"

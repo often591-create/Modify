@@ -8,8 +8,8 @@ android {
         applicationId 'com.often591.modify'
         minSdk 26
         targetSdk 35
-        versionCode 149
-        versionName '2.2.5'
+        versionCode 150
+        versionName '2.2.6'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64' }
         externalNativeBuild { cmake { arguments '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON' } }
@@ -29,6 +29,17 @@ android {
     buildTypes {
         debug { signingConfig signingConfigs.debug }
         release { signingConfig signingConfigs.debug; debuggable false; minifyEnabled false }
+    }
+    // Isolate lifecycle fixtures from the APK shipped to users.
+    buildTypes.create("probe") {
+        initWith(buildTypes.release)
+        matchingFallbacks = ['release']
+        manifestPlaceholders = [testHost: 'true']
+    }
+    buildTypes.debug.manifestPlaceholders = [testHost: 'false']
+    sourceSets.probe {
+        java.srcDir 'src/debug/java'
+        manifest.srcFile 'src/debug/AndroidManifest.xml'
     }
     buildFeatures { aidl true; buildConfig true }
     compileOptions {
@@ -65,6 +76,8 @@ def syncChineseScripts = tasks.register('syncChineseScripts', Sync) {
 }
 android.sourceSets.main.res.srcDir(localizedScripts.get().asFile)
 tasks.named('preBuild').configure { dependsOn(syncChineseScripts) }
+
+tasks.matching { it.name == 'assembleDebugAndroidTest' }.configureEach { dependsOn('assembleProbe') }
 
 // A separate test APK payload; no fixture dependency or asset enters the app APK.
 def fixtureTestAssets = layout.buildDirectory.dir('generated/fixtureAndroidTestAssets')

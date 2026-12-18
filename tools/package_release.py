@@ -21,6 +21,7 @@ target.mkdir(exist_ok=True)
 filename = f"Modify-v{version}.apk"
 shutil.copyfile(apk, target / filename)
 shutil.copyfile("app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk", target / "Modify-tests.apk")
+shutil.copyfile("app/build/outputs/apk/probe/app-probe.apk", target / "Permission-probe.apk")
 digest = hashlib.sha256(apk.read_bytes()).hexdigest()
 (target / "SHA256SUMS.txt").write_text(f"{digest}  {filename}\n")
 (target / "release-info.json").write_text(json.dumps({"version": version, "versionCode": code, "file": filename, "sha256": digest}))

@@ -99,15 +99,19 @@ public final class DepthDeviceTest {
         try(ActivityScenario<T> scenario=ActivityScenario.launch(new Intent(inst.getTargetContext(),type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))){
             settle();
             for(ActivityScenario.ActivityAction<T> step:steps){scenario.onActivity(step);settle();}
-            scenario.onActivity(a->{
-                List<View> windows=roots();
-                for(int i=windows.size()-1;i>=0;i--){
-                    View root=windows.get(i);
-                    if(root==a.getWindow().getDecorView())break;
-                    root.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_BACK));
-                    root.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_BACK));
-                }
-            });
+            // Route Back through Android so the IME and predictive Back dispatcher participate.
+            View[] page=new View[1];
+            scenario.onActivity(a->page[0]=a.getWindow().getDecorView());
+            for(int attempt=0;attempt<=8;attempt++){
+                boolean[] clean={false};
+                inst.runOnMainSync(()->clean[0]=top()==page[0]);
+                if(clean[0])break;
+                assertTrue("Modal still open in "+type.getSimpleName(),attempt<8);
+                inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+                android.os.SystemClock.sleep(350);
+                settle();
+            }
+            scenario.onActivity(a->assertSame(page[0],top()));
         }
     }
     @Test public void cardOpensVisibleToolAndReturnsToSameBounds(){

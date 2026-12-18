@@ -253,9 +253,12 @@ public class InstallActivity extends Activity {
         if(!android.text.TextUtils.equals(results.getText(),current))results.setText(current);
     }
     private void showDialog(AlertDialog.Builder builder) {
+        present(builder.create());
+    }
+    void present(AlertDialog dialog) {
         if (isDestroyed() || isFinishing()) return;
         if (activeDialog != null) activeDialog.dismiss();
-        AlertDialog dialog = builder.create(); activeDialog = dialog;
+        activeDialog = dialog;
         dialog.setOnDismissListener(d -> { if (activeDialog == d) activeDialog = null; });
         dialog.show();
     }

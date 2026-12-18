@@ -8,7 +8,7 @@ import java.util.*;
 import static com.often591.modify.Desk.*;
 
 final class PackageHashes {
-    static void show(Activity a,List<ArchiveReader.InstallSet> sets){
+    static void show(InstallActivity a,List<ArchiveReader.InstallSet> sets){
         List<String> names=new ArrayList<>(),hashes=new ArrayList<>();
         for(ArchiveReader.InstallSet set:sets){
             for(ArchiveReader.Part apk:set.parts){
@@ -96,6 +96,6 @@ final class PackageHashes {
                 });
             });
         });
-        dialog.show();Motion.rows(box);
+        a.present(dialog);Motion.rows(box);
     }
 }

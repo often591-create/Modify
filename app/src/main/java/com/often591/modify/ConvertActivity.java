@@ -196,7 +196,10 @@ public final class ConvertActivity extends Activity {
             Ui.text(form,getString(R.string.depth_order_tip),14);
             android.widget.EditText spec=new android.widget.EditText(this);
             spec.setHint("3-1,5");spec.setSingleLine(true);form.addView(spec);
-            AlertDialog entryDialog=new AlertDialog.Builder(this).setTitle(R.string.depth_order).setView(form)
+            android.widget.CheckBox remainder=new android.widget.CheckBox(this);
+            remainder.setText(R.string.order_rest);form.addView(remainder);
+            android.widget.ScrollView orderScroll=new android.widget.ScrollView(this);orderScroll.addView(form);
+            AlertDialog entryDialog=new AlertDialog.Builder(this).setTitle(R.string.depth_order).setView(orderScroll)
                 .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,null)
                  .create();
             entryDialog.setOnShowListener(dialog->{
@@ -206,10 +209,11 @@ public final class ConvertActivity extends Activity {
                         try{
                             StringBuilder preview=new StringBuilder();
                             int index=0;
-                            for(int id:draft.preview(text))preview.append(++index).append("  ").append(names.get(id)).append('\n');
+                            boolean append=remainder.isChecked();
+                            for(int id:draft.preview(text,append))preview.append(++index).append("  ").append(names.get(id)).append('\n');
                             new AlertDialog.Builder(this).setTitle(R.string.depth_order).setMessage(preview)
                                 .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->{
-                                    draft.arrange(text);update.run();entry.dismiss();
+                                    draft.arrange(text,append);update.run();entry.dismiss();
                                 }).show();
                         }catch(IllegalArgumentException invalid){spec.setError(getString(R.string.depth_order_bad));}
                     });

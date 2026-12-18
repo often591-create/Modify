@@ -60,7 +60,8 @@ public final class AdbHostActivity extends Activity {
                         calculating=false;
                         if(isFinishing()||isDestroyed()||token!=outputRevision)return;
                         String text="A "+labels.get(a)+"\nB "+labels.get(b)+"\n\n"+(result==null?getString(R.string.depth_diff_limit):
-                            getString(R.string.console_diff,result.added,result.removed));
+                            getString(R.string.console_diff,result.added,result.removed)+
+                            "\nA "+left.length+" · B "+right.length+" · = "+(left.length-result.removed));
                         android.app.AlertDialog.Builder menu=new android.app.AlertDialog.Builder(this)
                             .setTitle(R.string.depth_ordered).setMessage(text).setNegativeButton(android.R.string.cancel,null);
                         if(result!=null&&!result.edits.isEmpty())menu.setPositiveButton(R.string.depth_changes,(d,w)->{

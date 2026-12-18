@@ -91,6 +91,11 @@ final class LiveTrend extends View {
             title.setText(c.getString(R.string.trend_amount,cut));limit.setContentDescription(title.getText());
             ReadingWindow.Joint both=new ReadingWindow.Joint(frozen[0].runs(cut,cadence),frozen[1].runs(cut,cadence));
             StringBuilder overlap=new StringBuilder(c.getString(R.string.depth_joint)).append(" · ").append(both.invalidClock?"—":both.total+" ms");
+            if(!both.invalidClock&&!both.spans.isEmpty()){
+                long longest=0;
+                for(long[] span:both.spans)longest=Math.max(longest,span[1]-span[0]);
+                overlap.append(" · n ").append(both.spans.size()).append(" · max ").append(longest).append(" ms");
+            }
             for(long[] span:both.spans)overlap.append('\n').append(ReadingWindow.cpuLabel((int)span[2])).append("  ")
                 .append(labels.get(span[0])).append(" → ").append(labels.get(span[1])).append(" · ").append(span[1]-span[0]).append(" ms");
             joint.setText(overlap);

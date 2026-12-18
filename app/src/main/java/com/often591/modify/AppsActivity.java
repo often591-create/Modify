@@ -444,7 +444,12 @@ public final class AppsActivity extends Activity {
                     LinearLayout sheet=Desk.line(this,false);Desk.pad(sheet,14,6);page.addView(sheet);
                     if(groups.isEmpty())Ui.text(sheet,getString(R.string.depth_none),14);
                     long total=0;
-                    for(ApkFootprint.Group group:groups.values())total+=group.bytes;
+                    int matches=0,missing=0;
+                    for(ApkFootprint.Group group:groups.values()){
+                        total+=group.bytes;matches+=group.rows.size();missing+=group.missing;
+                    }
+                    if(matches>0)Ui.text(sheet,"Σ "+matches+" / "+rows.size()+" · "+
+                        android.text.format.Formatter.formatFileSize(this,total)+" · ? "+missing,15);
                     for(int key:groups.keySet()){
                         int b=key%10-1;
                         int[] bounds=ApkFootprint.MIB;

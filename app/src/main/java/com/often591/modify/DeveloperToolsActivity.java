@@ -123,6 +123,16 @@ public final class DeveloperToolsActivity extends Activity {
                 cells[i].setAlpha(i>=l&&i<=h?1f:.65f);
             }
         };
+        LinearLayout actions=line(this,true);form.addView(actions);
+        int[] edits={R.string.bits_flip,R.string.bits_clear,R.string.bits_fill};
+        for(int op=0;op<edits.length;op++){
+            int operation=op;
+            Button action=Ui.button(actions,getString(edits[op]),v->{
+                word[0]=LocalCodec.editField(word[0],lo.getProgress(),hi.getProgress(),n,operation);
+                refresh.run();
+            });
+            secondary(action);action.setLayoutParams(flex());action.setSingleLine(false);
+        }
         LinearLayout row=null;
         for(int i=n-1;i>=0;i--){
             if(i%4==3){row=line(this,true);form.addView(row);}

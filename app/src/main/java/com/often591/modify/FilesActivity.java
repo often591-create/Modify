@@ -186,8 +186,13 @@ public class FilesActivity extends Activity {
         }
         boolean comparable=baseline!=null&&folder.equals(baselinePath);
         List<String> diff=comparable?baseline.compare(now,false):new java.util.ArrayList<>();
+        int added=0,removed=0;
+        for(String row:diff){
+            if(row.startsWith("+ "))added++;
+            if(row.startsWith("− "))removed++;
+        }
         String detail=getString(R.string.depth_folder_note)+"\n\nA  "+(baseline==null?"—":baselinePath+" × "+baseline.rows.size())+
-            "\nB  "+folder+" × "+now.rows.size()+(comparable?"\nΔ "+diff.size():"");
+            "\nB  "+folder+" × "+now.rows.size()+(comparable?"\nΣ "+diff.size()+"   + "+added+"   − "+removed+"   Δ "+(diff.size()-added-removed):"");
         android.app.AlertDialog.Builder builder=new android.app.AlertDialog.Builder(this)
             .setTitle(R.string.depth_folders).setMessage(detail)
             .setPositiveButton(R.string.power_mark,(d,w)->{

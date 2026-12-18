@@ -24,8 +24,10 @@ final class PackageHashes {
         ScrollView scroll=new ScrollView(a);
         LinearLayout box=line(a,false);pad(box,16,8);scroll.addView(box);
         Ui.text(box,a.getString(R.string.parts_note),14);
+        List<String> searchable=new ArrayList<>();
+        for(int i=0;i<names.size();i++)searchable.add(names.get(i)+"\nSHA-256\n"+hashes.get(i));
         secondary(Ui.button(box,a.getString(R.string.parts_list)+" · "+names.size(),v->
-            SearchPicker.show(a,R.string.parts_list,names,i->new AlertDialog.Builder(a).setTitle(R.string.parts_title)
+            SearchPicker.show(a,R.string.parts_list,names,searchable,i->new AlertDialog.Builder(a).setTitle(R.string.parts_title)
                 .setMessage(names.get(i)+"\n\nSHA-256\n"+hashes.get(i))
                 .setNeutralButton(android.R.string.copy,(d,w)->copyReport(a,"SHA-256",hashes.get(i)))
                 .setPositiveButton(android.R.string.ok,null).show())));

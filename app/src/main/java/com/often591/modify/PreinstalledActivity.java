@@ -217,7 +217,9 @@ public class PreinstalledActivity extends Activity {
             }
             android.widget.ListView table=new android.widget.ListView(this);
             TextView note=new TextView(this);Desk.pad(note,16,8);
-            note.setText(android.text.TextUtils.concat(getString(R.string.depth_brand_note),"\nA  ",list.brands.get(a).name,"\nB  ",list.brands.get(b).name));
+            note.setText(android.text.TextUtils.concat(getString(R.string.depth_brand_note),"\nA  ",list.brands.get(a).name,"\nB  ",list.brands.get(b).name,
+                "\nA ∩ B   "+(groups.get(2).size()+groups.get(3).size())+" / "+rows.size()+
+                (rows.isEmpty()?"":String.format(java.util.Locale.ROOT,"   %.1f%%",100d*(groups.get(2).size()+groups.get(3).size())/rows.size()))));
             table.addHeaderView(note,null,false);
             table.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,labels));
             table.setOnItemClickListener((p,v,pos,id)->{

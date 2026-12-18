@@ -100,6 +100,8 @@ class MainActivity : Activity() {
                 }
                 append("\n\n").append(signal.frequency).append(" Hz · n ").append(signal.pattern.size)
                 append("\nΣ ").append(train.total).append(" μs · ON ").append(train.on).append(" μs")
+                append("\nOFF ").append(train.total-train.on).append(" μs · ON ")
+                    .append(java.lang.String.format(java.util.Locale.ROOT,"%.2f%%",100.0*train.on/train.total))
                 append("\nmin / max  ").append(train.shortest).append(" / ").append(train.longest).append(" μs")
                 append("\n\nON / OFF (μs)\n")
                 signal.pattern.toList().chunked(2).forEachIndexed { i,p -> append(i+1).append("   ").append(p.joinToString(" / ")).append("\n") }

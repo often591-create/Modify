@@ -179,7 +179,7 @@ public final class IntegrityActivity extends Activity {
                 details.add(detail.toString());
             });
             if(names.isEmpty()){showPrivate(getString(R.string.depth_none));return;}
-            SearchPicker.show(this,R.string.depth_both,names,i->showPrivate(details.get(i)));
+            SearchPicker.show(this,R.string.depth_both,names,details,i->showPrivate(details.get(i)));
         }));
         android.widget.ListView list=new android.widget.ListView(this);
         TextView summary=new TextView(this);

@@ -54,8 +54,8 @@ final class ToneReview {
                 bars[2].getProgress()+"–"+bars[3].getProgress()+"% · n "+s.count);
             if(s.count==0)out.append("\n").append(a.getString(R.string.depth_none));
             else for(int k=0;k<4;k++)out.append(String.format(java.util.Locale.ROOT,
-                "\n%c  %.1f → %.1f  Δ %+.1f   (0/255) %d → %d","YRGB".charAt(k),s.mean(0,k),s.mean(1,k),
-                s.mean(1,k)-s.mean(0,k),s.clipped[0][k],s.clipped[1][k]));
+                "\n%c  %.1f → %.1f  Δ %+.1f\nσ %.1f → %.1f   (0/255) %d → %d","YRGB".charAt(k),s.mean(0,k),s.mean(1,k),
+                s.mean(1,k)-s.mean(0,k),s.deviation(0,k),s.deviation(1,k),s.clipped[0][k],s.clipped[1][k]));
             result.setText(out);
         };
         for(int i=0;i<4;i++){

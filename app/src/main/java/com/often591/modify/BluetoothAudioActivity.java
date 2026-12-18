@@ -31,7 +31,8 @@ public final class BluetoothAudioActivity extends Activity {
         java.util.List<String> labels=new java.util.ArrayList<>();
         for(AudioTimeline.Span span:data){
             AudioSnapshot sample=span.first.sample;
-            labels.add("× "+span.count+" · "+(span.end-span.first.at)+" ms\n"+
+            labels.add("× "+span.count+" · "+(span.end-span.first.at)+" ms"+
+                (span.count<2?"":" · Δt̄ "+Math.round((span.end-span.first.at)/(double)(span.count-1))+" ms")+"\n"+
                 (sample==null?getString(R.string.bt_unavailable):sample.toString()));
         }
         SearchPicker.show(this,R.string.depth_audio,labels,i->{

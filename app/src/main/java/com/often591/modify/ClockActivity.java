@@ -36,6 +36,22 @@ public final class ClockActivity extends Activity {
             android.widget.EditText rounds=durationInput(form,R.string.depth_rounds,1);
             android.widget.EditText rest=durationInput(form,R.string.depth_rest,0);
             Ui.text(form,getString(R.string.depth_session_limit),13);
+            TextView totalTime=Ui.text(form,"",15);
+            Runnable updateTotal=()->{
+                String value="—";
+                try{
+                    SessionClock draft=new SessionClock(number(minutes),number(seconds),number(rounds),number(rest));
+                    if(draft.duration>0)value=SessionClock.label(draft.duration);
+                }catch(IllegalArgumentException ignored){}
+                totalTime.setText(getString(R.string.plan_total,value));
+            };
+            for(android.widget.EditText field:new android.widget.EditText[]{minutes,seconds,rounds,rest})
+                field.addTextChangedListener(new android.text.TextWatcher(){
+                    public void beforeTextChanged(CharSequence s,int i,int n,int a){}
+                    public void onTextChanged(CharSequence s,int i,int old,int n){}
+                    public void afterTextChanged(android.text.Editable s){updateTotal.run();}
+                });
+            updateTotal.run();
             LinearLayout presets=Desk.line(this,true);form.addView(presets);
             for(int total:new int[]{30,300,1500}){
                 android.widget.Button b=Ui.button(presets,String.format(java.util.Locale.ROOT,"%02d:%02d",total/60,total%60),v->{

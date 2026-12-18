@@ -148,6 +148,18 @@ public class ModuleActivity extends Activity {
                         if(!ChangeLog.canRestore(snapshot,index))conflicts(index);
                         else message(rows.get(i)+"\n\n"+snapshot.optJSONObject(index).optString("result"));
                     }));
+                if(locked>0)summary.setNeutralButton(R.string.depth_locked,(d,w)->{
+                    if(busy||records!=snapshot)return;
+                    List<String> blockedRows=new ArrayList<>();
+                    List<Integer> ids=new ArrayList<>();
+                    for(int n=0;n<pending.size();n++){
+                        int id=pending.get(n);
+                        if(!ChangeLog.canRestore(snapshot,id)){blockedRows.add(rows.get(n));ids.add(id);}
+                    }
+                    SearchPicker.show(this,R.string.depth_locked,blockedRows,n->{
+                        if(!busy&&records==snapshot)conflicts(ids.get(n));
+                    });
+                });
                 summary.show();
             });
         });

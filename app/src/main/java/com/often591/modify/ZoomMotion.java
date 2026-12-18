@@ -38,6 +38,14 @@ final class ZoomMotion {
         }
     }
     static float clamp(float x){return Math.min(1f,Math.max(0f,x));}
+    static float dismissal(float remaining){
+        float t=clamp(remaining);
+        return t*t*(3-2*t);
+    }
+    static int inset(int axis,int other,float progress){
+        float crop=1-clamp(progress);
+        return Math.round(Math.max(0,axis-other)*.5f*crop*crop);
+    }
     static float spring(float t){
         if(t<=0||t>=1)return t;
         // Short, damped settle with a zero-velocity endpoint.
@@ -45,8 +53,9 @@ final class ZoomMotion {
     }
     private static final class Corners extends ViewOutlineProvider {
         float radius;
+        int insetX,insetY;
         @Override public void getOutline(View v,Outline outline){
-            outline.setRoundRect(0,0,v.getWidth(),v.getHeight(),radius);
+            outline.setRoundRect(insetX,insetY,v.getWidth()-insetX,v.getHeight()-insetY,radius);
         }
     }
     static ValueAnimator create(View v,View previous,Rect from,ToolCatalog.Tool tool,
@@ -79,13 +88,19 @@ final class ZoomMotion {
         animator.setInterpolator(new android.view.animation.LinearInterpolator());
         animator.addUpdateListener(frame->{
             float t=(float)frame.getAnimatedValue();
-            float p=classic&&!opening?1-ease.getInterpolation(1-t):ease.getInterpolation(t);
-            float travel=mode==SPRING?spring(t):p;
+            // Reverse the spatial path, without replaying overshoot before dismissal.
+            float p=opening?ease.getInterpolation(t):classic?1-ease.getInterpolation(1-t):dismissal(t);
+            float travel=mode==SPRING&&opening?spring(t):p;
             float scale=start+(1-start)*travel;
             float x=dx*(1-travel),y=dy*(1-travel);
             if(mode==FLOAT)y-=h*.075f*4*p*(1-p);
             if(!classic){
-                corners.radius=maxRadius*(1-p)/Math.max(.32f,scale);
+                // Reveal a square icon into the full page without stretching any text.
+                float reveal=clamp(travel);
+                float crop=(1-reveal)*(1-reveal);
+                corners.insetX=inset(w,h,reveal);
+                corners.insetY=inset(h,w,reveal);
+                corners.radius=(Math.min(w,h)*.28f*crop+maxRadius*reveal)*(1-reveal);
                 v.invalidateOutline();
             }
             v.setScaleX(scale);v.setScaleY(scale);

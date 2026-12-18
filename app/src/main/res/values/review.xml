@@ -1,0 +1,13 @@
+<resources>
+    <string name="compare_rows">Hold two rows to compare</string>
+    <string name="compare_next">Hold another row or tap here to reset</string>
+    <string name="compare_title">Compare details</string>
+    <string name="compare_limit">Each item may contain up to 8,192 UTF-16 units and 300 lines.</string>
+    <string name="bits_flip">Invert field</string>
+    <string name="bits_clear">Clear field</string>
+    <string name="bits_fill">Fill field</string>
+    <string name="keep_short">Prefer shortest name</string>
+    <string name="keep_first">First in each group</string>
+    <string name="plan_total">Total time　%1$s</string>
+    <string name="order_rest">Append omitted items in current order</string>
+</resources>

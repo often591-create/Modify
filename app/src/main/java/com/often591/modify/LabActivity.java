@@ -487,7 +487,7 @@ public final class LabActivity extends Activity {
             String source=column==0?" · "+ReadingWindow.cpuLabel(start.source):"";
             labels.add((start.phase==0?"A":"B")+source+" · #"+(f.start+1)+"–"+(f.end+1)+" · "+fmt(f.span/1000d)+" s\n"+
                 names[column]+"  "+fmt(f.slope)+" "+LabRun.UNITS[column]+"/min · R² "+fmt(f.r2)+
-                "\nmax |Δ| "+fmt(f.residual)+" "+LabRun.UNITS[column]+" · #"+(f.worst+1));
+                "\nn "+(f.end-f.start+1)+" · RMSE "+fmt(f.rmse)+" "+LabRun.UNITS[column]+"\nmax |Δ| "+fmt(f.residual)+" "+LabRun.UNITS[column]+" · #"+(f.worst+1));
         }
         ListView table=new ListView(this);
         TextView note=new TextView(this);Desk.pad(note,16,8);

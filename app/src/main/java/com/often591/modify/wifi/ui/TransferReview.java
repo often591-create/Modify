@@ -60,7 +60,10 @@ final class TransferReview {
                         +"\n"+Math.round(w.duration/1e6)+" ms · "+Fmt.rate(w.mean)+" · "+Fmt.size(w.received);
                 }
                 prompt.dismiss();
-                new android.app.AlertDialog.Builder(context).setTitle(R.string.depth_slow)
+                if(context instanceof android.app.Activity)
+                    com.often591.modify.SearchPicker.show((android.app.Activity)context,R.string.depth_slow,
+                        java.util.Arrays.asList(labels),i->select(found.get(i)[0],found.get(i)[1]));
+                else new android.app.AlertDialog.Builder(context).setTitle(R.string.depth_slow)
                     .setItems(labels,(d,i)->select(found.get(i)[0],found.get(i)[1])).show();
             });
         }));

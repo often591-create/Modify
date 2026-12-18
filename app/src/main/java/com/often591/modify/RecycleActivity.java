@@ -147,7 +147,9 @@ public class RecycleActivity extends Activity {
         List<List<Integer>> groupsByIndex=new ArrayList<>();
         RecordDiff.collisions(paths).forEach((path,ids)->{
             ids.sort((a,b)->Long.compare(rows.get(b).item.deleted,rows.get(a).item.deleted));
-            groups.add("× "+ids.size()+"  "+path);groupsByIndex.add(ids);
+            long recent=rows.get(ids.get(0)).item.deleted,oldest=rows.get(ids.get(ids.size()-1)).item.deleted;
+            String range=oldest<=0?"":"\n"+new java.util.Date(oldest)+" → "+new java.util.Date(recent);
+            groups.add("× "+ids.size()+"  "+path+range);groupsByIndex.add(ids);
         });
         AlertDialog.Builder review=new AlertDialog.Builder(this).setTitle(R.string.depth_collisions)
             .setMessage(getString(R.string.depth_collision_note)+(last.truncated?getString(R.string.rb_truncated):"")+"\n\n× "+groups.size()+" / "+paths.size()+"   ? "+unknown)

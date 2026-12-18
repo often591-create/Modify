@@ -63,6 +63,16 @@ final class LocalCodec {
         if(n.compareTo(mod)>=0||n.compareTo(mod.shiftRight(1).negate())<0)throw new IllegalArgumentException();
         return n.mod(mod);
     }
+    static BigInteger editField(BigInteger word,int low,int high,int width,int operation){
+        field(word,low,high,width);
+        BigInteger mask=BigInteger.ONE.shiftLeft(high-low+1).subtract(BigInteger.ONE).shiftLeft(low);
+        switch(operation){
+            case 0:return word.xor(mask);
+            case 1:return word.andNot(mask);
+            case 2:return word.or(mask);
+            default:throw new IllegalArgumentException();
+        }
+    }
     static BigInteger field(BigInteger word,int low,int high,int width){
         if(low<0||high<low||high>=width||width>64||word.signum()<0||word.bitLength()>width)
             throw new IllegalArgumentException();

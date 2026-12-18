@@ -170,12 +170,28 @@ public final class WorkbenchActivity extends Activity {
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);
         LinearLayout box=Desk.line(this,false);Desk.pad(box,16,8);scroll.addView(box);
         Ui.text(box,getString(R.string.depth_keep_note),14);
+        java.util.List<android.widget.RadioGroup> allGroups=new java.util.ArrayList<>();
+        for(boolean shortest:new boolean[]{true,false}){
+            Desk.secondary(Ui.button(box,getString(shortest?R.string.keep_short:R.string.keep_first),v->{
+                for(android.widget.RadioGroup row:allGroups){
+                    int best=0,length=Integer.MAX_VALUE;
+                    for(int k=0;k<row.getChildCount();k++){
+                        int index=(Integer)row.getChildAt(k).getTag();
+                        String label=name(session.items.get(files.get(index)));
+                        int size=label.codePointCount(0,label.length());
+                        if(size<length){best=k;length=size;}
+                        if(!shortest)break;
+                    }
+                    if(row.getChildCount()>0)row.check(row.getChildAt(best).getId());
+                }
+            }));
+        }
         for(int n=1;n<=groups.sets;n++){
             final int g=n;
             BenchSession.Item example=session.items.get(files.get(keep[g]));
             Ui.section(box,getString(R.string.bench_group,g)+" · "+size(example.digest.bytes));
             Ui.text(box,"SHA-256  "+example.digest.sha256.substring(0,16)+"…",13);
-            android.widget.RadioGroup options=new android.widget.RadioGroup(this);box.addView(options);
+            android.widget.RadioGroup options=new android.widget.RadioGroup(this);box.addView(options);allGroups.add(options);
             for(int i=0;i<files.size();i++)if(groups.group[i]==g){
                 android.widget.RadioButton option=new android.widget.RadioButton(this);
                 option.setId(android.view.View.generateViewId());option.setTag(i);

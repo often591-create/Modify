@@ -448,7 +448,14 @@ public final class ReportOverviewActivity extends Activity {
             List<IncidentWindows.Pair> pairs=IncidentWindows.recurring(buckets);
             if(pairs.isEmpty()){android.widget.Toast.makeText(this,R.string.depth_none,android.widget.Toast.LENGTH_SHORT).show();return;}
             List<String> rows=new ArrayList<>();
-            for(IncidentWindows.Pair p:pairs)rows.add(kinds[p.a]+" + "+kinds[p.b]+"  × "+p.hits.size());
+            for(IncidentWindows.Pair p:pairs){
+                int firstCount=0,secondCount=0;
+                for(IncidentWindows.Bucket hit:p.hits){
+                    firstCount+=hit.counts[p.a];secondCount+=hit.counts[p.b];
+                }
+                rows.add(kinds[p.a]+" + "+kinds[p.b]+"  × "+p.hits.size()+"\n"+
+                        kinds[p.a]+" × "+firstCount+" · "+kinds[p.b]+" × "+secondCount);
+            }
             SearchPicker.show(this,R.string.depth_co,rows,i->{
                 IncidentWindows.Pair pair=pairs.get(i);
                 List<String> times=new ArrayList<>();

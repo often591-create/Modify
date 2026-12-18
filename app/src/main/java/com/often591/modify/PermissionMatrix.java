@@ -87,7 +87,7 @@ final class PermissionMatrix {
     private String label(AccessPolicy.Row row){return row.label+"\n"+row.pkg;}
     private void choose(boolean both){
         List<AccessPolicy.Row> pool=new ArrayList<>(both?source:hits);
-        List<String> labels=new ArrayList<>();for(AccessPolicy.Row r:pool)labels.add(label(r));
+        List<String> labels=new ArrayList<>();for(AccessPolicy.Row r:pool)labels.add(label(r)+"\nUID "+r.uid+" · SDK "+r.target);
         SearchPicker.show(a,both?R.string.matrix_compare:R.string.matrix_title,labels,index->{
             AccessPolicy.Row first=pool.remove(index);labels.remove(index);
             if(both)SearchPicker.show(a,R.string.matrix_second,labels,second->detail(first,pool.get(second)));
@@ -103,13 +103,16 @@ final class PermissionMatrix {
         TextView view=Ui.text(body,"",14);view.setTextIsSelectable(true);
         Runnable render=()->{
             StringBuilder text=new StringBuilder();
+            int changed=0;
             for(int i=0;i<names.length;i++){
                 int x=PermissionIntersection.state(first,i),y=second==null?-1:PermissionIntersection.state(second,i);
+                if(x!=y)changed++;
                 if(only.isChecked()&&x==y)continue;
                 text.append((mask&(1L<<i))==0?"":"● ").append(names[i]).append("\nA · ").append(states[x]);
                 if(second!=null)text.append("    B · ").append(states[y]);
                 text.append("\n\n");
             }
+            if(second!=null)text.insert(0,"Δ "+changed+" / "+names.length+"\n\n");
             view.setText(text.length()==0?"0":text.toString());
         };
         only.setOnCheckedChangeListener((v,on)->render.run());render.run();

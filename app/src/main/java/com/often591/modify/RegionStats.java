@@ -3,6 +3,7 @@ package com.often591.modify;
 final class RegionStats {
     final int[] rect;
     final int count;
+    final long[][] squares=new long[2][4];
     final long[][] sums=new long[2][4];
     final int[][] clipped=new int[2][4];
     RegionStats(int[] a,int[] b,int w,int x1,int x2,int y1,int y2){
@@ -22,9 +23,14 @@ final class RegionStats {
         int r=pixel>>16&255,g=pixel>>8&255,b=pixel&255;
         for(int i=0;i<4;i++){
             int v=i==0?(54*r+183*g+19*b+128)>>8:i==1?r:i==2?g:b;
-            sums[t][i]+=v;
+            sums[t][i]+=v;squares[t][i]+=v*v;
             if(v==0||v==255)clipped[t][i]++;
         }
+    }
+    double deviation(int time,int channel){
+        if(count==0)return Double.NaN;
+        double avg=mean(time,channel);
+        return Math.sqrt(Math.max(0,squares[time][channel]/(double)count-avg*avg));
     }
     double mean(int time,int channel){return count==0?Double.NaN:(double)sums[time][channel]/count;}
 }

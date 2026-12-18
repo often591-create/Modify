@@ -42,7 +42,8 @@ final class BatchOrder {
         record();
         rows.removeAll(failed);
     }
-    List<Integer> preview(String spec){
+    List<Integer> preview(String spec){return preview(spec,false);}
+    List<Integer> preview(String spec,boolean append){
         if(spec.length()>256)throw new IllegalArgumentException();
         List<Integer> next=new ArrayList<>();
         for(String raw:spec.replace('，',',').replace('–','-').split(",",-1)){
@@ -58,10 +59,12 @@ final class BatchOrder {
                 if(i==b)break;
             }
         }
+        if(append)for(int id:rows)if(!next.contains(id))next.add(id);
         return next;
     }
-    void arrange(String spec){
-        List<Integer> next=preview(spec);
+    void arrange(String spec){arrange(spec,false);}
+    void arrange(String spec,boolean append){
+        List<Integer> next=preview(spec,append);
         if(!rows.equals(next)){record();rows.clear();rows.addAll(next);}
     }
     void sort(boolean reverse){

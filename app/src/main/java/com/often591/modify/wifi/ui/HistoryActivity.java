@@ -28,7 +28,9 @@ public class HistoryActivity extends BaseActivity {
         }
         com.often591.modify.SessionCoverage model=new com.often591.modify.SessionCoverage(start,end);
         String summary=getString(R.string.depth_coverage)+"\n"+Fmt.clock(model.union/1000)+" / "+
-            Fmt.clock(model.overlap/1000)+" / "+model.peak+" / "+model.excluded;
+            Fmt.clock(model.overlap/1000)+" / "+model.peak+" / "+model.excluded+
+                "\n"+model.union+" ms · "+model.overlap+" ms · "+
+                (model.union==0?"—":String.format(java.util.Locale.ROOT,"%.2f%%",100d*model.overlap/model.union));
         String[] labels=new String[model.spans.size()];
         java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS",java.util.Locale.ROOT);
         for(int i=0;i<labels.length;i++){
@@ -45,7 +47,7 @@ public class HistoryActivity extends BaseActivity {
             List<String> titles=new java.util.ArrayList<>();
             for(int row:rows){
                 Store.Session s=shown.get(row);
-                titles.add("#"+s.id+" · "+kindName(this,s.kind)+"\n"+(s.title==null?"":s.title));
+                titles.add("#"+s.id+" · "+kindName(this,s.kind)+"\n"+(s.title==null?"":s.title)+"\n"+fmt.format(s.started)+" → "+fmt.format(s.ended));
             }
             com.often591.modify.SearchPicker.show(this,R.string.depth_sessions,titles,i->
                 startActivity(new Intent(this,SessionActivity.class).putExtra(SessionActivity.ID,shown.get(rows.get(i)).id)));

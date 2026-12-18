@@ -388,17 +388,58 @@ public final class DepthDeviceTest {
         return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);
     }
 
+    @Test public void compareAcrossFiltersKeepsOriginalIndex(){
+        int[] picked={-1};
+        screen(MainActivity.class,a->SearchPicker.show(a,R.string.depth_changes,
+            Arrays.asList("duplicate","duplicate","last"),Arrays.asList("one","two","three"),i->picked[0]=i),
+            a->{
+                ListView v=table();
+                assertTrue(v.getOnItemLongClickListener().onItemLongClick(v,null,1,1));
+                all(EditText.class).get(0).setText("three");
+                assertEquals(1,v.getCount());
+                assertTrue(v.getOnItemLongClickListener().onItemLongClick(v,null,0,0));
+            },a->{
+                assertEquals(-1,picked[0]);
+                assertTrue(texts().contains("A #2"));
+                assertTrue(texts().contains("B #3"));
+                assertTrue(texts().contains("two"));assertTrue(texts().contains("three"));
+                ok();
+            },a->select(0),a->assertEquals(2,picked[0]));
+    }
+    @Test public void noReverseBounceOrDriftOnDismiss(){
+        screen(MainActivity.class,a->{
+            if(!android.animation.ValueAnimator.areAnimatorsEnabled())return;
+            ViewGroup page=a.findViewById(android.R.id.content);
+            for(int mode=1;mode<=4;mode++){
+                android.graphics.Rect anchor=new android.graphics.Rect(22,62,94,134);
+                android.animation.ValueAnimator anim=ZoomMotion.create(page,null,anchor,null,mode,1,false);
+                assertNotNull(anim);anim.start();
+                float last=1;
+                for(int n=0;n<=20;n++){
+                    anim.setCurrentPlayTime(anim.getDuration()*n/20);
+                    assertTrue(page.getScaleX()<=last+.0001f);
+                    last=page.getScaleX();
+                    assertEquals(last,page.getScaleY(),0);
+                }
+                assertEquals(anchor.exactCenterX(),page.getWidth()*.5f+page.getTranslationX(),.1f);
+                assertEquals(anchor.exactCenterY(),page.getHeight()*.5f+page.getTranslationY(),.1f);
+                anim.cancel();
+            }
+        });
+    }
     @Test public void workbenchChangesOnlySelection(){
         screen(WorkbenchActivity.class,a->{
             BenchSession s=get(a,"session");
             for(int i=0;i<2;i++){
                 Uri u=Uri.parse("content://test/"+i);
-                BenchSession.Item item=new BenchSession.Item(u);item.name="file"+i;
+                BenchSession.Item item=new BenchSession.Item(u);item.name=i==0?"long-file-name":"x";
                 item.exactName=true;item.digest=new FileIntegrity.Result(1,repeat("1",64),repeat("2",128));
                 s.items.put(u,item);s.picked.add(u);
             }
             call(a,"render");click(a,R.string.depth_keep);
-        },a->{assertEquals(2,all(RadioButton.class).size());all(RadioButton.class).get(1).performClick();ok();},
+        },a->{assertEquals(2,all(RadioButton.class).size());click(a,R.string.keep_short);assertTrue(all(RadioButton.class).get(1).isChecked());
+            click(a,R.string.keep_first);assertTrue(all(RadioButton.class).get(0).isChecked());
+            click(a,R.string.keep_short);ok();},
         a->{BenchSession s=get(a,"session");assertEquals(2,s.items.size());assertEquals(Collections.singleton(Uri.parse("content://test/1")),s.picked);});
     }
     private static String repeat(String s,int n){return String.join("",Collections.nCopies(n,s));}
@@ -430,12 +471,14 @@ public final class DepthDeviceTest {
         screen(IntegrityActivity.class,a->call(a,"audit",new Class<?>[]{FileIntegrity.Review.class,FileIntegrity.Result.class},r,f),
             a->click(a,R.string.depth_both),a->{assertEquals(2,table().getCount());
                 assertTrue(table().getItemAtPosition(0).toString().contains(a.getString(R.string.depth_dual)));
-                assertTrue(table().getItemAtPosition(1).toString().contains(a.getString(R.string.depth_mismatch)));});
+                assertTrue(table().getItemAtPosition(1).toString().contains(a.getString(R.string.depth_mismatch)));
+                all(EditText.class).get(0).setText(repeat("c",128));
+                assertEquals(1,table().getCount());assertTrue(table().getItemAtPosition(0).toString().contains("partial"));});
     }
     @Test public void photoCenterAndResetChangePopulation(){
         Bitmap image=Bitmap.createBitmap(16,16,Bitmap.Config.ARGB_8888);image.eraseColor(0xff112233);
         screen(PhotoGradeActivity.class,a->ToneReview.show(a,image,null),a->click(a,R.string.depth_roi),a->{
-            assertTrue(texts().contains("n 256"));click(a,R.string.depth_roi_center);
+            assertTrue(texts().contains("σ "));assertTrue(texts().contains("n 256"));click(a,R.string.depth_roi_center);
             assertTrue(texts().contains("n 64"));click(a,R.string.depth_roi_reset);assertTrue(texts().contains("n 256"));
         });
     }
@@ -445,7 +488,7 @@ public final class DepthDeviceTest {
         y.started=2000;y.ended=5000;y.kind=Store.SPEED;y.title="speed";y.id=2;
         screen(com.often591.modify.wifi.ui.HistoryActivity.class,
             a->call(a,"showCoverage",new Class<?>[]{List.class},Arrays.asList(x,y)),
-            a->{assertEquals(4,table().getCount());select(0);},a->assertEquals(2,table().getCount()));
+            a->{assertEquals(4,table().getCount());assertTrue(texts().contains("50.00%"));select(0);},a->assertEquals(2,table().getCount()));
     }
     @Test public void bluetoothChangesAndUnavailableReadStaySeparate(){
         screen(BluetoothAudioActivity.class,a->{
@@ -453,7 +496,7 @@ public final class DepthDeviceTest {
             t.add(10,new AudioSnapshot("A","SBC"));t.add(210,new AudioSnapshot("B","SBC"));t.add(220,null);
             click(a,R.string.depth_audio);
         },a->{assertTrue(table().getCount()>=2);boolean found=false;
-            for(int i=0;i<table().getCount();i++)found|=table().getItemAtPosition(i).toString().contains("200 ms");
+            for(int i=0;i<table().getCount();i++)found|=table().getItemAtPosition(i).toString().contains("Δt̄ 200 ms");
             assertTrue(found);});
     }
     @Test public void incidentEvidenceKeepsSourceOffsets(){
@@ -470,14 +513,14 @@ public final class DepthDeviceTest {
     }
     @Test public void tvOfflinePulseDetailsWithoutEmitter(){
         screen(com.often591.modify.tv.MainActivity.class,a->click(a,R.string.depth_ir),
-            a->{assertTrue(table().getCount()>12);select(0);},a->{assertTrue(texts().contains("Hz"));assertTrue(texts().contains("ON / OFF"));});
+            a->{assertTrue(table().getCount()>12);select(0);},a->{assertTrue(texts().contains("Hz"));assertTrue(texts().contains("ON / OFF"));assertTrue(texts().contains("%"));});
     }
     @Test public void clockRunsMultipleRoundsAndRetainsOnRotation(){
         try(ActivityScenario<ClockActivity> scenario=ActivityScenario.launch(ClockActivity.class)){
             scenario.onActivity(a->call(a,"timer"));settle();
             scenario.onActivity(a->{
                 List<EditText> fields=all(EditText.class);assertEquals(4,fields.size());
-                for(int i=0;i<4;i++)fields.get(i).setText(new String[]{"0","30","3","5"}[i]);ok();
+                for(int i=0;i<4;i++)fields.get(i).setText(new String[]{"0","30","3","5"}[i]);assertTrue(texts().contains(SessionClock.label(100000)));ok();
             });settle();scenario.recreate();
             scenario.onActivity(a->{SessionClock clock=get(a,"session");assertEquals(100000,clock.duration);assertEquals(3,clock.rounds);assertTrue(clock.running);});
         }
@@ -507,7 +550,7 @@ public final class DepthDeviceTest {
             chart.addCpu(85,1000,1);chart.addCpu(90,2000,1);
             chart.addRam(81,1500);chart.addRam(90,2500);
             call(chart,"inspect");
-        },a->{assertTrue(texts().contains("500 ms"));all(SeekBar.class).get(0).setProgress(99);
+        },a->{assertTrue(texts().contains("max 500 ms"));all(SeekBar.class).get(0).setProgress(99);
             assertFalse(texts().contains("500 ms"));});
     }
     @Test public void filesRejectIncompleteSnapshot(){
@@ -556,14 +599,14 @@ public final class DepthDeviceTest {
     }
     @Test public void vendorCatalogDrillsDownWithoutShell(){
         screen(PreinstalledActivity.class,a->click(a,R.string.depth_brands),a->{assertTrue(table().getCount()>0);select(0);},
-            a->{assertEquals(5,table().getCount());assertTrue(texts().contains(a.getString(R.string.depth_brand_note)));});
+            a->{assertEquals(5,table().getCount());assertTrue(texts().contains(a.getString(R.string.depth_brand_note)));assertTrue(texts().contains("A ∩ B"));});
     }
     @Test public void adbReviewDoesNotConnectOrReplay(){
         screen(AdbHostActivity.class,a->{
             Deque<String> recent=get(a,"recent");recent.addFirst("first\nalpha\nbeta");recent.addFirst("second\nbeta\nalpha");
             click(a,R.string.depth_ordered);
         },a->select(0),a->select(0),a->{
-            assertTrue(texts().contains(a.getString(R.string.console_diff,1,1)));
+            assertTrue(texts().contains(a.getString(R.string.console_diff,1,1)));assertTrue(texts().contains("A 2 · B 2 · = 1"));
             assertNull(get(a,"client"));assertFalse((Boolean)get(a,"busy"));
         });
     }
@@ -573,13 +616,15 @@ public final class DepthDeviceTest {
             for(int i=0;i<5;i++)run.append(new LabRun.Row(1000*i,0,1,20,i==2?90:30,0,0,0,0,0,0,0));
             set(a,"run",run);set(a,"column",1);call(a,"render");
             click(a,R.string.depth_fit);
-        },a->{assertTrue(table().getItemAtPosition(1).toString().contains("#3"));select(0);},
+        },a->{assertTrue(table().getItemAtPosition(1).toString().contains("RMSE"));assertTrue(table().getItemAtPosition(1).toString().contains("#3"));select(0);},
             a->{SeekBar seek=get(a,"cursor");assertEquals(2,seek.getProgress());});
     }
     @Test public void developerBitEditCommitsOnlyOnConfirmation(){
         screen(DeveloperToolsActivity.class,a->{
             EditText input=get(a,"input");input.setText("0x10");click(a,R.string.depth_bits);
         },a->{
+            click(a,R.string.bits_fill);click(a,R.string.bits_clear);click(a,R.string.bits_flip);
+            click(a,R.string.bits_clear);top().findViewWithTag("dev.bit.4").performClick();
             View bit=top().findViewWithTag("dev.bit.0");assertNotNull(bit);bit.performClick();
             EditText input=get(a,"input");assertEquals("0x10",input.getText().toString());ok();
         },a->{EditText input=get(a,"input");assertEquals("0x11",input.getText().toString());});

@@ -96,6 +96,9 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
 
     fun corner(icon: Int, title: Int, id: String, gravity: Int): ImageButton {
         val button = ImageButton(host).apply {
+            // Blend glyph and backing independently. The dark disc can show through
+            // translucent pixels without compositing a separate offscreen layer.
+            forceHasOverlappingRendering(false)
             alpha = .31f
             setImageResource(icon)
             setColorFilter(Color.WHITE)

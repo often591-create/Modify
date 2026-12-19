@@ -162,7 +162,7 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
     @Override public void onActivityStarted(Activity a) {
         if(ours(a)){
             Palette.systemBars(a);
-            if(Origin.prepare(a)){
+            if(Origin.prepare(a,pending.containsKey(a))){
                 if(Build.VERSION.SDK_INT>=34&&pending.containsKey(a))BackFollow.attach(a);
                 pending.remove(a);return;
             }

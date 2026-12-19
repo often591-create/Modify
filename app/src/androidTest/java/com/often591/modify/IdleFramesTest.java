@@ -51,7 +51,7 @@ public final class IdleFramesTest {
         try(ActivityScenario<MainActivity> home=ActivityScenario.launch(MainActivity.class)){
             for(int r=0;r<rounds;r++)for(int n=0;n<tools.length;n++){
                 Module m=tools[(n+r)%tools.length];
-                Thread.sleep(700);
+                if(n==0&&r==0)Thread.sleep(700);
                 home.onActivity(a->{
                     View card=a.getWindow().getDecorView().findViewWithTag("tool."+m.name());
                     assertNotNull(m.name(),card);
@@ -63,15 +63,18 @@ public final class IdleFramesTest {
                 Activity[] target=new Activity[1];
                 java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);
                 ActivityLifecycleCallback hook=(a,stage)->{
-                    if(stage!=Stage.CREATED||!m.screen().isInstance(a)||target[0]!=null)return;
+                    if(stage!=Stage.CREATED||!m.screen().isInstance(a))return;
                     target[0]=a;
                     at[1]=SystemClock.elapsedRealtimeNanos();
                     View content=a.findViewById(android.R.id.content);
                     content.getViewTreeObserver().addOnPreDrawListener(()->{
-                        if(at[2]==0 && content.isShown() && content.getAlpha()>0 &&
+                        if(target[0]==a && at[3]==0 && content.isShown() && content.getAlpha()>0 &&
                                 content.getTransitionAlpha()>0 && content.getWidth()>0 && content.getHeight()>0){
-                            at[2]=SystemClock.elapsedRealtimeNanos();
+                            // A rotation can discard a submitted buffer. Only count a committed one.
+                            long draw=SystemClock.elapsedRealtimeNanos();
                             content.getViewTreeObserver().registerFrameCommitCallback(()->{
+                                if(at[3]!=0||target[0]!=a)return;
+                                at[2]=draw;
                                 at[3]=SystemClock.elapsedRealtimeNanos();
                                 done.countDown();
                             });
@@ -98,6 +101,12 @@ public final class IdleFramesTest {
                         monitor.removeLifecycleCallback(hook);
                         if(target[0]!=null)target[0].finishAfterTransition();
                     });
+                    // Closing ActivityScenario during the return transition races STARTED.
+                    Thread.sleep(700);
+                    long deadline=SystemClock.uptimeMillis()+5000;
+                    while(home.getState()!=androidx.lifecycle.Lifecycle.State.RESUMED &&
+                            SystemClock.uptimeMillis()<deadline)Thread.sleep(50);
+                    assertEquals(androidx.lifecycle.Lifecycle.State.RESUMED,home.getState());
                 }
             }
         }

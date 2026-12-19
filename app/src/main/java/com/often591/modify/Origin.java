@@ -21,6 +21,7 @@ import java.util.WeakHashMap;
  * Only window-relative coordinates cross the activity boundary. No screenshots or view references. */
 public final class Origin extends Visibility {
     private static final String KEY="com.often591.modify.origin";
+    private static final String START=KEY+".start";
     private final int[] bounds;
     private final int speed;
     private int mode=ZoomMotion.CLASSIC;
@@ -58,6 +59,7 @@ public final class Origin extends Visibility {
                 ||intent.getComponent()==null||!a.getPackageName().equals(intent.getComponent().getPackageName())){
             a.startActivity(intent);return;
         }
+        long started=android.os.SystemClock.uptimeMillis();
         int speed=ToolProfiles.destinationSpeed(a,intent);
         if(speed==0){a.startActivity(intent);return;}
         int mode=ZoomMotion.safe(ToolProfiles.destinationChoice(a,intent,ZoomMotion.KEY,ZoomMotion.SOFT));
@@ -76,7 +78,7 @@ public final class Origin extends Visibility {
         window.setExitTransition(null);
         window.setReenterTransition(null);
         Bundle options=ActivityOptions.makeSceneTransitionAnimation(a).toBundle();
-        a.startActivity(intent.putExtra(KEY,b),options);
+        a.startActivity(intent.putExtra(KEY,b).putExtra(START,started),options);
     }
     private static int[] coordinates(Activity a){
         Intent intent=a.getIntent();
@@ -89,7 +91,7 @@ public final class Origin extends Visibility {
     static boolean active(Activity a){
         return a.getWindow().getReturnTransition() instanceof Origin;
     }
-    static boolean prepare(Activity a){
+    static boolean prepare(Activity a,boolean fresh){
         Window w=a.getWindow();
         if(!w.hasFeature(Window.FEATURE_ACTIVITY_TRANSITIONS))return false;
         int[] b=coordinates(a);
@@ -112,21 +114,45 @@ public final class Origin extends Visibility {
                 }
             }
         }
-        w.setEnterTransition(enter);w.setReturnTransition(exit);
+        // A scene transition still owns the return path. Draw the opening directly
+        // on the measured content instead of waiting for a second transition traversal.
+        boolean initial=fresh && !(w.getReturnTransition() instanceof Origin);
+        w.setEnterTransition(null);
+        w.setReturnTransition(exit);
         int percent=PulseBoard.prefs(a).getInt("duration2",100);
-        // Keep the caller visible until the longer opening animation has filled
-        // the window. The system starts its background fade before our first draw.
-        w.setTransitionBackgroundFadeDuration(backgroundMillis(mode,speed,percent,true));
-        enter.addListener(new android.transition.Transition.TransitionListener(){
-            @Override public void onTransitionEnd(android.transition.Transition t){
-                t.removeListener(this);
-                w.setTransitionBackgroundFadeDuration(backgroundMillis(mode,speed,percent,false));
-            }
-            @Override public void onTransitionCancel(android.transition.Transition t){onTransitionEnd(t);}
-            @Override public void onTransitionStart(android.transition.Transition t){}
-            @Override public void onTransitionPause(android.transition.Transition t){}
-            @Override public void onTransitionResume(android.transition.Transition t){}
-        });
+        int closing=backgroundMillis(mode,speed,percent,false);
+        if(initial){
+            w.setTransitionBackgroundFadeDuration(backgroundMillis(mode,speed,percent,true));
+            long started=a.getIntent().getLongExtra(START,0);
+            root.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener(){
+                @Override public boolean onPreDraw(){
+                    root.getViewTreeObserver().removeOnPreDrawListener(this);
+                    if(a.isFinishing()||a.isDestroyed())return true;
+                    ValueAnimator animation=enter.animate(root,true);
+                    if(animation==null){w.setTransitionBackgroundFadeDuration(closing);return true;}
+                    exit.opening=animation;
+                    View.OnAttachStateChangeListener detach=new View.OnAttachStateChangeListener(){
+                        public void onViewAttachedToWindow(View view){}
+                        public void onViewDetachedFromWindow(View view){animation.cancel();}
+                    };
+                    root.addOnAttachStateChangeListener(detach);
+                    animation.addListener(new android.animation.AnimatorListenerAdapter(){
+                        @Override public void onAnimationEnd(Animator animator){
+                            root.removeOnAttachStateChangeListener(detach);
+                            exit.opening=null;
+                            w.setTransitionBackgroundFadeDuration(closing);
+                        }
+                    });
+                    animation.start();
+                    // Include launch time in the movement, retaining at least 80% of the
+                    // configured animation even on a slow start. Never seek a restored page.
+                    long elapsed=android.os.SystemClock.uptimeMillis()-started;
+                    if(started>0&&elapsed>0&&elapsed<1000)
+                        animation.setCurrentPlayTime(Math.min(elapsed,animation.getDuration()/5));
+                    return true;
+                }
+            });
+        }else w.setTransitionBackgroundFadeDuration(closing);
         // Android fades this drawable with the scene. A transparent drawable can
         // reveal black when the caller surface stops before a slow first frame.
         w.setBackgroundDrawable(new ColorDrawable(Desk.canvas(a)));
@@ -136,11 +162,12 @@ public final class Origin extends Visibility {
         return animate(v,true);
     }
     @Override public Animator onDisappear(ViewGroup scene,View v,TransitionValues start,TransitionValues end){
+        if(opening!=null)opening.cancel();
         return animate(v,false);
     }
     // The activity below an interactive preview may still have a stopped surface.
     // Cover that gap without capturing the caller or retaining its view hierarchy.
-    private ValueAnimator gesture;
+    private ValueAnimator opening,gesture;
     void commit(ValueAnimator animator){gesture=animator;}
     ValueAnimator preview(View v){
         ValueAnimator animator=animate(v,false,true);
@@ -156,7 +183,7 @@ public final class Origin extends Visibility {
         });
         return animator;
     }
-    private Animator animate(View v,boolean opening){return animate(v,opening,false);}
+    private ValueAnimator animate(View v,boolean opening){return animate(v,opening,false);}
     private ValueAnimator animate(View v,boolean opening,boolean preview){
         float committed=0;
         if(!opening&&!preview&&gesture!=null){

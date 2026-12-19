@@ -322,7 +322,7 @@ public final class ClockActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         stage.immersive();
-        stage.reveal();
+        stage.rest();
         backdrop.resume();
         handler.removeCallbacks(tick);handler.post(tick);
     }
@@ -332,6 +332,7 @@ public final class ClockActivity extends Activity {
         if(focused&&stage!=null)stage.immersive();
     }
     @Override protected void onPause() {
+        stage.rest();
         backdrop.pause();
         handler.removeCallbacks(tick);
         super.onPause();

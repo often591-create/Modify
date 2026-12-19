@@ -45,6 +45,11 @@ public final class PlanService extends JobService {
             return jobs.schedule(job)==JobScheduler.RESULT_SUCCESS;
         }catch(Exception unavailable){return false;}
     }
+    private static boolean sameInputs(JSONArray previous,List<String> docs){
+        if(previous==null||previous.length()!=docs.size())return false;
+        for(int i=0;i<docs.size();i++)if(!docs.get(i).equals(previous.opt(i)))return false;
+        return true;
+    }
     static synchronized boolean save(Context c,int slot,String title,List<String> docs,int flags,int hours,boolean charge){
         return save(c,slot,title,docs,flags,hours,charge,0);
     }
@@ -61,7 +66,8 @@ public final class PlanService extends JobService {
             JSONObject plan=new JSONObject();
             JSONArray urls=new JSONArray(docs);
             plan.put("docs",urls).put("title",title.trim()).put("flags",flags).put("hours",hours).put("charge",charge).put("options",options);
-            if(urls.toString().equals(old.optString("docs"))){
+            boolean same=sameInputs(old.optJSONArray("docs"),docs);
+            if(same){
                 if((options&PlanAlerts.ARCHIVE)!=0)plan.put("past",old.opt("past"));
                 for(String field:new String[]{"baseline","rows","time","history","state"})plan.put(field,old.opt(field));
             }
@@ -69,7 +75,9 @@ public final class PlanService extends JobService {
             if(!prefs(c).edit().putString("p"+slot,plan.toString()).commit()){
                 schedule(c,slot,old);prefs(c).edit().putString("p"+slot,old.toString()).apply();return false;
             }
-            PlanAlerts.clear(c,slot);releaseUnused(c,old.optJSONArray("docs"));return true;
+            PlanAlerts.clear(c,slot);
+            if(!same)releaseUnused(c,old.optJSONArray("docs"));
+            return true;
         }catch(Exception bad){return false;}
     }
     static synchronized void releaseUnused(Context c,JSONArray previous){

@@ -11,6 +11,8 @@ import java.util.regex.Pattern;
 /** Stable order is part of the local baseline format. Append new names only. */
 final class AccessPolicy {
     private AccessPolicy(){}
+    private static final Pattern LABEL=Pattern.compile("[\\p{Cntrl}\\p{Cf}\\p{Zl}\\p{Zp}]");
+    private static final Pattern PACKAGE=Pattern.compile("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*");
     static final String[] NAMES={
         "CAMERA","RECORD_AUDIO","ACCESS_FINE_LOCATION","ACCESS_COARSE_LOCATION",
         "ACCESS_BACKGROUND_LOCATION","READ_CONTACTS","WRITE_CONTACTS","READ_CALENDAR",
@@ -21,11 +23,13 @@ final class AccessPolicy {
     };
     static final int LIMIT=20;
     static String permission(int index){return "android.permission."+NAMES[index];}
+    private static final java.util.Map<String,Integer> INDEX=new java.util.HashMap<>();
+    static {
+        for(int i=0;i<NAMES.length;i++)INDEX.put(permission(i),i);
+    }
     static int index(String permission){
-        if(permission==null||!permission.startsWith("android.permission."))return -1;
-        String id=permission.substring("android.permission.".length());
-        for(int i=0;i<NAMES.length;i++)if(NAMES[i].equals(id))return i;
-        return -1;
+        Integer value=INDEX.get(permission);
+        return value==null?-1:value;
     }
     // Location, media, role-bound and split permissions can have dependent grants.
     static boolean batch(String p){
@@ -68,7 +72,7 @@ final class AccessPolicy {
         }
     }
     static boolean validPackage(String pkg){
-        return pkg!=null&&pkg.length()<=255&&pkg.matches("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*");
+        return pkg!=null&&pkg.length()<=255&&PACKAGE.matcher(pkg).matches();
     }
     enum Delta { NONE, NEW, REPLACED, NOT_VISIBLE, DECLARED, REMOVED, GRANTED, REVOKED, UNKNOWN }
     static Delta delta(Row previous,Row current,int i,boolean tracking){
@@ -103,7 +107,7 @@ final class AccessPolicy {
         boolean cut=s.length()>limit;
         int end=Math.min(limit,s.length());
         if(cut&&Character.isHighSurrogate(s.charAt(end-1)))end--;
-        String text=s.substring(0,end).replaceAll("[\\p{Cntrl}\\p{Cf}\\p{Zl}\\p{Zp}]"," ").trim();
+        String text=LABEL.matcher(s.substring(0,end)).replaceAll(" ").trim();
         return cut?text+"…":text;
     }
 

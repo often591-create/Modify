@@ -63,11 +63,11 @@ final class StudioProfile {
     static boolean apply(SharedPreferences prefs,String raw)throws JSONException{
         JSONObject data=check(raw);
         String previous=encode(prefs);
-        check(previous);
+        JSONObject existing=check(previous);
         SharedPreferences.Editor e=prefs.edit().putString(UNDO,previous);
         for(String k:limits.keySet()){
             Object v=data.opt(k);
-            if(v==null)e.remove(k);
+            if(v==null){if(existing.has(k))e.remove(k);}
             else if(v instanceof Integer)e.putInt(k,(Integer)v);
             else if(v instanceof Boolean)e.putBoolean(k,(Boolean)v);
             else if(v instanceof String)e.putString(k,(String)v);

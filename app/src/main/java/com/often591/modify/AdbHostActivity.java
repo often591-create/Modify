@@ -299,19 +299,31 @@ public final class AdbHostActivity extends Activity {
         if (c != null) io.execute(c::close);
     }
 
+    private String displayedTarget;
+    private int displayedCount=-1;
+    private boolean displayedMismatch;
+
     private void refresh() {
         boolean on = client != null;
+        boolean match=matchesTarget();
         if(target!=null){
-            boolean match=matchesTarget();
-            target.setText(getString(R.string.field_target,on?endpoint:"—",
-                on&&!match?"\n"+getString(R.string.field_switch):""));
-            sessions.setText(getString(R.string.field_count,getString(R.string.field_standby),standby.size()));
+            String label=on?endpoint:"—";
+            boolean mismatch=on&&!match;
+            if(!label.equals(displayedTarget)||displayedMismatch!=mismatch){
+                target.setText(getString(R.string.field_target,label,mismatch?"\n"+getString(R.string.field_switch):""));
+                displayedTarget=label;
+                displayedMismatch=mismatch;
+            }
+            if(displayedCount!=standby.size()){
+                displayedCount=standby.size();
+                sessions.setText(getString(R.string.field_count,getString(R.string.field_standby),displayedCount));
+            }
             sessions.setEnabled(!busy&&!standby.isEmpty()&&!viaUsb);
             park.setEnabled(on&&!busy&&!viaUsb&&standby.size()<2);
             endAll.setEnabled(on||!standby.isEmpty()||!reports.isEmpty()||busy);
             summary.setEnabled(match&&!busy);compare.setEnabled(!reports.isEmpty());
         }
-        run.setEnabled(matchesTarget() && !busy); disconnect.setEnabled(on); tcpip.setEnabled(matchesTarget() && !busy && viaUsb);
+        run.setEnabled(match && !busy); disconnect.setEnabled(on); tcpip.setEnabled(match && !busy && viaUsb);
     }
 
     private void scan() {

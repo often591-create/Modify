@@ -110,7 +110,6 @@ public class InstallActivity extends Activity {
             externalId = saved.getString("externalId");
         }
         if (saved == null) receive(getIntent());
-        refresh();
     }
     private void help(){
         showDialog(new AlertDialog.Builder(this).setTitle(R.string.inst_17)

@@ -35,7 +35,7 @@ final class Guard {
             "com.coloros.safecenter", "com.coloros.securitypermission", "moe.shizuku.privileged.api"));
 
     static boolean validPackage(String pkg) {
-        return pkg != null && pkg.length() <= 255 && pkg.matches("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*");
+        return AccessPolicy.validPackage(pkg);
     }
     private static boolean fixed(Context context, String pkg) {
         return !validPackage(pkg) || FIXED.contains(pkg) || pkg.equals(context.getPackageName())

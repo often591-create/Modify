@@ -98,11 +98,12 @@ final class Shell {
         void closeLink() { Link old = link.getAndSet(null); if (old != null) old.close(); }
     }
 
-    static void listen(Runnable r) { listeners.add(r); UI.post(() -> { connect(); schedulePoll(); }); }
+    static void listen(Runnable r) { listeners.add(r); UI.post(() -> { if(listeners.contains(r)){connect(); schedulePoll();} }); }
     static void unlisten(Runnable r) { listeners.remove(r); if (listeners.isEmpty()) UI.post(() -> UI.removeCallbacks(POLL)); }
     private static void schedulePoll() {
         UI.removeCallbacks(POLL);
-        if (!listeners.isEmpty()) UI.postDelayed(POLL, 5000);
+        // The sticky binder callback restarts polling when Shizuku becomes available.
+        if (!listeners.isEmpty() && alive(Shizuku.getBinder())) UI.postDelayed(POLL, 5000);
     }
     private static void changed() { UI.post(() -> { for (Runnable r : listeners) r.run(); }); }
     private static boolean alive(IBinder binder) {
@@ -123,7 +124,7 @@ final class Shell {
     }
     static {
         Shizuku.addBinderReceivedListenerSticky(() -> UI.post(() -> {
-            invalidate(R.string.start_shell_check); retryAfter = 0; connect(); changed();
+            invalidate(R.string.start_shell_check); retryAfter = 0; connect(); schedulePoll(); changed();
         }));
         Shizuku.addBinderDeadListener(() -> UI.post(() -> {
             invalidate(R.string.start_shell_lost); retryAfter = 0; changed();

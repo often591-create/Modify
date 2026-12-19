@@ -4,6 +4,7 @@ import java.util.List;
 
 /** Selection order determines which copy to keep. Unknown and failed reads are never equal. */
 final class BenchPolicy {
+    private static final java.util.regex.Pattern UNSAFE_NAME=java.util.regex.Pattern.compile("[\\p{Cntrl}\\p{Cf}\\p{Zl}\\p{Zp}/\\\\]");
     private BenchPolicy() {}
     static int[] keepers(Groups groups){
         int[] keep=new int[groups.sets+1];
@@ -48,6 +49,6 @@ final class BenchPolicy {
         if(name==null)return "";
         int length=Math.min(name.length(),256);
         if(length>0&&Character.isHighSurrogate(name.charAt(length-1)))length--;
-        return name.substring(0,length).replaceAll("[\\p{Cntrl}\\p{Cf}\\p{Zl}\\p{Zp}/\\\\]","_").trim();
+        return UNSAFE_NAME.matcher(name.substring(0,length)).replaceAll("_").trim();
     }
 }

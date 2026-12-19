@@ -37,10 +37,14 @@ final class PreinstalledList {
         this.updated = updated; this.note = note; this.brands = brands;
     }
 
-    static PreinstalledList load(Context c) throws Exception {
+    // Only the immutable bundled reference is shared. Device and protection state stay live.
+    private static PreinstalledList catalog;
+    static synchronized PreinstalledList load(Context c) throws Exception {
+        if(catalog!=null)return catalog;
         byte[] bytes;
         try (InputStream in = c.getAssets().open(ASSET)) { bytes = ApkManifest.bounded(in, 512 * 1024); }
-        return parse(new String(bytes, StandardCharsets.UTF_8));
+        catalog=parse(new String(bytes, StandardCharsets.UTF_8));
+        return catalog;
     }
 
     /** Strict parse: unknown levels or editions and invalid package names reject the whole list. */

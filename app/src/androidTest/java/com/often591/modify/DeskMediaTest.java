@@ -82,6 +82,13 @@ public final class DeskMediaTest {
             movie=fixture(true);
             final Uri video=movie;
             try(ActivityScenario<ClockActivity> s=ActivityScenario.launch(ClockActivity.class)){
+                s.onActivity(a->{
+                    View root=a.getWindow().getDecorView();
+                    for(String tag:new String[]{"clock.settings","clock.timer","clock.world",ToolFinder.TAG}){
+                        View button=root.findViewWithTag(tag);
+                        assertEquals(.31f,button.getAlpha(),.01f);
+                    }
+                });
                 Thread.sleep(3800);
                 shot("clock-black");
                 s.onActivity(a->{

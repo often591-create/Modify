@@ -35,12 +35,12 @@ final class AccessStore {
         if(app==null||(app.flags&ApplicationInfo.FLAG_INSTALLED)==0||!AccessPolicy.validPackage(p.packageName))return null;
         String label=p.packageName;
         long declared=0,known=0,granted=0;
-        Set<Integer> seen=new HashSet<>();
         if(p.requestedPermissions!=null)for(int i=0;i<p.requestedPermissions.length;i++){
             int n=AccessPolicy.index(p.requestedPermissions[i]);
             if(n<0)continue;
-            long bit=1L<<n;declared|=bit;
-            if(!seen.add(n)){known&=~bit;granted&=~bit;continue;}
+            long bit=1L<<n;
+            if((declared&bit)!=0){known&=~bit;granted&=~bit;continue;}
+            declared|=bit;
             if(p.requestedPermissionsFlags==null||i>=p.requestedPermissionsFlags.length)continue;
             known|=bit;
             if((p.requestedPermissionsFlags[i]&PackageInfo.REQUESTED_PERMISSION_GRANTED)!=0)granted|=bit;

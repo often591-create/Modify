@@ -29,6 +29,7 @@ import com.often591.modify.wifi.service.Notify;
 
 /** Download mode: paste a direct link, choose where to save, download over several connections. */
 public class DownloadActivity extends BaseActivity {
+    private static final java.util.regex.Pattern INSTALLABLE=java.util.regex.Pattern.compile(".*\\.(apk|apks|apkm|xapk|zip|rar|7z|tar|gz|xz|zst|lz4|bz2)");
     private final Handler ui = new Handler(Looper.getMainLooper());
     private EditText url, hash;
     private Button paste, start, cancel;
@@ -179,7 +180,6 @@ public class DownloadActivity extends BaseActivity {
             selectThreads(saved.getInt("download.threads",8));
             editingDestination=saved.getString("download.destination","");
         }
-        refresh();
     }
 
     private void handoff(Class<?> type) {
@@ -206,7 +206,8 @@ public class DownloadActivity extends BaseActivity {
         super.onResume();
         visible = true;
         DownloadService.observe(changed);
-        changed.run();
+        ui.removeCallbacks(tick);
+        tick.run();
     }
 
     @Override protected void onPause() {
@@ -317,7 +318,7 @@ public class DownloadActivity extends BaseActivity {
             rendered=shown;
             String name = shown.name;
             resultTitle.setText(getString(R.string.desk_dl_handoff,name));
-            install.setVisibility(name.toLowerCase(java.util.Locale.ROOT).matches(".*\\.(apk|apks|apkm|xapk|zip|rar|7z|tar|gz|xz|zst|lz4|bz2)") ? View.VISIBLE : View.GONE);
+            install.setVisibility(INSTALLABLE.matcher(name.toLowerCase(java.util.Locale.ROOT)).matches() ? View.VISIBLE : View.GONE);
         }
         url.setEnabled(!kept && !running && !probing);
         hash.setEnabled(!kept && !running && !probing);

@@ -161,12 +161,12 @@ final class LoadedFilter<T> {
     }
     void update(){
         visible.clear();
-        SmartQuery term=new SmartQuery(query,false,true);
+        SmartQuery term=query.isEmpty()?null:new SmartQuery(query,false,true);
         long bytes=0,now=System.currentTimeMillis();
         for(T item:loaded){
             if(!FileWindow.matches(timestamp.applyAsLong(item),now,window))continue;
             long amount=size.applyAsLong(item);
-            if((group==null||group.equals(key(item,byBand)))&&term.matches(name.apply(item),amount,-1,-1,-1)){
+            if((group==null||group.equals(key(item,byBand)))&&(term==null||term.matches(name.apply(item),amount,-1,-1,-1))){
                 visible.add(item);
                 if(amount>0&&amount<=Long.MAX_VALUE-bytes)bytes+=amount;
             }
@@ -178,7 +178,8 @@ final class LoadedFilter<T> {
         if(bytes>0)label+=" · "+android.text.format.Formatter.formatShortFileSize(button.getContext(),bytes);
         String summary=group==null?query:group+" "+query;
         if(window>0)summary=windows[window]+" "+summary;
-        button.setText(active()?button.getContext().getString(R.string.loaded_term,label,summary):label);
+        String caption=active()?button.getContext().getString(R.string.loaded_term,label,summary):label;
+        if(!caption.contentEquals(button.getText()))button.setText(caption);
         button.setMaxLines(2);
     }
 }

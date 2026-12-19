@@ -40,7 +40,7 @@ public class PreinstalledActivity extends Activity {
     }
 
     private PreinstalledList list;
-    private int brand, edition; private boolean onlyInstalled = true, busy; private int generation;
+    private int brand, edition; private boolean onlyInstalled = true, busy; private volatile int generation;
     private TextView header, status; private ProgressBar progress;
     private final List<Button> brandButtons = new ArrayList<>();
     private Button editionButton, installedButton;
@@ -152,13 +152,14 @@ public class PreinstalledActivity extends Activity {
         installedButton.setText(onlyInstalled ? S.get(R.string.pre_17) : S.get(R.string.pre_18));
         final PreinstalledList.Brand selected = list.brands.get(brand);
         final int choice=stateFilter;
-        final SmartQuery query=new SmartQuery(keyword,false,false);
+        final SmartQuery query=keyword.isEmpty()?null:new SmartQuery(keyword,false,false);
         final int filter = edition; final boolean installedOnly = onlyInstalled; final int token = ++generation;
         busy = true; progress.setVisibility(View.VISIBLE); status.setText(statusText());
         Shell.background(() -> {
             List<Row> next = new ArrayList<>();
             PackageManager pm = getApplicationContext().getPackageManager();
             for (PreinstalledList.App app : selected.apps) {
+                if(token!=generation)return;
                 String label="";
                 if (filter == 1 && "global".equals(app.edition)) continue;
                 if (filter == 2 && "cn".equals(app.edition)) continue;
@@ -171,7 +172,7 @@ public class PreinstalledActivity extends Activity {
                         if(name!=null)label=name.subSequence(0,Math.min(160,name.length())).toString()
                                 .replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]"," ").trim();
                     }catch(RuntimeException unavailable){/* retain the catalog name */}
-                    int state = pm.getApplicationEnabledSetting(app.pkg);
+                    int state = installed ? pm.getApplicationEnabledSetting(app.pkg) : PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
                     disabled = !info.enabled || state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED
                             || state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER
                             || state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED;
@@ -180,7 +181,7 @@ public class PreinstalledActivity extends Activity {
                 catch (RuntimeException e) { protection = S.get(R.string.pre_19, e.getClass().getSimpleName()); }
                 if (installedOnly && !installed) continue;
                 if(choice==1&&(!installed||disabled)||choice==2&&(!installed||!disabled)||choice==3&&protection==null)continue;
-                if(!query.matches(app.pkg+" "+app.name+" "+label+" "+app.purpose+" "+app.levelLabel()+" "+app.editionLabel()))continue;
+                if(query!=null&&!query.matches(app.pkg+" "+app.name+" "+label+" "+app.purpose+" "+app.levelLabel()+" "+app.editionLabel()))continue;
                 next.add(new Row(app, installed, disabled, protection,label));
             }
             Shell.ui(() -> {

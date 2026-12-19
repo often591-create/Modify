@@ -20,7 +20,14 @@ final class PulseBoard {
     static final Map<Activity,PulseBoard> boards=new WeakHashMap<>();
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("home",0);}
     static int period(Context c){return PERIOD[prefs(c).getInt("cadence2",0)];}
-    static String number(double d){return Double.isFinite(d)?String.format(Locale.ROOT,"%.1f",d):"—";}
+    static String number(double d){
+        if(!Double.isFinite(d))return "—";
+        // Exact tenths are common for temperature, battery and frame counts.
+        int tenths=(int)(Math.abs(d)*10);
+        if(tenths/10d==Math.abs(d))
+            return (Double.doubleToRawLongBits(d)<0?"-":"")+(tenths/10)+"."+(tenths%10);
+        return String.format(Locale.ROOT,"%.1f",d);
+    }
     static String value(int id,double d){return number(d)+(Double.isFinite(d)?UNITS[id]:"");}
     static final class Frames {
         final long[] times=new long[2048];
@@ -129,8 +136,10 @@ final class PulseBoard {
     }
     void start(){
         if(prefs(a).getBoolean("float2",false))addHud();
-        trackFrames(selected());
-        tick=SystemClock.elapsedRealtime();cpu=android.os.Process.getElapsedCpuTime();
+        int mask=selected();
+        trackFrames(mask);
+        tick=SystemClock.elapsedRealtime();
+        cpu=(mask&1)!=0?android.os.Process.getElapsedCpuTime():-1;
         handler.postDelayed(this::read,period(a));
     }
     void addHud(){
@@ -191,11 +200,12 @@ final class PulseBoard {
     }
     void read(){
         if(stopped.get())return;
-        long now=SystemClock.elapsedRealtime(),elapsed=now-tick,used=android.os.Process.getElapsedCpuTime();
+        long now=SystemClock.elapsedRealtime(),elapsed=now-tick;
         int mask=selected();
         trackFrames(mask);
         double[] d=device(a,mask);
-        if(elapsed>0)d[0]=100d*(used-cpu)/elapsed;
+        long used=(mask&1)!=0?android.os.Process.getElapsedCpuTime():-1;
+        if(cpu>=0&&used>=0&&elapsed>0)d[0]=100d*(used-cpu)/elapsed;
         cpu=used;tick=now;
         if(attached){
             System.arraycopy(frames.consume(now-frameStart),0,d,4,4);

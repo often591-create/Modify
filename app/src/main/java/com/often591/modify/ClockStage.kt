@@ -108,6 +108,14 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
         return button
     }
 
+    fun rest() {
+        removeCallbacks(fade)
+        controls.forEach {
+            it.animate().cancel()
+            it.alpha = .31f
+        }
+    }
+
     fun reveal() {
         removeCallbacks(fade)
         controls.forEach { it.animate().alpha(1f).setDuration(130).start() }

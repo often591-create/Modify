@@ -36,6 +36,7 @@ import org.json.JSONObject;
 /** Health score, one-tap diagnosis and the background lag monitor. */
 final class HomePage extends Page {
     private ScoreRing ring;
+    private int historyRequest;
     private Button diagnose, monitor, battery;
     private TextView now, monitorStatus, alerts, trendNote;
     private LinearLayout results;
@@ -91,18 +92,22 @@ final class HomePage extends Page {
         else refreshStatus();
     }
 
+    private static void updateText(TextView view,String value) {
+        if (!value.contentEquals(view.getText())) view.setText(value);
+    }
+
     private void refreshStatus() {
         NetInfo.Conn k = NetInfo.conn(a);
-        if (!k.connected) now.setText(R.string.wd_not_connected);
-        else now.setText(a.getString(R.string.wd_now_line, k.hidden ? a.getString(R.string.wd_hidden_name) : k.ssid, k.rssi,
+        if (!k.connected) updateText(now,a.getString(R.string.wd_not_connected));
+        else updateText(now,a.getString(R.string.wd_now_line, k.hidden ? a.getString(R.string.wd_hidden_name) : k.ssid, k.rssi,
                 Texts.level(a, CellMath.rssiLevel(k.rssi)), k.link, WifiMath.channel(k.freq)));
         boolean on = MonitorService.running;
-        monitor.setText(on ? R.string.wd_monitor_stop : R.string.wd_monitor_start);
+        updateText(monitor,a.getString(on ? R.string.wd_monitor_stop : R.string.wd_monitor_start));
         String status = on ? "● " + MonitorService.status : a.getString(R.string.wd_monitor_off);
         if (on && MonitorService.lastCheck > 0)
             status += "\n" + a.getString(R.string.wd_monitor_last, Fmt.time(MonitorService.lastCheck));
         if (!Notify.allowed(a)) status += "\n" + a.getString(R.string.wd_need_notifications);
-        monitorStatus.setText(status);
+        updateText(monitorStatus,status);
         battery.setVisibility(ignoringBattery() ? View.GONE : View.VISIBLE);
     }
 
@@ -110,6 +115,7 @@ final class HomePage extends Page {
     private void refresh(boolean history) {
         refreshStatus();
         if (!history) return;
+        int request=++historyRequest;
         new Thread(() -> {
             List<Store.MonitorRow> rows = Store.monitor(a, System.currentTimeMillis() - 86_400_000L);
             List<Store.Alert> list = Store.alerts(a, 5);
@@ -129,6 +135,7 @@ final class HomePage extends Page {
             final String text = b.length() == 0 ? a.getString(R.string.wd_no_alerts) : b.toString();
             final String note = rows.isEmpty() ? "" : a.getString(R.string.wd_trend_note, rows.size(), bads, gaps);
             a.runOnUiThread(() -> {
+                if(request!=historyRequest||a.isFinishing()||a.isDestroyed())return;
                 trend.set(v, bad);
                 trendNote.setText(note);
                 alerts.setText(text);

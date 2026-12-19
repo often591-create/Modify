@@ -167,9 +167,13 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
                 pending.remove(a);return;
             }
         }
-        if (pending.remove(a) == null || a.isFinishing() || speed(a)==0) return;
+        if (pending.remove(a) == null || a.isFinishing()) return;
+        // Android animates the task surface already. Card-origin and in-task transitions stay local.
+        if (a.isTaskRoot() && (a.getIntent().getFlags() & android.content.Intent.FLAG_ACTIVITY_NEW_TASK)!=0) return;
+        int durationMode=speed(a);
+        if(durationMode==0)return;
         ViewGroup root=a.findViewById(android.R.id.content);
-        if (root!=null && root.getChildCount()>0) enter(root.getChildAt(0),ToolProfiles.choice(a,"style",0));
+        if (root!=null && root.getChildCount()>0) enter(root.getChildAt(0),ToolProfiles.choice(a,"style",0),durationMode);
     }
     @SuppressWarnings("deprecation")
     @Override public void onActivityPaused(Activity a) {

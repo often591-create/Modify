@@ -16,6 +16,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.RejectedExecutionException;
 
 public final class BluetoothAudioActivity extends Activity {
+    private static final java.util.regex.Pattern UNSAFE_LABEL=java.util.regex.Pattern.compile("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]");
     @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Appearance.wrap(base)); }
 
     private static final BluetoothReadWorker WORK = new BluetoothReadWorker();
@@ -258,7 +259,7 @@ public final class BluetoothAudioActivity extends Activity {
             CharSequence name = d.getProductName();
             if (out.length() > 0) out.append("\n\n");
             out.append(profile);
-            if (name != null && name.length() > 0) out.append(" · ").append(name.toString().replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]"," "));
+            if (name != null && name.length() > 0) out.append(" · ").append(UNSAFE_LABEL.matcher(name.toString()).replaceAll(" "));
             out.append('\n').append(getString(R.string.bt_rates,
                     BluetoothAudioPolicy.values(d.getSampleRates(), unknown, " Hz")));
             out.append('\n').append(getString(R.string.bt_channels,

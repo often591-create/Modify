@@ -28,17 +28,19 @@ final class LiveTrend extends View {
     private android.app.AlertDialog inspection;
     private final float scale;
     private long intervalMs;
-    public LiveTrend(Context c){
+    public LiveTrend(Context c){this(c,true);}
+    private LiveTrend(Context c,boolean standalone){
         super(c);scale=c.getResources().getDisplayMetrics().density;
         captions=new String[]{"CPU",c.getString(R.string.desk_ram)};
         colors=new int[]{blue(c),Ui.dark(c)?0xff65e4c4:0xff00846d};
         for(int i=0;i<names.length;i++)names[i]=label(c,"",14,colors[i],true);
-        reset(MonitorLoop.Topic.CPU.intervalMillis);
+        if(standalone)reset(MonitorLoop.Topic.CPU.intervalMillis);
     }
-    static LiveTrend attachTo(LinearLayout parent) {
+    static LiveTrend attachTo(LinearLayout parent) {return attachTo(parent,1);}
+    static LiveTrend attachTo(LinearLayout parent,int multiplier) {
         Context c=parent.getContext();
-        LiveTrend chart=new LiveTrend(c);
-        LinearLayout card=panel(parent);
+        LiveTrend chart=new LiveTrend(c,false);
+        LinearLayout card=staticPanel(parent);
         LinearLayout head=line(c,true);card.addView(head);
         head.addView(label(c,c.getString(R.string.desk_trends),16,ink(c),true),flex());
         head.addView(label(c,c.getString(R.string.desk_trend_note),11,Ui.muted(c),false));
@@ -46,7 +48,7 @@ final class LiveTrend extends View {
         for(TextView name:chart.names)stats.addView(name,flex());
         gap(card,10);card.addView(chart,lp(-1,dp(c,99)));
         chart.stats=Ui.text(card,"",12);
-        chart.mark=Ui.button(card,c.getString(R.string.power_mark),v->{
+        chart.mark=Ui.secondary(card,c.getString(R.string.power_mark),v->{
             if(chart.reference==null){
                 float cpu=chart.levels[0][N-1],ram=chart.levels[1][N-1];
                 if(Float.isNaN(cpu)&&Float.isNaN(ram)){
@@ -59,8 +61,8 @@ final class LiveTrend extends View {
             chart.stats.setText(chart.summary());Motion.reveal(chart.stats,6,0);
             chart.invalidate();
         });
-        Desk.secondary(chart.mark);
-        Desk.secondary(Ui.button(card,c.getString(R.string.trend_replay),v->chart.inspect()));
+        Ui.secondary(card,c.getString(R.string.trend_replay),v->chart.inspect());
+        chart.reset(MonitorLoop.Topic.CPU.intervalMillis*multiplier);
         return chart;
     }
     private void inspect(){
@@ -183,12 +185,12 @@ final class LiveTrend extends View {
         intervalMs=cadence;
         Arrays.fill(cpuSources,0);
         reference=null;
-        if(mark!=null)mark.setText(R.string.power_mark);
+        if(mark!=null&&!getContext().getString(R.string.power_mark).contentEquals(mark.getText()))mark.setText(R.string.power_mark);
         for(int i=0;i<levels.length;i++){
             Arrays.fill(levels[i],Float.NaN);
             Arrays.fill(times[i],0L);
             String label="●  "+captions[i]+"   —";
-            names[i].setText(label);
+            if(!label.contentEquals(names[i].getText()))names[i].setText(label);
         }
         if(stats!=null)stats.setText(summary());
         invalidate();

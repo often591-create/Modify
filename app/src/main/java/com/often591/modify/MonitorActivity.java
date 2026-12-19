@@ -42,6 +42,7 @@ public class MonitorActivity extends Activity {
     private final Runnable connection=this::connectionChanged;
     private MonitorLoop loop;
     private LiveTrend trend;
+    private boolean resumedBefore;
     private AlertDialog guide;
     private TextView status,memory,detailBody,detailStatus;
     private ScrollView detailScroll;
@@ -70,38 +71,38 @@ public class MonitorActivity extends Activity {
         });
         if(getSharedPreferences("home",0).getBoolean("pro",false))
             Ui.button(box,getString(R.string.lab_title),v->Origin.open(this,v,new Intent(this,LabActivity.class)));
-        trend=LiveTrend.attachTo(box);
+        multiplier=getSharedPreferences("monitor",MODE_PRIVATE).getInt("sampleRate",1);
+        if(multiplier!=2&&multiplier!=5)multiplier=1;
+        trend=LiveTrend.attachTo(box,multiplier);
         android.widget.CheckBox sourceColumn=new android.widget.CheckBox(this);
         sourceColumn.setTag("monitor.csv.source");
         sourceColumn.setText(R.string.trend_export_source);box.addView(sourceColumn);
-        Desk.secondary(Ui.button(box,getString(R.string.sample_csv),v->{
+        Ui.secondary(box,getString(R.string.sample_csv),v->{
             String csv=trend.csv(sourceColumn.isChecked());
             if(csv.isEmpty()){showMessage(getString(R.string.sample_csv),getString(R.string.power_wait));return;}
             export("CPU-RAM",csv,true);
-        }));
+        });
         Ui.text(box,getString(R.string.sample_description),13);
-        multiplier=getSharedPreferences("monitor",MODE_PRIVATE).getInt("sampleRate",1);
-        if(multiplier!=2&&multiplier!=5)multiplier=1;
         status=Ui.text(box,S.get(R.string.mon_3),13);
         LinearLayout actions=Desk.line(this,true);box.addView(actions);
         android.widget.Button sample=Ui.button(actions,S.get(R.string.mon_4),v -> { if (loop != null) loop.refresh(); });
         sampleButton=sample;
         sample.setLayoutParams(Desk.flex());Desk.gap(actions,9);
-        android.widget.Button save=Ui.button(actions,S.get(R.string.mon_5),v -> export(S.get(R.string.mon_0),snapshotAll()));
-        save.setLayoutParams(Desk.flex());Desk.secondary(save);Desk.gap(box,12);
+        android.widget.Button save=Ui.secondary(actions,S.get(R.string.mon_5),v -> export(S.get(R.string.mon_0),snapshotAll()));
+        save.setLayoutParams(Desk.flex());Desk.gap(box,12);
         LinearLayout controls=Desk.line(this,true);box.addView(controls);
-        pauseButton=Ui.button(controls,getString(R.string.mon_pause),v->{
+        pauseButton=Ui.secondary(controls,getString(R.string.mon_pause),v->{
             paused=!paused;
             loop.stop();
             if(!paused){clearSamples();loop.start();}
             updateConnection();
         });
-        pauseButton.setTag("monitor.pause");pauseButton.setLayoutParams(Desk.flex());Desk.secondary(pauseButton);
+        pauseButton.setTag("monitor.pause");pauseButton.setLayoutParams(Desk.flex());
         Desk.gap(controls,9);
-        android.widget.Button cadence=Ui.button(controls,getString(R.string.mon_speed),v->cadence());
-        cadence.setLayoutParams(Desk.flex());Desk.secondary(cadence);Desk.gap(box,10);
+        android.widget.Button cadence=Ui.secondary(controls,getString(R.string.mon_speed),v->cadence());
+        cadence.setLayoutParams(Desk.flex());Desk.gap(box,10);
         addCard(box,MonitorLoop.Topic.DEVICE,S.get(R.string.mon_6),1,S.get(R.string.mon_7));
-        LinearLayout ram=Desk.panel(box);
+        LinearLayout ram=Desk.staticPanel(box);
         Ui.text(ram,S.get(R.string.mon_8),18); memory=Ui.text(ram,S.get(R.string.mon_9),15);Desk.gap(box,12);
         memory.setTag("monitor.DEVICE.secondary");
         addCard(box,MonitorLoop.Topic.NETWORK,S.get(R.string.mon_network_title),1,S.get(R.string.mon_network_desc));
@@ -130,7 +131,7 @@ public class MonitorActivity extends Activity {
     }
 
     private void addCard(LinearLayout box,MonitorLoop.Topic topic,String title,int seconds,String explanation) {
-        LinearLayout parent=box;box=Desk.panel(parent);Desk.gap(parent,12);
+        LinearLayout parent=box;box=Desk.staticPanel(parent);Desk.gap(parent,12);
         headings.put(topic,Ui.text(box,S.get(R.string.mon_24, title, seconds*multiplier),18)); Ui.text(box,explanation,13);
         TextView stamp=Ui.text(box,S.get(R.string.mon_25),12); stamp.setTag("monitor."+topic+".status");
         TextView text=Ui.text(box,S.get(R.string.mon_9),topic==MonitorLoop.Topic.DEVICE ? 15 : 13);
@@ -141,13 +142,14 @@ public class MonitorActivity extends Activity {
             text.setMinLines(7); text.setMaxLines(7);
         }
         bodies.put(topic,text); statuses.put(topic,stamp);
-        if (topic!=MonitorLoop.Topic.DEVICE) Desk.secondary(Ui.button(box,S.get(R.string.mon_26),v -> openDetail(topic)));
+        if (topic!=MonitorLoop.Topic.DEVICE) Ui.secondary(box,S.get(R.string.mon_26),v -> openDetail(topic));
     }
 
     @Override protected void onResume() {
         super.onResume(); active=true;
         Object identity=Shell.connectionIdentity();
-        if(!paused||lastIdentity!=identity)clearSamples();
+        if(resumedBefore&&(!paused||lastIdentity!=identity))clearSamples();
+        resumedBefore=true;
         lastIdentity=identity;
         Shell.listen(connection);if(!paused)loop.start();updateConnection();
     }
@@ -229,7 +231,7 @@ public class MonitorActivity extends Activity {
         String stamp=sampledAt<=0 ? S.get(R.string.mon_32)
                 : (sample.ok ? S.get(R.string.mon_33) : S.get(R.string.mon_34))+time.format(new Date(sampledAt))
                 +(sample.ok ? S.get(R.string.mon_35) : S.get(R.string.mon_36));
-        statuses.get(topic).setText(stamp);
+        TextView badge=statuses.get(topic);if(!stamp.contentEquals(badge.getText()))badge.setText(stamp);
         String full=stamp+"\n\n"+text;
         if (topic==MonitorLoop.Topic.DEVICE) {
             setTextIfChanged(bodies.get(topic),text);

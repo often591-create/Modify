@@ -212,18 +212,16 @@ public final class AdbHostActivity extends Activity {
     private void setupDevices(LinearLayout page){
         target=Ui.text(page,"",16);
         Ui.text(page,getString(R.string.field_park_help),13);
-        park=Ui.button(page,getString(R.string.field_park),v->parkCurrent());
-        sessions=Ui.button(page,getString(R.string.field_sessions),v->chooseSession());
-        endAll=Ui.button(page,getString(R.string.field_endall),v->{closeAll();status.setText(R.string.ad_disconnected);refresh();});
-        summary=Ui.button(page,getString(R.string.field_capture),v->snapshots(false));
-        fleet=Ui.button(page,getString(R.string.meter_fleet),v->snapshots(true));
-        Desk.secondary(fleet);
-        compare=Ui.button(page,getString(R.string.field_compare),v->{
+        park=Ui.secondary(page,getString(R.string.field_park),v->parkCurrent());
+        sessions=Ui.secondary(page,getString(R.string.field_sessions),v->chooseSession());
+        endAll=Ui.secondary(page,getString(R.string.field_endall),v->{closeAll();status.setText(R.string.ad_disconnected);refresh();});
+        summary=Ui.secondary(page,getString(R.string.field_capture),v->snapshots(false));
+        fleet=Ui.secondary(page,getString(R.string.meter_fleet),v->snapshots(true));
+        compare=Ui.secondary(page,getString(R.string.field_compare),v->{
             AlertDialog dialog=new AlertDialog.Builder(this).setTitle(R.string.field_compare)
                 .setMessage(String.join("\n\n",reports.values())).setPositiveButton(android.R.string.ok,null).create();
             dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
         });
-        for(Button b:new Button[]{park,sessions,endAll,summary,compare})Desk.secondary(b);
         android.text.TextWatcher watch=new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int i,int n,int count){}
             public void onTextChanged(CharSequence s,int i,int n,int count){}
@@ -291,9 +289,9 @@ public final class AdbHostActivity extends Activity {
                 new android.app.AlertDialog.Builder(this).setTitle(R.string.pick_console)
                     .setMessage(numbered.get(i)).setPositiveButton(android.R.string.ok,null).show());
         }));
-        Desk.secondary(Ui.button(page,getString(R.string.depth_ordered),v->ordered()));
-        Desk.secondary(Ui.button(page,getString(R.string.console_recent),v->browseOutput()));
-        Desk.secondary(Ui.button(page,getString(R.string.console_hold),v->compareOutput()));
+        Ui.secondary(page,getString(R.string.depth_ordered),v->ordered());
+        Ui.secondary(page,getString(R.string.console_recent),v->browseOutput());
+        Ui.secondary(page,getString(R.string.console_hold),v->compareOutput());
         Desk.secondary(Ui.button(page,getString(R.string.console_clear),v->{
             if(busy)return;
             held=null;recent.clear();outputRevision++;

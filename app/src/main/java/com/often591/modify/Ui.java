@@ -96,6 +96,12 @@ final class Ui {
     }
 
     static Button button(LinearLayout box, String s, View.OnClickListener l) {
+        return button(box,s,l,false);
+    }
+    static Button secondary(LinearLayout box,String s, View.OnClickListener l){
+        return button(box,s,l,true);
+    }
+    private static Button button(LinearLayout box,String s, View.OnClickListener l,boolean secondary){
         Context c = box.getContext();
         // Our controls provide typography, background, feedback and bounds below.
         // Avoid creating and immediately discarding a themed drawable and animator.
@@ -105,23 +111,26 @@ final class Ui {
         b.setTextSize(15);
         b.setMinimumHeight(dp(c,50));
         b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
-        // Disabled buttons must look disabled (e.g. install blocked by the pre-install check),
-        // and a press must give visible feedback.
-        b.setTextColor(new android.content.res.ColorStateList(
-                new int[][]{{-android.R.attr.state_enabled}, {}},
-                new int[]{dark(c) ? 0xFF8A93A6 : 0xFF7A8496, Color.WHITE}));
-        GradientDrawable states=round(Desk.bright(c),14,c);
-        states.setColor(new android.content.res.ColorStateList(
-                new int[][]{{-android.R.attr.state_enabled},{}},
-                new int[]{dark(c)?0xFF343B4A:0xFFD5DAE3,Desk.bright(c)}));
-        b.setBackground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(0x40FFFFFF), states, null));
+        if(secondary)Desk.secondary(b);
+        else {
+            // Disabled buttons must look disabled (e.g. install blocked by the pre-install check),
+            // and a press must give visible feedback.
+            b.setTextColor(new android.content.res.ColorStateList(
+                    new int[][]{{-android.R.attr.state_enabled}, {}},
+                    new int[]{dark(c) ? 0xFF8A93A6 : 0xFF7A8496, Color.WHITE}));
+            GradientDrawable states=round(Desk.bright(c),14,c);
+            states.setColor(new android.content.res.ColorStateList(
+                    new int[][]{{-android.R.attr.state_enabled},{}},
+                    new int[]{dark(c)?0xFF343B4A:0xFFD5DAE3,Desk.bright(c)}));
+            b.setBackground(new android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(0x40FFFFFF), states, null));
+        }
         b.setOnClickListener(l==null ? null : v->{ Motion.tap(v); l.onClick(v); });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, dp(c, 6), 0, dp(c, 6));
         b.setLayoutParams(lp);
-        b.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
+        if(!secondary)b.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
         box.addView(b);
         return b;
     }

@@ -144,6 +144,10 @@ public final class ShizukuInstallTest {
         assertNull(io(()->new GameFrames().read("com.often591.modify.absentfixture")));
         if(android.os.Build.VERSION.SDK_INT>=31){
             String pkg="com.often591.modify.test";
+            if("true".equals(InstrumentationRegistry.getArguments().getString("gameOverlay"))){
+                testMeterSession(pkg);
+                return;
+            }
             foreground.onActivity(a->a.startActivity(new Intent().setClassName(pkg,
                 "com.often591.modify.FrameSourceActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
             GameFrames reader=new GameFrames();
@@ -163,6 +167,46 @@ public final class ShizukuInstallTest {
                 InstrumentationRegistry.getInstrumentation().getUiAutomation().performGlobalAction(
                     android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
             }
+        }
+    }
+
+    // Dedicated emulator only. Grant SYSTEM_ALERT_WINDOW before invoking this variant.
+    private void testMeterSession(String pkg)throws Exception{
+        assertTrue(android.provider.Settings.canDrawOverlays(app));
+        android.content.SharedPreferences prefs=PulseBoard.prefs(app);
+        boolean had=prefs.contains("pro"),before=prefs.getBoolean("pro",false);
+        Intent service=new Intent(app,FloatingMonitor.class);
+        try{
+            foreground.onActivity(a->{
+                prefs.edit().putBoolean("pro",true).apply();
+                MeterSetup.target=pkg;MeterSetup.power=true;
+                a.startForegroundService(service);
+            });
+            Thread.sleep(1200);
+            foreground.onActivity(a->a.startActivity(new Intent().setClassName(pkg,
+                "com.often591.modify.FrameSourceActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+            Thread.sleep(7500);
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
+                assertTrue(FloatingMonitor.running);
+                int valid=0;
+                for(double[] row:TraceReview.overlay.rows){
+                    if(!Double.isFinite(row[18]))continue;
+                    assertTrue(row[18]>0&&row[19]>0&&row[23]>=row[19]&&row[24]>=row[23]);
+                    assertTrue(row[25]>=0&&row[25]<=100&&row[26]>0&&row[26]<=1);
+                    assertTrue(row[13]>0&&Double.isNaN(row[4]));
+                    android.os.Bundle metric=new android.os.Bundle();
+                    metric.putString("gameOverlay",row[18]+","+row[19]+","+row[23]+","+row[24]+","+row[25]+","+row[26]+","+row[13]+","+row[27]);
+                    InstrumentationRegistry.getInstrumentation().sendStatus(2,metric);
+                    valid++;
+                }
+                assertTrue("Expected two or more valid windows, got "+valid,valid>=2);
+            });
+        }finally{
+            app.stopService(service);
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{MeterSetup.target="";MeterSetup.power=false;});
+            if(had)prefs.edit().putBoolean("pro",before).apply();else prefs.edit().remove("pro").apply();
+            InstrumentationRegistry.getInstrumentation().getUiAutomation().performGlobalAction(
+                android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
         }
     }
 

@@ -57,8 +57,17 @@ public final class FloatingMonitor extends Service {
     }
     final Handler ui=new Handler(Looper.getMainLooper());
     final AtomicBoolean stopped=new AtomicBoolean();
+    private Intent battery;
+    private long ramTenths=Long.MIN_VALUE;
+    private String ramText="—",batteryText;
+    private final Runnable poll=this::read;
     final BroadcastReceiver screen=new BroadcastReceiver(){
-        @Override public void onReceive(Context c,Intent i){stopSelf();}
+        @Override public void onReceive(Context c,Intent i){
+            if(Intent.ACTION_SCREEN_OFF.equals(i.getAction()))stopSelf();
+            else if(Intent.ACTION_BATTERY_CHANGED.equals(i.getAction())){
+                battery=i;batteryText=null;
+            }
+        }
     };
     WindowManager manager;
     WindowManager.LayoutParams params;
@@ -89,7 +98,8 @@ public final class FloatingMonitor extends Service {
             if(Build.VERSION.SDK_INT>=34)startForeground(ID,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
             else startForeground(ID,n);
             IntentFilter filter=new IntentFilter(Intent.ACTION_SCREEN_OFF);
-            if(Build.VERSION.SDK_INT>=33)registerReceiver(screen,filter,RECEIVER_NOT_EXPORTED);else registerReceiver(screen,filter);
+            filter.addAction(Intent.ACTION_BATTERY_CHANGED);
+            battery=Build.VERSION.SDK_INT>=33?registerReceiver(screen,filter,RECEIVER_NOT_EXPORTED):registerReceiver(screen,filter);
             registered=true;
             attach();
             clearTrace();
@@ -149,9 +159,15 @@ public final class FloatingMonitor extends Service {
             if(!Settings.canDrawOverlays(this)||SystemClock.elapsedRealtime()>=expires||
                getSystemService(KeyguardManager.class).isKeyguardLocked()){stopSelf();return;}
             int period=target.isEmpty()?Math.max(2000,PulseBoard.period(this)):1000;
-            double[] d=PulseBoard.device(this,14|measuredMask,discharge,period);
+            double[] d=PulseBoard.device(this,14|measuredMask,discharge,period,battery);
             TraceReview.overlay.add(System.currentTimeMillis(),d);
-            String line="RAM  "+PulseBoard.value(1,d[1])+"\n"+PulseBoard.value(2,d[2])+"   "+PulseBoard.value(3,d[3]);
+            long rounded=Double.isFinite(d[1])?Math.round(d[1]*10):-1;
+            if(rounded!=ramTenths){
+                ramTenths=rounded;
+                ramText=rounded<0?"—":(rounded/10)+"."+(rounded%10)+"%";
+            }
+            if(batteryText==null)batteryText=PulseBoard.value(2,d[2])+"   "+PulseBoard.value(3,d[3]);
+            String line="RAM  "+ramText+"\n"+batteryText;
             if((measuredMask&PulseBoard.POWER)!=0){
                 line+="\n"+PulseBoard.value(14,d[14])+"   "+PulseBoard.value(15,d[15]);
             }
@@ -179,7 +195,7 @@ public final class FloatingMonitor extends Service {
                 }
             }
             deviceLine=line;paint();
-            ui.postDelayed(this::read,period);
+            ui.postDelayed(poll,period);
         }catch(RuntimeException e){stopSelf();}
     }
     private void probe(Object identity,double[] row){
@@ -206,6 +222,7 @@ public final class FloatingMonitor extends Service {
                     gameLine="\nFPS  —";paint();return;
                 }
                 row[18]=s.fps;row[19]=s.p95;row[20]=s.slow;row[21]=s.intervals;
+                row[23]=s.p99;row[24]=s.worst;row[25]=s.slowPercent;row[26]=s.seconds;
                 gameLine="\n"+PulseBoard.number(s.fps)+" FPS   P95 "+PulseBoard.value(19,s.p95);
                 paint();
             });

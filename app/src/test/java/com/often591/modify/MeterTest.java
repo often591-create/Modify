@@ -5,6 +5,19 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class MeterTest {
+    @Test public void gapTailAndCoverage(){
+        GameFrames.Sample s=GameFrames.parse("1 100000000 0\n1 125000000 0\n1 200000000 0\n",200000000,0);
+        assertEquals(50,s.slowPercent,0);assertEquals(.1,s.seconds,1e-8);
+        assertEquals(75,s.p99,0);assertEquals(75,s.worst,0);
+    }
+    @Test public void dischargeQualityExcludesChargingAndResets(){
+        BatteryWindow w=new BatteryWindow();double[] row=new double[30];
+        row[14]=2;w.append(row,0,1000,true);w.append(row,1000,1000,true);
+        row[14]=6;w.append(row,2000,1000,false);
+        assertEquals(50,row[27],0);assertEquals(2,row[28],0);assertEquals(1,row[29],0);
+        w.clear();row[14]=1;w.append(row,3000,1000,true);
+        assertEquals(1,row[28],0);assertEquals(0,row[29],0);
+    }
     @Test public void layerOwnershipAndWrapper(){
         String v="VRI-com.demo/com.demo.Game#54",s="SurfaceView[com.demo/com.demo.Game](BLAST)#85";
         assertEquals(Collections.singletonList(v),GameFrames.candidates("RequestedLayerState{"+v+" parentId=42}", "com.demo"));
@@ -33,7 +46,7 @@ public class MeterTest {
         assertTrue(Double.isNaN(BatteryWindow.watts(500000,0)));
     }
     @Test public void integrateOnlyAdjacentUnpluggedSamples(){
-        BatteryWindow w=new BatteryWindow();double[] row=new double[23];Arrays.fill(row,Double.NaN);
+        BatteryWindow w=new BatteryWindow();double[] row=new double[30];Arrays.fill(row,Double.NaN);
         row[14]=2;w.append(row,0,2000,true);assertTrue(Double.isNaN(row[15]));
         row[14]=4;w.append(row,3600,2000,true);assertEquals(3,row[15],1e-8);
         w.append(row,5000,2000,false);w.append(row,6800,2000,true);w.append(row,15000,2000,true);

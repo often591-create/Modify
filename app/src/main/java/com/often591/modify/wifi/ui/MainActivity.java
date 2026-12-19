@@ -127,6 +127,7 @@ public class MainActivity extends BaseActivity {
         speed.setFontFeatureSettings("tnum");
         speed.setPadding(0, Ui.dp(this, 8), Ui.dp(this, 16), 0);
         LinearLayout head = Ui.row(this);
+        head.setBaselineAligned(false);
         head.addView(title, Ui.weight());
         com.often591.modify.ToolFinder.attach(this,head);
         head.addView(speed);
@@ -162,6 +163,7 @@ public class MainActivity extends BaseActivity {
         });
         root.addView(host, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout bar = Ui.row(this);
+        bar.setBaselineAligned(false);
         bar.setBackgroundColor(getColor(R.color.wd_surface));
         for (int i = 0; i < 5; i++) {
             final int n = i;
@@ -291,10 +293,12 @@ public class MainActivity extends BaseActivity {
         if (current == n) return;
         if (current >= 0) pages[current].hidden();
         int dir = current < 0 ? 0 : n > current ? 1 : -1;
+        int previous=current;
         current = n;
         host.show(pages[n].view(), dir);
         title.setText(TITLES[n]);
         for (int i = 0; i < tabs.length; i++) {
+            if(previous>=0&&i!=n&&i!=previous)continue;
             int color = Ui.color(this,i == n ? R.color.wd_accent : R.color.wd_text2);
             ImageView icon = (ImageView) tabs[i].getChildAt(0);
             icon.setColorFilter(color);

@@ -74,6 +74,14 @@ final class Desk {
         v.setBackground(new RippleDrawable(ColorStateList.valueOf((blue(c)&0xffffff)|0x26000000),
                 d,Ui.round(Color.WHITE,radius,c)));
     }
+    // These cards have independent controls but no click action on the container.
+    static LinearLayout staticPanel(LinearLayout parent) {
+        Context c=parent.getContext();
+        LinearLayout p=line(c,false);
+        GradientDrawable shape=Ui.round(paper(c),20,c);
+        shape.setStroke(Math.max(1,Math.round(c.getResources().getDisplayMetrics().density*.6f)),edge(c));
+        p.setBackground(shape);pad(p,16,14);parent.addView(p,lp(-1,-2));return p;
+    }
     static LinearLayout panel(LinearLayout parent) {
         Context c=parent.getContext();LinearLayout p=line(c,false);
         surface(p,paper(c),20,true);pad(p,16,14);parent.addView(p,lp(-1,-2));return p;

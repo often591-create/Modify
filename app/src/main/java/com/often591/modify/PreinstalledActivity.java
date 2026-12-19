@@ -43,7 +43,7 @@ public class PreinstalledActivity extends Activity {
             java.util.regex.Pattern.compile("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]");
     private PreinstalledList list;
     private int brand, edition; private boolean onlyInstalled = true, busy; private volatile int generation;
-    private TextView header, status; private ProgressBar progress;
+    private TextView header, status; private DeferredProgress progress;
     private final List<Button> brandButtons = new ArrayList<>();
     private Button editionButton, installedButton;
     private ArrayAdapter<Row> adapter; private ListView view;
@@ -74,12 +74,12 @@ public class PreinstalledActivity extends Activity {
         LinearLayout controls=new LinearLayout(this);
         controls.setOrientation(LinearLayout.VERTICAL);box.addView(controls);
         header.setText(R.string.pre_11);
-        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progress.setIndeterminate(true); progress.setVisibility(View.GONE); box.addView(progress);
+        progress = new DeferredProgress(box,100);
+        progress.setIndeterminate(true);
         status = Ui.text(box, "", 13);
         if(saved!=null){keyword=saved.getString("keyword","");stateFilter=saved.getInt("stateFilter");}
         search=Ui.button(box,"",v->pickFilter());Desk.secondary(search);filterLabel();
-        Desk.secondary(Ui.button(box,getString(R.string.pre_map),v->groups()));
+        Ui.secondary(box,getString(R.string.pre_map),v->groups());
         Button compare=Ui.button(box,getString(R.string.depth_brands),v->compareBrands());
         Desk.secondary(compare);compare.setEnabled(false);
         view.setItemsCanFocus(true);

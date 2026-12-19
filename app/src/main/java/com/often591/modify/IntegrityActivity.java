@@ -26,7 +26,7 @@ public final class IntegrityActivity extends Activity {
     private Button selectA, selectB, cancel, copy256, copy512;
     private EditText expected;
     private TextView status, resultA, resultB, verdict;
-    private ProgressBar progress;
+    private DeferredProgress progress;
     private Button reset;
     private Button differences;
     private Button binary;
@@ -85,8 +85,8 @@ public final class IntegrityActivity extends Activity {
             return source.subSequence(start, start + remaining - 1).toString() + "…";
         }});
         box.addView(expected);
-        Desk.secondary(Ui.button(box,getString(R.string.hash_line),v->checksum()));
-        Desk.secondary(Ui.button(box,getString(R.string.hash_list),v->manifest()));
+        Ui.secondary(box,getString(R.string.hash_line),v->checksum());
+        Ui.secondary(box,getString(R.string.hash_list),v->manifest());
         if (saved != null) expected.setText(saved.getString("expected", ""));
         Ui.section(box, getString(R.string.integrity_b));
         selectB = Ui.button(box, getString(R.string.integrity_pick_b), v -> pick(PICK_B));
@@ -99,9 +99,7 @@ public final class IntegrityActivity extends Activity {
             .setPositiveButton(android.R.string.ok,(d,w)->compareBytes()).show());
         binary.setTag("hash.bytes");
         Ui.section(box, getString(R.string.integrity_progress));
-        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progress.setMax(100);
-        box.addView(progress, new LinearLayout.LayoutParams(-1, -2));
+        progress = new DeferredProgress(box,100);
         status = Ui.text(box, getString(R.string.integrity_ready), 14);
         retryButton=Ui.button(box,"",v->{
             Retry attempt=retry;
@@ -274,7 +272,7 @@ public final class IntegrityActivity extends Activity {
         job.source=uri;
         job.follow=follow;
         active = job;
-        progress.setIndeterminate(true);
+        progress.setVisibility(View.VISIBLE);progress.setIndeterminate(true);
         status.setText(R.string.integrity_reading);
         render();
         Context app = getApplicationContext();
@@ -375,7 +373,7 @@ public final class IntegrityActivity extends Activity {
         Job job=new Job(0);active=job;
         Uri first=sourceA,second=sourceB;
         FileIntegrity.Result left=a,right=b;
-        progress.setProgress(0);status.setText(R.string.integrity_reading);render();
+        progress.setVisibility(View.VISIBLE);progress.setProgress(0);status.setText(R.string.integrity_reading);render();
         job.worker=new Thread(()->{
             ByteCompare found=null;
             try(AssetFileDescriptor fdA=getContentResolver().openAssetFileDescriptor(first,"r",job.signal);

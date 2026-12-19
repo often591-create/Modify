@@ -35,6 +35,39 @@ public final class IdleFramesTest {
             }
         }
     }
+    @Test public void opening()throws Exception{
+        org.junit.Assume.assumeTrue("true".equals(InstrumentationRegistry.getArguments().getString("openTest")));
+        Module[] pages={Module.CONVERT,Module.INTEGRITY,Module.NETWORK,Module.BLUETOOTH,Module.BUG_REPORT,
+            Module.APPS,Module.MONITOR,Module.PRELOADED,Module.ADB_HOST};
+        android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+        for(int i=0;i<5;i++)for(int k=0;k<pages.length;k++){
+            Module m=pages[(i*4+k)%pages.length];
+            Intent intent=new Intent(inst.getTargetContext(),m.screen()).putExtra("module",m.name())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            long[] times={0,0};
+            long start=SystemClock.elapsedRealtimeNanos();
+            long cpu=android.os.Process.getElapsedCpuTime();
+            ActivityLifecycleMonitor monitor=ActivityLifecycleMonitorRegistry.getInstance();
+            ActivityLifecycleCallback hook=(a,state)->{
+                if(state!=Stage.CREATED||!m.screen().isInstance(a))return;
+                a.getWindow().getDecorView().getViewTreeObserver().addOnDrawListener(()->{
+                    if(times[0]==0){
+                        times[0]=SystemClock.elapsedRealtimeNanos()-start;
+                        times[1]=android.os.Process.getElapsedCpuTime()-cpu;
+                    }
+                });
+            };
+            inst.runOnMainSync(()->monitor.addLifecycleCallback(hook));
+            try(ActivityScenario<Activity> page=ActivityScenario.launch(intent)){
+                page.onActivity(a->assertEquals(m,ToolProfiles.owner(a)));
+                inst.waitForIdleSync();
+                assertTrue(times[0]>0);
+                Bundle b=new Bundle();
+                b.putString("opening",m.name()+","+i+","+(times[0]/1000)+","+times[1]);
+                inst.sendStatus(2,b);
+            }finally{inst.runOnMainSync(()->monitor.removeLifecycleCallback(hook));}
+        }
+    }
     private void probe(Module m,boolean fixed)throws Exception{
         android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
         AtomicInteger draws=new AtomicInteger();

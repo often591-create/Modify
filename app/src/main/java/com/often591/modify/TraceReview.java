@@ -49,13 +49,24 @@ final class TraceReview {
     private void open(StudioActivity a,int mask,boolean external){
         String[] copy=a.getResources().getStringArray(R.array.trace_copy);
         StringBuilder message=new StringBuilder(external?copy[0]:copy[1]);
-        if((mask&(POWER|GAME))!=0)message.append("\n").append(a.getString(R.string.meter_scope));
+        if((mask&(POWER|GAME))!=0)message.append("\n").append(a.getString(R.string.meter_scope)).append("\n").append(a.getString(R.string.meter_explain));
         java.text.DateFormat clock=java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM);
         message.append("\n").append(clock.format(new Date(times.get(0)))).append(" → ")
             .append(clock.format(new Date(times.get(times.size()-1))));
         if((mask&ENERGY)!=0){
             double[] last=rows.get(rows.size()-1);
-            for(int k:new int[]{15,16,17,22})message.append("\n").append(LABEL[k]).append("   ").append(value(k,last[k]));
+            for(int k:new int[]{15,16,17,22,27,28,29})message.append("\n").append(LABEL[k]).append("   ").append(value(k,last[k]));
+        }
+        if((mask&GAME)!=0){
+            double seconds=0,intervals=0,slow=0;
+            int valid=0;
+            for(double[] row:rows){
+                if(!(row[26]>0&&row[21]>0&&row[20]>=0))continue;
+                seconds+=row[26];intervals+=row[21];slow+=row[20];valid++;
+            }
+            message.append("\n\n").append(a.getString(R.string.meter_windows,valid,rows.size()));
+            if(valid>0)message.append("\n").append(a.getString(R.string.meter_weighted,
+                number(intervals/seconds),value(25,100*slow/intervals),value(26,seconds)));
         }
         List<String> events=new ArrayList<>();
         List<Integer> indices=new ArrayList<>();

@@ -35,7 +35,7 @@ public final class BugReportActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Button pick, cancel;
     private TextView status;
-    private ProgressBar bar;
+    private DeferredProgress bar;
     private Thread worker;
     private volatile ReportBundle reading;
     private volatile boolean cancelled;
@@ -62,8 +62,7 @@ public final class BugReportActivity extends Activity {
         setTitle(R.string.bug_title);
         LinearLayout box = Ui.page(this);
         Desk.top(this,box,getString(R.string.bug_title),null);
-        Ui.text(box, getString(R.string.bug_privacy), 14);
-        Ui.text(box, getString(R.string.rep_hint), 14);
+        Ui.text(box,getString(R.string.bug_privacy)+"\n\n"+getString(R.string.rep_hint),14);
         Ui.text(box,getString(R.string.share_instructions),13);
         pick = Ui.button(box, getString(R.string.bug_pick), v -> {
             if (worker != null) return;
@@ -75,14 +74,13 @@ public final class BugReportActivity extends Activity {
                 status.setText(R.string.bug_failed);
             }
         });
-        folder=Ui.button(box,getString(R.string.rep_folder),v->{
+        folder=Ui.secondary(box,getString(R.string.rep_folder),v->{
             if(worker!=null)return;
             try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),PICK_TREE);}
             catch(RuntimeException error){status.setText(R.string.rep_failed);}
         });
         folder.setTag("reports.folder");
-        Desk.secondary(folder);
         cancel = Ui.button(box, getString(R.string.bug_cancel), v -> {
             if (worker == null) return;
             cancelled = true;
@@ -92,23 +90,18 @@ public final class BugReportActivity extends Activity {
             status.setText(R.string.bug_cancelling);
         });
         cancel.setEnabled(false);
-        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(1000);
-        bar.setVisibility(android.view.View.GONE);
-        box.addView(bar);
+        bar = new DeferredProgress(box,1000);
         Ui.section(box, getString(R.string.bug_summary));
         status = Ui.text(box, getString(R.string.bug_empty), 15);
-        last=Ui.button(box,getString(R.string.bug_last),v->{
+        last=Ui.secondary(box,getString(R.string.bug_last),v->{
             if(worker!=null)return;
             if(new File(getCacheDir(),"report-current/"+ReportBundle.INDEX_FILE).isFile())
                 Origin.open(this,v,new Intent(this,ReportOverviewActivity.class));
             else Origin.open(this,v,new Intent(this, LogReportActivity.class).putExtra("reopen", true));
         });
-        Desk.secondary(last);
-        clear=Ui.button(box,getString(R.string.rep_clear),v->new android.app.AlertDialog.Builder(this)
+        clear=Ui.secondary(box,getString(R.string.rep_clear),v->new android.app.AlertDialog.Builder(this)
                 .setTitle(R.string.rep_clear).setMessage(R.string.rep_clear_note)
                 .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->clearCache()).show());
-        Desk.secondary(clear);
         Ui.text(box, getString(R.string.bug_explanation), 14);
         Ui.section(box, getString(R.string.bug_howto_title));
         Ui.text(box, getString(R.string.bug_howto), 14);

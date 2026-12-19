@@ -207,23 +207,23 @@ public final class AppsActivity extends Activity {
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setVisibility(View.GONE); progress.setMax(1000);
         LinearLayout toolbar = new LinearLayout(this); toolbar.setOrientation(LinearLayout.HORIZONTAL);
-        selectMode = new Button(this); selectMode.setAllCaps(false); selectMode.setOnClickListener(v -> toggleSelection());
-        selectVisible = new Button(this); selectVisible.setText(S.get(R.string.apps_18)); selectVisible.setOnClickListener(v -> {
+        selectMode = Ui.control(this); selectMode.setAllCaps(false); selectMode.setOnClickListener(v -> toggleSelection());
+        selectVisible = Ui.control(this); selectVisible.setText(S.get(R.string.apps_18)); selectVisible.setOnClickListener(v -> {
             if (busy()) return;
             for (int i=0;i<adapter.getCount();i++) { App a=adapter.getItem(i); if(a!=null) selected.add(a.pkg); }
             syncChecks(); updateControls();
         });
-        batchAction = new Button(this); batchAction.setText(S.get(R.string.apps_19)); batchAction.setOnClickListener(v -> batchActions());
+        batchAction = Ui.control(this); batchAction.setText(S.get(R.string.apps_19)); batchAction.setOnClickListener(v -> batchActions());
         toolbar.addView(selectMode, new LinearLayout.LayoutParams(0, -2, 1));
         toolbar.addView(selectVisible, new LinearLayout.LayoutParams(0, -2, 1));
         toolbar.addView(batchAction, new LinearLayout.LayoutParams(0, -2, 1));
-        stopButton = new Button(this); stopButton.setText(S.get(R.string.apps_20)); stopButton.setVisibility(View.GONE);
+        stopButton = Ui.control(this); stopButton.setText(S.get(R.string.apps_20)); stopButton.setVisibility(View.GONE);
         stopButton.setOnClickListener(v -> {
             if (export != null) { export.cancelled.set(true); status.setText(S.get(R.string.apps_21)); }
             else if (job != null && job.running) { job.stop=true; status.setText(S.get(R.string.apps_22)); }
         });
         for(Button b:new Button[]{selectMode,selectVisible,batchAction,stopButton}){
-            b.setAllCaps(false);b.setTextSize(13);b.setMinimumHeight(Ui.dp(this,48));Motion.press(b);Desk.secondary(b);
+            b.setAllCaps(false);b.setTextSize(13);b.setMinimumHeight(Ui.dp(this,48));Desk.secondary(b);
         }
         reviewSelection=Ui.button(box,getString(R.string.desk_selected_only),v->{reviewOnly=!reviewOnly;show();});
         Desk.secondary(reviewSelection);
@@ -656,7 +656,7 @@ public final class AppsActivity extends Activity {
         }, "modify-app-list").start();
     }
     private void show() {
-        if (adapter==null || search==null || filter==null) return;
+        if (adapter==null || search==null || filter==null || (!inventoryReady && all.isEmpty())) return;
         String q=search.getText().toString().trim().toLowerCase(Locale.ROOT); int f=filter.getSelectedItemPosition();
         List<App> visible=new ArrayList<>();
         long now=System.currentTimeMillis();

@@ -108,7 +108,15 @@ public final class Ui {
     }
 
     private static Button button(Context c, CharSequence s, boolean primary, View.OnClickListener l) {
-        Button b = new Button(c);
+        Button b = new Button(c,null,0){
+            @Override public void setPressed(boolean down){
+                super.setPressed(down);
+                if(down && isPressed() && getStateListAnimator()==null)
+                    com.often591.modify.Motion.press(this);
+            }
+        };
+        b.setGravity(Gravity.CENTER);
+        b.setFocusable(true);
         b.setText(s);
         b.setAllCaps(false);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
@@ -120,7 +128,7 @@ public final class Ui {
         shape.setCornerRadius(dp(c, 12));
         RippleDrawable ripple = new RippleDrawable(ColorStateList.valueOf(0x33808080), shape, null);
         b.setBackground(new InsetDrawable(ripple, dp(c, 3)));
-        com.often591.modify.Motion.press(b);
+        b.setPadding(dp(c,9),dp(c,6),dp(c,9),dp(c,6));
         return b;
     }
 

@@ -81,6 +81,10 @@ public final class ShizukuInstallTest {
         // Instrumentation restarts the app after the server's initial Binder delivery.
         // A real foreground Activity lets the official BinderSender resend it.
         foreground = ActivityScenario.launch(MainActivity.class);
+        if ("true".equals(InstrumentationRegistry.getArguments().getString("manualPrompt"))) {
+            Thread.sleep(2200);
+            foreground.onActivity(a->Shell.requestPermission(51));
+        }
         awaitReady(); assertShellIdentity();
         directory = new File(app.getCacheDir().getCanonicalFile(), "shizuku-test-" + UUID.randomUUID());
         assertTrue(directory.mkdir()); File apk = new File(directory, "fixture.apk");
@@ -130,6 +134,34 @@ public final class ShizukuInstallTest {
             } finally {
                 ActivityScenario<MainActivity> closing = foreground; foreground = null;
                 if (closing != null) closing.close();
+            }
+        }
+    }
+
+    @Test public void test00_surfaceLayerReadThroughShizuku() throws Exception {
+        Shell.Result result=io(()->Shell.runNow("dumpsys","SurfaceFlinger","--list"));
+        assertTrue("Layer list unavailable",result.ok&&!result.output.trim().isEmpty()&&!result.output.contains("Permission Denial"));
+        assertNull(io(()->new GameFrames().read("com.often591.modify.absentfixture")));
+        if(android.os.Build.VERSION.SDK_INT>=31){
+            String pkg="com.often591.modify.test";
+            foreground.onActivity(a->a.startActivity(new Intent().setClassName(pkg,
+                "com.often591.modify.FrameSourceActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+            GameFrames reader=new GameFrames();
+            GameFrames.Sample sample=null;
+            try{
+                for(int i=0;i<4&&sample==null;i++){
+                    Thread.sleep(750);
+                    sample=io(()->reader.read(pkg));
+                }
+                // Some virtual displays expose no per-layer timestamps. Preserve that result.
+                android.os.Bundle resultData=new android.os.Bundle();
+                if(sample!=null)assertTrue(sample.fps>0&&sample.p95>0&&sample.intervals>1);
+                resultData.putString("shizukuMeter",sample==null?"unavailable":
+                    sample.fps+","+sample.p95+","+sample.intervals+","+sample.slow);
+                InstrumentationRegistry.getInstrumentation().sendStatus(2,resultData);
+            }finally{
+                InstrumentationRegistry.getInstrumentation().getUiAutomation().performGlobalAction(
+                    android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
             }
         }
     }

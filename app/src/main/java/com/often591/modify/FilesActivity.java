@@ -112,12 +112,12 @@ public class FilesActivity extends Activity {
         });
         box.addView(list,new LinearLayout.LayoutParams(-1,0,1));
         next = Ui.button(box,S.get(R.string.files_9),v -> load(true));
-        setContentView(box); updateButtons();
+        setContentView(box);
     }
 
     @Override protected void onResume() {
-        super.onResume(); Shell.listen(connection); Shell.connect();
-        if (!busy) load(false);
+        super.onResume(); Shell.listen(connection);
+        if (!busy) load(false);else updateButtons();
     }
     @Override protected void onPause() { Shell.unlisten(connection); super.onPause(); }
     @Override public Object onRetainNonConfigurationInstance(){
@@ -208,7 +208,7 @@ public class FilesActivity extends Activity {
     }
     private void load(boolean append) {
         if (busy || loading) return;
-        if (!ChangeLog.primaryUser()) { status.setText(S.get(R.string.files_10)); return; }
+        if (!ChangeLog.primaryUser()) { updateButtons(); status.setText(S.get(R.string.files_10)); return; }
         if (!Shell.ready()) { connection.run(); return; }
         if (append && nextOffset < 0) return;
         final String requested = current;

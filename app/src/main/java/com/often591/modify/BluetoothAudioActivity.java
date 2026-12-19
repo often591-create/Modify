@@ -97,7 +97,7 @@ public final class BluetoothAudioActivity extends Activity {
         LinearLayout page = Ui.page(this);
         Desk.top(this,page,getString(R.string.bt_title),null);
         Ui.text(page, getString(R.string.bt_note), 14).setTextColor(Ui.muted(this));
-        output = Ui.text(page, "", 16);
+        output = Ui.text(page, getString(R.string.bt_loading), 16);
         output.setTextIsSelectable(true);
         Ui.button(page, getString(R.string.bt_refresh), v -> schedule());
         Desk.secondary(Ui.button(page,getString(R.string.audio_ports),v->ports()));
@@ -170,6 +170,7 @@ public final class BluetoothAudioActivity extends Activity {
 
     private void schedule() {
         if (!visible) return;
+        if(android.os.Build.VERSION.SDK_INT>=29&&main.hasCallbacks(refresh))return;
         main.removeCallbacks(refresh);
         main.postDelayed(refresh, 150);
     }
@@ -185,7 +186,7 @@ public final class BluetoothAudioActivity extends Activity {
         if (!visible) return;
         final int id = ++generation;
         cancelRead();
-        output.setText(R.string.bt_loading);
+        if(!getString(R.string.bt_loading).contentEquals(output.getText()))output.setText(R.string.bt_loading);
         try {
             pending = WORK.submit(() -> {
                 String result;

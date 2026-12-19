@@ -133,12 +133,16 @@ public class PreinstalledActivity extends Activity {
     }
 
     private static LinearLayout row(LinearLayout box) {
-        LinearLayout row = new LinearLayout(box.getContext()); row.setOrientation(LinearLayout.HORIZONTAL); box.addView(row); return row;
+        LinearLayout row = new LinearLayout(box.getContext()); row.setOrientation(LinearLayout.HORIZONTAL); row.setBaselineAligned(false); box.addView(row); return row;
     }
     private Button button(LinearLayout row, String title, Runnable click) {
-        Button b = new Button(this); b.setText(title); b.setAllCaps(false);
+        Button b = Ui.control(this); b.setText(title); b.setAllCaps(false);
+        b.setMinimumHeight(Ui.dp(this,48));b.setTextSize(14);
+        Desk.secondary(b);Desk.pad(b,4,6);
         b.setOnClickListener(v -> { if (!busy) click.run(); });
-        row.addView(b, new LinearLayout.LayoutParams(0, -2, 1)); return b;
+        LinearLayout.LayoutParams params=Desk.flex();
+        params.setMargins(Ui.dp(this,2),Ui.dp(this,2),Ui.dp(this,2),Ui.dp(this,2));
+        row.addView(b,params); return b;
     }
     private String statusText() {
         String base = busy ? S.get(R.string.pre_11) : rows.isEmpty() ? (onlyInstalled ? S.get(R.string.pre_12) : S.get(R.string.pre_13))

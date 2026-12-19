@@ -81,9 +81,25 @@ final class Ui {
         return d;
     }
 
+    // No animator objects or idle scale-to-1 transition before the first press.
+    // View.setPressed covers keyboard activation as well as touch and cancellation.
+    static Button control(Context c) {
+        Button b=new Button(c,null,0){
+            @Override public void setPressed(boolean down){
+                super.setPressed(down);
+                if(down && isPressed() && getStateListAnimator()==null)Motion.press(this);
+            }
+        };
+        b.setGravity(android.view.Gravity.CENTER);
+        b.setFocusable(true);
+        return b;
+    }
+
     static Button button(LinearLayout box, String s, View.OnClickListener l) {
         Context c = box.getContext();
-        Button b = new Button(c);
+        // Our controls provide typography, background, feedback and bounds below.
+        // Avoid creating and immediately discarding a themed drawable and animator.
+        Button b = control(c);
         b.setText(s);
         b.setAllCaps(false);
         b.setTextSize(15);
@@ -94,12 +110,12 @@ final class Ui {
         b.setTextColor(new android.content.res.ColorStateList(
                 new int[][]{{-android.R.attr.state_enabled}, {}},
                 new int[]{dark(c) ? 0xFF8A93A6 : 0xFF7A8496, Color.WHITE}));
-        android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
-        states.addState(new int[]{-android.R.attr.state_enabled}, round(dark(c) ? 0xFF343B4A : 0xFFD5DAE3, 14, c));
-        states.addState(new int[]{}, round(Desk.bright(c), 14, c));
+        GradientDrawable states=round(Desk.bright(c),14,c);
+        states.setColor(new android.content.res.ColorStateList(
+                new int[][]{{-android.R.attr.state_enabled},{}},
+                new int[]{dark(c)?0xFF343B4A:0xFFD5DAE3,Desk.bright(c)}));
         b.setBackground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(0x40FFFFFF), states, round(Color.WHITE, 14, c)));
-        Motion.press(b);
+                android.content.res.ColorStateList.valueOf(0x40FFFFFF), states, null));
         b.setOnClickListener(l==null ? null : v->{ Motion.tap(v); l.onClick(v); });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);

@@ -89,14 +89,20 @@ final class HomePage extends Page {
 
     @Override void tick() {
         if (++ticks % 5 == 0) refresh(ticks % 30 == 0);
-        else refreshStatus();
+        else refreshStatus(false);
     }
 
     private static void updateText(TextView view,String value) {
         if (!value.contentEquals(view.getText())) view.setText(value);
     }
 
-    private void refreshStatus() {
+    private boolean notifications;
+    private void refreshStatus(boolean checkSettings) {
+        // Query on every entry/return and every fifth tick, independent of live traffic.
+        if(checkSettings){
+            notifications=Notify.allowed(a);
+            battery.setVisibility(ignoringBattery() ? View.GONE : View.VISIBLE);
+        }
         NetInfo.Conn k = NetInfo.conn(a);
         if (!k.connected) updateText(now,a.getString(R.string.wd_not_connected));
         else updateText(now,a.getString(R.string.wd_now_line, k.hidden ? a.getString(R.string.wd_hidden_name) : k.ssid, k.rssi,
@@ -106,14 +112,13 @@ final class HomePage extends Page {
         String status = on ? "● " + MonitorService.status : a.getString(R.string.wd_monitor_off);
         if (on && MonitorService.lastCheck > 0)
             status += "\n" + a.getString(R.string.wd_monitor_last, Fmt.time(MonitorService.lastCheck));
-        if (!Notify.allowed(a)) status += "\n" + a.getString(R.string.wd_need_notifications);
+        if (!notifications) status += "\n" + a.getString(R.string.wd_need_notifications);
         updateText(monitorStatus,status);
-        battery.setVisibility(ignoringBattery() ? View.GONE : View.VISIBLE);
     }
 
     /** Monitor trend (last 24 h) and alerts come from the database, off the main thread. */
     private void refresh(boolean history) {
-        refreshStatus();
+        refreshStatus(true);
         if (!history) return;
         int request=++historyRequest;
         new Thread(() -> {

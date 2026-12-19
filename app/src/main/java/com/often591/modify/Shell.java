@@ -225,6 +225,15 @@ final class Shell {
     private static void probeAndConnect(Attempt attempt) throws Exception {
         if (Looper.myLooper() == Looper.getMainLooper()) throw new IllegalStateException("禁止在主线程连接 Shizuku");
         if (!valid(attempt)) return;
+        // getVersion and getUid may themselves require authorization. Only prompt
+        // after an explicit request. Never bind until all identity checks pass.
+        attempt.allowed = attempt.remote.checkSelfPermission();
+        if (!valid(attempt)) return;
+        if (!attempt.allowed) {
+            if (attempt.requestCode >= 0) attempt.remote.requestPermission(attempt.requestCode);
+            attempt.probed = true;
+            return;
+        }
         attempt.version = attempt.remote.getVersion();
         if (!valid(attempt)) return;
         attempt.uid = attempt.remote.getUid();
@@ -232,14 +241,8 @@ final class Shell {
             throw new IllegalStateException("Shizuku 版本或服务身份不受支持");
         if (!valid(attempt)) return;
         attempt.patch = localServerPatch();
-        attempt.allowed = attempt.remote.checkSelfPermission(); // Bypass the SDK's cached true value.
         attempt.probed = true;
-        if (!valid(attempt)) return;
-        if (attempt.requestCode >= 0) {
-            if (!attempt.allowed) attempt.remote.requestPermission(attempt.requestCode);
-            return;
-        }
-        if (!attempt.allowed || !attempt.bind) return;
+        if (!valid(attempt) || attempt.requestCode >= 0 || !attempt.bind) return;
         // Raw public AIDL avoids 13.1.5's unsynchronized UI callback HashSet.
         // The same worker retires only its own previous callback, never from a
         // stale callback. On old servers, remove=false must not destroy a service.

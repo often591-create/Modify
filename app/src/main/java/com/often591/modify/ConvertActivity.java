@@ -87,8 +87,6 @@ public final class ConvertActivity extends Activity {
         cancel=Ui.button(page,getString(R.string.cv_cancel),v->askCancel());
         openPlace=Ui.button(page,getString(R.string.cv_open_place),v->openSavedPlace());
         nextTool=Ui.button(page,getString(R.string.handoff_output),v->DocumentNext.show(this,resultUri,false,true));
-        bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(1000);page.addView(bar);
         state=Ui.text(page,getString(R.string.cv_waiting),14);state.setTextIsSelectable(true);
         Desk.secondary(cancel);Desk.secondary(Ui.button(page,getString(R.string.desk_show_guide),v->help()));
         Ui.text(page,getString(R.string.cv_limits),13);
@@ -251,7 +249,7 @@ public final class ConvertActivity extends Activity {
         clearWaitingTarget();
         readErrors.clear();sourceNames.clear();
         generation++;detecting=false;sources.clear();offered.clear();selected=null;pending=null;restoreChoice=null;
-        choices.removeAllViews();detected.setText("");resultUri=null;bar.setProgress(0);
+        choices.removeAllViews();detected.setText("");resultUri=null;if(bar!=null)bar.setProgress(0);
     }
     String suggestedName(ConvertPolicy.Mode mode){
         int label=mode.extended()?R.string.field_output_file:mode.pdfInput?R.string.field_output_pages:
@@ -657,7 +655,12 @@ public final class ConvertActivity extends Activity {
         outcome.setVisibility(selected!=null&&has&&!busy&&!detecting?View.VISIBLE:View.GONE);
         if(selected!=null)outcome.setText(getString(R.string.cv_outcome,ConvertLabels.mode(this,selected),sources.size(),
             selected.folder()?getString(R.string.cv_folder_result):suggestedName(selected)));
-        bar.setVisibility(busy||detecting?View.VISIBLE:View.GONE);
+        if((busy||detecting)&&bar==null){
+            LinearLayout page=(LinearLayout)state.getParent();
+            bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(1000);page.addView(bar,page.indexOfChild(state));
+        }
+        if(bar!=null)bar.setVisibility(busy||detecting?View.VISIBLE:View.GONE);
         if(detecting)bar.setIndeterminate(true);
         choose.setVisibility(busy?View.GONE:View.VISIBLE);choose.setEnabled(idle);
         convert.setEnabled(idle&&has&&!detecting&&selected!=null&&offered.contains(selected));

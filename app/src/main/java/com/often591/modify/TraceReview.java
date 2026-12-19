@@ -20,6 +20,11 @@ final class TraceReview {
         for(int i=0;i<rows.size();i++)snap.add(times.get(i),rows.get(i).clone());
         snap.open(a,mask,external);
     }
+    private String[] captions(StudioActivity a,int mask){
+        String[] copy=a.getResources().getStringArray(R.array.live_report_copy);
+        if((mask&GAME)!=0)copy[1]=a.getString(R.string.meter_scope);
+        return copy;
+    }
     private void compare(StudioActivity a,int mask,int index){
         String[] points=new String[rows.size()];
         java.text.DateFormat clock=java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM);
@@ -37,16 +42,21 @@ final class TraceReview {
                 new AlertDialog.Builder(a).setTitle(R.string.trace_compare).setMessage(report)
                     .setPositiveButton(android.R.string.ok,null)
                     .setNeutralButton("HTML",(d,w)->a.export("Modify-compare.html","text/html",
-                        MetricReport.html(times,rows,mask,null,0,a.getResources().getStringArray(R.array.live_report_copy),report.toString())))
+                        MetricReport.html(times,rows,mask,null,0,captions(a,mask),report.toString())))
                     .show();
             }).setNegativeButton(android.R.string.cancel,null).show();
     }
     private void open(StudioActivity a,int mask,boolean external){
         String[] copy=a.getResources().getStringArray(R.array.trace_copy);
         StringBuilder message=new StringBuilder(external?copy[0]:copy[1]);
+        if((mask&(POWER|GAME))!=0)message.append("\n").append(a.getString(R.string.meter_scope));
         java.text.DateFormat clock=java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM);
         message.append("\n").append(clock.format(new Date(times.get(0)))).append(" → ")
             .append(clock.format(new Date(times.get(times.size()-1))));
+        if((mask&ENERGY)!=0){
+            double[] last=rows.get(rows.size()-1);
+            for(int k:new int[]{15,16,17,22})message.append("\n").append(LABEL[k]).append("   ").append(value(k,last[k]));
+        }
         List<String> events=new ArrayList<>();
         List<Integer> indices=new ArrayList<>();
         for(int k=0;k<LABEL.length;k++)if((mask&(1<<k))!=0){
@@ -65,7 +75,7 @@ final class TraceReview {
         AlertDialog.Builder dialog=new AlertDialog.Builder(a).setTitle(external?R.string.trace_overlay:R.string.trace_review)
             .setMessage(message).setNegativeButton(android.R.string.cancel,null)
             .setNeutralButton("HTML", (d,w)->a.export(external?"Modify-overlay.html":"Modify-window.html","text/html",
-                MetricReport.html(times,rows,mask,null,0,a.getResources().getStringArray(R.array.live_report_copy),message.toString())));
+                MetricReport.html(times,rows,mask,null,0,captions(a,mask),message.toString())));
         if(!events.isEmpty())dialog.setPositiveButton(copy[4],(d,w)->new AlertDialog.Builder(a).setTitle(copy[4])
             .setItems(events.toArray(new String[0]),(select,which)->{
                 int index=indices.get(which);

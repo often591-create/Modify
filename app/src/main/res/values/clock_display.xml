@@ -5,7 +5,7 @@
         <item>Black background</item>
         <item>Choose photo · automatic text color</item>
         <item>Choose video · muted loop, automatic text color</item>
-        <item>Black background with custom text color</item>
+        <item>Digit color · keep background</item>
         <item>Unix timestamp</item>
     </string-array>
 </resources>

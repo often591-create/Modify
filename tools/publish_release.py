@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+from release_guard import verify_upload
 
 folder = Path("ci-apks")
 info = json.loads((folder / "release-info.json").read_text())
@@ -20,6 +21,7 @@ existing = subprocess.run(["gh", "release", "view", tag, "--json", "tagName"], c
 if existing.returncode == 0:
     ref = json.loads(subprocess.check_output(["gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/git/ref/tags/{tag}"], text=True))
     assert ref["object"]["type"] == "commit" and ref["object"]["sha"] == head, "Version already published from another commit; increment versionCode/versionName"
+    verify_upload(tag, info, head, draft=False)
     print(f"{tag} is already published from this exact commit; preserving existing APK")
 else:
     latest = subprocess.run(["gh", "release", "view", "--json", "tagName"], capture_output=True, text=True)
@@ -32,5 +34,9 @@ else:
         assert match and info["versionCode"] > int(match.group(1)), "versionCode did not increase"
     from release_handoff import make_handoff
     handoff = make_handoff(folder, info, head)
-    subprocess.run(["gh", "release", "create", tag, str(folder / info["file"]), str(handoff), str(folder / "SHA256SUMS.txt"),
+    subprocess.run(["gh", "release", "create", tag, "--draft", str(folder / info["file"]), str(handoff), str(folder / "SHA256SUMS.txt"),
                     "--target", head, "--title", f"Modify {tag}", "--notes-file", str(notes)], check=True)
+
+    verify_upload(tag, info, head, draft=True)
+    subprocess.run(["gh", "release", "edit", tag, "--draft=false", "--latest"], check=True)
+    verify_upload(tag, info, head, draft=False)

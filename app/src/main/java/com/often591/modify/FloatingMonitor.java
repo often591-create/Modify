@@ -66,6 +66,8 @@ public final class FloatingMonitor extends Service {
             if(Intent.ACTION_SCREEN_OFF.equals(i.getAction()))stopSelf();
             else if(Intent.ACTION_BATTERY_CHANGED.equals(i.getAction())){
                 battery=i;batteryText=null;
+                if(!BatteryWindow.discharging(i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED,-1),
+                    i.getIntExtra(android.os.BatteryManager.EXTRA_STATUS,-1)))discharge.interrupt();
             }
         }
     };
@@ -211,7 +213,7 @@ public final class FloatingMonitor extends Service {
             GameFrames.Sample reading=null;
             try{
                 if(!stopped.get()&&identity==Shell.connectionIdentity()&&PulseBoard.prefs(this).getBoolean("pro",false))
-                    reading=frames.read(pkg);
+                    reading=frames.readGame(pkg);
             }catch(RuntimeException ignored){}
             GameFrames.Sample s=reading;
             ui.post(()->{

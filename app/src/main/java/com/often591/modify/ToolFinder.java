@@ -77,7 +77,9 @@ public final class ToolFinder {
         }
         v.requestRectangleOnScreen(new Rect(0,0,v.getWidth(),v.getHeight()),true);
         v.post(()->{
-            if(!v.isAttachedToWindow())return;
+            if(!v.isAttachedToWindow()||!v.isShown()){
+                Toast.makeText(a,R.string.field_unready,Toast.LENGTH_SHORT).show();return;
+            }
             GradientDrawable focus=new GradientDrawable();
             focus.setColor(0x21518aff);focus.setCornerRadius(dp(a,12));focus.setStroke(dp(a,3),blue(a));
             focus.setBounds(0,0,v.getWidth(),v.getHeight());v.getOverlay().add(focus);

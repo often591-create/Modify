@@ -16,6 +16,8 @@ assert re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,2}", version), "Invalid release versi
 assert isinstance(code, int) and code > 4, "versionCode must advance beyond v0.4"
 apk = source / element["outputFile"]
 assert apk.resolve().parent == source.resolve() and apk.is_file(), "Invalid APK output path"
+if not Path(f"docs/RELEASE-v{version}.md").is_file():
+    raise ValueError("Missing versioned release notes before signing handoff")
 target = Path("ci-apks")
 target.mkdir(exist_ok=True)
 filename = f"Modify-v{version}.apk"

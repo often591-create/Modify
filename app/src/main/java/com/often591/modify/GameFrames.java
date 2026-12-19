@@ -7,6 +7,10 @@ import java.util.regex.*;
 final class GameFrames {
     private static final Pattern WRAPPED=Pattern.compile("^RequestedLayerState\\{(.+?#\\d+)(?:\\s+.*)?\\}$");
     private static final Pattern ROW=Pattern.compile("(?m)^\\s*\\d+[ \\t]+(\\d+)[ \\t]+\\d+[ \\t]*\\r?$");
+    private static boolean isSurface(String name){
+        return name.startsWith("SurfaceView[") || name.startsWith("SurfaceView - ") ||
+               name.startsWith("SurfaceView ") || name.startsWith("SurfaceView(");
+    }
     static List<String> candidates(String dump,String pkg){
         if(!AccessPolicy.validPackage(pkg))return Collections.emptyList();
         List<String> surfaces=new ArrayList<>(),windows=new ArrayList<>();
@@ -16,7 +20,7 @@ final class GameFrames {
             String name=wrapped.matches()?wrapped.group(1):line;
             if(name.length()>512||name.startsWith("-")||name.contains("ActivityRecord")||
                 name.contains("InputSink")||name.contains("Snapshot")||!owner.matcher(name).find())continue;
-            if(name.contains("SurfaceView")){
+            if(isSurface(name)){
                 if(name.contains("BLAST"))surfaces.add(0,name);else surfaces.add(name);
             }else if(name.startsWith("VRI-")||name.startsWith(pkg+"/")||name.contains(" "+pkg+"/")){
                 if(name.startsWith("VRI-"))windows.add(0,name);else windows.add(name);
@@ -69,9 +73,13 @@ final class GameFrames {
     private String bound="";
     private long last;
     private int misses;
-    Sample read(String pkg){
+    // Explicit opt-in for the test that measures Android Settings, never the game overlay.
+    Sample read(String pkg){return read(pkg,false);}
+    Sample readGame(String pkg){return read(pkg,true);}
+    private Sample read(String pkg,boolean surfaceOnly){
         if(!AccessPolicy.validPackage(pkg))return null;
         if(!pkg.equals(bound)){bound=pkg;cached=null;last=0;misses=0;}
+        if(surfaceOnly&&cached!=null&&!isSurface(cached)){cached=null;misses=0;last=0;}
         if(cached!=null){
             Sample sample=sample(cached);
             if(sample!=null){misses=0;return sample;}
@@ -81,6 +89,7 @@ final class GameFrames {
         String list=query.query("dumpsys","SurfaceFlinger","--list");
         int tried=0;
         for(String layer:candidates(list,pkg)){
+            if(surfaceOnly&&!isSurface(layer))continue;
             if(++tried>3)break;
             Sample s=sample(layer);
             if(s!=null){cached=layer;return s;}

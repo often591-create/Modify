@@ -99,14 +99,18 @@ final class Desk {
         };
         v.setImageResource(res);v.setColorFilter(ink(c));v.setScaleType(ImageView.ScaleType.FIT_CENTER);
         v.setContentDescription(name);
+        v.setFocusable(listener!=null);
+        if(listener!=null&&android.os.Build.VERSION.SDK_INT>=26)v.setTooltipText(name);
         surface(v,Color.TRANSPARENT,22,false);pad(v,12,12);
         v.setOnClickListener(listener==null ? null : x->{Motion.tap(x);listener.onClick(x);});
-        p.addView(v,lp(dp(c,46),dp(c,46)));return v;
+        p.addView(v,lp(dp(c,48),dp(c,48)));return v;
     }
     static void top(Activity a,LinearLayout parent,String title,View.OnClickListener info) {
         LinearLayout row=line(a,true);parent.addView(row,lp(-1,-2));
         action(row,R.drawable.desk_back,a.getString(R.string.desk_home_back),x->a.onBackPressed());
-        TextView t=label(a,title,21,ink(a),true);row.addView(t,flex());
+        TextView t=label(a,title,21,ink(a),true);
+        if(android.os.Build.VERSION.SDK_INT>=28)t.setAccessibilityHeading(true);
+        row.addView(t,flex());
         Module module=ToolProfiles.owner(a);
         if(module!=null&&module.screen()==a.getClass())ToolFinder.attach(a,row);
         if(info!=null)action(row,R.drawable.desk_info,a.getString(R.string.desk_tools_help),info);

@@ -6,6 +6,11 @@ final class BatteryWindow {
     private long tick,covered,first=-1,skipped;
     private double peak=Double.NaN;
     void clear(){previous=Double.NaN;energy=0;tick=covered=skipped=0;first=-1;peak=Double.NaN;}
+    // A plug/unplug between two samples invalidates the entire trapezoid.
+    void interrupt(){previous=Double.NaN;}
+    static boolean discharging(int plugged,int status){
+        return plugged==0&&status==android.os.BatteryManager.BATTERY_STATUS_DISCHARGING;
+    }
     static double watts(long ua,int mv){
         if(ua==0||ua==Long.MIN_VALUE||ua==Integer.MIN_VALUE||ua==Integer.MAX_VALUE||mv<=0||mv>30000||ua>100000000||ua< -100000000)return Double.NaN;
         return -ua*1e-6*mv*.001;

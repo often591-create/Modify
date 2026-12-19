@@ -55,7 +55,8 @@ public final class SearchPicker {
         search.setSingleLine(true);
         search.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         Desk.pad(box,12,4);
-        if(title==R.string.field_find)Ui.text(box,a.getString(R.string.field_jump),13);
+        boolean finder=title==R.string.field_find;
+        if(finder)Ui.text(box,a.getString(R.string.field_jump),13);
         LinearLayout entry=Desk.searchBox(box,search);
         Desk.action(entry,R.drawable.desk_clear,a.getString(R.string.desk_clear),v->search.setText(""));
         int[] sort={0};
@@ -66,7 +67,7 @@ public final class SearchPicker {
             String[] choices={a.getString(R.string.field_order),a.getString(R.string.field_reverse),
                 a.getString(R.string.field_abc),a.getString(R.string.field_unique)};
             TextView order=Desk.label(a,a.getString(R.string.field_sort),13,Desk.blue(a),true);
-            order.setMinHeight(Ui.dp(a,44));order.setGravity(android.view.Gravity.CENTER);
+            order.setMinHeight(Ui.dp(a,48));order.setGravity(android.view.Gravity.CENTER);
             Desk.pad(order,8,4);row.addView(order);order.setTag("picker.order");
             order.setOnClickListener(v->present(a,new AlertDialog.Builder(a).setTitle(R.string.field_sort)
                 .setSingleChoiceItems(choices,sort[0],(d,i)->{
@@ -81,12 +82,23 @@ public final class SearchPicker {
         ListView list=new ListView(a);
         int height=Math.max(96,Math.min(390,a.getResources().getConfiguration().screenHeightDp-(title==R.string.field_find?314:240)));
         box.addView(list,new LinearLayout.LayoutParams(-1,Ui.dp(a,height)));
-        ArrayAdapter<String> results=new ArrayAdapter<>(a,android.R.layout.simple_list_item_1);
+        ArrayAdapter<String> results=new ArrayAdapter<String>(a,android.R.layout.simple_list_item_1){
+            @Override public android.view.View getView(int position,android.view.View reuse,android.view.ViewGroup parent){
+                TextView view=(TextView)super.getView(position,reuse,parent);
+                if(finder){
+                    view.getLayoutParams().height=android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
+                    view.setMinHeight(Ui.dp(a,48));
+                    view.setSingleLine(false);
+                    Desk.pad(view,16,10);
+                }
+                return view;
+            }
+        };
         list.setAdapter(results);
         List<Integer> indices=new ArrayList<>();
         Runnable summary=()->{
             String note=indices.size()+" / "+labels.size();
-            if(labels.size()>1)note+="   ·   "+(anchor[0]<0?a.getString(R.string.compare_rows):
+            if(!finder&&labels.size()>1)note+="   ·   "+(anchor[0]<0?a.getString(R.string.compare_rows):
                     "A #"+(anchor[0]+1)+"   "+a.getString(R.string.compare_next));
             count.setText(note);
             count.setClickable(anchor[0]>=0);
@@ -120,7 +132,7 @@ public final class SearchPicker {
         search.setText("");
         AlertDialog dialog=new AlertDialog.Builder(a).setTitle(title).setView(box)
                 .setNegativeButton(android.R.string.cancel,null).create();
-        if(labels.size()>1)list.setOnItemLongClickListener((parent,v,pos,id)->{
+        if(!finder&&labels.size()>1)list.setOnItemLongClickListener((parent,v,pos,id)->{
             if(pos<0||pos>=indices.size())return true;
             int current=indices.get(pos);
             if(anchor[0]<0||anchor[0]==current){

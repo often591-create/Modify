@@ -2,7 +2,7 @@
     <string name="meter_setup">遊戲幀率與電池功耗</string>
     <string name="meter_energy">記錄電池端功率及放電能量</string>
     <string name="meter_hint">下次啟動懸浮時生效。選擇遊戲或輸入套件名稱，再開啟懸浮監控並切換到遊戲。留空只看整機。幀率需專業模式及 Shizuku。</string>
-    <string name="meter_scope">Surface FPS 取自所選應用圖層最近的呈現時間，P95 為幀間隔。無資料顯示「—」。電流正值代表充入，估算功率正值代表流出。能量及平均功率只計開始或清除後連續且未插電的有效放電區間，無法歸因到單一應用。</string>
+    <string name="meter_scope" formatted="false">遊戲 FPS 取自 SurfaceView 實際呈現間隔，與螢幕更新率不同。僅有一般視窗、沒有新幀或無法讀取時顯示「—」。P95 是最慢 5% 幀間隔的門檻。電流正值代表充入，估算功率正值代表流出。能量及平均功率只計開始或清除後連續且未插電的有效放電區間，無法歸因到單一應用。</string>
     <string name="meter_pick">從可見應用選擇</string>
     <string name="meter_reset">重設</string>
     <string name="meter_invalid">請填入其他應用的套件名稱</string>

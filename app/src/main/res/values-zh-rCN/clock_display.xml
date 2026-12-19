@@ -5,7 +5,7 @@
         <item>纯黑背景</item>
         <item>选择图片 · 自动字色</item>
         <item>选择视频 · 静音循环、自动字色</item>
-        <item>黑底自定义字色</item>
+        <item>数字颜色 · 保留背景</item>
         <item>Unix 时间戳</item>
     </string-array>
 </resources>

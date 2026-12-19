@@ -144,6 +144,12 @@ public final class DeskMediaTest {
                 waitFor(s,a->digits(a).getCurrentTextColor()==0xff101418);
                 Thread.sleep(750);
                 shot("clock-photo");
+                s.onActivity(a->{
+                    a.choosePalette(1);
+                    assertTrue(wallpaper.exists());
+                    assertEquals(0xff082f59,digits(a).getCurrentTextColor());
+                    a.choosePalette(0);
+                });
                 s.recreate();
                 waitFor(s,a->digits(a).getCurrentTextColor()==0xff101418);
                 s.onActivity(a->a.onActivityResult(1306,-1,new Intent().setData(video)));

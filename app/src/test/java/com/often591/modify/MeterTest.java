@@ -5,6 +5,29 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class MeterTest {
+    @Test public void ordinaryWindowCannotMasqueradeAsGame(){
+        GameFrames reader=new GameFrames(args->{
+            assertEquals("--list",args[2]);
+            return "VRI-com.demo/com.demo.SurfaceViewActivity#5";
+        });
+        assertNull(reader.readGame("com.demo"));
+    }
+    @Test public void producerRateIndependentFromRefresh(){
+        for(int hz:new int[]{60,90,120}){
+            StringBuilder raw=new StringBuilder().append(1000000000/hz).append("\n");
+            for(int i=0;i<=30;i++)raw.append("0 ").append(1000000000L+i*1000000000L/30).append(" 1\n");
+            GameFrames.Sample s=GameFrames.parse(raw.toString(),2000000000L,0);
+            assertEquals(30,s.fps,.001);
+            assertEquals(30,s.intervals);
+        }
+    }
+    @Test public void unpluggedEndpointsDoNotBridgeCharging(){
+        BatteryWindow w=new BatteryWindow();double[] row=new double[30];row[14]=3.6;
+        w.append(row,0,1000,true);w.interrupt();w.append(row,1000,1000,true);
+        assertTrue(Double.isNaN(row[15]));assertEquals(1,row[29],0);
+        w.append(row,2000,1000,true);assertEquals(1,row[15],1e-8);assertEquals(50,row[27],0);
+        assertFalse(BatteryWindow.discharging(1,3));assertFalse(BatteryWindow.discharging(0,2));
+    }
     @Test public void gapTailAndCoverage(){
         GameFrames.Sample s=GameFrames.parse("1 100000000 0\n1 125000000 0\n1 200000000 0\n",200000000,0);
         assertEquals(50,s.slowPercent,0);assertEquals(.1,s.seconds,1e-8);

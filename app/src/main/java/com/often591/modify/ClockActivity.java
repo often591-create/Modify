@@ -122,11 +122,12 @@ public final class ClockActivity extends Activity {
         session=new SessionClock(minutes,seconds);session.toggle(now());redraw();Motion.reveal(time,8,0);
     }
     private java.text.SimpleDateFormat foreign;
+    private Locale clockLocale(){return getResources().getConfiguration().getLocales().get(0);}
     private void selectZone(String id){
         lastMinute=-1;
         foreign=null;
         if(!id.isEmpty()){
-            foreign=new java.text.SimpleDateFormat(h24?"EEE HH:mm":"EEE hh:mm a",java.util.Locale.getDefault());
+            foreign=new java.text.SimpleDateFormat(h24?"EEE HH:mm":"EEE hh:mm a",clockLocale());
             foreign.setTimeZone(java.util.TimeZone.getTimeZone(id));
         }
         world.setVisibility(foreign==null?View.GONE:View.VISIBLE);
@@ -169,6 +170,7 @@ public final class ClockActivity extends Activity {
         stage=new ClockStage(this);
         backdrop=new ClockBackdrop(this,stage.getBackgroundLayer());
         time=new ClockDigits(this);
+        time.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
         date=new ClockDigits(this,Ui.dp(this,44));
         world=new ClockDigits(this,Ui.dp(this,44));
         LinearLayout box=stage.face(time,date,world);
@@ -210,15 +212,25 @@ public final class ClockActivity extends Activity {
         applyLook();
     }
 
-    void ink(Boolean dark){
-        adaptiveInk=dark;
-        int color=dark==null?COLORS[palette]:dark?0xff101418:Color.WHITE;
-        for(TextView view:new TextView[]{time,date,world}){
-            view.setTextColor(color);
-            if(dark==null)view.setShadowLayer(0,0,0,Color.TRANSPARENT);
-            else view.setShadowLayer(Ui.dp(this,4),0,Ui.dp(this,1),dark?0xc0ffffff:0xd0000000);
-        }
-        date.setAlpha(dark==null?.80f:1f);
+    private static final int[] DARK_COLORS={0xff101418,0xff082f59,0xff073e30,0xff542e00,0xff600c16};
+    private Boolean dateInk,worldInk;
+    void ink(Boolean dark){inks(dark,dark,dark);}
+    void inks(Boolean main,Boolean day,Boolean zone){
+        adaptiveInk=main;dateInk=day;worldInk=zone;
+        paintDigits(time,main);paintDigits(date,day);paintDigits(world,zone);
+        date.setAlpha(day==null?.86f:1f);
+    }
+    private void paintDigits(TextView view,Boolean dark){
+        int color=Boolean.TRUE.equals(dark)?DARK_COLORS[palette]:COLORS[palette];
+        if(Boolean.FALSE.equals(dark)&&palette==4)color=0xffffa6a0;
+        view.setTextColor(color);
+        if(dark==null)view.setShadowLayer(0,0,0,Color.TRANSPARENT);
+        else view.setShadowLayer(Ui.dp(this,3),0,Ui.dp(this,1),dark?0xd0ffffff:0xe0000000);
+    }
+    void choosePalette(int index){
+        palette=index;
+        getSharedPreferences(PREFS,MODE_PRIVATE).edit().putInt("palette",index).apply();
+        inks(adaptiveInk,dateInk,worldInk);
     }
 
     private void appearance(){
@@ -239,8 +251,7 @@ public final class ClockActivity extends Activity {
                 }else if(i==3){
                     new android.app.AlertDialog.Builder(this).setTitle(R.string.clock_palette)
                         .setSingleChoiceItems(getResources().getStringArray(R.array.clock_colors),palette,(dialog,index)->{
-                            palette=index;getSharedPreferences(PREFS,MODE_PRIVATE).edit().putInt("palette",index).apply();
-                            backdrop.clear();dialog.dismiss();
+                            choosePalette(index);dialog.dismiss();
                         }).setNegativeButton(android.R.string.cancel,null).show();
                 }else if(pro)startActivity(new android.content.Intent(this,DeveloperToolsActivity.class).putExtra("time",true));
             }).setNegativeButton(android.R.string.cancel,null).show();
@@ -278,10 +289,11 @@ public final class ClockActivity extends Activity {
         if(foreign!=null)foreign.applyPattern(h24?"EEE HH:mm":"EEE hh:mm a");
         if(stayAwake)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        ink(adaptiveInk);
+        inks(adaptiveInk,dateInk,worldInk);
         date.setVisibility(showDate?View.VISIBLE:View.GONE);
-        format=new SimpleDateFormat((h24?"HH:mm":"hh:mm")+(seconds?":ss":"")+(h24?"":" a"),Locale.getDefault());
-        if(showDate&&calendar==null)calendar=DateFormat.getDateInstance(DateFormat.FULL,Locale.getDefault());
+        format=new SimpleDateFormat((h24?"HH:mm":"hh:mm")+(seconds?":ss":"")+(h24?"":" a"),clockLocale());
+        if(showDate&&calendar==null)calendar=new SimpleDateFormat(
+            android.text.format.DateFormat.getBestDateTimePattern(clockLocale(),"yMMMEd"),clockLocale());
         lastDay=-1;lastMinute=-1;
         if(foreground)redraw();
     }

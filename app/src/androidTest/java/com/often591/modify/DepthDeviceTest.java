@@ -923,6 +923,10 @@ public final class DepthDeviceTest {
                     View root=a.getWindow().getDecorView();
                     View open=root.findViewWithTag(ToolFinder.TAG);
                     assertNotNull(t.name(),open);
+                    assertEquals(t.name(),a.getString(R.string.field_actions),open.getContentDescription());
+                    assertEquals(t.name(),open.getContentDescription(),open.getTooltipText());
+                    assertTrue(t.name(),open.getLayoutParams().width>=Ui.dp(a,48));
+                    assertTrue(t.name(),open.getLayoutParams().height>=Ui.dp(a,48));
                     assertNotNull(PageStats.collect(a,t));
                     List<ToolFinder.Item> entries=ToolFinder.scan(a);
                     assertFalse(t.name(),entries.isEmpty());

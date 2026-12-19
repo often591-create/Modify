@@ -2,7 +2,7 @@
     <string name="meter_setup">Game FPS and battery</string>
     <string name="meter_energy">Log battery power and discharge energy</string>
     <string name="meter_hint">Applies to the next floating session. Pick a game or enter its package, then start the floating monitor and switch to the game. Leave blank for device readings only. FPS needs Pro and Shizuku.</string>
-    <string name="meter_scope">Surface FPS uses recent presentations of a selected layer. P95 is interval time. A dash means unavailable. Battery current is positive into the battery, estimated watts positive out. Energy and mean watts cover consecutive unplugged discharge samples only, since start or clear. No per-app power.</string>
+    <string name="meter_scope" formatted="false">Game FPS measures recent SurfaceView presentations, not display refresh rate. A dash means no usable game surface or fresh frames. Window-only games are unsupported. P95 is the frame interval threshold for the slowest 5%. Battery current is positive into the battery, estimated watts positive out. Energy and mean watts cover consecutive unplugged discharge samples only, since start or clear. No per-app power.</string>
     <string name="meter_pick">Pick a visible app</string>
     <string name="meter_reset">Reset</string>
     <string name="meter_invalid">Enter a different app package</string>

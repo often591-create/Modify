@@ -44,10 +44,11 @@ public class MeterDeviceTest {
             for(int i=0;i<4&&s==null;i++){
                 if(game)android.os.SystemClock.sleep(750);
                 else shell(i%2==0?"input swipe 500 1800 500 400 450":"input swipe 500 400 500 1800 450");
-                s=reader.read(pkg);
+                s=game?reader.readGame(pkg):reader.read(pkg);
             }
             assertNotNull("Missing presentation timestamps for "+pkg,s);
             assertTrue(s.intervals>1&&s.fps>0&&s.p95>0);
+            if(game)assertTrue("30 fps source measured "+s.fps,s.fps<=32);
             android.os.Bundle metrics=new android.os.Bundle();
             metrics.putString("meter",s.fps+","+s.p95+","+s.intervals+","+s.slow);
             InstrumentationRegistry.getInstrumentation().sendStatus(2,metrics);

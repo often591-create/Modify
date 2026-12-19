@@ -224,8 +224,8 @@ final class PulseBoard {
                         if(energy>0&&energy!=Long.MAX_VALUE)d[22]=energy/1e6;
                     }
                 }catch(RuntimeException ignored){}
-                unplugged=power.getIntExtra(BatteryManager.EXTRA_PLUGGED,-1)==0&&
-                    power.getIntExtra(BatteryManager.EXTRA_STATUS,-1)==BatteryManager.BATTERY_STATUS_DISCHARGING;
+                unplugged=BatteryWindow.discharging(power.getIntExtra(BatteryManager.EXTRA_PLUGGED,-1),
+                    power.getIntExtra(BatteryManager.EXTRA_STATUS,-1));
             }
             if(window!=null)window.append(d,SystemClock.elapsedRealtime(),period,unplugged);
         }

@@ -21,7 +21,11 @@ internal class ClockBackdrop(private val host: ClockActivity, private val layer:
     private var surface: Surface? = null
     private var active = false
     private var generation = 0
-    private var darkInk: Boolean? = null
+    private val tones = arrayOfNulls<Boolean>(3)
+    private val stage get() = layer.parent as ClockStage
+    private val xy = IntArray(2)
+    private var cropRect: Rect? = null
+    private val digits by lazy { listOf("clock.time","clock.date","clock.zone").map { stage.findViewWithTag<View>(it) } }
     private var pendingUri: Uri? = null
     private var pendingVideo = false
     private val sample by lazy { Bitmap.createBitmap(20, 12, Bitmap.Config.ARGB_8888) }
@@ -83,7 +87,9 @@ internal class ClockBackdrop(private val host: ClockActivity, private val layer:
         surface?.release()
         surface = null
         layer.removeAllViews()
-        darkInk = null
+        tones.fill(null)
+        cropRect = null
+        stage.tintCorners { false }
     }
 
     fun clear() {
@@ -157,7 +163,7 @@ internal class ClockBackdrop(private val host: ClockActivity, private val layer:
                 canvas.drawColor(Color.BLACK)
                 canvas.scale(20f/view.width,12f/view.height)
                 view.draw(canvas)
-                contrast()
+                view.post { if(active && view.parent===layer)contrast() }
             }
         }
     }
@@ -215,6 +221,10 @@ internal class ClockBackdrop(private val host: ClockActivity, private val layer:
     private fun crop(view: TextureView,p: MediaPlayer) {
         if (p.videoHeight <= 0 || p.videoWidth <= 0 || view.width <= 0 || view.height <= 0) return
         val ratio = (p.videoWidth.toFloat()/p.videoHeight) / (view.width.toFloat()/view.height)
+        // PixelCopy reads the producer buffer, before TextureView applies its centre crop.
+        val x = ((p.videoWidth - p.videoWidth/max(1f,ratio))/2).toInt()
+        val y = ((p.videoHeight - p.videoHeight/max(1f,1f/ratio))/2).toInt()
+        cropRect = Rect(x,y,p.videoWidth-x,p.videoHeight-y)
         view.setTransform(Matrix().apply {
             setScale(max(1f,ratio),max(1f,1f/ratio),view.width/2f,view.height/2f)
         })
@@ -225,7 +235,7 @@ internal class ClockBackdrop(private val host: ClockActivity, private val layer:
             val src = surface ?: return
             if (!active || !src.isValid) return
             try {
-                PixelCopy.request(src,sample,{ result ->
+                PixelCopy.request(src,cropRect,sample,{ result ->
                     if (active && src === surface) {
                         if (result == PixelCopy.SUCCESS) contrast()
                         main.postDelayed(this,1000)
@@ -235,17 +245,31 @@ internal class ClockBackdrop(private val host: ClockActivity, private val layer:
         }
     }
 
-    private fun contrast() {
+    private fun light(view: View, previous: Boolean?): Boolean {
+        view.getLocationInWindow(xy)
+        val row = ((xy[1]+view.height/2)*sample.height/layer.height).coerceIn(0,sample.height-1)
+        val col = ((xy[0]+view.width/2)*sample.width/layer.width).coerceIn(0,sample.width-1)
+        val dx = if (view is ImageButton) 1 else if(view === digits[0]) 9 else 5
+        val dy = if (view === digits[0]) (view.height*4/layer.height).coerceIn(0,3) else 0
         var total = 0
-        for (y in 2..9) for (x in 1..18) {
-            val c = sample.getPixel(x,y)
-            total += 54*Color.red(c)+183*Color.green(c)+19*Color.blue(c)
+        var count = 0
+        for (y in max(0,row-dy)..min(sample.height-1,row+dy))
+            for (x in max(0,col-dx)..min(sample.width-1,col+dx)) {
+                val c = sample.getPixel(x,y)
+                total += 54*Color.red(c)+183*Color.green(c)+19*Color.blue(c)
+                count++
+            }
+        return total / (256*count) > when(previous) { true -> 108; false -> 146; null -> 127 }
+    }
+
+    private fun contrast() {
+        if(layer.width==0||layer.height==0)return
+        var changed=false
+        for ((i,v) in digits.withIndex()) {
+            val tone=if(v.isShown)light(v,tones[i]) else tones[0]
+            if(tones[i]!=tone){tones[i]=tone;changed=true}
         }
-        val brightness = total / (256*8*18)
-        val next = brightness > when(darkInk) { true -> 108; false -> 146; null -> 127 }
-        if (darkInk != next) {
-            darkInk = next
-            host.ink(next)
-        }
+        if(changed)host.inks(tones[0],tones[1],tones[2])
+        stage.tintCorners { light(it,null) }
     }
 }

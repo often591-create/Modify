@@ -10,7 +10,7 @@ import android.widget.*
 internal class ClockStage(private val host: Activity) : FrameLayout(host) {
     val backgroundLayer = FrameLayout(host)
     private val content = FrameLayout(host)
-    private val controls = mutableListOf<View>()
+    private val controls = mutableListOf<ImageButton>()
     private val fade = Runnable { controls.forEach { it.animate().alpha(.31f).setDuration(350).start() } }
 
     init {
@@ -65,7 +65,8 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
                 val w = MeasureSpec.getSize(widthMeasureSpec)
                 val h = MeasureSpec.getSize(heightMeasureSpec)
                 // In portrait keep the three rows together in the centre of the full tap area.
-                val inset = ((h - w * 3 / 5) / 2).coerceAtLeast(0)
+                val faceHeight = if (world.visibility == VISIBLE) w * 3 / 5 else w / 2
+                val inset = ((h - maxOf(dp(165),faceHeight)) / 2).coerceAtLeast(0)
                 if (paddingTop != dp(12) + inset)
                     setPadding(dp(5),dp(12)+inset,dp(5),dp(30)+inset)
                 val gap = maxOf(dp(46), w/7)
@@ -82,6 +83,7 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
         }
         time.tag = "clock.time"
         date.tag = "clock.date"
+        world.tag = "clock.zone"
         for (v in listOf(time, date, world)) {
             v.gravity = Gravity.CENTER
             v.includeFontPadding = false
@@ -108,6 +110,7 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
             setImageResource(icon)
             setColorFilter(Color.WHITE)
             contentDescription = host.getString(title)
+            tooltipText = contentDescription
             tag = id
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(dp(14),dp(14),dp(14),dp(14))
@@ -121,6 +124,20 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
         controls.add(button)
         content.addView(button, LayoutParams(dp(48),dp(48),gravity))
         return button
+    }
+
+    fun tintCorners(bright: (View) -> Boolean) {
+        for (button in controls) {
+            val light = bright(button)
+            val backing = (button.background as android.graphics.drawable.RippleDrawable)
+                .getDrawable(0) as android.graphics.drawable.GradientDrawable
+            val color = if (light) 0xff101418.toInt() else Color.WHITE
+            if (button.imageTintList?.defaultColor != color) {
+                button.clearColorFilter()
+                button.imageTintList = android.content.res.ColorStateList.valueOf(color)
+                backing.setColor(if (light) 0x99ffffff.toInt() else 0x66000000)
+            }
+        }
     }
 
     private var touched = false

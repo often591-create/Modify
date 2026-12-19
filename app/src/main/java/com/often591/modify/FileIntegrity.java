@@ -41,7 +41,8 @@ final class FileIntegrity {
             if (strong) b.update(prefix,0,used);
             progress.accept(total);
         }
-        byte[] buffer = scratch == null ? new byte[16384] : scratch;
+        // Start with one small block. Grow only after actually reading beyond it.
+        byte[] buffer = scratch == null ? new byte[4096] : scratch;
         while (true) {
             check(cancelled);
             int n = in.read(buffer);
@@ -56,7 +57,7 @@ final class FileIntegrity {
             a.update(buffer, 0, n); if(b!=null)b.update(buffer, 0, n);
             total += n;
             progress.accept(total);
-            if (scratch == null && buffer.length == 16384 && total >= 16384) buffer = new byte[128 * 1024];
+            if (scratch == null && buffer.length == 4096 && total >= 8192) buffer = new byte[128 * 1024];
         }
         check(cancelled);
         return new Result(total, hex(a.digest()), b==null?"":hex(b.digest()));

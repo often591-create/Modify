@@ -3,7 +3,6 @@ package com.often591.modify;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
@@ -155,7 +154,6 @@ public final class ClockActivity extends Activity {
         requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         if(getLastNonConfigurationInstance() instanceof SessionClock)session=(SessionClock)getLastNonConfigurationInstance();
         setTitle(R.string.mod_clock_t);
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
         h24 = p.getBoolean(KEY_24H, true);
@@ -291,12 +289,11 @@ public final class ClockActivity extends Activity {
             boolean done=session.duration>0&&left==0;
             world.setVisibility(View.GONE);date.setVisibility(View.VISIBLE);
             long elapsed=session.duration-left;
-            time.setText(SessionClock.label(session.rounds>1?session.phaseLeft(elapsed):left));
+            showDateLine(time,SessionClock.label(session.rounds>1?session.phaseLeft(elapsed):left));
             if(done)showDateLine(date,getString(R.string.session_done));
-            else if(session.rounds>1)showDateLine(date,String.format(Locale.ROOT,"%s%s  %d / %d  ·  ↓ %s",
-                session.running?"":getString(R.string.session_paused)+" · ",
-                getString(session.resting(elapsed)?R.string.depth_break:R.string.depth_active),session.round(elapsed),
-                session.rounds,SessionClock.label(left)));
+            else if(session.rounds>1)showDateLine(date,(session.running?"":getString(R.string.session_paused)+" · ")
+                +getString(session.resting(elapsed)?R.string.depth_break:R.string.depth_active)+"  "+session.round(elapsed)
+                +" / "+session.rounds+"  ·  ↓ "+SessionClock.label(left));
             else if(!session.running)showDateLine(date,getString(R.string.session_paused));
             else if(!session.history.isEmpty())showDateLine(date,session.history.getFirst());
             else showDateLine(date,session.duration==0?getString(R.string.session_watch):"↓ "+SessionClock.label(session.duration));
@@ -306,7 +303,7 @@ public final class ClockActivity extends Activity {
         Date now = new Date();
         java.util.TimeZone zone=java.util.TimeZone.getDefault();
         format.setTimeZone(zone);if(showDate)calendar.setTimeZone(zone);
-        time.setText(format.format(now));
+        showDateLine(time,format.format(now));
         if(showDate){
             String today=calendar.format(now);
             showDateLine(date,today);
@@ -322,7 +319,6 @@ public final class ClockActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         stage.immersive();
-        stage.rest();
         backdrop.resume();
         handler.removeCallbacks(tick);handler.post(tick);
     }

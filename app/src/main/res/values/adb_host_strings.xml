@@ -3,6 +3,7 @@
     <string name="ad_title">ADB host</string>
     <string name="ad_desc">Connect another phone by USB cable and run commands on it after it authorizes this phone</string>
     <string name="ad_note">This phone acts as the ADB host. The other phone needs USB debugging on; after connecting it shows an authorization prompt that you must accept there. Commands run on the other phone with shell privileges, only when you tap, and are never retried automatically.</string>
+    <string name="ad_prepare_key">Tap to prepare the local key and view its fingerprint, or connect to create it automatically.</string>
     <string name="ad_key">This phone\'s key fingerprint: %1$s (stored only on this phone, never uploaded)</string>
     <string name="ad_reset_key">Reset this phone\'s key</string>
     <string name="ad_reset_msg">After resetting, every phone that had "always allow" will ask for authorization again. Reset the key?</string>

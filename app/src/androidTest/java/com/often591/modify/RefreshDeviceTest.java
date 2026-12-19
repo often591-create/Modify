@@ -13,6 +13,41 @@ import static org.junit.Assert.*;
 public class RefreshDeviceTest {
     private final Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
 
+    @Test public void localIdentityIsCreatedOnRequestAndReused() throws Exception {
+        org.junit.Assume.assumeTrue("true".equals(InstrumentationRegistry.getArguments().getString("measure")));
+        java.io.File file=new java.io.File(app.getFilesDir(),"adb_key.pk8");
+        assertFalse("Requires a fresh test profile",file.exists());
+        String[] shown={null};
+        for(int round=0;round<2;round++){
+            try(androidx.test.core.app.ActivityScenario<AdbHostActivity> page=
+                    androidx.test.core.app.ActivityScenario.launch(AdbHostActivity.class)){
+                java.lang.reflect.Field field=AdbHostActivity.class.getDeclaredField("keyText");
+                field.setAccessible(true);
+                android.widget.TextView[] view={null};
+                page.onActivity(a->{
+                    try{view[0]=(android.widget.TextView)field.get(a);}
+                    catch(IllegalAccessException e){throw new AssertionError(e);}
+                });
+                if(round==0)page.onActivity(a->{
+                    assertFalse(file.exists());
+                    assertEquals(a.getString(R.string.ad_prepare_key),view[0].getText().toString());
+                    assertTrue(view[0].performClick());
+                });
+                String[] value={""};
+                for(int i=0;i<150;i++){
+                    page.onActivity(a->value[0]=view[0].getText().toString());
+                    if(file.isFile()&&!value[0].isEmpty()&&!value[0].equals(app.getString(R.string.ad_prepare_key)))break;
+                    Thread.sleep(100);
+                }
+                assertTrue(file.length()>0);
+                assertFalse(value[0].isEmpty());
+                assertNotEquals(app.getString(R.string.ad_prepare_key),value[0]);
+                assertNotEquals(app.getString(R.string.ad_key,"?"),value[0]);
+                if(round==0)shown[0]=value[0];else assertEquals(shown[0],value[0]);
+            }
+        }
+    }
+
     @Test public void repeatedPermissionIsUnknownEvenWhenFlagsAgree(){
         PackageInfo p=new PackageInfo();
         p.applicationInfo=new ApplicationInfo();

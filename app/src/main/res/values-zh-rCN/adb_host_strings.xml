@@ -3,6 +3,7 @@
     <string name="ad_title">ADB 主机</string>
     <string name="ad_desc">用 USB 线连接另一台手机，授权后在它上面执行命令</string>
     <string name="ad_note">这台手机作为 ADB 主机。另一台手机需开启「USB 调试」，连接后会弹出授权提示，请在那台手机上确认。命令在对方手机上以 shell 身份运行，只在你点击时执行，不会自动重试。</string>
+    <string name="ad_prepare_key">点按建立本机密钥并查看指纹，也可在首次连接时自动建立。</string>
     <string name="ad_key">本机密钥指纹：%1$s（仅保存在本机，不会上传）</string>
     <string name="ad_reset_key">重置本机密钥</string>
     <string name="ad_reset_msg">重置后，所有已授权“总是允许”的手机都会重新询问授权。确定重置？</string>

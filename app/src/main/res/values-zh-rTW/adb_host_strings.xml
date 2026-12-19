@@ -3,6 +3,7 @@
     <string name="ad_title">ADB 主機</string>
     <string name="ad_desc">用 USB 線連接另一台手機，授權後在它上面執行指令</string>
     <string name="ad_note">這台手機作為 ADB 主機。另一台手機需開啟「USB 偵錯」，連接後會跳出授權提示，請在那台手機上確認。指令在對方手機上以 shell 身分執行，只在你點擊時執行，不會自動重試。</string>
+    <string name="ad_prepare_key">點按建立本機金鑰並查看指紋，也可在首次連線時自動建立。</string>
     <string name="ad_key">本機金鑰指紋：%1$s（僅儲存在本機，不會上傳）</string>
     <string name="ad_reset_key">重設本機金鑰</string>
     <string name="ad_reset_msg">重設後，所有已授權「一律允許」的手機都會重新詢問授權。確定重設？</string>

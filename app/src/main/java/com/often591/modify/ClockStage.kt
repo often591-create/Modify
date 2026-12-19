@@ -90,6 +90,7 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
 
     fun corner(icon: Int, title: Int, id: String, gravity: Int): ImageButton {
         val button = ImageButton(host).apply {
+            alpha = .31f
             setImageResource(icon)
             setColorFilter(Color.WHITE)
             contentDescription = host.getString(title)
@@ -108,7 +109,11 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
         return button
     }
 
+    private var touched = false
+
     fun rest() {
+        if (!touched) return
+        touched = false
         removeCallbacks(fade)
         controls.forEach {
             it.animate().cancel()
@@ -117,6 +122,7 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
     }
 
     fun reveal() {
+        touched = true
         removeCallbacks(fade)
         controls.forEach { it.animate().alpha(1f).setDuration(130).start() }
         postDelayed(fade, 2800)

@@ -271,7 +271,14 @@ public final class AdbHostActivity extends Activity {
             status.setText(R.string.console_cleared);
         }));
         setupDevices(page);
-        showKey();
+        // Browsing saved targets does not require a local ADB identity.
+        if(new File(getFilesDir(),KEY_FILE).isFile())showKey();
+        else{
+            keyText.setText(R.string.ad_prepare_key);
+            keyText.setMinHeight(Ui.dp(this,48));
+            keyText.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            keyText.setOnClickListener(v->{v.setEnabled(false);showKey();});
+        }
         refresh();
     }
 
@@ -367,12 +374,24 @@ public final class AdbHostActivity extends Activity {
         return fresh;
     }
 
+    private void displayFingerprint(String fp){
+        String text=getString(R.string.ad_key,fp);
+        runOnUiThread(()->{
+            if(isDestroyed()||isFinishing())return;
+            keyText.setEnabled(true);
+            if(!"?".equals(fp)){
+                keyText.setOnClickListener(null);
+                keyText.setClickable(false);
+            }
+            if(!text.contentEquals(keyText.getText()))keyText.setText(text);
+        });
+    }
+
     private void showKey() {
         io.execute(() -> {
             String fp;
             try { fp = key().fingerprint(); } catch (Exception e) { fp = "?"; }
-            String text = getString(R.string.ad_key, fp);
-            runOnUiThread(() -> keyText.setText(text));
+            displayFingerprint(fp);
         });
     }
 
@@ -417,6 +436,7 @@ public final class AdbHostActivity extends Activity {
             try {
                 AdbKey identity=key();
                 keyReady=true;
+                displayFingerprint(identity.fingerprint());
                 AdbTransport transport=device!=null?new AdbUsbTransport(usb,device):new AdbSocketTransport(host,port,5000);
                 made=new AdbClient(transport,identity,"modify@"+Build.MODEL);
                 made.connect(45_000);

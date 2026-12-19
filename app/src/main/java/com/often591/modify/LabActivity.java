@@ -204,7 +204,7 @@ public final class LabActivity extends Activity {
         ranges.setEnabled(inspect&&!reading&&run.rows.size()>=2);
         library.setEnabled(!running&&!reading);
         String boundary=getString(R.string.lab_limit)+" ≥ "+fmt(levels[column])+" "+LabRun.UNITS[column];
-        threshold.setText(boundary);
+        if(!boundary.contentEquals(threshold.getText()))threshold.setText(boundary);
         chart.display(run,column,levels[column]);
         if(!has){latest.setText("—");summary.setText("");status.setText(running?"A · …":"0 / "+LabRun.LIMIT);return;}
         LabRun.Row row=run.rows.get(run.rows.size()-1);
@@ -212,7 +212,7 @@ public final class LabActivity extends Activity {
         if(imported)clock=getString(R.string.lab_source)+"  ·  "+describe(run)+"\n"+clock;
         status.setText(clock);
         String reading=getString(R.string.lab_latest)+"  "+fmt(row.values[column])+" "+LabRun.UNITS[column];
-        latest.setText(reading);
+        if(!reading.contentEquals(latest.getText()))latest.setText(reading);
         StringBuilder out=new StringBuilder();
         LabRun.Stats baseline=null;
         for(int p=0;p<=run.phase;p++){
@@ -231,20 +231,25 @@ public final class LabActivity extends Activity {
         summary.setText(out);chart.setContentDescription(names[column]+" "+reading+" "+out);
     }
     private void inspect(){
-        List<String> labels=new ArrayList<>(),details=new ArrayList<>();
+        List<String> labels=new ArrayList<>();
+        List<LabRun.Row> matches=new ArrayList<>();
         for(int i=run.rows.size()-1;i>=0;i--){
             LabRun.Row row=run.rows.get(i);
             if(high.isChecked()&&!(row.values[column]>=levels[column]))continue;
             String name=(row.phase==0?"A":"B")+" · #"+(i+1)+" · "+fmt(row.ms/1000d)+" s";
             labels.add(name+"\n"+names[column]+"  "+fmt(row.values[column])+" "+LabRun.UNITS[column]);
-            StringBuilder text=new StringBuilder(name);
-            for(int k=0;k<names.length;k++)text.append('\n').append(names[k]).append("  ").append(fmt(row.values[k])).append(' ').append(LabRun.UNITS[k]);
-            if(row.source!=0)text.append("\nCPU · ").append(row.source==1?"proc":"cpuinfo");
-            details.add(text.toString());
+            matches.add(row);
         }
         if(labels.isEmpty()){notice(R.string.lab_empty);return;}
-        SearchPicker.show(this,R.string.lab_review,labels,i->new AlertDialog.Builder(this).setTitle(R.string.lab_review)
-            .setMessage(details.get(i)).setPositiveButton(android.R.string.ok,null).show());
+        SearchPicker.show(this,R.string.lab_review,labels,i->{
+            LabRun.Row row=matches.get(i);
+            String label=labels.get(i);
+            StringBuilder text=new StringBuilder(label.substring(0,label.indexOf('\n')));
+            for(int k=0;k<names.length;k++)text.append('\n').append(names[k]).append("  ").append(fmt(row.values[k])).append(' ').append(LabRun.UNITS[k]);
+            if(row.source!=0)text.append("\nCPU · ").append(row.source==1?"proc":"cpuinfo");
+            new AlertDialog.Builder(this).setTitle(R.string.lab_review)
+                .setMessage(text).setPositiveButton(android.R.string.ok,null).show();
+        });
     }
     private void notice(int id){Toast.makeText(this,id,Toast.LENGTH_LONG).show();}
     private void openCsv(int request){

@@ -296,15 +296,16 @@ public final class Downloader {
                 int n = in.read(buf, pos);
                 if (n <= 0) throw new IOException("file ended before its recorded length");
                 pos += n;
-                buf.flip();
-                md.update(buf);
+                md.update(buf.array(),0,n);
             }
-            StringBuilder hex = new StringBuilder(64);
-            for (byte b : md.digest()) {
-                hex.append(Character.forDigit((b >>> 4) & 15, 16));
-                hex.append(Character.forDigit(b & 15, 16));
+            byte[] digest=md.digest();
+            char[] hex=new char[digest.length*2];
+            for(int i=0;i<digest.length;i++){
+                int value=digest[i]&255;
+                hex[2*i]=Character.forDigit(value>>>4,16);
+                hex[2*i+1]=Character.forDigit(value&15,16);
             }
-            return hex.toString();
+            return new String(hex);
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IOException(e);
         }

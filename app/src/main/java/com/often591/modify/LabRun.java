@@ -71,6 +71,9 @@ final class LabRun {
         return out.toString();
     }
     static String fmt(double v){
-        return Double.isFinite(v)?String.format(Locale.ROOT,"%.2f",v):"—";
+        if(!Double.isFinite(v))return "—";
+        int whole=(int)Math.abs(v);
+        if(whole==Math.abs(v))return (Double.doubleToRawLongBits(v)<0?"-":"")+whole+".00";
+        return String.format(Locale.ROOT,"%.2f",v);
     }
 }

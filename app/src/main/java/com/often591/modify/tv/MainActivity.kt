@@ -173,6 +173,9 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        // Start loading both preference files while building the remote controls.
+        DeviceStore.prepare(this)
+        IrStore.prepare(this)
         window.statusBarColor = Ui.BG
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

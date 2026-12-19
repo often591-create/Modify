@@ -46,6 +46,8 @@ data class IrDevice(
 object IrStore {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("ir_devices", Context.MODE_PRIVATE)
 
+    internal fun prepare(ctx: Context) { prefs(ctx) }
+
     fun all(ctx: Context): MutableList<IrDevice> {
         val raw = prefs(ctx).getString("list", null) ?: return mutableListOf()
         val arr = JSONArray(raw)

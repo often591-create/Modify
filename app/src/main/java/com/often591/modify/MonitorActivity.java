@@ -151,7 +151,12 @@ public class MonitorActivity extends Activity {
         if(resumedBefore&&(!paused||lastIdentity!=identity))clearSamples();
         resumedBefore=true;
         lastIdentity=identity;
-        Shell.listen(connection);if(!paused)loop.start();updateConnection();
+        Shell.listen(connection);
+        updateConnection();
+        if(!paused){
+            if(status.isLaidOut())loop.start();
+            else status.post(()->{if(active&&!paused&&!isFinishing()&&!isDestroyed())loop.start();});
+        }
     }
 
     @Override protected void onPause() {

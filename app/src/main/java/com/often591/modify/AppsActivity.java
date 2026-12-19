@@ -226,8 +226,7 @@ public final class AppsActivity extends Activity {
         for(Button b:new Button[]{selectMode,selectVisible,batchAction,stopButton}){
             b.setAllCaps(false);b.setTextSize(13);b.setMinimumHeight(Ui.dp(this,48));Desk.secondary(b);
         }
-        reviewSelection=Ui.button(box,getString(R.string.desk_selected_only),v->{reviewOnly=!reviewOnly;show();});
-        Desk.secondary(reviewSelection);
+        reviewSelection=Ui.secondary(box,getString(R.string.desk_selected_only),v->{reviewOnly=!reviewOnly;show();});
         appList = new ListView(this);
         appList.setScrollbarFadingEnabled(false);
         Desk.surface(appList,Desk.paper(this),18,true);appList.setClipToOutline(true);
@@ -624,37 +623,45 @@ public final class AppsActivity extends Activity {
         final int generation = ++loadGeneration;
         if (!busy()) status.setText(S.get(R.string.apps_23));
         final Context app = getApplicationContext();
-        new Thread(() -> {
-            List<App> found = new ArrayList<>(); String error = null;
-            try {
-                PackageManager pm = app.getPackageManager();
-                java.util.Map<Integer,Integer> owners=new java.util.HashMap<>();
-                for (PackageInfo packageInfo : pm.getInstalledPackages(PackageManager.MATCH_UNINSTALLED_PACKAGES|PackageManager.GET_PERMISSIONS)) {
-                    if(generation!=loadGeneration)return;
-                    ApplicationInfo info=packageInfo.applicationInfo;
-                    if(info==null||!AppOperations.installed(info)&&!AppOperations.system(info))continue;
-                    String label;
-                    try { CharSequence text=info.loadLabel(pm); label=text==null ? info.packageName : text.toString(); }
-                    catch (RuntimeException e) { label=info.packageName; }
-                    if (label.length() > 200) label = label.substring(0, 200) + "…";
-                    try{
-                        App entry=new App(label,packageInfo);
-                        found.add(entry);
-                        if(entry.installed)owners.put(entry.uid,owners.getOrDefault(entry.uid,0)+1);
-                    }catch(IllegalArgumentException invalid){/* malformed identity is not a selectable target */}
-                }
-                for(App item:found)item.shared=owners.getOrDefault(item.uid,0)>1;
-                found.sort(java.util.Comparator.comparing((App a)->a.label,String.CASE_INSENSITIVE_ORDER).thenComparing(a->a.pkg));
-            } catch (RuntimeException e) { error=S.get(R.string.apps_24, e.getMessage()); }
-            final String failure=error;
-            Shell.ui(()-> {
-                if (isDestroyed() || isFinishing() || generation!=loadGeneration) return;
-                if (failure!=null) { if(!busy()) status.setText(failure); return; }
-                Set<String> valid=new HashSet<>();for(App item:found)valid.add(item.pkg);
-                selected.retainAll(valid);if(selected.isEmpty())reviewOnly=false;
-                all.clear(); all.addAll(found); inventoryReady=true;show();
-            });
-        }, "modify-app-list").start();
+        Runnable enumerate = () -> {
+            if(generation!=loadGeneration||isFinishing()||isDestroyed())return;
+            new Thread(() -> scanPackages(app,generation), "modify-app-list").start();
+        };
+        // Let the search and selection controls draw before competing for package resources.
+        if(appList.isLaidOut())enumerate.run();else appList.post(enumerate);
+    }
+
+    private void scanPackages(Context app,int generation){
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+        List<App> found = new ArrayList<>(); String error = null;
+        try {
+            PackageManager pm = app.getPackageManager();
+            java.util.Map<Integer,Integer> owners=new java.util.HashMap<>();
+            for (PackageInfo packageInfo : pm.getInstalledPackages(PackageManager.MATCH_UNINSTALLED_PACKAGES|PackageManager.GET_PERMISSIONS)) {
+                if(generation!=loadGeneration)return;
+                ApplicationInfo info=packageInfo.applicationInfo;
+                if(info==null||!AppOperations.installed(info)&&!AppOperations.system(info))continue;
+                String label;
+                try { CharSequence text=info.loadLabel(pm); label=text==null ? info.packageName : text.toString(); }
+                catch (RuntimeException e) { label=info.packageName; }
+                if (label.length() > 200) label = label.substring(0, 200) + "…";
+                try{
+                    App entry=new App(label,packageInfo);
+                    found.add(entry);
+                    if(entry.installed)owners.put(entry.uid,owners.getOrDefault(entry.uid,0)+1);
+                }catch(IllegalArgumentException invalid){/* malformed identity is not a selectable target */}
+            }
+            for(App item:found)item.shared=owners.getOrDefault(item.uid,0)>1;
+            found.sort(java.util.Comparator.comparing((App a)->a.label,String.CASE_INSENSITIVE_ORDER).thenComparing(a->a.pkg));
+        } catch (RuntimeException e) { error=S.get(R.string.apps_24, e.getMessage()); }
+        final String failure=error;
+        Shell.ui(()-> {
+            if (isDestroyed() || isFinishing() || generation!=loadGeneration) return;
+            if (failure!=null) { if(!busy()) status.setText(failure); return; }
+            Set<String> valid=new HashSet<>();for(App item:found)valid.add(item.pkg);
+            selected.retainAll(valid);if(selected.isEmpty())reviewOnly=false;
+            all.clear(); all.addAll(found); inventoryReady=true;show();
+        });
     }
     private void show() {
         if (adapter==null || search==null || filter==null || (!inventoryReady && all.isEmpty())) return;

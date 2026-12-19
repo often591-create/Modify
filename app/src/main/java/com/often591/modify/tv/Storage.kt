@@ -49,6 +49,8 @@ data class Device(
 object DeviceStore {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("devices", Context.MODE_PRIVATE)
 
+    internal fun prepare(ctx: Context) { prefs(ctx) }
+
     fun all(ctx: Context): MutableList<Device> {
         val raw = prefs(ctx).getString("list", null) ?: return mutableListOf()
         val arr = JSONArray(raw)

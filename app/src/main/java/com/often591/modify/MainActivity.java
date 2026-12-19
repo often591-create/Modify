@@ -823,7 +823,8 @@ public class MainActivity extends Activity {
     }
     private void launch(Module t,View from){
         if(launching||t==null)return;
-        endInput();
+        // A normal card tap has no input session to dismiss.
+        if(query.hasFocus())endInput();
         if(!pro&&t.advanced){
             show(new AlertDialog.Builder(this).setTitle(t.title(this)).setMessage(t.description(this)+"\n\n"+getString(R.string.start_reason)+"\n\n"+getString(t==Module.ADB_HOST?R.string.start_adb:R.string.start_why))
                     .setNegativeButton(android.R.string.cancel,null).setPositiveButton(R.string.main_switch_pro,(d,w)->{setPro(true);launch(t);}));

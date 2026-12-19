@@ -35,6 +35,74 @@ public final class IdleFramesTest {
             }
         }
     }
+    // Opt in on a disposable emulator. The clock starts at the actual home card's click,
+    // excluding scroll and test setup. Commit is an app-side milestone, not panel scanout.
+    @android.annotation.TargetApi(29)
+    @Test public void cardLatency() throws Exception {
+        Bundle args=InstrumentationRegistry.getArguments();
+        org.junit.Assume.assumeTrue(android.os.Build.VERSION.SDK_INT>=29 && "true".equals(args.getString("cards")));
+        android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+        android.content.SharedPreferences prefs=inst.getTargetContext().getSharedPreferences("home",0);
+        prefs.edit().putBoolean("pro",true).putBoolean("remember",false).apply();
+        Module[] tools="true".equals(args.getString("allTools"))?Module.ALL:
+                new Module[]{Module.FILES,Module.MONITOR,Module.APPS,Module.TV_REMOTE};
+        int rounds=Integer.parseInt(args.getString("rounds","1"));
+        ActivityLifecycleMonitor monitor=ActivityLifecycleMonitorRegistry.getInstance();
+        try(ActivityScenario<MainActivity> home=ActivityScenario.launch(MainActivity.class)){
+            for(int r=0;r<rounds;r++)for(int n=0;n<tools.length;n++){
+                Module m=tools[(n+r)%tools.length];
+                Thread.sleep(700);
+                home.onActivity(a->{
+                    View card=a.getWindow().getDecorView().findViewWithTag("tool."+m.name());
+                    assertNotNull(m.name(),card);
+                    card.requestRectangleOnScreen(new android.graphics.Rect(0,0,card.getWidth(),card.getHeight()),true);
+                });
+                inst.waitForIdleSync();
+                Thread.sleep(350);
+                long[] at=new long[4];
+                Activity[] target=new Activity[1];
+                java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);
+                ActivityLifecycleCallback hook=(a,stage)->{
+                    if(stage!=Stage.CREATED||!m.screen().isInstance(a)||target[0]!=null)return;
+                    target[0]=a;
+                    at[1]=SystemClock.elapsedRealtimeNanos();
+                    View content=a.findViewById(android.R.id.content);
+                    content.getViewTreeObserver().addOnPreDrawListener(()->{
+                        if(at[2]==0 && content.isShown() && content.getAlpha()>0 &&
+                                content.getTransitionAlpha()>0 && content.getWidth()>0 && content.getHeight()>0){
+                            at[2]=SystemClock.elapsedRealtimeNanos();
+                            content.getViewTreeObserver().registerFrameCommitCallback(()->{
+                                at[3]=SystemClock.elapsedRealtimeNanos();
+                                done.countDown();
+                            });
+                        }
+                        return true;
+                    });
+                };
+                inst.runOnMainSync(()->monitor.addLifecycleCallback(hook));
+                try{
+                    home.onActivity(a->{
+                        View card=a.getWindow().getDecorView().findViewWithTag("tool."+m.name());
+                        assertNotNull(m.name(),Origin.capture(a,card));
+                        at[0]=SystemClock.elapsedRealtimeNanos();
+                        assertTrue(card.performClick());
+                    });
+                    assertTrue("No visible frame "+m,done.await(12,java.util.concurrent.TimeUnit.SECONDS));
+                    Bundle result=new Bundle();
+                    result.putString("cardTime",m.name()+","+r+","+(at[1]-at[0])/1000+","+
+                            (at[2]-at[0])/1000+","+(at[3]-at[0])/1000);
+                    inst.sendStatus(2,result);
+                    Thread.sleep(650);
+                }finally{
+                    inst.runOnMainSync(()->{
+                        monitor.removeLifecycleCallback(hook);
+                        if(target[0]!=null)target[0].finishAfterTransition();
+                    });
+                }
+            }
+        }
+    }
+
     @Test public void opening()throws Exception{
         org.junit.Assume.assumeTrue("true".equals(InstrumentationRegistry.getArguments().getString("openTest")));
         Module[] pages={Module.CONVERT,Module.INTEGRITY,Module.NETWORK,Module.BLUETOOTH,Module.BUG_REPORT,

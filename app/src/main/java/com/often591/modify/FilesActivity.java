@@ -78,7 +78,9 @@ public class FilesActivity extends Activity {
         data = button(roots,"Android/data", () -> navigate(FilePolicy.DATA));
         obb = button(roots,"Android/obb", () -> navigate(FilePolicy.OBB));
         recycle = button(roots,S.get(R.string.files_5), this::openRecycle);
-        location = Ui.text(box,current,13); location.setTextIsSelectable(true);
+        location = Ui.text(box,current,13);
+        // Selection support installs the text editor. Attach it once the initial layout is ready.
+        location.post(()->location.setTextIsSelectable(true));
         LinearLayout navigation = row(box);
         up = button(navigation,S.get(R.string.files_6), () -> navigate(FilePolicy.parent(current)));
         refresh = button(navigation,S.get(R.string.files_7), () -> load(false));
@@ -128,7 +130,7 @@ public class FilesActivity extends Activity {
     }
 
     private static LinearLayout row(LinearLayout box) {
-        LinearLayout row = new LinearLayout(box.getContext()); row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout row = new LinearLayout(box.getContext()); row.setOrientation(LinearLayout.HORIZONTAL);row.setBaselineAligned(false);
         box.addView(row); return row;
     }
     private Button button(LinearLayout row, String title, Runnable click) {

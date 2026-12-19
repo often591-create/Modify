@@ -5,6 +5,7 @@ import java.util.*;
 final class MetricReport {
     static String change(int metric,double delta){
         if(!Double.isFinite(delta))return "—";
+        if(metric>=13&&metric<=17)return (delta>0?"+":"")+PulseBoard.value(metric,delta);
         return (delta>0?"+":"")+PulseBoard.number(delta)+("%".equals(PulseBoard.UNITS[metric])?" pp":PulseBoard.UNITS[metric]);
     }
     static String html(List<Long> times,List<double[]> data,int mask){

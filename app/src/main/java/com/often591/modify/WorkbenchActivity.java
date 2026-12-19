@@ -102,6 +102,7 @@ public final class WorkbenchActivity extends Activity {
     }
     private void message(int id){Toast.makeText(this,id,Toast.LENGTH_SHORT).show();}
     private void receive(Intent data){
+        if(data.getData()==null&&data.getClipData()==null)return;
         LinkedHashSet<Uri> input=new LinkedHashSet<>();
         if(data.getData()!=null)input.add(data.getData());
         ClipData clip=data.getClipData();
@@ -165,9 +166,12 @@ public final class WorkbenchActivity extends Activity {
         LinearLayout tips=panel(body);
         for(int i=0;i<3;i++){
             if(i>0)gap(tips,16);
-            LinearLayout row=line(this,true);tips.addView(row,lp(-1,-2));
-            row.addView(icon(this,pictures[i],blue(this)),lp(dp(this,24),dp(this,24)));gap(row,13);
-            row.addView(label(this,getString(text[i]),14,ink(this),false),flex());
+            TextView tip=label(this,getString(text[i]),14,ink(this),false);
+            android.graphics.drawable.Drawable symbol=getDrawable(pictures[i]).mutate();
+            symbol.setTint(blue(this));symbol.setBounds(0,0,dp(this,24),dp(this,24));
+            tip.setCompoundDrawablesRelative(symbol,null,null,null);
+            tip.setCompoundDrawablePadding(dp(this,13));
+            tips.addView(tip,lp(-1,-2));
         }
     }
     private void chooseKeepers(List<Uri> files,BenchPolicy.Groups groups){

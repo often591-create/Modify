@@ -170,6 +170,7 @@ public final class BluetoothAudioActivity extends Activity {
 
     private void schedule() {
         if (!visible) return;
+        if(android.os.Build.VERSION.SDK_INT>=29&&main.hasCallbacks(refresh))return;
         main.removeCallbacks(refresh);
         main.postDelayed(refresh, 150);
     }

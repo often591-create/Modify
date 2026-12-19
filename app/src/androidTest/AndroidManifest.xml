@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
+        <activity android:name="com.often591.modify.FrameSourceActivity" android:exported="true"
+            android:process=":framefixture" android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
         <provider android:name="com.often591.modify.ReportTreeProvider"
             android:authorities="com.often591.modify.reporttreefixture"
             android:exported="true" />

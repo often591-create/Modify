@@ -183,10 +183,14 @@ public class MonitorActivity extends Activity {
     private void clearSamples() {
         previous=null;previousCpuTime=0;networkPrevious=null; networkWindow.reset(); latest.clear();
         trend.reset(MonitorLoop.Topic.CPU.intervalMillis*multiplier);
+        String stamp=S.get(R.string.mon_25),placeholder=S.get(R.string.mon_9);
         for (MonitorLoop.Topic topic : MonitorLoop.Topic.values()) {
-            statuses.get(topic).setText(S.get(R.string.mon_25)); bodies.get(topic).setText(S.get(R.string.mon_9));
+            TextView status=statuses.get(topic),body=bodies.get(topic);
+            if(!stamp.contentEquals(status.getText()))status.setText(stamp);
+            if(!placeholder.contentEquals(body.getText()))body.setText(placeholder);
         }
-        memory.setText(S.get(R.string.mon_9)); updateDetail();
+        if(!placeholder.contentEquals(memory.getText()))memory.setText(placeholder);
+        updateDetail();
     }
 
     private void sampled(MonitorLoop.Topic topic,MonitorLoop.Sample sample,long sampledAt) {

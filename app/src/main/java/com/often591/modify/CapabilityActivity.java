@@ -180,7 +180,7 @@ public final class CapabilityActivity extends Activity {
         run=Ui.button(root,"",v->review());run.setTag("pa.review");
         list=line(this,false);root.addView(list,lp(-1,-2));
         Shizuku.addRequestPermissionResultListener(permission);
-        render();
+        if(active()||writing)render();
     }
     private LinearLayout row(LinearLayout parent){
         LinearLayout row=tileRow(this);parent.addView(row,lp(-1,-2));return row;

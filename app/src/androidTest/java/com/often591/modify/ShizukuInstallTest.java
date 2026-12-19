@@ -134,6 +134,34 @@ public final class ShizukuInstallTest {
         }
     }
 
+    @Test public void test00_surfaceLayerReadThroughShizuku() throws Exception {
+        Shell.Result result=io(()->Shell.runNow("dumpsys","SurfaceFlinger","--list"));
+        assertTrue("Layer list unavailable",result.ok&&!result.output.trim().isEmpty()&&!result.output.contains("Permission Denial"));
+        assertNull(io(()->new GameFrames().read("com.often591.modify.absentfixture")));
+        if(android.os.Build.VERSION.SDK_INT>=31){
+            String pkg="com.often591.modify.test";
+            foreground.onActivity(a->a.startActivity(new Intent().setClassName(pkg,
+                "com.often591.modify.FrameSourceActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+            GameFrames reader=new GameFrames();
+            GameFrames.Sample sample=null;
+            try{
+                for(int i=0;i<4&&sample==null;i++){
+                    Thread.sleep(750);
+                    sample=io(()->reader.read(pkg));
+                }
+                // Some virtual displays expose no per-layer timestamps. Preserve that result.
+                android.os.Bundle resultData=new android.os.Bundle();
+                if(sample!=null)assertTrue(sample.fps>0&&sample.p95>0&&sample.intervals>1);
+                resultData.putString("shizukuMeter",sample==null?"unavailable":
+                    sample.fps+","+sample.p95+","+sample.intervals+","+sample.slow);
+                InstrumentationRegistry.getInstrumentation().sendStatus(2,resultData);
+            }finally{
+                InstrumentationRegistry.getInstrumentation().getUiAutomation().performGlobalAction(
+                    android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
+            }
+        }
+    }
+
     @Test public void test01_privateApkInstallsWithProgressAndVerifiedPackageVersion() throws Exception {
         Transfer progress = new Transfer(); Shell.Result result = install(progress);
         assertTrue(result.output, result.ok); progress.assertHealthy();

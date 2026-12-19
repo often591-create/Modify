@@ -22,15 +22,15 @@ final class ZoomPicker {
     private final FrameLayout stage;
     private final LinearLayout home,page;
     private final ImageView anchor;
-    private final ToolCatalog.Tool tool;
+    private final Module tool;
     private ValueAnimator animation;
     private final Runnable close=()->run(false);
 
-    ZoomPicker(LinearLayout parent,ToolCatalog.Tool item,int selected,IntSupplier speed){
+    ZoomPicker(LinearLayout parent,Module item,int selected,IntSupplier speed){
         Context c=parent.getContext();
         this.speed=speed;
         individual=item!=null;
-        tool=individual?item:ToolCatalog.byName("CONVERT");
+        tool=individual?item:Module.CONVERT;
         box=line(c,false);parent.addView(box,lp(-1,-2));
         Ui.section(box,c.getString(R.string.zoom_title));
         ArrayList<String> labels=new ArrayList<>(Arrays.asList(c.getResources().getStringArray(R.array.zoom_styles)));
@@ -54,7 +54,7 @@ final class ZoomPicker {
             if(row==0)gap(home,14);
             for(int col=0;col<4;col++){
                 if(col>0)gap(strip,16);
-                ImageView glyph=row==1&&col==2?anchor:ToolArtwork.badge(c,ToolCatalog.ALL[4*row+col],34);
+                ImageView glyph=row==1&&col==2?anchor:ToolArtwork.badge(c,Module.ALL[4*row+col],34);
                 strip.addView(glyph,lp(dp(c,34),dp(c,34)));
             }
         }

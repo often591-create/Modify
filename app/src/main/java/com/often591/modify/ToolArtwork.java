@@ -20,7 +20,7 @@ final class ToolArtwork {
     private static final AtomicBoolean CHECKED=new AtomicBoolean();
     private ToolArtwork(){}
 
-    static ImageView badge(Context context,ToolCatalog.Tool tool,int size){
+    static ImageView badge(Context context,Module tool,int size){
         ImageView view=new ImageView(context);view.setTag("zoom.badge");
         GradientDrawable background=background(tool);
         background.setCornerRadius(Desk.dp(context,Math.round(size*0.28f)));
@@ -32,11 +32,11 @@ final class ToolArtwork {
         view.setImportantForAccessibility(ImageView.IMPORTANT_FOR_ACCESSIBILITY_NO);
         return view;
     }
-    private static GradientDrawable background(ToolCatalog.Tool tool){
+    private static GradientDrawable background(Module tool){
         return new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[]{tool.light,tool.color,tool.deep});
     }
-    static Bitmap adaptiveBitmap(Context c,ToolCatalog.Tool tool){
+    static Bitmap adaptiveBitmap(Context c,Module tool){
         // 108 design units at 2x, including Android's outer adaptive-icon bleed.
         Bitmap bitmap=Bitmap.createBitmap(216,216,Bitmap.Config.ARGB_8888);
         Canvas canvas=new Canvas(bitmap);
@@ -50,12 +50,12 @@ final class ToolArtwork {
         art.draw(canvas);
         return bitmap;
     }
-    static Icon pinIcon(Context c,ToolCatalog.Tool tool){
+    static Icon pinIcon(Context c,Module tool){
         return Icon.createWithAdaptiveBitmap(adaptiveBitmap(c,tool));
     }
-    static ToolCatalog.Tool forShortcut(String id){
+    static Module forShortcut(String id){
         if(id==null||!id.startsWith(PREFIX))return null;
-        return ToolCatalog.byName(id.substring(PREFIX.length()));
+        return Module.byName(id.substring(PREFIX.length()));
     }
     /** Android keeps cached pin art across updates. Change only our existing, enabled tool icons. */
     static void refreshOldPins(Context context){
@@ -69,7 +69,7 @@ final class ToolArtwork {
                 if(manager==null)return;
                 ArrayList<ShortcutInfo> updates=new ArrayList<>();
                 for(ShortcutInfo old:manager.getPinnedShortcuts()){
-                    ToolCatalog.Tool tool=forShortcut(old.getId());
+                    Module tool=forShortcut(old.getId());
                     if(tool==null||old.isImmutable()||!old.isEnabled())continue;
                     // An icon-only patch preserves the user's label, position and original Intent.
                     updates.add(new ShortcutInfo.Builder(app,old.getId()).setIcon(pinIcon(app,tool)).build());

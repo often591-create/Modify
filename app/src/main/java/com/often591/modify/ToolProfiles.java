@@ -5,7 +5,6 @@ import android.content.*;
 import android.widget.*;
 import java.util.*;
 import static com.often591.modify.Desk.*;
-import com.often591.modify.ToolCatalog.Tool;
 
 final class ToolProfiles {
     private static final Map<Class<?>,Module> pages=new HashMap<>();
@@ -64,30 +63,28 @@ final class ToolProfiles {
         Collections.addAll(names,c.getResources().getStringArray(R.array.profile_more));
         return names.toArray(new String[0]);
     }
-    static Tool bound(Context c,int slot){
-        String name=prefs(c).getString("slot."+slot,"");
-        for(Tool t:ToolCatalog.ALL)if(t.module.name().equals(name))return t;
-        return null;
+    static Module bound(Context c,int slot){
+        return Module.byName(prefs(c).getString("slot."+slot,""));
     }
-    static int slot(Context c,Tool t){
+    static int slot(Context c,Module t){
         for(int i=1;i<=9;i++)if(bound(c,i)==t)return i;
         return 0;
     }
     static void show(Activity a){
         List<String> rows=new ArrayList<>();
         String[] effects=styles(a),speeds=a.getResources().getStringArray(R.array.exp_choices);
-        for(Tool t:ToolCatalog.ALL){
-            int n=slot(a,t),style=prefs(a).getInt(key(t.module,"style"),-1);
-            int speed=prefs(a).getInt(key(t.module,"motion"),-1);
+        for(Module t:Module.ALL){
+            int n=slot(a,t),style=prefs(a).getInt(key(t,"style"),-1);
+            int speed=prefs(a).getInt(key(t,"motion"),-1);
             String label=a.getString(t.title)+(n==0?"":"   Ctrl + "+n);
             if(style>=0&&style<effects.length)label+=" · "+effects[style];
             if(speed>=0&&speed<speeds.length)label+=" · "+speeds[speed];
-            int zoom=prefs(a).getInt(key(t.module,ZoomMotion.KEY),-1);
+            int zoom=prefs(a).getInt(key(t,ZoomMotion.KEY),-1);
             if(zoom>=0&&prefs(a).getBoolean("origin",true))
                 label+=" · "+a.getResources().getStringArray(R.array.zoom_styles)[ZoomMotion.safe(zoom)];
             rows.add(label);
         }
-        SearchPicker.show(a,R.string.profile_title,rows,i->edit(a,ToolCatalog.ALL[i]));
+        SearchPicker.show(a,R.string.profile_title,rows,i->edit(a,Module.ALL[i]));
     }
     private static Spinner spinner(Activity a,LinearLayout box,String[] choices,int selection,int hint){
         List<String> names=new ArrayList<>();names.add(a.getString(hint));Collections.addAll(names,choices);
@@ -95,15 +92,15 @@ final class ToolProfiles {
         s.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,names));
         s.setSelection(selection>=0&&selection<names.size()?selection:0);return s;
     }
-    private static void edit(Activity a,Tool t){
+    private static void edit(Activity a,Module t){
         ScrollView scroll=new ScrollView(a);
         LinearLayout box=line(a,false);pad(box,16,8);scroll.addView(box);
         Ui.text(box,a.getString(R.string.profile_help),13);
         SharedPreferences p=prefs(a);
-        String motion=key(t.module,"motion"),style=key(t.module,"style");
+        String motion=key(t,"motion"),style=key(t,"style");
         Ui.section(box,a.getString(R.string.exp_speed));
         Spinner speed=spinner(a,box,a.getResources().getStringArray(R.array.exp_choices),p.getInt(motion,-1)+1,R.string.profile_global);
-        String zoomKey=key(t.module,ZoomMotion.KEY);
+        String zoomKey=key(t,ZoomMotion.KEY);
         ZoomPicker zoom=new ZoomPicker(box,t,p.getInt(zoomKey,-1),()->speed.getSelectedItemPosition()-1);
         boolean useZoom=p.getBoolean("origin",true);
         zoom.enabled(useZoom);
@@ -130,7 +127,7 @@ final class ToolProfiles {
         String[] slots=new String[9];
         int previous=slot(a,t);
         for(int i=1;i<=9;i++){
-            Tool assigned=bound(a,i);
+            Module assigned=bound(a,i);
             slots[i-1]="Ctrl + "+i+(assigned==null?"":" · "+a.getString(assigned.title));
         }
         Spinner binding=spinner(a,box,slots,previous,R.string.profile_unbound);
@@ -146,8 +143,8 @@ final class ToolProfiles {
                 if(s>=0)change.putInt(motion,s);
                 if(e>=0)change.putInt(style,e);
                 if(previous>0)change.remove("slot."+previous);
-                if(n>0)change.putString("slot."+n,t.module.name());
-                Tool other=n>0?bound(a,n):null;
+                if(n>0)change.putString("slot."+n,t.name());
+                Module other=n>0?bound(a,n):null;
                 if(other!=null&&other!=t)new AlertDialog.Builder(a).setTitle("Ctrl + "+n)
                     .setMessage(a.getString(other.title)+" → "+a.getString(t.title))
                     .setNegativeButton(android.R.string.cancel,null)

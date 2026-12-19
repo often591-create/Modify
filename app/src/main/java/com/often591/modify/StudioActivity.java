@@ -122,15 +122,15 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
         TextView t=Ui.text(p,getString(id),14);t.setTextColor(Ui.muted(this));t.setLineSpacing(dp(this,2),1);gap(p,6);
     }
     void guide(){
-        ToolCatalog.Tool[] tools=ToolCatalog.ALL;
+        Module[] tools=Module.ALL;
         String[] names=new String[tools.length];
         for(int i=0;i<names.length;i++)names[i]=getString(tools[i].title)+" · "+getString(tools[i].note);
         new AlertDialog.Builder(this).setTitle(R.string.studio_more).setItems(names,(d,n)->{
-            ToolCatalog.Tool t=tools[n];
-            new AlertDialog.Builder(this).setTitle(t.title).setMessage(t.module.description(this)+"\n\n"+getResources().getStringArray(R.array.path_tips)[t.module.ordinal()]+"\n\n"+
+            Module t=tools[n];
+            new AlertDialog.Builder(this).setTitle(t.title).setMessage(t.description(this)+"\n\n"+getResources().getStringArray(R.array.path_tips)[t.ordinal()]+"\n\n"+
                 getString(t.advanced?R.string.desk_pro_info:R.string.studio_starttip))
-                .setNegativeButton(android.R.string.cancel,null).setPositiveButton(R.string.studio_launch,(x,y)->jump(t.module.name()))
-                .setNeutralButton(R.string.studio_pin,(x,y)->{prefs.edit().putString("pin2",t.module.name()).apply();dirty=true;toast(R.string.studio_saved);}).show();
+                .setNegativeButton(android.R.string.cancel,null).setPositiveButton(R.string.studio_launch,(x,y)->jump(t.name()))
+                .setNeutralButton(R.string.studio_pin,(x,y)->{prefs.edit().putString("pin2",t.name()).apply();dirty=true;toast(R.string.studio_saved);}).show();
         }).setNegativeButton(android.R.string.cancel,null).show();
     }
     void check(LinearLayout p,int id,String key,boolean def){
@@ -197,7 +197,7 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
         if(value.equals("—"))return getString(R.string.field_fallback);
         if(value.equals("true"))return getString(R.string.field_on);
         if(value.equals("false"))return getString(R.string.field_off);
-        ToolCatalog.Tool tool=ToolCatalog.byName(value);
+        Module tool=Module.byName(value);
         return tool==null?value:getString(tool.title);
     }
     String settingName(String k){

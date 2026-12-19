@@ -75,7 +75,7 @@ public final class PageStats {
     static void show(Activity a,Module module){
         PageStats p=collect(a,module),before=marks.get(a);
         ScrollView scroll=new ScrollView(a);LinearLayout body=line(a,false);scroll.addView(body);pad(body,18,8);
-        StringBuilder table=new StringBuilder(a.getString(ToolCatalog.byName(module.name()).title)).append('\t').append(new Date(p.at)).append('\n');
+        StringBuilder table=new StringBuilder(a.getString(module.title)).append('\t').append(new Date(p.at)).append('\n');
         Ui.text(body,a.getString(p.values.isEmpty()?R.string.field_idle:R.string.start_summary),14);
         if(before!=null){
             Ui.text(body,a.getString(R.string.start_base)+"  ·  "+new Date(before.at),13);

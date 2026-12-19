@@ -228,7 +228,7 @@ public final class OfflineSmokeTest {
                 assertNotNull(root.findViewWithTag("lock.APPS"));
                 android.widget.TextView allGroups=root.findViewWithTag("home.category.0");
                 int normal=0;
-                for(ToolCatalog.Tool t:ToolCatalog.ALL)normal++;
+                for(Module t:Module.ALL)normal++;
                 assertEquals(page.getString(R.string.home_group_count,page.getResources().getStringArray(R.array.exp_groups)[0],normal),allGroups.getText().toString());
                 assertEquals(View.VISIBLE,root.findViewWithTag("home.category.1").getVisibility());
                 root.findViewWithTag("home.category.3").performClick();
@@ -377,7 +377,7 @@ public final class OfflineSmokeTest {
 
     @Test public void catalogAndDeviceReadingsAreBounded(){
         java.util.Set<Module> seen=java.util.EnumSet.noneOf(Module.class);
-        for(ToolCatalog.Tool t:ToolCatalog.ALL)assertTrue(seen.add(t.module));
+        for(Module t:Module.ALL)assertTrue(seen.add(t));
         assertEquals(Module.values().length,seen.size());
         assertEquals(-1,DeviceSnapshot.used(0,0));
         assertEquals(-1,DeviceSnapshot.used(10,11));
@@ -913,19 +913,19 @@ public final class OfflineSmokeTest {
         try(ActivityScenario<LabActivity> screen=ActivityScenario.launch(intent(LabActivity.class))){
             screen.onActivity(a->{
                 java.util.Map<Module,String> indexes=new java.util.EnumMap<>(Module.class);
-                for(ToolCatalog.Tool t:ToolCatalog.ALL)indexes.put(t.module,"fixturetool");
+                for(Module t:Module.ALL)indexes.put(t,"fixturetool");
                 AtomicReference<Module> launched=new AtomicReference<>();
-                android.app.AlertDialog picker=QuickLaunch.show(a,indexes,t->launched.set(t.module));
+                android.app.AlertDialog picker=QuickLaunch.show(a,indexes,t->launched.set(t));
                 try{
                     android.widget.EditText field=picker.getWindow().getDecorView().findViewWithTag("quick.search");
                     android.widget.ListView list=picker.getWindow().getDecorView().findViewWithTag("quick.list");
                     field.setText("fixturetool");
-                    assertEquals(ToolCatalog.ALL.length,list.getCount()-list.getHeaderViewsCount());
+                    assertEquals(Module.ALL.length,list.getCount()-list.getHeaderViewsCount());
                     for(int i=0;i<2;i++)field.dispatchKeyEvent(new android.view.KeyEvent(
                         android.view.KeyEvent.ACTION_DOWN,android.view.KeyEvent.KEYCODE_DPAD_DOWN));
                     assertEquals(list.getHeaderViewsCount()+1,list.getCheckedItemPosition());
                     field.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
-                    assertEquals(ToolCatalog.ALL[1].module,launched.get());
+                    assertEquals(Module.ALL[1],launched.get());
                 }finally{picker.dismiss();}
             });
         }
@@ -936,7 +936,7 @@ public final class OfflineSmokeTest {
         String former=prefs.getString(binding,null);int before=prefs.getInt(setting,-1);
         try{
             prefs.edit().putInt(setting,5).putString(binding,"PHOTO_GRADE").apply();
-            assertEquals(Module.PHOTO_GRADE,ToolProfiles.bound(context,9).module);
+            assertEquals(Module.PHOTO_GRADE,ToolProfiles.bound(context,9));
             try(ActivityScenario<PhotoGradeActivity> screen=ActivityScenario.launch(intent(PhotoGradeActivity.class))){
                 screen.onActivity(a->{
                     assertEquals(5,ToolProfiles.choice(a,"style",0));

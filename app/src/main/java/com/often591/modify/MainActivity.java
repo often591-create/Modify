@@ -19,7 +19,6 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
-import com.often591.modify.ToolCatalog.Tool;
 import com.often591.modify.wifi.service.DownloadService;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -53,7 +52,7 @@ public class MainActivity extends Activity {
     private TextView resultCount;
     private boolean compact,launching;
     private Bundle beforeSearch;
-    private List<Tool> searchResults;
+    private List<Module> searchResults;
     private int scrollGeneration;
     private AlertDialog popup;
     private Set<String> stars;
@@ -99,7 +98,7 @@ public class MainActivity extends Activity {
         device=new DevicePanel(this);device.setTag("home.device");device.setOnClickListener(v->metrics());
         page.addView(device,lp(-1,-2));
         buildAccess();
-        download=Ui.button(page,"",v->launch(ToolCatalog.byName("DOWNLOAD"),v));
+        download=Ui.button(page,"",v->launch(Module.DOWNLOAD,v));
         download.setVisibility(View.GONE);secondary(download);
         gap(page,14);
         query=new EditText(this);query.setHint(R.string.desk_search);query.setTag("home.query");
@@ -134,7 +133,7 @@ public class MainActivity extends Activity {
         hub.setLayoutParams(flex());hub.setTag("home.more");gap(footer,8);
         Button studio=Ui.button(footer,getString(R.string.studio_studio),v->startActivityForResult(new Intent(this,StudioActivity.class),2000));
         studio.setLayoutParams(flex());secondary(studio);studio.setTag("home.studio");
-        for(Tool t:ToolCatalog.ALL)index(t);
+        for(Module t:Module.ALL)index(t);
         if(saved!=null){
             query.setText(saved.getString("query",""));
             String value=query.getText().toString();
@@ -161,7 +160,7 @@ public class MainActivity extends Activity {
         });
         query.setOnEditorActionListener((v,i,e)->{
             if(e!=null&&e.getAction()!=android.view.KeyEvent.ACTION_DOWN)return true;
-            List<Tool> matches=ToolCatalog.ranked(this,indexes,query.getText().toString().trim());
+            List<Module> matches=Module.ranked(this,indexes,query.getText().toString().trim());
             if(matches.size()==1)launch(matches.get(0));else endInput();
             return true;
         });
@@ -200,8 +199,8 @@ public class MainActivity extends Activity {
         if(y<=0)return state;
         HomeAnchor anchor=new HomeAnchor();
         android.graphics.Rect rect=new android.graphics.Rect();
-        for(Tool tool:ToolCatalog.ALL){
-            String tag="tool."+tool.module.name();
+        for(Module tool:Module.ALL){
+            String tag="tool."+tool.name();
             View card=grid.findViewWithTag(tag);
             if(card==null||card.getHeight()==0)continue;
             card.getDrawingRect(rect);scroll.offsetDescendantRectToMyCoords(card,rect);
@@ -413,7 +412,7 @@ public class MainActivity extends Activity {
     }
     private void metrics(){
         show(new AlertDialog.Builder(this).setTitle(R.string.desk_device).setView(device.trafficDetail()).setOnDismissListener(d->device.dismissDetail())
-                .setPositiveButton(R.string.desk_monitor,(d,w)->launch(ToolCatalog.byName("MONITOR"),device))
+                .setPositiveButton(R.string.desk_monitor,(d,w)->launch(Module.MONITOR,device))
                 .setNegativeButton(android.R.string.cancel,null));
     }
     @Override protected void onActivityResult(int request,int code,Intent data){
@@ -422,7 +421,7 @@ public class MainActivity extends Activity {
             String tool=data==null?null:data.getStringExtra("launch");
             if(tool!=null){
                 launching=false;
-                page.post(()->{if(!isFinishing()&&!isDestroyed())launch(ToolCatalog.byName(tool));});
+                page.post(()->{if(!isFinishing()&&!isDestroyed())launch(Module.byName(tool));});
             }else recreate();
         }
     }
@@ -474,7 +473,7 @@ public class MainActivity extends Activity {
             query.requestFocus();query.selectAll();return true;
         }
         if(pro&&event.hasModifiers(android.view.KeyEvent.META_CTRL_ON)&&code>=android.view.KeyEvent.KEYCODE_1&&code<=android.view.KeyEvent.KEYCODE_9){
-            Tool bound=ToolProfiles.bound(this,code-android.view.KeyEvent.KEYCODE_1+1);
+            Module bound=ToolProfiles.bound(this,code-android.view.KeyEvent.KEYCODE_1+1);
             if(bound!=null){launch(bound);return true;}
         }
         if(pro&&event.isCtrlPressed()&&code==android.view.KeyEvent.KEYCODE_K){
@@ -564,25 +563,25 @@ public class MainActivity extends Activity {
             pad(tabs[i],4,9);
         }
         tools.select(tab);
-        List<Tool> visible=new ArrayList<>();
+        List<Module> visible=new ArrayList<>();
         if(searching){
-            visible.addAll(ToolCatalog.ranked(this,indexes,q));
+            visible.addAll(Module.ranked(this,indexes,q));
             if(visible.equals(searchResults))return;
             searchResults=new ArrayList<>(visible);
         }else if(tab>0){
             if(tab==2&&recentSnapshot==null)recentSnapshot=prefs.getString("recent","");
             String raw=tab==2?recentSnapshot:prefs.getString("pinOrder","");
             for(String name:raw.split(",")){
-                Tool t=ToolCatalog.byName(name);
+                Module t=Module.byName(name);
                 if(t!=null&&(tab==2||stars.contains(name))&&!visible.contains(t))visible.add(t);
             }
-            if(tab==1)for(Tool t:ToolCatalog.ALL)if(stars.contains(t.module.name())&&!visible.contains(t))visible.add(t);
+            if(tab==1)for(Module t:Module.ALL)if(stars.contains(t.name())&&!visible.contains(t))visible.add(t);
         }else if(simple){
-            for(Module module:HomeShortcuts.read(prefs))visible.add(ToolCatalog.byName(module.name()));
+            for(Module module:HomeShortcuts.read(prefs))visible.add(module);
         }else{
-            if(pro)for(Tool t:ToolCatalog.ALL)if(t.advanced)visible.add(t);
-            for(Tool t:ToolCatalog.ALL)if(!t.advanced)visible.add(t);
-            if(!pro)for(Tool t:ToolCatalog.ALL)if(t.advanced)visible.add(t);
+            if(pro)for(Module t:Module.ALL)if(t.advanced)visible.add(t);
+            for(Module t:Module.ALL)if(!t.advanced)visible.add(t);
+            if(!pro)for(Module t:Module.ALL)if(t.advanced)visible.add(t);
         }
         if(!searching)searchResults=null;
         categories.setVisibility(!simple&&!searching&&tab==0?View.VISIBLE:View.GONE);
@@ -590,9 +589,9 @@ public class MainActivity extends Activity {
         if(!searching&&tab==0){
             int[] counts=new int[filters.size()];
             counts[0]=visible.size();
-            for(Tool tool:visible)counts[group(tool.module)]++;
+            for(Module tool:visible)counts[group(tool)]++;
             if(counts[category]==0)category=0;
-            if(category!=0)visible.removeIf(t->group(t.module)!=category);
+            if(category!=0)visible.removeIf(t->group(t)!=category);
             String[] names=getResources().getStringArray(R.array.exp_groups);
             for(int i=0;i<filters.size();i++){
                 TextView chip=filters.get(i);
@@ -616,11 +615,11 @@ public class MainActivity extends Activity {
             if(!searching){Button all=Ui.button(empty,getString(R.string.desk_all),v->tabs[0].performClick());secondary(all);}
             return;
         }
-        Tool bench=ToolCatalog.byName("WORKBENCH");
+        Module bench=Module.WORKBENCH;
         if(tab==1&&!searching&&visible.size()>1)secondary(Ui.button(grid,getString(R.string.personal_arrange),v->arrange(visible)));
         int layout=prefs.getInt("layout",0);
         if(layout==1){
-            for(Tool tool:visible){grid.addView(listTile(tool),lp(-1,-2));gap(grid,7);}
+            for(Module tool:visible){grid.addView(listTile(tool),lp(-1,-2));gap(grid,7);}
             if(!searching&&tab==2)secondary(Ui.button(grid,getString(R.string.desk_erase),v->erase(false)));
             return;
         }
@@ -644,17 +643,17 @@ public class MainActivity extends Activity {
         }
         if(!searching&&tab==2)secondary(Ui.button(grid,getString(R.string.desk_erase),v->erase(false)));
     }
-    private void pinAction(LinearLayout row,Tool tool){
+    private void pinAction(LinearLayout row,Module tool){
         if(tool.advanced&&!pro){
             ImageView lock=icon(this,R.drawable.home_lock,Ui.muted(this));
-            lock.setTag("lock."+tool.module.name());pad(lock,10,10);
+            lock.setTag("lock."+tool.name());pad(lock,10,10);
             row.addView(lock,lp(dp(this,44),dp(this,44)));return;
         }
-        String key=tool.module.name();
+        String key=tool.name();
         ImageView star=action(row,R.drawable.desk_star,"",v->{
             if(stars.contains(key))stars.remove(key);else stars.add(key);
             String order=prefs.getString("pinOrder","");
-            if(stars.contains(key))order=ToolSearch.promote(order,key,ToolCatalog.ALL.length);
+            if(stars.contains(key))order=ToolSearch.promote(order,key,Module.ALL.length);
             else order=(","+order+",").replace(","+key+",",",").replaceAll("^,+|,+$","");
             prefs.edit().putStringSet("stars",new HashSet<>(stars)).putString("pinOrder",order).apply();
             if(tab==1&&query.length()==0)render();else starState((ImageView)v,tool);
@@ -663,13 +662,13 @@ public class MainActivity extends Activity {
         star.setOnLongClickListener(v->{
             stars.add(key);
             prefs.edit().putStringSet("stars",new HashSet<>(stars)).putString("pinOrder",
-                    ToolSearch.promote(prefs.getString("pinOrder",""),key,ToolCatalog.ALL.length)).apply();
+                    ToolSearch.promote(prefs.getString("pinOrder",""),key,Module.ALL.length)).apply();
             if(tab==1&&query.length()==0){render();Motion.rows(grid);}else starState(star,tool);
             Toast.makeText(this,getString(R.string.exp_front,getString(tool.title)),Toast.LENGTH_SHORT).show();
             return true;
         });
     }
-    private LinearLayout workbenchTile(Tool tool){
+    private LinearLayout workbenchTile(Module tool){
         LinearLayout card=line(this,true);card.setTag("tool.WORKBENCH");
         surface(card,tint(this),19,false);
         card.setPadding(dp(this,14),dp(this,13),dp(this,6),dp(this,13));
@@ -682,12 +681,12 @@ public class MainActivity extends Activity {
         card.setOnLongClickListener(v->toolOptions(tool));
         return card;
     }
-    private void index(Tool tool){
-        indexes.put(tool.module,tool.index(this)+" "+ToolSearch.key(prefs.getString("alias."+tool.module.name(),"")));
+    private void index(Module tool){
+        indexes.put(tool,tool.index(this)+" "+ToolSearch.key(prefs.getString("alias."+tool.name(),"")));
     }
-    private LinearLayout listTile(Tool tool){
+    private LinearLayout listTile(Module tool){
         LinearLayout row=line(this,true);surface(row,paper(this),16,true);pad(row,10,8);
-        row.setTag("tool."+tool.module.name());row.addView(ToolArtwork.badge(this,tool,38),lp(dp(this,38),dp(this,38)));gap(row,12);
+        row.setTag("tool."+tool.name());row.addView(ToolArtwork.badge(this,tool,38),lp(dp(this,38),dp(this,38)));gap(row,12);
         LinearLayout copy=line(this,false);row.addView(copy,flex());
         copy.addView(label(this,getString(tool.title),16,ink(this),true));
         if(!compact||tool.advanced&&!pro)copy.addView(label(this,getString(tool.advanced&&!pro?R.string.start_lock:tool.note),13,Ui.muted(this),false));
@@ -696,14 +695,14 @@ public class MainActivity extends Activity {
             surface(row.getChildAt(0),edge(this),11,false);((ImageView)row.getChildAt(0)).setColorFilter(Ui.muted(this));((TextView)copy.getChildAt(0)).setTextColor(Ui.muted(this));
         }else row.setOnLongClickListener(v->toolOptions(tool));return row;
     }
-    private void arrange(List<Tool> current){
-        List<Tool> order=new ArrayList<>(current);
+    private void arrange(List<Module> current){
+        List<Module> order=new ArrayList<>(current);
         ScrollView scroll=new ScrollView(this);LinearLayout body=line(this,false);scroll.addView(body);pad(body,12,6);
         Runnable draw=new Runnable(){
             public void run(){
                 body.removeAllViews();
                 for(int i=0;i<order.size();i++){
-                    final int pos=i;Tool tool=order.get(i);
+                    final int pos=i;Module tool=order.get(i);
                     LinearLayout row=line(MainActivity.this,true);body.addView(row);
                     row.addView(label(MainActivity.this,(i+1)+"  "+getString(tool.title),15,ink(MainActivity.this),true),flex());
                     for(int delta:new int[]{-1,1}){
@@ -721,14 +720,14 @@ public class MainActivity extends Activity {
         draw.run();
         show(new AlertDialog.Builder(this).setTitle(R.string.personal_arrange).setView(scroll)
             .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,i)->{
-                List<String> keys=new ArrayList<>();for(Tool t:order)keys.add(t.module.name());
+                List<String> keys=new ArrayList<>();for(Module t:order)keys.add(t.name());
                 prefs.edit().putString("pinOrder",String.join(",",keys)).apply();render();Motion.rows(grid);
             }));
     }
-    private boolean toolOptions(Tool tool){
-        String key="alias."+tool.module.name();
+    private boolean toolOptions(Module tool){
+        String key="alias."+tool.name();
         ScrollView scroll=new ScrollView(this);LinearLayout body=line(this,false);scroll.addView(body);pad(body,18,6);
-        Ui.text(body,tool.module.description(this),15);Ui.text(body,getResources().getStringArray(R.array.path_tips)[tool.module.ordinal()],14);
+        Ui.text(body,tool.description(this),15);Ui.text(body,getResources().getStringArray(R.array.path_tips)[tool.ordinal()],14);
         EditText alias=new EditText(this);alias.setHint(R.string.personal_alias);alias.setSingleLine(true);
         alias.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(64)});
         alias.setText(prefs.getString(key,""));body.addView(alias);
@@ -738,14 +737,14 @@ public class MainActivity extends Activity {
             index(tool);popup.dismiss();render();Motion.rows(grid);
         }));
         Desk.secondary(Ui.button(body,getString(R.string.studio_pin),v->{
-            prefs.edit().putString("pin2",tool.module.name()).apply();
+            prefs.edit().putString("pin2",tool.name()).apply();
             HomeStrip.fill(this,shortcuts,prefs,pro,this::launch);
             popup.dismiss();Toast.makeText(this,R.string.studio_saved,Toast.LENGTH_SHORT).show();
         }));
         Ui.section(body,getString(R.string.personal_link));
-        for(Tool other:ToolCatalog.ALL)if(other!=tool&&group(other.module)==group(tool.module))
+        for(Module other:Module.ALL)if(other!=tool&&group(other)==group(tool))
             Desk.secondary(Ui.button(body,getString(other.title),v->{popup.dismiss();launch(other);}));
-        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle(tool.module.title(this))
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle(tool.title(this))
                 .setView(scroll).setNegativeButton(android.R.string.cancel,null)
                 .setPositiveButton(R.string.desk_open,(d,i)->launch(tool));
         android.content.pm.ShortcutManager manager=getSystemService(android.content.pm.ShortcutManager.class);
@@ -753,8 +752,8 @@ public class MainActivity extends Activity {
             if(manager!=null&&manager.isRequestPinShortcutSupported()){
                 dialog.setNeutralButton(R.string.bench_pin,(d,w)->{
                     try{
-                        Intent route=new Intent(this,MainActivity.class).setAction(getPackageName()+".tool."+tool.module.name());
-                        android.content.pm.ShortcutInfo item=new android.content.pm.ShortcutInfo.Builder(this,"tool."+tool.module.name())
+                        Intent route=new Intent(this,MainActivity.class).setAction(getPackageName()+".tool."+tool.name());
+                        android.content.pm.ShortcutInfo item=new android.content.pm.ShortcutInfo.Builder(this,"tool."+tool.name())
                                 .setShortLabel(getString(tool.title)).setIntent(route)
                                 .setIcon(ToolArtwork.pinIcon(this,tool)).build();
                         if(!manager.requestPinShortcut(item,null))unavailable();
@@ -768,15 +767,15 @@ public class MainActivity extends Activity {
         String key=getPackageName()+".tool.";
         String action=intent==null?null:intent.getAction();
         if(action==null||!action.startsWith(key))return;
-        Tool t=ToolCatalog.byName(action.substring(key.length()));
+        Module t=Module.byName(action.substring(key.length()));
         // Route only by known module. Do not forward caller extras, URIs, grants or commands.
         if(t!=null)launch(t,null);
     }
     @Override protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);setIntent(intent);if(welcome==0)shortcut(intent);
     }
-    private LinearLayout tile(Tool tool){
-        String key=tool.module.name();
+    private LinearLayout tile(Module tool){
+        String key=tool.name();
         LinearLayout tile=line(this,false);tile.setTag("tool."+key);surface(tile,paper(this),19,true);
         tile.setPadding(dp(this,14),dp(this,10),dp(this,10),dp(this,15));
         LinearLayout row=line(this,true);tile.addView(row,lp(-1,-2));
@@ -795,29 +794,29 @@ public class MainActivity extends Activity {
         else tile.setOnLongClickListener(v->toolOptions(tool));
         return tile;
     }
-    private void starState(ImageView star,Tool t){
-        boolean saved=stars.contains(t.module.name());
+    private void starState(ImageView star,Module t){
+        boolean saved=stars.contains(t.name());
         if(star.isLaidOut()&&star.isSelected()!=saved)Motion.pop(star);
         star.setImageResource(saved?R.drawable.desk_saved:R.drawable.desk_star);
         star.setColorFilter(saved?0xffea9c08:Ui.dark(this)?0xff92a0bb:0xff98a8c0);
         star.setSelected(saved);star.setContentDescription(getString(saved?R.string.desk_unpin:R.string.desk_pin)+" · "+getString(t.title));
     }
-    private void launch(Tool t){
-        launch(t,t==null?null:grid.findViewWithTag("tool."+t.module.name()));
+    private void launch(Module t){
+        launch(t,t==null?null:grid.findViewWithTag("tool."+t.name()));
     }
-    private void launch(Tool t,View from){
+    private void launch(Module t,View from){
         if(launching||t==null)return;
         endInput();
         if(!pro&&t.advanced){
-            show(new AlertDialog.Builder(this).setTitle(t.module.title(this)).setMessage(t.module.description(this)+"\n\n"+getString(R.string.start_reason)+"\n\n"+getString(t.module==Module.ADB_HOST?R.string.start_adb:R.string.start_why))
+            show(new AlertDialog.Builder(this).setTitle(t.title(this)).setMessage(t.description(this)+"\n\n"+getString(R.string.start_reason)+"\n\n"+getString(t==Module.ADB_HOST?R.string.start_adb:R.string.start_why))
                     .setNegativeButton(android.R.string.cancel,null).setPositiveButton(R.string.main_switch_pro,(d,w)->{setPro(true);launch(t);}));
             return;
         }
         try{
             launching=true;
-            Origin.open(this,from,new Intent(this,t.module.screen()).putExtra("module",t.module.name()));
+            Origin.open(this,from,new Intent(this,t.screen()).putExtra("module",t.name()));
             if(prefs.getBoolean("remember",true))prefs.edit().putString("recent",
-                    ToolSearch.promote(prefs.getString("recent",""),t.module.name(),8)).apply();
+                    ToolSearch.promote(prefs.getString("recent",""),t.name(),8)).apply();
         }catch(RuntimeException ignored){launching=false;unavailable();}
     }
     private void unavailable(){Toast.makeText(this,R.string.desk_unavailable,Toast.LENGTH_SHORT).show();}

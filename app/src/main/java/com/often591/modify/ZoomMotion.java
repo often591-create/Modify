@@ -58,7 +58,7 @@ final class ZoomMotion {
             outline.setRoundRect(insetX,insetY,v.getWidth()-insetX,v.getHeight()-insetY,radius);
         }
     }
-    static ValueAnimator create(View v,View previous,Rect from,ToolCatalog.Tool tool,
+    static ValueAnimator create(View v,View previous,Rect from,Module tool,
             int style,int speed,boolean opening){
         final int mode=safe(style);
         int w=v.getWidth(),h=v.getHeight();

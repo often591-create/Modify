@@ -51,8 +51,8 @@ final class ArtworkProbe {
         assertNull(ToolArtwork.forShortcut("tool.UNKNOWN"));
         Set<Integer> fingerprints=new HashSet<>();
         Set<Integer> masks=new HashSet<>();
-        for(ToolCatalog.Tool tool:ToolCatalog.ALL){
-            assertSame(tool,ToolArtwork.forShortcut("tool."+tool.module.name()));
+        for(Module tool:Module.ALL){
+            assertSame(tool,ToolArtwork.forShortcut("tool."+tool.name()));
             Bitmap glyph=render(app.getDrawable(tool.icon),72);
             int[] pixels=new int[72*72];
             glyph.getPixels(pixels,0,72,0,0,72,72);
@@ -61,12 +61,12 @@ final class ArtworkProbe {
                 pixels[i]=Color.alpha(pixels[i]);
                 if(pixels[i]>48)painted++;
             }
-            assertTrue(tool.module.name(),painted>320&&painted<4100);
-            assertTrue("Repeated glyph "+tool.module,masks.add(Arrays.hashCode(pixels)));
+            assertTrue(tool.name(),painted>320&&painted<4100);
+            assertTrue("Repeated glyph "+tool,masks.add(Arrays.hashCode(pixels)));
             glyph.recycle();
             Bitmap pin=render(ToolArtwork.pinIcon(app,tool).loadDrawable(app),72);
             pin.getPixels(pixels,0,72,0,0,72,72);
-            assertTrue("Repeated pin "+tool.module,fingerprints.add(Arrays.hashCode(pixels)));
+            assertTrue("Repeated pin "+tool,fingerprints.add(Arrays.hashCode(pixels)));
             pin.recycle();
         }
     }
@@ -74,11 +74,11 @@ final class ArtworkProbe {
         Drawable launcher=app.getDrawable(R.mipmap.ic_launcher);
         save(render(launcher,648),new File(dir,"Modify-icon.png"));
         int unit=236,side=174,margin=(unit-side)/2,cols=5;
-        int rows=(ToolCatalog.ALL.length+cols)/cols;
+        int rows=(Module.ALL.length+cols)/cols;
         Bitmap gallery=Bitmap.createBitmap(cols*unit,rows*unit,Bitmap.Config.ARGB_8888);
         Canvas canvas=new Canvas(gallery);canvas.drawColor(0xfff1f4fa);
-        for(int i=0;i<=ToolCatalog.ALL.length;i++){
-            Drawable icon=i==0?launcher:ToolArtwork.pinIcon(app,ToolCatalog.ALL[i-1]).loadDrawable(app);
+        for(int i=0;i<=Module.ALL.length;i++){
+            Drawable icon=i==0?launcher:ToolArtwork.pinIcon(app,Module.ALL[i-1]).loadDrawable(app);
             assertNotNull(icon);
             int x=unit*(i%cols)+margin,y=unit*(i/cols)+margin;
             icon.setBounds(x,y,x+side,y+side);icon.draw(canvas);

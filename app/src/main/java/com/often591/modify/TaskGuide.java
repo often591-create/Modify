@@ -15,14 +15,14 @@ final class TaskGuide {
     final Activity a;
     final SharedPreferences prefs;
     final Button entry;
-    final Consumer<ToolCatalog.Tool> launch;
+    final Consumer<Module> launch;
     final String[] titles,tips;
     final List<String> steps=new ArrayList<>();
     int active,done;
     private int slot;
     private boolean returning;
     AlertDialog dialog;
-    TaskGuide(Activity a,LinearLayout parent,Consumer<ToolCatalog.Tool> launch){
+    TaskGuide(Activity a,LinearLayout parent,Consumer<Module> launch){
         this.a=a;this.launch=launch;
         prefs=a.getSharedPreferences("task_guide",0);
         titles=a.getResources().getStringArray(R.array.path_names);
@@ -43,7 +43,7 @@ final class TaskGuide {
     private String title(){
         return active==ROUTES.length?a.getString(R.string.guide_custom_slot,slot+1):titles[active];
     }
-    private void open(ToolCatalog.Tool tool){
+    private void open(Module tool){
         returning=prefs.getBoolean("reopen",false);
         close();launch.accept(tool);
     }
@@ -54,7 +54,7 @@ final class TaskGuide {
     }
     void read(String order){
         steps.clear();
-        for(String key:order.split(","))if(ToolCatalog.byName(key)!=null&&!steps.contains(key))steps.add(key);
+        for(String key:order.split(","))if(Module.byName(key)!=null&&!steps.contains(key))steps.add(key);
     }
     void update(){
         entry.setText(active<0?a.getString(R.string.start_ask)+"  ›":title()+"  ·  "+Integer.bitCount(done)+"/"+steps.size()+"  ›");
@@ -92,7 +92,7 @@ final class TaskGuide {
         close();
         List<String> order=new ArrayList<>();
         String previous=prefs.getString(custom(chosen),"");
-        for(String key:previous.split(","))if(ToolCatalog.byName(key)!=null)order.add(key);
+        for(String key:previous.split(","))if(Module.byName(key)!=null)order.add(key);
         ScrollView scroll=new ScrollView(a);
         LinearLayout box=Desk.line(a,false);scroll.addView(box);Desk.pad(box,20,8);
         List<Button> buttons=new ArrayList<>();
@@ -130,8 +130,8 @@ final class TaskGuide {
         }
         return kept;
     }
-    private ToolCatalog.Tool nextTool(){
-        for(int i=0;i<steps.size();i++)if((done&(1<<i))==0)return ToolCatalog.byName(steps.get(i));
+    private Module nextTool(){
+        for(int i=0;i<steps.size();i++)if((done&(1<<i))==0)return Module.byName(steps.get(i));
         return null;
     }
     void detail(){
@@ -141,9 +141,9 @@ final class TaskGuide {
         Ui.text(box,a.getString(R.string.path_note),13);
         ProgressBar bar=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);
         bar.setMax(steps.size());bar.setProgress(Integer.bitCount(done));box.addView(bar);
-        Button next=Ui.button(box,"",v->{ToolCatalog.Tool t=nextTool();if(t!=null)open(t);});
+        Button next=Ui.button(box,"",v->{Module t=nextTool();if(t!=null)open(t);});
         Runnable updateNext=()->{
-            ToolCatalog.Tool t=nextTool();
+            Module t=nextTool();
             next.setEnabled(t!=null);
             next.setText(t==null?a.getString(R.string.guide_complete):a.getString(R.string.guide_next,a.getString(t.title)));
         };
@@ -154,7 +154,7 @@ final class TaskGuide {
         int index=0;
         for(String key:steps){
             int number=++index,bit=1<<(number-1);
-            ToolCatalog.Tool tool=ToolCatalog.byName(key);
+            Module tool=Module.byName(key);
             LinearLayout row=Desk.line(a,true);box.addView(row);
             CheckBox check=new CheckBox(a);check.setText(number+"  "+a.getString(tool.title));
             check.setChecked((done&bit)!=0);check.setTextColor(Desk.ink(a));row.addView(check,Desk.flex());
@@ -165,7 +165,7 @@ final class TaskGuide {
             });
             Button go=Ui.button(row,a.getString(R.string.path_open),v->open(tool));
             go.setLayoutParams(Desk.lp(-2,-2));
-            Ui.text(box,tips[tool.module.ordinal()],13);
+            Ui.text(box,tips[tool.ordinal()],13);
         }
         Desk.secondary(Ui.button(box,a.getString(R.string.guide_switch),v->choose()));
         Desk.secondary(Ui.button(box,a.getString(R.string.guide_clear),v->

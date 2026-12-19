@@ -9,7 +9,7 @@ import java.util.function.Consumer;
 import static com.often591.modify.Desk.*;
 
 final class QuickLaunch {
-    static AlertDialog show(Activity a,Map<Module,String> indexes,Consumer<ToolCatalog.Tool> open){
+    static AlertDialog show(Activity a,Map<Module,String> indexes,Consumer<Module> open){
         LinearLayout box=line(a,false);pad(box,12,4);
         EditText search=new EditText(a);
         search.setTag("quick.search");
@@ -85,9 +85,9 @@ final class QuickLaunch {
                 }
                 Set<Module> shown=EnumSet.noneOf(Module.class);
                 for(int slot=1;slot<=9;slot++){
-                    ToolCatalog.Tool pinned=ToolProfiles.bound(a,slot);
+                    Module pinned=ToolProfiles.bound(a,slot);
                     if(pinned!=null&&(q.isEmpty()||q.equals(String.valueOf(slot)))){
-                        shown.add(pinned.module);
+                        shown.add(pinned);
                         rows.add("Ctrl + "+slot+"    "+a.getString(pinned.title));targets.add(()->open.accept(pinned));
                     }
                 }
@@ -99,9 +99,9 @@ final class QuickLaunch {
                 for(int i=0;i<names.length;i++)if(q.isEmpty()||ToolSearch.matches(ToolSearch.key(names[i]+aliases[i]),terms)){
                     rows.add(names[i]);targets.add(actions[i]);
                 }
-                List<ToolCatalog.Tool> tools=q.isEmpty()?Arrays.asList(ToolCatalog.ALL):ToolCatalog.ranked(a,indexes,q);
-                for(ToolCatalog.Tool t:tools)if(!shown.contains(t.module)){
-                    rows.add(a.getString(t.title)+"  ·  "+t.module.name());targets.add(()->open.accept(t));
+                List<Module> tools=q.isEmpty()?Arrays.asList(Module.ALL):Module.ranked(a,indexes,q);
+                for(Module t:tools)if(!shown.contains(t)){
+                    rows.add(a.getString(t.title)+"  ·  "+t.name());targets.add(()->open.accept(t));
                 }
             }
             if(targets.isEmpty())rows.add(a.getString(shortcut==null?R.string.quick_no:

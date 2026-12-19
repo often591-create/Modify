@@ -340,7 +340,7 @@ final class WorkflowView {
         AlertDialog dialog=new AlertDialog.Builder(a).setTitle(R.string.studio_send).setView(box)
             .setNegativeButton(android.R.string.cancel,null).create();
         for(String key:new String[]{"WORKBENCH","CONVERT"}){
-            ToolCatalog.Tool tool=ToolCatalog.byName(key);
+            Module tool=Module.byName(key);
             a.button(box,tool.title,()->{
                 ArrayList<Uri> input=eligible(p.optJSONArray("docs"),rows,skip.isChecked(),changed.isChecked());
                 if(input.isEmpty()){a.toast(R.string.studio_notnow);return;}
@@ -360,7 +360,7 @@ final class WorkflowView {
                     if(chosen.isEmpty()||chosen.size()>ConvertPolicy.MAX_IMAGES){a.toast(R.string.studio_handoff);return;}
                     ClipData clip=ClipData.newRawUri("Modify",chosen.get(0));
                     for(int i=1;i<chosen.size();i++)clip.addItem(new ClipData.Item(chosen.get(i)));
-                    Intent open=new Intent(a,tool.module.screen()).setAction(Intent.ACTION_SEND_MULTIPLE)
+                    Intent open=new Intent(a,tool.screen()).setAction(Intent.ACTION_SEND_MULTIPLE)
                         .putParcelableArrayListExtra(Intent.EXTRA_STREAM,chosen).setType("*/*");
                     open.setClipData(clip);
                     try{a.startActivity(open);confirm.dismiss();dialog.dismiss();}

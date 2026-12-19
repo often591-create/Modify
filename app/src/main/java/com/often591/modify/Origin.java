@@ -25,7 +25,7 @@ public final class Origin extends Visibility {
     private final int speed;
     private int mode=ZoomMotion.CLASSIC;
     private WeakReference<View> previous;
-    private ToolCatalog.Tool tool;
+    private Module tool;
     // A caller can disappear while its child is open. Never retain the activity or its view tree.
     private static final WeakHashMap<View,Long> callers=new WeakHashMap<>();
     private static long sequence;
@@ -66,7 +66,7 @@ public final class Origin extends Visibility {
             int[] art=capture(a,icon);
             if(valid(art)&&art[2]-art[0]==art[3]-art[1]&&source.getTag() instanceof String){
                 String name=(String)source.getTag();
-                if(name.startsWith("tool.")&&ToolCatalog.byName(name.substring(5))!=null){
+                if(name.startsWith("tool.")&&Module.byName(name.substring(5))!=null){
                     b=art;intent.putExtra(ART,name.substring(5));
                 }
             }
@@ -107,7 +107,7 @@ public final class Origin extends Visibility {
             for(java.util.Map.Entry<View,Long> e:callers.entrySet()){
                 if(e.getValue()==token){
                     enter.previous=exit.previous=new WeakReference<>(e.getKey());
-                    enter.tool=exit.tool=ToolCatalog.byName(a.getIntent().getStringExtra(ART));
+                    enter.tool=exit.tool=Module.byName(a.getIntent().getStringExtra(ART));
                     break;
                 }
             }

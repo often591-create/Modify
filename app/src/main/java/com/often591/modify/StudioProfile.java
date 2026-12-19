@@ -39,7 +39,7 @@ final class StudioProfile {
             String k=it.next();Integer max=limits.get(k);Object v=values.get(k);
             if(max==null)throw new JSONException("field");
             if(max==-1&&v instanceof Boolean)continue;
-            if(max==-2&&v instanceof String&&ToolCatalog.byName((String)v)!=null){
+            if(max==-2&&v instanceof String&&Module.byName((String)v)!=null){
                 if(k.startsWith("slot.")&&!assigned.add((String)v))throw new JSONException("duplicate");
                 continue;
             }
@@ -51,7 +51,7 @@ final class StudioProfile {
                 Set<String> names=new HashSet<>();
                 for(int i=0;i<a.length();i++){
                     String name=a.getString(i);
-                    if(ToolCatalog.byName(name)==null||!names.add(name))throw new JSONException("tool");
+                    if(Module.byName(name)==null||!names.add(name))throw new JSONException("tool");
                 }
                 continue;
             }

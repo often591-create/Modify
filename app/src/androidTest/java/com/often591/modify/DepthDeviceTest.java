@@ -325,7 +325,7 @@ public final class DepthDeviceTest {
                 assertNull(ZoomMotion.create(page,home,anchor,null,mode,0,true));
                 for(boolean opening:new boolean[]{true,false}){
                     android.animation.ValueAnimator animator=ZoomMotion.create(page,home,anchor,
-                            ToolCatalog.byName("CONVERT"),mode,1,opening);
+                            Module.CONVERT,mode,1,opening);
                     if(!android.animation.ValueAnimator.areAnimatorsEnabled()){assertNull(animator);continue;}
                     animator.start();animator.setCurrentPlayTime(animator.getDuration()/3);
                     assertEquals(page.getScaleX(),page.getScaleY(),.0001f);
@@ -565,8 +565,8 @@ public final class DepthDeviceTest {
                 try{StudioProfile.apply(p,bad);fail("bad profile accepted");}catch(JSONException expected){}
                 assertEquals(80,p.getInt("duration2",0));
             }
-            assertEquals("MONITOR",HomeStrip.suggest(p,true,9,500,1000).module.name());
-            assertEquals("WORKBENCH",HomeStrip.suggest(p,false,60,1,1000).module.name());
+            assertEquals("MONITOR",HomeStrip.suggest(p,true,9,500,1000).name());
+            assertEquals("WORKBENCH",HomeStrip.suggest(p,false,60,1,1000).name());
         }finally{p.edit().clear().commit();}
     }
     @Test public void studioNavigationAndLivePanel(){
@@ -834,20 +834,20 @@ public final class DepthDeviceTest {
     }
 
     @Test public void fieldAllNineteenFindControlsWithoutRunningThem(){
-        assertEquals(19,ToolCatalog.ALL.length);
-        for(ToolCatalog.Tool t:ToolCatalog.ALL){
-            Intent intent=new Intent(inst.getTargetContext(),t.module.screen()).putExtra("module",t.module.name())
+        assertEquals(19,Module.ALL.length);
+        for(Module t:Module.ALL){
+            Intent intent=new Intent(inst.getTargetContext(),t.screen()).putExtra("module",t.name())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             try(ActivityScenario<Activity> s=ActivityScenario.launch(intent)){
                 settle();
                 s.onActivity(a->{
-                    assertEquals(t.module,ToolProfiles.owner(a));
+                    assertEquals(t,ToolProfiles.owner(a));
                     View root=a.getWindow().getDecorView();
                     View open=root.findViewWithTag(ToolFinder.TAG);
-                    assertNotNull(t.module.name(),open);
-                    assertNotNull(PageStats.collect(a,t.module));
+                    assertNotNull(t.name(),open);
+                    assertNotNull(PageStats.collect(a,t));
                     List<ToolFinder.Item> entries=ToolFinder.scan(a);
-                    assertFalse(t.module.name(),entries.isEmpty());
+                    assertFalse(t.name(),entries.isEmpty());
                     for(ToolFinder.Item item:entries){
                         assertTrue(item.target.isAttachedToWindow());
                         assertFalse(item.label.isEmpty());
@@ -868,9 +868,9 @@ public final class DepthDeviceTest {
                 s.onActivity(a->{
                     List<ListView> lists=new ArrayList<>();
                     for(View root:roots())if(root!=a.getWindow().getDecorView()&&root.isShown())collect(root,ListView.class,lists);
-                    assertFalse(t.module.name(),lists.isEmpty());
+                    assertFalse(t.name(),lists.isEmpty());
                     ListView list=lists.get(lists.size()-1);
-                    assertTrue(t.module.name(),list.getCount()>1);
+                    assertTrue(t.name(),list.getCount()>1);
                     assertTrue(list.performItemClick(list.getChildAt(1),1,1));
                     assertFalse(a.isFinishing());
                 });
@@ -1101,9 +1101,9 @@ public final class DepthDeviceTest {
                 assertEquals(6,n);
                 assertFalse(root.findViewWithTag("home.tab.0").isShown());
                 root.findViewWithTag("home.more").performClick();
-                for(ToolCatalog.Tool tool:ToolCatalog.ALL){
-                    assertNotNull(root.findViewWithTag("tool."+tool.module.name()));
-                    if(tool.advanced)assertNotNull(root.findViewWithTag("lock."+tool.module.name()));
+                for(Module tool:Module.ALL){
+                    assertNotNull(root.findViewWithTag("tool."+tool.name()));
+                    if(tool.advanced)assertNotNull(root.findViewWithTag("lock."+tool.name()));
                 }
                 root.findViewWithTag("tool.ADB_HOST").performClick();
             });

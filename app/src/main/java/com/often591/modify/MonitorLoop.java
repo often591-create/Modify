@@ -40,7 +40,11 @@ final class MonitorLoop {
         static Sample failure(String reason) { return new Sample(false,reason,null,null); }
     }
 
-    interface Source { Sample read(Topic topic,AtomicBoolean cancelled) throws Exception; }
+    interface Source {
+        Sample read(Topic topic,AtomicBoolean cancelled) throws Exception;
+        // UI thread: only consult already published state, never perform a read here.
+        default Sample unavailable(Topic topic){ return null; }
+    }
     interface Sink { void update(Topic topic,Sample sample,long sampledAt); }
     interface Clock { long uptime(); long wallTime(); }
     interface Dispatch extends ConnectionWorker.Dispatch { void remove(Runnable work); }
@@ -135,6 +139,12 @@ final class MonitorLoop {
     }
 
     private void begin(Topic topic,long now) {
+        Sample unavailable=source.unavailable(topic);
+        if(unavailable!=null){
+            next[topic.ordinal()]=now+topic.intervalMillis*multiplier;
+            sink.update(topic,unavailable,clock.wallTime());
+            return;
+        }
         Reading reading=new Reading(generation,topic,now);
         pending[topic.ordinal()]=reading;
         // No job or deadline retains an Activity (or this controller) while a Binder is blocked.

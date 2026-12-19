@@ -11,10 +11,11 @@ import android.content.pm.ProviderInfo;
 import android.content.pm.ServiceInfo;
 import android.content.pm.Signature;
 import android.os.Build;
-import java.io.File;
+import android.system.Os;
+import android.system.OsConstants;
+import android.system.StructStat;
 import java.security.MessageDigest;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /** Read-only snapshot of one installed build; do not claim an exported component is exploitable. */
@@ -91,10 +92,18 @@ final class AppDiagnostics {
     private static String safe(String s){return s==null||s.isEmpty()?"—":AccessPolicy.cleanLabel(s);}
     static long apkBytes(String base,String[] split){
         if(base==null)return -1;
-        List<String> files=new ArrayList<>();files.add(base);if(split!=null)files.addAll(Arrays.asList(split));
-        long total=0;try{for(String path:files){if(path==null)return -1;File file=new File(path);
-            if(!file.isFile()||file.length()<=0)return -1;total=Math.addExact(total,file.length());}return total;}
-        catch(RuntimeException inaccessible){return -1;}
+        // Read type and length from one filesystem snapshot per APK.
+        long total=0;
+        try {
+            for(int i=-1;i<(split==null?0:split.length);i++){
+                String path=i<0?base:split[i];
+                if(path==null||path.indexOf('\0')>=0)return -1;
+                StructStat stat=Os.stat(path);
+                if(!OsConstants.S_ISREG(stat.st_mode)||stat.st_size<=0)return -1;
+                total=Math.addExact(total,stat.st_size);
+            }
+            return total;
+        } catch(android.system.ErrnoException|RuntimeException inaccessible){return -1;}
     }
     static AppMemoryPolicy.Sample readMemory(Context context,AccessPolicy.Row owner,Object session)throws Exception{
         PermissionControl.requireSession(context,session);PermissionControl.foreground(context);

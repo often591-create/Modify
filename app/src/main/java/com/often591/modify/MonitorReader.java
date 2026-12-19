@@ -14,6 +14,12 @@ final class MonitorReader implements MonitorLoop.Source {
     private final Context context;
     MonitorReader(Context context) { this.context=context.getApplicationContext(); }
 
+    private static final MonitorLoop.Sample OFFLINE=MonitorLoop.Sample.failure("Shizuku");
+    @Override public MonitorLoop.Sample unavailable(MonitorLoop.Topic topic) {
+        return topic!=MonitorLoop.Topic.NETWORK && topic!=MonitorLoop.Topic.DEVICE
+                && Shell.connectionIdentity()==null ? OFFLINE : null;
+    }
+
     @Override public MonitorLoop.Sample read(MonitorLoop.Topic topic,AtomicBoolean cancelled) {
         if (cancelled.get()) return MonitorLoop.Sample.failure("已停止采样。");
         if(topic==MonitorLoop.Topic.NETWORK)return readNetwork(cancelled);

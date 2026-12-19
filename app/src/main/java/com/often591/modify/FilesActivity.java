@@ -9,7 +9,6 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
@@ -42,7 +41,7 @@ public class FilesActivity extends Activity {
     private int folderDirection;
     private boolean busy, loading;
     private TextView location, status;
-    private ProgressBar progress;
+    private DeferredProgress progress;
     private Button up, next, paste, data, obb, refresh, recycle;
     private ListView list;
     private ArrayAdapter<Entry> adapter;
@@ -84,8 +83,8 @@ public class FilesActivity extends Activity {
         up = button(navigation,S.get(R.string.files_6), () -> navigate(FilePolicy.parent(current)));
         refresh = button(navigation,S.get(R.string.files_7), () -> load(false));
         paste = button(navigation,S.get(R.string.files_8), this::paste);
-        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progress.setIndeterminate(true); progress.setVisibility(View.GONE); box.addView(progress);
+        progress = new DeferredProgress(box,100);
+        progress.setIndeterminate(true);
         status = Ui.text(box,"",13);
         list = new ListView(this);
         list.setScrollbarFadingEnabled(false);
@@ -133,9 +132,14 @@ public class FilesActivity extends Activity {
         box.addView(row); return row;
     }
     private Button button(LinearLayout row, String title, Runnable click) {
-        Button button = new Button(this); button.setText(title); button.setAllCaps(false);
+        Button button = Ui.control(this);
+        button.setText(title); button.setAllCaps(false); button.setTextSize(14);
+        Desk.secondary(button);
+        button.setMinimumHeight(Ui.dp(this,48));
         button.setOnClickListener(v -> { if (!busy && !loading) click.run(); });
-        row.addView(button,new LinearLayout.LayoutParams(0,-2,1)); return button;
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);
+        if(row.getChildCount()>0)params.setMarginStart(Ui.dp(this,4));
+        row.addView(button,params); return button;
     }
     boolean willNavigate(){return FilePolicy.parent(current)!=null&&!busy&&!loading&&Shell.ready();}
     @Override public void onBackPressed(){

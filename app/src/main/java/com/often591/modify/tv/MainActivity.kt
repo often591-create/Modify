@@ -158,6 +158,18 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun actionButton() = Button(this, null, 0).apply {
+        gravity = android.view.Gravity.CENTER
+        isFocusable = true
+        minimumHeight = dp(50)
+        setPadding(dp(12), dp(8), dp(12), dp(8))
+        textSize = 15f
+        setTextColor(Ui.TEXT)
+        background = android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(Ui.KEY_PRESSED),
+            Ui.rounded(Ui.KEY, dp(12).toFloat()), null)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
@@ -170,10 +182,8 @@ class MainActivity : Activity() {
         root.addView(text(getString(R.string.remote_ui_same_wifi), 13f, Ui.SUB).apply { setPadding(0, dp(4), 0, dp(18)) })
 
         root.addView(text(getString(R.string.remote_ui_saved), 15f, Ui.SUB).apply { setPadding(0, 0, 0, dp(8)) })
-        root.addView(Button(this).apply {
+        root.addView(actionButton().apply {
             setText(com.often591.modify.R.string.pick_remote)
-            setTextColor(Ui.TEXT)
-            background = Ui.rounded(Ui.KEY, dp(12).toFloat())
             setOnClickListener {
                 val wifi = DeviceStore.all(this@MainActivity)
                 val ir = IrStore.all(this@MainActivity)
@@ -184,16 +194,12 @@ class MainActivity : Activity() {
                 }
             }
         })
-        root.addView(Button(this).apply {
+        root.addView(actionButton().apply {
             setText(com.often591.modify.R.string.tv_room)
-            setTextColor(Ui.TEXT)
-            background = Ui.rounded(Ui.KEY, dp(12).toFloat())
             setOnClickListener { rooms() }
         })
-        root.addView(Button(this).apply {
+        root.addView(actionButton().apply {
             setText(R.string.depth_ir)
-            setTextColor(Ui.TEXT)
-            background = Ui.rounded(Ui.KEY, dp(12).toFloat())
             setOnClickListener { inspectIr() }
         })
         savedList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -203,22 +209,16 @@ class MainActivity : Activity() {
         foundList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(foundList)
 
-        root.addView(Button(this).apply {
-            minimumHeight = dp(50)
+        root.addView(actionButton().apply {
             text = getString(R.string.remote_ui_manual)
-            setTextColor(Ui.TEXT)
-            background = Ui.rounded(Ui.KEY, dp(12).toFloat())
             setOnClickListener { manualAdd() }
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
 
         root.addView(text(getString(R.string.remote_ui_infrared), 15f, Ui.SUB).apply { setPadding(0, dp(26), 0, dp(8)) })
         irList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(irList)
-        root.addView(Button(this).apply {
-            minimumHeight = dp(50)
+        root.addView(actionButton().apply {
             text = getString(R.string.remote_ui_add_ir)
-            setTextColor(Ui.TEXT)
-            background = Ui.rounded(Ui.KEY, dp(12).toFloat())
             setOnClickListener { addIr() }
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
 
@@ -280,8 +280,10 @@ class MainActivity : Activity() {
 
     private fun refreshFound(devices: List<Device>) {
         foundList.removeAllViews()
-        val names = devices.map { "${it.type}/${it.name}" }.toSet()
-        val list = found.filterKeys { it !in names }.values
+        val list = if (found.isEmpty() || devices.isEmpty()) found.values else {
+            val names = devices.map { "${it.type}/${it.name}" }.toSet()
+            found.filterKeys { it !in names }.values
+        }
         if (!queued && discovery == null) foundList.addView(Button(this).apply {
             setText(R.string.remote_rescan)
             tag = "remote.rescan"

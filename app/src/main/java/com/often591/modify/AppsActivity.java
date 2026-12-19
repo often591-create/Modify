@@ -37,7 +37,7 @@ public final class AppsActivity extends Activity {
 
     private static final int EXPORT_FILE = 30;
     private static final class App {
-        final String label, pkg, match;
+        final String label, pkg;
         final int uid;
         final boolean system, enabled, installed;
         final AppTargetPolicy.Target reviewed;
@@ -52,7 +52,7 @@ public final class AppsActivity extends Activity {
             ApplicationInfo info=packageInfo.applicationInfo;
             reviewed=AppTargetSnapshot.describe(packageInfo);
             this.label = UNSAFE_LABEL.matcher(label).replaceAll(" ").trim();
-            uid=info.uid;pkg=info.packageName;match=(this.label+" "+pkg).toLowerCase(Locale.ROOT); system = AppOperations.system(info);
+            uid=info.uid;pkg=info.packageName;system = AppOperations.system(info);
             enabled = info.enabled; installed = AppOperations.installed(info);
             target=info.targetSdkVersion;
             debug=(info.flags&ApplicationInfo.FLAG_DEBUGGABLE)!=0;
@@ -60,10 +60,13 @@ public final class AppsActivity extends Activity {
             bytes=installed?AppDiagnostics.apkBytes(info.sourceDir,info.splitSourceDirs):-1;
             count=packageInfo.requestedPermissions==null?0:packageInfo.requestedPermissions.length;
             grants=AccessStore.describe(null,packageInfo,false);
-            StringBuilder terms=new StringBuilder(match).append(" ").append(uid);
-            if(packageInfo.requestedPermissions!=null)for(String perm:packageInfo.requestedPermissions)
-                if(perm!=null&&terms.length()<32000)terms.append(' ').append(perm.toLowerCase(Locale.ROOT));
-            lookup=terms.toString();
+            StringBuilder terms=new StringBuilder(label.length()+pkg.length()+16);
+            terms.append(this.label).append(' ').append(pkg).append(' ').append(uid);
+            if(packageInfo.requestedPermissions!=null)for(String perm:packageInfo.requestedPermissions){
+                if(terms.length()>=32000)break;
+                if(perm!=null)terms.append(' ').append(perm);
+            }
+            lookup=terms.toString().toLowerCase(Locale.ROOT);
         }
         final String lookup;
         int nGranted(){return grants==null||grants.known!=grants.declared?-1:Long.bitCount(grants.granted);}
@@ -583,7 +586,7 @@ public final class AppsActivity extends Activity {
         };
     }
     @Override protected void onResume() {
-        super.onResume(); Shell.listen(shellChanged); Shell.connect();
+        super.onResume(); Shell.listen(shellChanged);
         if (job != null) { job.observer=this::updateJob; updateJob(); }
         if (export != null) { export.observer=this::updateExport; updateExport(); }
         load();

@@ -198,8 +198,8 @@ public class MonitorActivity extends Activity {
     private void sampled(MonitorLoop.Topic topic,MonitorLoop.Sample sample,long sampledAt) {
         if (!active || isDestroyed() || isFinishing()) return;
         if (lastIdentity!=Shell.connectionIdentity()) { connectionChanged(); return; }
-        if (topic!=MonitorLoop.Topic.DEVICE && topic!=MonitorLoop.Topic.NETWORK && !Shell.ready())
-            sample=MonitorLoop.Sample.failure(S.get(R.string.mon_29, Shell.connectionMessage()));
+        boolean offline=topic!=MonitorLoop.Topic.DEVICE && topic!=MonitorLoop.Topic.NETWORK && lastIdentity==null;
+        if (offline) sample=MonitorLoop.Sample.failure(S.get(R.string.mon_29, Shell.connectionMessage()));
         String text=sample.text;
         if(topic==MonitorLoop.Topic.NETWORK){
             networkWindow.add(sample.ok ? sample.network : null);
@@ -216,7 +216,7 @@ public class MonitorActivity extends Activity {
             networkPrevious=sample.ok?sample.network:null;
         }
         if(topic==MonitorLoop.Topic.DEVICE)trend.addRam(sample.ok?sample.memoryPercent:null,sampledAt);
-        if (topic==MonitorLoop.Topic.CPU) {
+        if (topic==MonitorLoop.Topic.CPU && !offline) {
             Double point=sample.ok?sample.systemCpuPercent:null;
             if (sample.ok && sample.cpu != null) {
                 boolean adjacent=ReadingWindow.connects(previousCpuTime,sampledAt,topic.intervalMillis*multiplier);
@@ -241,10 +241,10 @@ public class MonitorActivity extends Activity {
             String friendly=sample.ok ? MonitorSummary.of(topic,text) : null;
             TextView body=bodies.get(topic);
             if (friendly != null) {
-                body.setTypeface(Typeface.DEFAULT); body.setMinLines(1); body.setMaxLines(12);
+                if(body.getMaxLines()!=12){body.setTypeface(Typeface.DEFAULT); body.setMinLines(1); body.setMaxLines(12);}
                 setTextIfChanged(body,friendly);
             } else {
-                body.setTypeface(Typeface.MONOSPACE); body.setMinLines(7); body.setMaxLines(7);
+                if(body.getMaxLines()!=7){body.setTypeface(Typeface.MONOSPACE); body.setMinLines(7); body.setMaxLines(7);}
                 setTextIfChanged(body,MonitorData.preview(text,6,topic==MonitorLoop.Topic.LOGS));
             }
         }

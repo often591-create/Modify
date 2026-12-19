@@ -53,8 +53,38 @@ public final class MonitorLoopTest {
     }
 
     public static void main(String[] args) throws Exception {
-        automaticCadence(); blockedWorkerAcrossInstances(); pausedLateResult(); delayedDeadlineAndFailure(); reentrantRestart();
+        offlineThenConnected(); automaticCadence(); blockedWorkerAcrossInstances(); pausedLateResult(); delayedDeadlineAndFailure(); reentrantRestart();
         System.out.println("Monitor loop regression checks passed: "+assertions);
+    }
+
+    private static void offlineThenConnected() throws Exception {
+        Ui ui=new Ui();
+        AtomicInteger dispatched=new AtomicInteger();
+        java.util.concurrent.atomic.AtomicBoolean online=new java.util.concurrent.atomic.AtomicBoolean();
+        List<Event> events=new ArrayList<>();
+        MonitorLoop.Source source=new MonitorLoop.Source(){
+            public MonitorLoop.Sample unavailable(MonitorLoop.Topic topic){
+                return online.get()||topic==MonitorLoop.Topic.DEVICE||topic==MonitorLoop.Topic.NETWORK
+                        ?null:MonitorLoop.Sample.failure("offline");
+            }
+            public MonitorLoop.Sample read(MonitorLoop.Topic topic,java.util.concurrent.atomic.AtomicBoolean cancelled){
+                dispatched.incrementAndGet();
+                return MonitorLoop.Sample.text("ok");
+            }
+        };
+        try(MonitorLoop.Workers workers=new MonitorLoop.Workers(ui)){
+            MonitorLoop loop=new MonitorLoop(ui,ui,workers,source,(topic,sample,stamp)->events.add(new Event(topic,sample,stamp)));
+            loop.start();
+            ui.await(()->events.size()==MonitorLoop.Topic.values().length,"show every status offline");
+            check(dispatched.get()==2,"only device and network need workers without a service");
+            ui.advance(1000);
+            ui.await(()->success(events,MonitorLoop.Topic.DEVICE)==2&&success(events,MonitorLoop.Topic.NETWORK)==2,"local metrics continue");
+            check(dispatched.get()==4,"offline retries must not schedule privileged work");
+            loop.stop();online.set(true);events.clear();loop.start();
+            ui.await(()->events.size()==MonitorLoop.Topic.values().length,"resume every topic on reconnect");
+            for(Event event:events)check(event.sample.ok,"no stale offline status");
+            loop.stop();
+        }
     }
 
     private static void automaticCadence() throws Exception {

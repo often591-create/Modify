@@ -13,6 +13,52 @@ import static org.junit.Assert.*;
 
 /** Run explicitly on an isolated emulator, with -e measure true. */
 public final class ToolCostTest {
+    @Test public void focusedTour() throws Exception {
+        android.os.Bundle args=InstrumentationRegistry.getArguments();
+        org.junit.Assume.assumeTrue("true".equals(args.getString("focus")));
+        Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        Module[] tools={Module.FILES,Module.APPS,Module.TV_REMOTE,Module.MONITOR};
+        int offset=Integer.parseInt(args.getString("offset","0"));
+        // Warm the process on an unrelated screen, as in the complete tour.
+        try(ActivityScenario<IntegrityActivity> warm=ActivityScenario.launch(IntegrityActivity.class)){
+            warm.onActivity(a->assertFalse(a.isFinishing()));
+        }
+        for(int pass=0;pass<3;pass++)for(int i=0;i<tools.length;i++){
+            Module m=tools[(offset+pass+i)%tools.length];
+            Intent intent=new Intent(c,m.screen()).putExtra("module",m.name()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            CostListener.Reading launch=new CostListener.Reading();
+            try(ActivityScenario<Activity> page=ActivityScenario.launch(intent)){
+                page.onActivity(a->assertEquals(m,ToolProfiles.owner(a)));
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+                launch.finish("open."+m.name());
+                if(pass==0 || m==Module.MONITOR){
+                    Thread.sleep(1000);
+                    CostListener.Reading idle=new CostListener.Reading();
+                    Thread.sleep(4000);
+                    idle.finish("stay."+m.name());
+                }
+                page.onActivity(a->assertFalse(a.isFinishing()));
+            }
+        }
+    }
+
+    @Test public void apkSizeIncludesSplitsAndRejectsIncompleteData() throws Exception {
+        Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        java.io.File part=java.io.File.createTempFile("split",".apk",c.getCacheDir());
+        String base=c.getApplicationInfo().sourceDir;
+        long bytes=new java.io.File(base).length();
+        try {
+            assertTrue(bytes>0);
+            assertEquals(bytes,AppDiagnostics.apkBytes(base,null));
+            assertEquals(-1,AppDiagnostics.apkBytes(base,new String[]{part.getPath()}));
+            try(java.io.FileOutputStream out=new java.io.FileOutputStream(part)){out.write(new byte[17]);}
+            assertEquals(bytes+17,AppDiagnostics.apkBytes(base,new String[]{part.getPath()}));
+            assertEquals(-1,AppDiagnostics.apkBytes(c.getCacheDir().getPath(),null));
+            assertEquals(-1,AppDiagnostics.apkBytes(base,new String[]{null}));
+        } finally {assertTrue(part.delete());}
+        assertEquals(-1,AppDiagnostics.apkBytes(base,new String[]{part.getPath()}));
+    }
+
     @Test public void workload() throws Exception {
         org.junit.Assume.assumeTrue("true".equals(InstrumentationRegistry.getArguments().getString("measure")));
         Context c = InstrumentationRegistry.getInstrumentation().getTargetContext();

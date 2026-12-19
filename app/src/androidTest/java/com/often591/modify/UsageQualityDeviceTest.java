@@ -15,16 +15,19 @@ public class UsageQualityDeviceTest {
 
     @Test public void clockDigitsFitSmallAndLargeScreens(){
         InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
+            android.widget.FrameLayout host=new android.widget.FrameLayout(app);
             ClockDigits clock=new ClockDigits(app);
             clock.setIncludeFontPadding(false);
             clock.setMaxLines(1);
+            clock.setGravity(android.view.Gravity.CENTER);
             clock.setFontFeatureSettings("tnum");
+            host.addView(clock,new android.widget.FrameLayout.LayoutParams(-1,-1));
             for(int w:new int[]{480,1080,2400})for(String text:new String[]{"23:59:59","12:59:59 PM","99:59:59.9","下午 11:59:59"}){
                 clock.setText(text);
                 int height=w/3;
-                clock.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),
+                host.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));
-                clock.layout(0,0,w,height);
+                host.layout(0,0,w,height);
                 android.text.Layout layout=clock.getLayout();
                 assertEquals(text,text.length(),layout.getLineEnd(0));
                 assertEquals(text,0,layout.getEllipsisCount(0));

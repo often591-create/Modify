@@ -134,6 +134,12 @@ public final class ShizukuInstallTest {
         }
     }
 
+    @Test public void test00_surfaceLayerReadThroughShizuku() throws Exception {
+        Shell.Result result=io(()->Shell.runNow("dumpsys","SurfaceFlinger","--list"));
+        assertTrue("Layer list unavailable",result.ok&&!result.output.trim().isEmpty()&&!result.output.contains("Permission Denial"));
+        assertNull(io(()->new GameFrames().read("com.often591.modify.absentfixture")));
+    }
+
     @Test public void test01_privateApkInstallsWithProgressAndVerifiedPackageVersion() throws Exception {
         Transfer progress = new Transfer(); Shell.Result result = install(progress);
         assertTrue(result.output, result.ok); progress.assertHealthy();

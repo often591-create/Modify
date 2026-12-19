@@ -349,10 +349,10 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
                 .setNegativeButton(android.R.string.cancel,null).show();
         });
         button(top,R.string.studio_metrics,()->{
-            boolean[] flags=new boolean[PulseBoard.LABEL.length];
+            boolean[] flags=new boolean[PulseBoard.LOCAL];
             for(int i=0;i<flags.length;i++)flags[i]=(mask&(1<<i))!=0;
             new AlertDialog.Builder(this).setTitle(R.string.studio_metrics)
-                .setMultiChoiceItems(PulseBoard.LABEL,flags,(d,i,on)->flags[i]=on)
+                .setMultiChoiceItems(Arrays.copyOf(PulseBoard.LABEL,PulseBoard.LOCAL),flags,(d,i,on)->flags[i]=on)
                 .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->{
                     int next=0;for(int i=0;i<flags.length;i++)if(flags[i])next|=1<<i;
                     if(next==0){toast(R.string.studio_failed);return;}
@@ -366,6 +366,8 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
                 d.dismiss();prefs.edit().putInt("cadence2",n).apply();draw();
             }).show());
         check(top,R.string.studio_hud,"float2",false);note(top,R.string.studio_hudnote);
+        button(top,R.string.meter_setup,()->MeterSetup.show(this));
+        note(top,R.string.meter_scope);
         overlay=Ui.button(top,getString(R.string.field_overlay),v->{
             if(!FloatingMonitor.running&&getString(R.string.field_stop).contentEquals(((Button)v).getText())){
                 refreshOverlay();return;
@@ -375,12 +377,12 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
         overlay.setTag("monitor.external");refreshOverlay();
         button(top,R.string.trace_overlay,()->{
             TraceReview log=TraceReview.overlay;
-            TraceReview.show(this,log.times,log.rows,14|(prefs.getBoolean("pro",false)?256:0),true);
+            TraceReview.show(this,log.times,log.rows,14|FloatingMonitor.measuredMask|(prefs.getBoolean("pro",false)?256:0),true);
         });
         button(top,R.string.trace_clear,()->new AlertDialog.Builder(this)
             .setTitle(R.string.trace_clear).setMessage(R.string.trace_retention)
             .setNegativeButton(android.R.string.cancel,null)
-            .setPositiveButton(android.R.string.ok,(dialog,id)->TraceReview.overlay.clear()).show());
+            .setPositiveButton(android.R.string.ok,(dialog,id)->FloatingMonitor.clearTrace()).show());
         button(top,R.string.studio_devicesample,()->{
             if(history.isEmpty()){toast(R.string.studio_nodata);return;}
             StringBuilder csv=new StringBuilder("unix_ms");

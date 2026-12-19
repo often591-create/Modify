@@ -987,6 +987,78 @@ public final class DepthDeviceTest {
             call(a,"closeAll");assertNull(get(a,"client"));assertTrue(DepthDeviceTest.<Map<?,?>>get(a,"standby").isEmpty());
         });
     }
+    @Test public void meterOptionsRejectInvalidPackagesAndReset(){
+        try{
+            screen(StudioActivity.class,a->{
+                assertTrue(a.getWindow().getDecorView().findViewWithTag("studio.tab.1").performClick());
+                click(a,R.string.meter_setup);
+            },a->{
+                View form=top();
+                EditText input=form.findViewWithTag("meter.package");
+                input.setText("not a package");ok();
+                assertNotNull(input.getError());input.setText("");
+                List<android.widget.CheckBox> choices=new ArrayList<>();
+                collect(form,android.widget.CheckBox.class,choices);
+                android.widget.CheckBox choose=choices.stream()
+                    .filter(c->c.getText().toString().equals(a.getString(R.string.meter_energy))).findFirst().get();
+                choose.setChecked(true);assertTrue(form.findViewById(android.R.id.button1).performClick());
+            },a->{
+                assertTrue(MeterSetup.power);assertEquals("",MeterSetup.target);click(a,R.string.meter_setup);
+            },a->assertTrue(top().findViewById(android.R.id.button3).performClick()),
+              a->assertFalse(MeterSetup.power));
+        }finally{inst.runOnMainSync(()->{MeterSetup.power=false;MeterSetup.target="";});}
+    }
+
+    private static AdbClient fixtureTarget(String model){
+        java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+        int id=1;
+        for(String result:new String[]{model,"15","level: 82\nscale: 100\ntemperature: 311\nvoltage: 4130"}){
+            for(int cmd:new int[]{AdbClient.OKAY,AdbClient.WRTE,AdbClient.CLSE}){
+                byte[] packet=AdbClient.encode(cmd,100,id,cmd==AdbClient.WRTE?
+                    result.getBytes(java.nio.charset.StandardCharsets.UTF_8):new byte[0]);
+                bytes.write(packet,0,packet.length);
+            }
+            id++;
+        }
+        java.io.ByteArrayInputStream stream=new java.io.ByteArrayInputStream(bytes.toByteArray());
+        AdbClient client=new AdbClient(new AdbTransport(){
+            public int read(byte[] b,int start,int n,int timeout){return stream.read(b,start,n);}
+            public void write(byte[] b,int start,int n,int timeout){}
+            public void close(){}
+        },null,"fixture");
+        set(client,"connected",true);
+        return client;
+    }
+    @Test public void fleetReadsThreeAndKeepsHealthySessions() throws Exception{
+        try(ActivityScenario<AdbHostActivity> screen=ActivityScenario.launch(AdbHostActivity.class)){
+            settle();
+            screen.onActivity(a->{
+                set(a,"client",fixtureTarget("Model A"));set(a,"endpoint","192.168.1.2:5555");
+                Map<String,AdbClient> waiting=get(a,"standby");
+                waiting.put("192.168.1.3:5555",fixtureTarget("Model B"));
+                waiting.put("192.168.1.4:5555",offline());
+                DepthDeviceTest.<EditText>get(a,"hostInput").setText("192.168.1.2");
+                DepthDeviceTest.<EditText>get(a,"portInput").setText("5555");
+                click(a,R.string.meter_fleet);
+            });
+            settle();screen.onActivity(a->{
+                assertTrue(texts().contains("192.168.1.4:5555"));
+                assertTrue(DepthDeviceTest.<Map<?,?>>get(a,"reports").isEmpty());ok();
+            });
+            boolean[] busy={true};
+            for(int i=0;i<80&&busy[0];i++){
+                Thread.sleep(50);screen.onActivity(a->busy[0]=get(a,"busy"));
+            }
+            screen.onActivity(a->{
+                assertFalse(busy[0]);
+                assertEquals(1,DepthDeviceTest.<Map<?,?>>get(a,"standby").size());
+                assertEquals(2,DepthDeviceTest.<Map<?,?>>get(a,"reports").size());
+                String value=DepthDeviceTest.<TextView>get(a,"output").getText().toString();
+                assertTrue(value.contains("Model A")&&value.contains("Model B")&&value.contains("31.1°C"));
+                assertTrue(value.contains(a.getString(R.string.studio_failed)));
+            });
+        }
+    }
     @Test public void fieldOverlayRequiresExplicitConfirmation(){
         screen(StudioActivity.class,a->{
             assertFalse(FloatingMonitor.running);FloatingMonitor.offer(a);
@@ -1065,7 +1137,7 @@ public final class DepthDeviceTest {
         Intent intent=new Intent(c,FloatingMonitor.class);
         try(ActivityScenario<StudioActivity> s=ActivityScenario.launch(StudioActivity.class)){
             try{
-                s.onActivity(a->FloatingMonitor.offer(a));settle();
+                s.onActivity(a->{MeterSetup.power=true;FloatingMonitor.offer(a);});settle();
                 s.onActivity(a->ok());settle();
                 for(int i=0;i<40&&!FloatingMonitor.running;i++)Thread.sleep(100);
                 assertTrue(FloatingMonitor.running);
@@ -1084,12 +1156,14 @@ public final class DepthDeviceTest {
                     assertFalse(log.rows.isEmpty());
                     assertTrue(Double.isFinite(log.rows.get(0)[1]));
                     assertTrue(Double.isNaN(log.rows.get(0)[4]));
+                    assertTrue(Double.isFinite(log.rows.get(0)[13]));
+                    assertTrue((FloatingMonitor.measuredMask&PulseBoard.ENERGY)!=0);
                 });
                 assertTrue(shown[0]);s.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
                 s.onActivity(a->FloatingMonitor.offer(a));settle();
                 for(int i=0;i<40&&FloatingMonitor.running;i++)Thread.sleep(100);
                 assertFalse(FloatingMonitor.running);
-            }finally{c.stopService(intent);}
+            }finally{inst.runOnMainSync(()->MeterSetup.power=false);c.stopService(intent);}
         }
     }
 

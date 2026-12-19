@@ -32,12 +32,13 @@ public final class Notify {
 
     public static void channels(Context c) {
         NotificationManager m = manager(c);
-        m.createNotificationChannel(new NotificationChannel(MONITOR, c.getString(R.string.wd_ch_monitor), NotificationManager.IMPORTANCE_LOW));
-        m.createNotificationChannel(new NotificationChannel(ALERT, c.getString(R.string.wd_ch_alert), NotificationManager.IMPORTANCE_HIGH));
-        m.createNotificationChannel(new NotificationChannel(RECORD, c.getString(R.string.wd_ch_record), NotificationManager.IMPORTANCE_LOW));
-        m.createNotificationChannel(new NotificationChannel(OBSERVE, c.getString(R.string.wd_ch_observe), NotificationManager.IMPORTANCE_LOW));
-        m.createNotificationChannel(new NotificationChannel(DOWNLOAD, c.getString(R.string.wd_ch_download), NotificationManager.IMPORTANCE_LOW));
-        m.createNotificationChannel(new NotificationChannel(DONE, c.getString(R.string.wd_ch_done), NotificationManager.IMPORTANCE_DEFAULT));
+        m.createNotificationChannels(java.util.Arrays.asList(
+            new NotificationChannel(MONITOR, c.getString(R.string.wd_ch_monitor), NotificationManager.IMPORTANCE_LOW),
+            new NotificationChannel(ALERT, c.getString(R.string.wd_ch_alert), NotificationManager.IMPORTANCE_HIGH),
+            new NotificationChannel(RECORD, c.getString(R.string.wd_ch_record), NotificationManager.IMPORTANCE_LOW),
+            new NotificationChannel(OBSERVE, c.getString(R.string.wd_ch_observe), NotificationManager.IMPORTANCE_LOW),
+            new NotificationChannel(DOWNLOAD, c.getString(R.string.wd_ch_download), NotificationManager.IMPORTANCE_LOW),
+            new NotificationChannel(DONE, c.getString(R.string.wd_ch_done), NotificationManager.IMPORTANCE_DEFAULT)));
     }
 
     public static boolean allowed(Context c) {

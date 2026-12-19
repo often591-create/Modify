@@ -16,6 +16,19 @@ public final class FloatingMonitor extends Service {
     static final String STOP="com.often591.modify.STOP_PULSE";
     static final int ID=21831;
     static volatile boolean running;
+    static int measuredMask;
+    private static final BatteryWindow discharge=new BatteryWindow();
+    static void clearTrace(){TraceReview.overlay.clear();discharge.clear();if(!running)measuredMask=0;}
+    private final GameFrames frames=new GameFrames();
+    private String target="";
+    private boolean probing;
+    private long nextProbe;
+    private String gameLine="";
+    private String deviceLine="";
+    private void paint(){
+        String line=deviceLine+gameLine;
+        if(!line.contentEquals(text.getText()))text.setText(line);
+    }
     private static java.lang.ref.WeakReference<StudioActivity> observer=new java.lang.ref.WeakReference<>(null);
     static void listen(StudioActivity a){observer=new java.lang.ref.WeakReference<>(a);}
     static void unlisten(StudioActivity a){if(observer.get()==a)observer.clear();}
@@ -28,7 +41,12 @@ public final class FloatingMonitor extends Service {
         Intent service=new Intent(a,FloatingMonitor.class);
         if(running){a.stopService(service);return;}
         boolean allowed=Settings.canDrawOverlays(a);
-        new AlertDialog.Builder(a).setTitle(R.string.field_overlay).setMessage(a.getString(R.string.field_outside)+"\n"+a.getString(R.string.trace_retention))
+        String game=MeterSetup.target;
+        if(!game.isEmpty()&&(!PulseBoard.prefs(a).getBoolean("pro",false)||!Shell.ready())){
+            Toast.makeText(a,R.string.meter_shell,Toast.LENGTH_LONG).show();Shell.connect();return;
+        }
+        String detail=(game.isEmpty()?"":"\nFPS · "+game)+(MeterSetup.power?"\n"+a.getString(R.string.meter_energy):"");
+        new AlertDialog.Builder(a).setTitle(R.string.field_overlay).setMessage(a.getString(R.string.field_outside)+"\n"+a.getString(R.string.trace_retention)+detail)
             .setNegativeButton(android.R.string.cancel,null)
             .setPositiveButton(allowed?R.string.field_start:R.string.field_grant,(d,w)->{
                 try{
@@ -74,7 +92,9 @@ public final class FloatingMonitor extends Service {
             if(Build.VERSION.SDK_INT>=33)registerReceiver(screen,filter,RECEIVER_NOT_EXPORTED);else registerReceiver(screen,filter);
             registered=true;
             attach();
-            TraceReview.overlay.clear();
+            clearTrace();
+            target=MeterSetup.target;
+            measuredMask=(MeterSetup.power?PulseBoard.POWER|PulseBoard.ENERGY:0)|(target.isEmpty()?0:PulseBoard.GAME);
             update(true);expires=SystemClock.elapsedRealtime()+1800000;
             read();
         }catch(RuntimeException unavailable){
@@ -128,22 +148,28 @@ public final class FloatingMonitor extends Service {
         try{
             if(!Settings.canDrawOverlays(this)||SystemClock.elapsedRealtime()>=expires||
                getSystemService(KeyguardManager.class).isKeyguardLocked()){stopSelf();return;}
-            double[] d=PulseBoard.device(this);
+            int period=target.isEmpty()?Math.max(2000,PulseBoard.period(this)):1000;
+            double[] d=PulseBoard.device(this,14|measuredMask,discharge,period);
             TraceReview.overlay.add(System.currentTimeMillis(),d);
             String line="RAM  "+PulseBoard.value(1,d[1])+"\n"+PulseBoard.value(2,d[2])+"   "+PulseBoard.value(3,d[3]);
+            if((measuredMask&PulseBoard.POWER)!=0){
+                line+="\n"+PulseBoard.value(14,d[14])+"   "+PulseBoard.value(15,d[15]);
+            }
             Object identity=Shell.connectionIdentity();
+            if(!target.isEmpty())probe(identity,d);
             if(identity!=source){previous=null;source=identity;system=Double.NaN;}
             if(identity!=null&&PulseBoard.prefs(this).getBoolean("pro",false)){
                 line+="\nCPU  "+PulseBoard.value(8,system);
-                if(!pending){
-                    pending=true;system=Double.NaN;
+                if(!pending&&SystemClock.elapsedRealtime()>=nextProbe){
+                    nextProbe=SystemClock.elapsedRealtime()+Math.max(1900,PulseBoard.period(this)-100);
+                    pending=true;
                     Shell.background(()->{
                         MonitorLoop.Sample sample;
                         try{sample=new MonitorReader(this).read(MonitorLoop.Topic.CPU,stopped);}
                         catch(RuntimeException e){sample=null;}
                         MonitorLoop.Sample result=sample;
                         ui.post(()->{
-                            pending=false;
+                            pending=false;system=Double.NaN;
                             if(stopped.get()||result==null||identity!=Shell.connectionIdentity())return;
                             Double cpu=result.systemCpuPercent!=null?result.systemCpuPercent:MonitorData.usage(previous,result.cpu);
                             previous=result.cpu;system=cpu==null?Double.NaN:cpu;
@@ -152,9 +178,38 @@ public final class FloatingMonitor extends Service {
                     });
                 }
             }
-            if(!line.contentEquals(text.getText()))text.setText(line);
-            ui.postDelayed(this::read,Math.max(2000,PulseBoard.period(this)));
+            deviceLine=line;paint();
+            ui.postDelayed(this::read,period);
         }catch(RuntimeException e){stopSelf();}
+    }
+    private void probe(Object identity,double[] row){
+        if(gameLine.isEmpty())gameLine="\nFPS  —";
+        if(identity==null||!PulseBoard.prefs(this).getBoolean("pro",false)){
+            gameLine="\n"+getString(R.string.meter_shell);return;
+        }
+        if(probing){gameLine="\nFPS  —";return;}
+        probing=true;
+        String pkg=target;
+        long started=SystemClock.elapsedRealtime();
+        Shell.background(()->{
+            GameFrames.Sample reading=null;
+            try{
+                if(!stopped.get()&&identity==Shell.connectionIdentity()&&PulseBoard.prefs(this).getBoolean("pro",false))
+                    reading=frames.read(pkg);
+            }catch(RuntimeException ignored){}
+            GameFrames.Sample s=reading;
+            ui.post(()->{
+                probing=false;
+                if(stopped.get())return;
+                if(identity!=Shell.connectionIdentity()||!PulseBoard.prefs(this).getBoolean("pro",false)
+                        ||s==null||SystemClock.elapsedRealtime()-started>1000||!TraceReview.overlay.rows.contains(row)){
+                    gameLine="\nFPS  —";paint();return;
+                }
+                row[18]=s.fps;row[19]=s.p95;row[20]=s.slow;row[21]=s.intervals;
+                gameLine="\n"+PulseBoard.number(s.fps)+" FPS   P95 "+PulseBoard.value(19,s.p95);
+                paint();
+            });
+        });
     }
     @Override public void onDestroy(){
         update(false);stopped.set(true);ui.removeCallbacksAndMessages(null);

@@ -351,7 +351,9 @@ public final class IntegrityActivity extends Activity {
         selectA.setEnabled(idle); selectB.setEnabled(idle && a != null);
         cancel.setEnabled(active != null && !active.cancelled.get());
         copy256.setEnabled(a != null); copy512.setEnabled(a != null);
-        resultA.setText(format(a)); resultB.setText(format(b));
+        String first=format(a),second=format(b);
+        if(!first.contentEquals(resultA.getText()))resultA.setText(first);
+        if(!second.contentEquals(resultB.getText()))resultB.setText(second);
         StringBuilder message = new StringBuilder();
         String raw = expected.getText().toString();
         if (!raw.trim().isEmpty()) {
@@ -364,7 +366,7 @@ public final class IntegrityActivity extends Activity {
             if (message.length() > 0) message.append('\n');
             message.append(getString(a.sameContent(b) ? R.string.integrity_same : R.string.integrity_different));
         }
-        verdict.setText(message.toString());
+        if(!message.toString().contentEquals(verdict.getText()))verdict.setText(message.toString());
         differences.setEnabled(idle&&a!=null&&(b!=null||FileIntegrity.expected(raw)!=null));
         binary.setEnabled(idle&&a!=null&&b!=null&&sourceA!=null&&sourceB!=null);
     }

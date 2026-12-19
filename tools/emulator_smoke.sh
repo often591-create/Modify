@@ -156,7 +156,7 @@ run_suite() {
   stage "$result_name: start (360s instrumentation budget)"
   timeout --kill-after=5s 20s adb -e logcat -c || true
   set +e
-  timeout --kill-after=5s 360s adb -e shell am instrument -w -r "$@" com.often591.modify.test/androidx.test.runner.AndroidJUnitRunner |
+  timeout --kill-after=5s 360s adb -e shell am instrument -w -r -e listener com.often591.modify.CostListener "$@" com.often591.modify.test/androidx.test.runner.AndroidJUnitRunner |
     timeout --kill-after=5s 375s tee "smoke-results/$result_name.txt"
   local pipeline_codes=("${PIPESTATUS[@]}")
   local code=${pipeline_codes[0]}

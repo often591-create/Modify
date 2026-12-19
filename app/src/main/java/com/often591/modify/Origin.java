@@ -144,11 +144,11 @@ public final class Origin extends Visibility {
                         }
                     });
                     animation.start();
-                    // Include launch time in the movement, retaining at least 80% of the
+                    // Include launch time in the movement, retaining at least 90% of the
                     // configured animation even on a slow start. Never seek a restored page.
                     long elapsed=android.os.SystemClock.uptimeMillis()-started;
                     if(started>0&&elapsed>0&&elapsed<1000)
-                        animation.setCurrentPlayTime(Math.min(elapsed,animation.getDuration()/5));
+                        animation.setCurrentPlayTime(Math.min(elapsed,animation.getDuration()/10));
                     return true;
                 }
             });

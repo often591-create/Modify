@@ -97,10 +97,17 @@ public final class IdleFramesTest {
                     inst.sendStatus(2,result);
                     Thread.sleep(650);
                 }finally{
+                    long[] back={0};
                     inst.runOnMainSync(()->{
                         monitor.removeLifecycleCallback(hook);
-                        if(target[0]!=null)target[0].finishAfterTransition();
+                        if(target[0]!=null){
+                            back[0]=SystemClock.elapsedRealtimeNanos();
+                            target[0].finishAfterTransition();
+                        }
                     });
+                    Bundle markers=new Bundle();
+                    markers.putString("motionWindow",m.name()+","+r+","+at[0]+","+at[3]+","+back[0]);
+                    inst.sendStatus(2,markers);
                     // Closing ActivityScenario during the return transition races STARTED.
                     Thread.sleep(700);
                     long deadline=SystemClock.uptimeMillis()+5000;

@@ -160,7 +160,7 @@ public final class WorkbenchActivity extends Activity {
         gap(hero,18);
         Button add=Ui.control(this);
         add.setText(R.string.bench_pick);add.setAllCaps(false);add.setTextSize(15);
-        add.setMinimumHeight(dp(this,50));add.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
+        add.setMinimumHeight(dp(this,50));add.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
         surface(add,Color.WHITE,14,false);add.setTextColor(0xff163d99);pad(add,16,12);
         add.setOnClickListener(v->{Motion.tap(v);pick();});
         LinearLayout.LayoutParams bounds=lp(-1,-2);

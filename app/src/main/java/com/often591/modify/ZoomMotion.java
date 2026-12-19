@@ -18,8 +18,8 @@ import android.widget.ImageView;
 final class ZoomMotion {
     static final int CLASSIC=0, CRISP=1, FLOAT=2, SPRING=3, SOFT=4;
     static final String KEY="zoomStyle";
-    private static final int[] OPEN={300,270,380,460,420}, CLOSE={250,220,310,340,355};
-    private static final float[] DEPTH={0,.035f,.055f,.065f,.09f};
+    private static final int[] OPEN={300,270,380,460,360}, CLOSE={250,220,310,340,300};
+    private static final float[] DEPTH={0,.035f,.055f,.065f,.065f};
     static int safe(int mode){return mode>=0&&mode<=SOFT?mode:SOFT;}
     static int current(Context c){return safe(ToolProfiles.choice(c,KEY,SOFT));}
     static int duration(int mode,int speed,boolean opening){
@@ -33,7 +33,7 @@ final class ZoomMotion {
             case CRISP:return new PathInterpolator(.14f,.82f,.27f,1f);
             case FLOAT:return new PathInterpolator(.22f,.53f,.27f,1f);
             case SPRING:return new PathInterpolator(.2f,.85f,.28f,1f);
-            case SOFT:return new PathInterpolator(.25f,.1f,.16f,1f);
+            case SOFT:return new PathInterpolator(.22f,.18f,.18f,1f);
             default:return AnimationUtils.loadInterpolator(c,android.R.interpolator.fast_out_slow_in);
         }
     }
@@ -115,7 +115,7 @@ final class ZoomMotion {
                 back.setScaleX(sx*(1-depth));back.setScaleY(sy*(1-depth));
                 back.setAlpha(alpha*(1-depth*3f));
             }
-            if(glyph!=null){
+            if(glyph!=null && (travel<.28f || glyph.getAlpha()>0f)){
                 float grow=1+Math.max(0,travel)*1.65f;
                 glyph.setScaleX(grow);glyph.setScaleY(grow);
                 glyph.setTranslationX(v.getLeft()+w*.5f+x-size*.5f);

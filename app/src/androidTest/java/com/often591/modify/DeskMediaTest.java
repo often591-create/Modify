@@ -45,6 +45,9 @@ public final class DeskMediaTest {
     private void shot(String name) throws Exception {
         Bitmap bitmap=inst.getUiAutomation().takeScreenshot();
         assertNotNull(bitmap);
+        int top=bitmap.getPixel(bitmap.getWidth()/2,3);
+        if(name.equals("clock-black"))assertTrue(Color.red(top)<10);
+        if(name.equals("clock-photo"))assertTrue(Color.red(top)>225);
         try(OutputStream out=new FileOutputStream(new File(app.getExternalFilesDir(null),name+".png"))){
             assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,out));
         }finally{bitmap.recycle();}
@@ -85,6 +88,10 @@ public final class DeskMediaTest {
                     TextView v=digits(a);
                     View root=a.getWindow().getDecorView();
                     assertTrue(root.getWidth()>root.getHeight());
+                    assertNull(a.getActionBar());
+                    int[] xy=new int[2];
+                    ((ClockStage)field(a,"stage")).getLocationOnScreen(xy);
+                    assertEquals(0,xy[1]);
                     assertTrue((a.getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)!=0);
                     assertFalse(root.getRootWindowInsets().isVisible(WindowInsets.Type.statusBars()));
                     assertFalse(root.getRootWindowInsets().isVisible(WindowInsets.Type.navigationBars()));
@@ -93,6 +100,7 @@ public final class DeskMediaTest {
                     TextView date=root.findViewWithTag("clock.date");
                     assertTrue(date.isShown()&&date.getTop()>=v.getBottom());
                     assertEquals(0,date.getLayout().getEllipsisCount(0));
+                    assertTrue(date.getLayout().getLineWidth(0)<root.getWidth()*.8f);
                     assertTrue(root.findViewWithTag("clock.settings").getAlpha()<.5f);
                     ((View)v.getParent()).performClick();
                 });
@@ -103,6 +111,7 @@ public final class DeskMediaTest {
                     a.onActivityResult(1305,-1,new Intent().setData(photo));
                 });
                 waitFor(s,a->digits(a).getCurrentTextColor()==0xff101418);
+                Thread.sleep(750);
                 shot("clock-photo");
                 s.recreate();
                 waitFor(s,a->digits(a).getCurrentTextColor()==0xff101418);

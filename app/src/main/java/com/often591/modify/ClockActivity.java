@@ -152,6 +152,7 @@ public final class ClockActivity extends Activity {
     @Override public Object onRetainNonConfigurationInstance(){return session;}
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         if(getLastNonConfigurationInstance() instanceof SessionClock)session=(SessionClock)getLastNonConfigurationInstance();
         setTitle(R.string.mod_clock_t);
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);

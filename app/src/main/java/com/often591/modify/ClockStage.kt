@@ -60,7 +60,13 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
         val box = LinearLayout(host).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(5),dp(4),dp(5),dp(4))
+            setPadding(dp(5),dp(12),dp(5),dp(30))
+            addOnLayoutChangeListener { _,left,_,right,_,_,_,_,_ ->
+                val gap = maxOf(dp(46), (right-left)/7)
+                for (line in arrayOf(date, world)) {
+                    if (line.paddingLeft != gap) line.setPadding(gap,0,gap,0)
+                }
+            }
         }
         time.tag = "clock.time"
         date.tag = "clock.date"
@@ -69,12 +75,13 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
             v.includeFontPadding = false
             v.maxLines = 1
             v.textDirection = TEXT_DIRECTION_LOCALE
-            v.setAutoSizeTextTypeUniformWithConfiguration(6, 2048, 1, android.util.TypedValue.COMPLEX_UNIT_PX)
+            val maxSize = if (v === time) 2048 else dp(44)
+            v.setAutoSizeTextTypeUniformWithConfiguration(6, maxSize, 1, android.util.TypedValue.COMPLEX_UNIT_PX)
         }
         time.textDirection = TEXT_DIRECTION_LTR
         time.fontFeatureSettings = "tnum"
         // Keep the date directly below the digits on tall tablets as well as wide phones.
-        box.addView(time, LinearLayout.LayoutParams(-1, 0, 3.6f))
+        box.addView(time, LinearLayout.LayoutParams(-1, 0, 4f))
         box.addView(date, LinearLayout.LayoutParams(-1, 0, 1f))
         box.addView(world, LinearLayout.LayoutParams(-1, 0, .75f))
         content.addView(box)

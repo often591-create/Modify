@@ -28,7 +28,7 @@ public final class FloatingMonitor extends Service {
         Intent service=new Intent(a,FloatingMonitor.class);
         if(running){a.stopService(service);return;}
         boolean allowed=Settings.canDrawOverlays(a);
-        new AlertDialog.Builder(a).setTitle(R.string.field_overlay).setMessage(R.string.field_outside)
+        new AlertDialog.Builder(a).setTitle(R.string.field_overlay).setMessage(a.getString(R.string.field_outside)+"\n"+a.getString(R.string.trace_retention))
             .setNegativeButton(android.R.string.cancel,null)
             .setPositiveButton(allowed?R.string.field_start:R.string.field_grant,(d,w)->{
                 try{
@@ -74,6 +74,7 @@ public final class FloatingMonitor extends Service {
             if(Build.VERSION.SDK_INT>=33)registerReceiver(screen,filter,RECEIVER_NOT_EXPORTED);else registerReceiver(screen,filter);
             registered=true;
             attach();
+            TraceReview.overlay.clear();
             update(true);expires=SystemClock.elapsedRealtime()+1800000;
             read();
         }catch(RuntimeException unavailable){
@@ -128,6 +129,7 @@ public final class FloatingMonitor extends Service {
             if(!Settings.canDrawOverlays(this)||SystemClock.elapsedRealtime()>=expires||
                getSystemService(KeyguardManager.class).isKeyguardLocked()){stopSelf();return;}
             double[] d=PulseBoard.device(this);
+            TraceReview.overlay.add(System.currentTimeMillis(),d);
             String line="RAM  "+PulseBoard.value(1,d[1])+"\n"+PulseBoard.value(2,d[2])+"   "+PulseBoard.value(3,d[3]);
             Object identity=Shell.connectionIdentity();
             if(identity!=source){previous=null;source=identity;system=Double.NaN;}
@@ -145,6 +147,7 @@ public final class FloatingMonitor extends Service {
                             if(stopped.get()||result==null||identity!=Shell.connectionIdentity())return;
                             Double cpu=result.systemCpuPercent!=null?result.systemCpuPercent:MonitorData.usage(previous,result.cpu);
                             previous=result.cpu;system=cpu==null?Double.NaN:cpu;
+                            if(PulseBoard.prefs(this).getBoolean("pro",false))d[8]=system;
                         });
                     });
                 }

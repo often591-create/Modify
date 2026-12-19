@@ -89,7 +89,10 @@ public class ModuleActivity extends Activity {
     }
     private android.widget.Spinner spinner(LinearLayout parent,int values){
         android.widget.Spinner s=new android.widget.Spinner(this);
-        s.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,getResources().getStringArray(values)));
+        ArrayAdapter<String> options=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,getResources().getStringArray(values));
+        options.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        s.setMinimumHeight(Ui.dp(this,48));
+        s.setAdapter(options);
         parent.addView(s,Desk.flex());
         s.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
             public void onItemSelected(android.widget.AdapterView<?> p,android.view.View v,int pos,long id){filter();}
@@ -222,12 +225,18 @@ public class ModuleActivity extends Activity {
                             ChangeLog.clearRestored(getApplicationContext()));
                 }).setNegativeButton(android.R.string.cancel,null).show();
     }
+    private int lastMode=-1,lastTime=-1;
+    private String lastQuery;
     private void filter(){
         if(!ready||busy||adapter==null)return;
         int mode=stateFilter.getSelectedItemPosition(),time=period.getSelectedItemPosition();
+        String input=query.getText().toString();
+        // Initial spinner callbacks can arrive after the result has already been bound.
+        if(mode==lastMode&&time==lastTime&&input.equals(lastQuery))return;
+        lastMode=mode;lastTime=time;lastQuery=input;
         long days=time==1?1:time==2?7:time==3?30:0;
         long now=System.currentTimeMillis();
-        SmartQuery q=query.length()==0?null:new SmartQuery(query.getText().toString(),false,false);
+        SmartQuery q=query.length()==0?null:new SmartQuery(input,false,false);
         indices.clear();adapter.setNotifyOnChange(false);adapter.clear();
         for(int i=0;i<positions.size();i++){
             int index=positions.get(i);
@@ -263,7 +272,7 @@ public class ModuleActivity extends Activity {
                 }
                 Shell.ui(() -> {
                     if (isDestroyed()||isFinishing()) return;
-                    busy=false;ready=true;records=list;this.positions=positions;labels=rows;filter();buttons();
+                    busy=false;ready=true;records=list;lastQuery=null;this.positions=positions;labels=rows;filter();buttons();
                     String wanted=getIntent().getStringExtra("review.id");
                     if(wanted!=null){
                         getIntent().removeExtra("review.id");

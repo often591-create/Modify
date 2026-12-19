@@ -359,6 +359,7 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
                     prefs.edit().putInt("metrics2",next).apply();draw();
                 }).show();
         });
+        button(top,R.string.trace_review,()->TraceReview.show(this,times,history,mask,false));
         note(top,R.string.field_heat);
         button(top,R.string.studio_clock,()->new AlertDialog.Builder(this).setTitle(R.string.studio_clock)
             .setSingleChoiceItems(new String[]{"1 s","2 s","5 s"},prefs.getInt("cadence2",0),(d,n)->{
@@ -372,6 +373,14 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
             FloatingMonitor.offer(this);
         });
         overlay.setTag("monitor.external");refreshOverlay();
+        button(top,R.string.trace_overlay,()->{
+            TraceReview log=TraceReview.overlay;
+            TraceReview.show(this,log.times,log.rows,14|(prefs.getBoolean("pro",false)?256:0),true);
+        });
+        button(top,R.string.trace_clear,()->new AlertDialog.Builder(this)
+            .setTitle(R.string.trace_clear).setMessage(R.string.trace_retention)
+            .setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton(android.R.string.ok,(dialog,id)->TraceReview.overlay.clear()).show());
         button(top,R.string.studio_devicesample,()->{
             if(history.isEmpty()){toast(R.string.studio_nodata);return;}
             StringBuilder csv=new StringBuilder("unix_ms");

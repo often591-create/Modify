@@ -11,6 +11,9 @@ final class MetricReport {
         return html(times,data,mask,null,0,new String[]{"System and window","App CPU uses 100% per core. FPS and frame timing refer to this window. A dash means no reading. Charts follow sample order.","Minimum","Average","Maximum","Reference","Latest","Change"});
     }
     static String html(List<Long> times,List<double[]> data,int mask,double[] reference,long at,String[] copy){
+        return html(times,data,mask,reference,at,copy,null);
+    }
+    static String html(List<Long> times,List<double[]> data,int mask,double[] reference,long at,String[] copy,String notes){
         if(times.size()!=data.size()||times.isEmpty()||times.size()>60)throw new IllegalArgumentException();
         StringBuilder out=new StringBuilder("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width, initial-scale=1'><title>Modify · Telemetry</title>"
             +"<style>body{font:16px/1.5 system-ui;margin:4% auto;padding:0 16px;max-width:980px;color:#162b47;background:#f4f7fa}header,article{padding:22px;border-radius:20px;background:white}header{background:#142942;color:white}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:20px 0}h2{font-size:18px;margin:0}p{color:#40536b}svg{width:100%;height:106px}table{border-collapse:collapse;white-space:nowrap}td,th{padding:6px;border-bottom:1px solid #d2dae4;text-align:right}div{overflow:auto}</style>"
@@ -18,6 +21,7 @@ final class MetricReport {
             .append(new Date(times.get(0))).append(" → ").append(new Date(times.get(times.size()-1))).append("</header>")
             .append("<p>").append(BatchFlow.html(copy[1])).append("</p>");
         if(reference!=null)out.append("<p>").append(BatchFlow.html(copy[5])).append(" · ").append(new Date(at)).append("</p>");
+        if(notes!=null)out.append("<pre style='white-space:pre-wrap'>").append(BatchFlow.html(notes)).append("</pre>");
         out.append("<section>");
         StringBuilder table=new StringBuilder("<div><table><tr><th>Unix ms</th>");
         for(int i=0;i<PulseBoard.LABEL.length;i++)if((mask&(1<<i))!=0){

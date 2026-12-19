@@ -62,9 +62,14 @@ public final class WorkbenchActivity extends Activity {
         state.putParcelableArrayList("checked",new ArrayList<>(session.picked));
     }
     @Override protected void onStart(){
-        super.onStart();session.refresh=this::render;session.progress=this::progress;render();
+        super.onStart();session.refresh=this::render;session.progress=this::progress;
+        // A cancelled picker or a trip through Recents cannot change an idle empty session.
+        if(!emptyAtStop || !session.items.isEmpty() || session.busy())render();
+        emptyAtStop=false;
     }
+    private boolean emptyAtStop;
     @Override protected void onStop(){
+        emptyAtStop=session.items.isEmpty()&&!session.busy()&&body.getChildCount()>0;
         session.refresh=null;session.progress=null;super.onStop();
     }
     @Override protected void onDestroy(){

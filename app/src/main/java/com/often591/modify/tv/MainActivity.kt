@@ -27,18 +27,23 @@ class MainActivity : Activity() {
     private lateinit var irList: LinearLayout
     private val found = LinkedHashMap<String, Found>()
     private var discovery: Discovery? = null
+    private val beginDiscovery = Runnable { discovery?.start() }
     private val finishScan = Runnable {
+        foundList.removeCallbacks(beginDiscovery)
         discovery?.stop()
         discovery = null
         refreshFound(DeviceStore.all(this))
     }
 
+
     private fun scan() {
+        foundList.removeCallbacks(beginDiscovery)
         foundList.removeCallbacks(finishScan)
         discovery?.stop()
         found.clear()
         discovery = Discovery(this, ::onFound)
-        discovery?.start()
+        // Bind the saved controls before starting network service discovery.
+        foundList.post(beginDiscovery)
         foundList.postDelayed(finishScan, 20000)
         refresh()
     }
@@ -224,6 +229,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        foundList.removeCallbacks(beginDiscovery)
         foundList.removeCallbacks(finishScan)
         discovery?.stop()
         discovery = null

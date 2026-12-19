@@ -123,6 +123,7 @@ public class MainActivity extends BaseActivity {
         Ui.heading(title);
         speed = Ui.text(this, "", 12, R.color.wd_text2);
         speed.setGravity(Gravity.END);
+        speed.setMinWidth((int)Math.ceil(speed.getPaint().measureText("↓ 999.9 MB/s")) + Ui.dp(this,16));
         speed.setFontFeatureSettings("tnum");
         speed.setPadding(0, Ui.dp(this, 8), Ui.dp(this, 16), 0);
         LinearLayout head = Ui.row(this);

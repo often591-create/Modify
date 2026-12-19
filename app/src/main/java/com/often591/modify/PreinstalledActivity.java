@@ -69,34 +69,19 @@ public class PreinstalledActivity extends Activity {
             return insets;
         });
         header = Ui.text(box, "", 13);
-        try { list = PreinstalledList.load(this); }
-        catch (Exception e) { list = null; header.setText(S.get(R.string.pre_8, e.getMessage())); }
         if (saved != null) { brand = saved.getInt("brand", -1); edition = saved.getInt("edition"); onlyInstalled = saved.getBoolean("onlyInstalled", true); }
         else brand = -1;
-        if (list != null) {
-            if (brand < 0 || brand >= list.brands.size()) {
-                int detected = list.detect(Build.MANUFACTURER, Build.BRAND);
-                brand = Math.max(0, detected);
-                if (detected < 0) onlyInstalled = false;
-            }
-            header.setText(S.get(R.string.pre_9, list.note, list.updated, Build.MANUFACTURER, Build.MODEL));
-            LinearLayout brands = row(box);
-            for (int i = 0; i < list.brands.size(); i++) {
-                final int index = i;
-                brandButtons.add(button(brands, list.brands.get(i).id, () -> { brand = index; refresh(); }));
-            }
-            LinearLayout filters = row(box);
-            editionButton = button(filters, "", () -> { edition = (edition + 1) % EDITIONS.length; refresh(); });
-            installedButton = button(filters, "", () -> { onlyInstalled = !onlyInstalled; refresh(); });
-            button(filters, S.get(R.string.pre_10), this::openHistory);
-        }
+        LinearLayout controls=new LinearLayout(this);
+        controls.setOrientation(LinearLayout.VERTICAL);box.addView(controls);
+        header.setText(R.string.pre_11);
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setIndeterminate(true); progress.setVisibility(View.GONE); box.addView(progress);
         status = Ui.text(box, "", 13);
         if(saved!=null){keyword=saved.getString("keyword","");stateFilter=saved.getInt("stateFilter");}
         search=Ui.button(box,"",v->pickFilter());Desk.secondary(search);filterLabel();
         Desk.secondary(Ui.button(box,getString(R.string.pre_map),v->groups()));
-        if(list!=null)Desk.secondary(Ui.button(box,getString(R.string.depth_brands),v->compareBrands()));
+        Button compare=Ui.button(box,getString(R.string.depth_brands),v->compareBrands());
+        Desk.secondary(compare);compare.setEnabled(false);
         view.setItemsCanFocus(true);
         view.addHeaderView(box,null,false);
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, rows);
@@ -106,9 +91,40 @@ public class PreinstalledActivity extends Activity {
             if(!busy&&item instanceof Row)actions((Row)item);
         });
         setContentView(view);
+        android.content.Context app=getApplicationContext();
+        Shell.background(()->{
+            PreinstalledList result;
+            try {result=PreinstalledList.load(app);}
+            catch(Exception e){
+                Shell.ui(()->{if(!isDestroyed()&&!isFinishing())header.setText(S.get(R.string.pre_8,e.getMessage()));});
+                return;
+            }
+            Shell.ui(()->{
+                if(isDestroyed()||isFinishing())return;
+                list=result;
+                if (brand < 0 || brand >= list.brands.size()) {
+                    int detected = list.detect(Build.MANUFACTURER, Build.BRAND);
+                    brand = Math.max(0, detected);
+                    if (detected < 0) onlyInstalled = false;
+                }
+                header.setText(S.get(R.string.pre_9, list.note, list.updated, Build.MANUFACTURER, Build.MODEL));
+                LinearLayout brands = row(controls);
+                for (int i = 0; i < list.brands.size(); i++) {
+                    final int index = i;
+                    brandButtons.add(button(brands, list.brands.get(i).id, () -> { brand = index; refresh(); }));
+                }
+                LinearLayout filters = row(controls);
+                editionButton = button(filters, "", () -> { edition = (edition + 1) % EDITIONS.length; refresh(); });
+                installedButton = button(filters, "", () -> { onlyInstalled = !onlyInstalled; refresh(); });
+                button(filters, S.get(R.string.pre_10), this::openHistory);
+                compare.setEnabled(true);
+                if(active)refresh();
+            });
+        });
     }
-    @Override protected void onResume() { super.onResume(); Shell.listen(connection); Shell.connect(); refresh(); }
-    @Override protected void onPause() { Shell.unlisten(connection); super.onPause(); }
+    private boolean active;
+    @Override protected void onResume() { super.onResume(); active=true; Shell.listen(connection); Shell.connect(); refresh(); }
+    @Override protected void onPause() { active=false;Shell.unlisten(connection); super.onPause(); }
     @Override protected void onDestroy() { ++generation; if (dialog != null) { dialog.dismiss(); dialog = null; } super.onDestroy(); }
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putInt("brand", brand); state.putInt("edition", edition); state.putBoolean("onlyInstalled", onlyInstalled);
@@ -157,7 +173,12 @@ public class PreinstalledActivity extends Activity {
         final int choice=stateFilter;
         final SmartQuery query=keyword.isEmpty()?null:new SmartQuery(keyword,false,false);
         final int filter = edition; final boolean installedOnly = onlyInstalled; final int token = ++generation;
-        busy = true; progress.setVisibility(View.VISIBLE); status.setText(statusText());
+        busy = true;
+        // Most local lookups finish before the first animation cycle.
+        view.postDelayed(()->{
+            if(token==generation&&busy&&!isDestroyed())progress.setVisibility(View.VISIBLE);
+        },200);
+        status.setText(statusText());
         Shell.background(() -> {
             List<Row> next = new ArrayList<>();
             PackageManager pm = getApplicationContext().getPackageManager();

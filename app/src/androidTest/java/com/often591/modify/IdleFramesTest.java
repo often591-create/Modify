@@ -30,7 +30,7 @@ public final class IdleFramesTest {
     @Test public void compare() throws Exception {
         org.junit.Assume.assumeTrue("true".equals(InstrumentationRegistry.getArguments().getString("measure")));
         for(boolean fixed:new boolean[]{false,true}){
-            for(Module m:new Module[]{Module.CLOCK,Module.DOWNLOAD,Module.APPS,Module.PRELOADED,Module.TV_REMOTE,Module.HISTORY}){
+            for(Module m:new Module[]{Module.WORKBENCH,Module.NETWORK,Module.PRELOADED,Module.TV_REMOTE,Module.HISTORY}){
                 probe(m,fixed);
             }
         }

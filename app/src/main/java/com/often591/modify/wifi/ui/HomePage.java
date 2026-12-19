@@ -122,8 +122,10 @@ final class HomePage extends Page {
         if (!history) return;
         int request=++historyRequest;
         new Thread(() -> {
-            List<Store.MonitorRow> rows = Store.monitor(a, System.currentTimeMillis() - 86_400_000L);
-            List<Store.Alert> list = Store.alerts(a, 5);
+            // An empty, read-only preview must not create the entire history schema.
+            boolean exists=a.getDatabasePath(com.often591.modify.wifi.data.Db.NAME).exists();
+            List<Store.MonitorRow> rows = exists?Store.monitor(a, System.currentTimeMillis() - 86_400_000L):java.util.Collections.emptyList();
+            List<Store.Alert> list = exists?Store.alerts(a, 5):java.util.Collections.emptyList();
             float[] v = new float[rows.size()];
             boolean[] bad = new boolean[rows.size()];
             int bads = 0, gaps = 0;

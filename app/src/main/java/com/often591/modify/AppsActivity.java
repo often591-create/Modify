@@ -157,7 +157,7 @@ public final class AppsActivity extends Activity {
     private ListView appList;
     private TextView status;
     private Button selectMode, batchAction, selectVisible, stopButton;
-    private ProgressBar progress;
+    private DeferredProgress progress;
     private boolean selecting,reviewOnly;
     private Button reviewSelection;
     private ImageView resetSearch;
@@ -204,9 +204,7 @@ public final class AppsActivity extends Activity {
         filter.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
                 new String[]{S.get(R.string.apps_13), S.get(R.string.apps_14), S.get(R.string.apps_15), S.get(R.string.apps_16), S.get(R.string.apps_17)}));
         status = new TextView(this); status.setPadding(0, 10, 0, 10);
-        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progress.setVisibility(View.GONE); progress.setMax(1000);
-        LinearLayout toolbar = new LinearLayout(this); toolbar.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout toolbar = new LinearLayout(this); toolbar.setOrientation(LinearLayout.HORIZONTAL);toolbar.setBaselineAligned(false);
         selectMode = Ui.control(this); selectMode.setAllCaps(false); selectMode.setOnClickListener(v -> toggleSelection());
         selectVisible = Ui.control(this); selectVisible.setText(S.get(R.string.apps_18)); selectVisible.setOnClickListener(v -> {
             if (busy()) return;
@@ -257,7 +255,7 @@ public final class AppsActivity extends Activity {
         selectors.addView(filter,Desk.flex());
         refine=Ui.button(selectors,getString(R.string.pi_sort),v->options());
         refine.setTag("apps.refine");Desk.secondary(refine);refine.setLayoutParams(Desk.flex());
-        box.addView(selectors); box.addView(status); box.addView(progress); box.addView(toolbar);
+        box.addView(selectors); box.addView(status); progress=new DeferredProgress(box,1000); box.addView(toolbar);
         box.addView(stopButton); box.addView(appList, new LinearLayout.LayoutParams(-1, 0, 1)); setContentView(box);
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s,int a,int b,int c) {}

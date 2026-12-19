@@ -14,12 +14,13 @@ import static com.often591.modify.Desk.*;
 final class PulseBoard {
     static final String[] LABEL={"CPU · Modify","RAM","Battery","Battery °C","FPS · Modify","GPU ms","P95 ms","Jank","CPU · Shizuku","CPU °C","GPU °C","Skin °C",
         "I · Battery","U · Battery","P · Battery","E · Discharge","Time · Discharge","Avg · Discharge",
-        "FPS · Surface","P95 · Surface",">33.33 ms","Intervals","Remaining · Battery"};
-    static final String[] UNITS={"%","%","%","°C","","ms","ms","","%","°C","°C","°C","mA","V","W","mWh","s","W","","ms","","","mWh"};
+        "FPS · Surface","P95 · Surface",">33.33 ms","Intervals","Remaining · Battery",
+        "P99 · Surface","Max · Surface","Slow · Surface","Sample · Surface","Coverage · Discharge","Peak · Discharge","Skipped · Discharge"};
+    static final String[] UNITS={"%","%","%","°C","","ms","ms","","%","°C","°C","°C","mA","V","W","mWh","s","W","","ms","","","mWh","ms","ms","%","s","%","W",""};
     static final int DEFAULT=511;
     static final int LOCAL=15;
     static final int ALL=(1<<LOCAL)-1;
-    static final int POWER=7<<12,ENERGY=(7<<15)|(1<<22),GAME=15<<18;
+    static final int POWER=7<<12,ENERGY=(7<<15)|(1<<22)|(7<<27),GAME=(15<<18)|(15<<23);
     static final int[] PERIOD={1000,2000,5000};
     static final Map<Activity,PulseBoard> boards=new WeakHashMap<>();
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("home",0);}
@@ -34,7 +35,7 @@ final class PulseBoard {
     }
     static String value(int id,double d){
         if(!Double.isFinite(d))return "—";
-        if(id>=13&&id<=17&&id!=16)return String.format(Locale.ROOT,"%.3f",d)+UNITS[id];
+        if((id>=13&&id<=17&&id!=16)||id==26||id==28)return String.format(Locale.ROOT,"%.3f",d)+UNITS[id];
         return number(d)+UNITS[id];
     }
     static final class Frames {
@@ -198,6 +199,9 @@ final class PulseBoard {
     static double[] device(Context a){return device(a,DEFAULT);}
     private static double[] device(Context a,int mask){return device(a,mask,null,0);}
     static double[] device(Context a,int mask,BatteryWindow window,int period){
+        return device(a,mask,window,period,(mask&(12|POWER))==0?null:a.registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED)));
+    }
+    static double[] device(Context a,int mask,BatteryWindow window,int period,Intent power){
         double[] d=new double[LABEL.length];Arrays.fill(d,Double.NaN);
         if((mask&2)!=0){
             ActivityManager.MemoryInfo mem=new ActivityManager.MemoryInfo();
@@ -205,7 +209,6 @@ final class PulseBoard {
             if(mem.totalMem>0)d[1]=100d*(mem.totalMem-mem.availMem)/mem.totalMem;
         }
         if((mask&(12|POWER))==0)return d;
-        Intent power=a.registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if((mask&POWER)!=0){
             boolean unplugged=false;
             if(power!=null){

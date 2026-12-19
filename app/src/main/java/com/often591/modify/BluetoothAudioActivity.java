@@ -100,7 +100,7 @@ public final class BluetoothAudioActivity extends Activity {
         output = Ui.text(page, getString(R.string.bt_loading), 16);
         output.setTextIsSelectable(true);
         Ui.button(page, getString(R.string.bt_refresh), v -> schedule());
-        Desk.secondary(Ui.button(page,getString(R.string.audio_ports),v->ports()));
+        Ui.secondary(page,getString(R.string.audio_ports),v->ports());
         summary=Ui.text(page,"",14);counts();
         Desk.secondary(Ui.button(page,getString(R.string.session_bt),v->{
             int[] periods={0,10,30,60};
@@ -126,7 +126,7 @@ public final class BluetoothAudioActivity extends Activity {
             }
         });
         Ui.section(page,getString(R.string.bt_history));
-        Desk.secondary(Ui.button(page,getString(R.string.depth_audio),v->timeline()));
+        Ui.secondary(page,getString(R.string.depth_audio),v->timeline());
         Ui.text(page,getString(R.string.bt_log_tip),13);
         history=Ui.text(page,getString(R.string.bt_no_change),14);history.setTextIsSelectable(true);
         Desk.secondary(Ui.button(page,getString(R.string.bt_clear_log),v->{
@@ -140,8 +140,8 @@ public final class BluetoothAudioActivity extends Activity {
                 .setPositiveButton(android.R.string.ok,(d,w)->{if(readings.contains(value))baseline=value;})
                 .setNegativeButton(android.R.string.cancel,null).show();
         }));
-        Desk.secondary(Ui.button(page,getString(R.string.bt_compare),v->compare(baseline,previous)));
-        Desk.secondary(Ui.button(page,getString(R.string.audio_compare_any),v->selectReadings()));
+        Ui.secondary(page,getString(R.string.bt_compare),v->compare(baseline,previous));
+        Ui.secondary(page,getString(R.string.audio_compare_any),v->selectReadings());
     }
 
     @Override protected void onStart() {

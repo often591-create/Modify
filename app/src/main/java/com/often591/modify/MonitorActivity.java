@@ -141,7 +141,7 @@ public class MonitorActivity extends Activity {
             text.setMinLines(7); text.setMaxLines(7);
         }
         bodies.put(topic,text); statuses.put(topic,stamp);
-        if (topic!=MonitorLoop.Topic.DEVICE) Desk.secondary(Ui.button(box,S.get(R.string.mon_26),v -> openDetail(topic)));
+        if (topic!=MonitorLoop.Topic.DEVICE) Ui.secondary(box,S.get(R.string.mon_26),v -> openDetail(topic));
     }
 
     @Override protected void onResume() {
@@ -229,7 +229,7 @@ public class MonitorActivity extends Activity {
         String stamp=sampledAt<=0 ? S.get(R.string.mon_32)
                 : (sample.ok ? S.get(R.string.mon_33) : S.get(R.string.mon_34))+time.format(new Date(sampledAt))
                 +(sample.ok ? S.get(R.string.mon_35) : S.get(R.string.mon_36));
-        statuses.get(topic).setText(stamp);
+        TextView badge=statuses.get(topic);if(!stamp.contentEquals(badge.getText()))badge.setText(stamp);
         String full=stamp+"\n\n"+text;
         if (topic==MonitorLoop.Topic.DEVICE) {
             setTextIfChanged(bodies.get(topic),text);

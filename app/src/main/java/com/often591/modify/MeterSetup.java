@@ -39,7 +39,7 @@ final class MeterSetup {
             });
         });
         Desk.secondary(pick);
-        Ui.text(form,a.getString(R.string.meter_scope),13);
+        Ui.text(form,a.getString(R.string.meter_scope)+"\n"+a.getString(R.string.meter_explain),13);
         ScrollView scroll=new ScrollView(a);scroll.addView(form);
         AlertDialog dialog=new AlertDialog.Builder(a).setTitle(R.string.meter_setup).setView(scroll)
             .setNegativeButton(android.R.string.cancel,null)

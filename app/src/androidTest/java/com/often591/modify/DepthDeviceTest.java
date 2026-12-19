@@ -1171,6 +1171,10 @@ public final class DepthDeviceTest {
                     assertTrue(Double.isFinite(log.rows.get(0)[1]));
                     assertTrue(Double.isNaN(log.rows.get(0)[4]));
                     assertTrue(Double.isFinite(log.rows.get(0)[13]));
+                    assertEquals(PulseBoard.LABEL.length,PulseBoard.UNITS.length);
+                    assertTrue(log.rows.size()>=2);
+                    double[] latest=log.rows.get(log.rows.size()-1);
+                    assertTrue(latest[27]>=0&&latest[27]<=100&&latest[29]>=0);
                     assertTrue((FloatingMonitor.measuredMask&PulseBoard.ENERGY)!=0);
                 });
                 assertTrue(shown[0]);s.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);

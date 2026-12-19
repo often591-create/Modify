@@ -10,4 +10,7 @@
     <string name="meter_fleet">比較已連線裝置</string>
     <string name="meter_read">逐台讀取一次型號、Android 版本及電池資料。不會自動連線或重試，失敗的連線會關閉。</string>
     <string name="meter_done">已讀取 %1$d / %2$d 台裝置</string>
+    <string name="meter_windows">有效畫面樣本 %1$d / %2$d</string>
+    <string name="meter_weighted">加權 %1$s FPS · 慢幀比例 %2$s · 有效時間 %3$s</string>
+    <string name="meter_explain" formatted="false">每筆列出最慢 1% 的間隔門檻和最長間隔。慢幀指超過 33.33 毫秒。放電覆蓋率排除充電、缺值和過長間隔。</string>
 </resources>

@@ -35,7 +35,7 @@ public final class BugReportActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Button pick, cancel;
     private TextView status;
-    private ProgressBar bar;
+    private DeferredProgress bar;
     private Thread worker;
     private volatile ReportBundle reading;
     private volatile boolean cancelled;
@@ -92,10 +92,7 @@ public final class BugReportActivity extends Activity {
             status.setText(R.string.bug_cancelling);
         });
         cancel.setEnabled(false);
-        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(1000);
-        bar.setVisibility(android.view.View.GONE);
-        box.addView(bar);
+        bar = new DeferredProgress(box,1000);
         Ui.section(box, getString(R.string.bug_summary));
         status = Ui.text(box, getString(R.string.bug_empty), 15);
         last=Ui.button(box,getString(R.string.bug_last),v->{

@@ -26,7 +26,7 @@ final class GameFrames {
         return surfaces.isEmpty()?windows:surfaces;
     }
     static final class Sample {
-        final double fps,p95;
+        final double fps,p95,p99,worst,slowPercent,seconds;
         final int intervals,slow;
         final long last;
         Sample(long[] gaps,int n,long span,long last){
@@ -36,6 +36,10 @@ final class GameFrames {
             int count=0;
             for(int i=0;i<n;i++)if(gaps[i]>33333333L)count++;
             slow=count;
+            seconds=span/1e9;
+            p99=gaps[(99*n+99)/100-1]/1e6;
+            worst=gaps[n-1]/1e6;
+            slowPercent=100d*count/n;
         }
     }
     static Sample parse(String raw,long now,long since){

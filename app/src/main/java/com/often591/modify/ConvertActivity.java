@@ -69,7 +69,7 @@ public final class ConvertActivity extends Activity {
         LinearLayout page=Ui.page(this);
         Desk.top(this,page,getString(R.string.cv_title),v->help());
         if(getSharedPreferences("home",0).getBoolean("pro",false))
-            Desk.secondary(Ui.button(page,getString(R.string.dev_title),v->Origin.open(this,v,new Intent(this,DeveloperToolsActivity.class))));
+            Ui.secondary(page,getString(R.string.dev_title),v->Origin.open(this,v,new Intent(this,DeveloperToolsActivity.class)));
         steps=Desk.steps(page,R.string.desk_picked,R.string.desk_format,R.string.desk_output);
         intro=Desk.line(this,false);page.addView(intro);
         Desk.banner(intro,R.drawable.desk_convert,getString(R.string.cv_head),getString(R.string.desk_cv_tip));
@@ -88,7 +88,7 @@ public final class ConvertActivity extends Activity {
         openPlace=Ui.button(page,getString(R.string.cv_open_place),v->openSavedPlace());
         nextTool=Ui.button(page,getString(R.string.handoff_output),v->DocumentNext.show(this,resultUri,false,true));
         state=Ui.text(page,getString(R.string.cv_waiting),14);state.setTextIsSelectable(true);
-        Desk.secondary(cancel);Desk.secondary(Ui.button(page,getString(R.string.desk_show_guide),v->help()));
+        Desk.secondary(cancel);Ui.secondary(page,getString(R.string.desk_show_guide),v->help());
         Ui.text(page,getString(R.string.cv_limits),13);
         if(saved!=null){
             ArrayList<String> uris=saved.getStringArrayList("uris");
@@ -648,10 +648,12 @@ public final class ConvertActivity extends Activity {
         summary.setVisibility(has?View.VISIBLE:View.GONE);detected.setVisibility(has&&!busy?View.VISIBLE:View.GONE);
         choices.setVisibility(has&&!busy?View.VISIBLE:View.GONE);
         favorites.setVisibility(has&&idle&&!detecting&&!offered.isEmpty()?View.VISIBLE:View.GONE);
-        java.util.Set<String> pins=pinned();
-        int count=0;
-        for(ConvertPolicy.Mode mode:offered)if(pins.contains(mode.name()))count++;
-        favorites.setText(getString(R.string.cv_pinned_total,count));
+        if(favorites.getVisibility()==View.VISIBLE){
+            java.util.Set<String> pins=pinned();
+            int count=0;
+            for(ConvertPolicy.Mode mode:offered)if(pins.contains(mode.name()))count++;
+            favorites.setText(getString(R.string.cv_pinned_total,count));
+        }
         outcome.setVisibility(selected!=null&&has&&!busy&&!detecting?View.VISIBLE:View.GONE);
         if(selected!=null)outcome.setText(getString(R.string.cv_outcome,ConvertLabels.mode(this,selected),sources.size(),
             selected.folder()?getString(R.string.cv_folder_result):suggestedName(selected)));

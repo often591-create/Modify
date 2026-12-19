@@ -10,4 +10,7 @@
     <string name="meter_fleet">Compare connected devices</string>
     <string name="meter_read">Read model, Android version and battery for these connections once. No automatic connection or retry. A failed session closes.</string>
     <string name="meter_done">Read %1$d of %2$d devices</string>
+    <string name="meter_windows">Valid surface samples %1$d / %2$d</string>
+    <string name="meter_weighted">Weighted %1$s FPS · slow %2$s · observed %3$s</string>
+    <string name="meter_explain" formatted="false">P99 and longest gap are per sample. Slow intervals exceed 33.33 ms. Discharge coverage excludes charging, missing data and long gaps.</string>
 </resources>

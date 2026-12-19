@@ -13,6 +13,7 @@ final class TransferGraph extends View {
     private final Path trace=new Path();
     private TransferTrace.Window window;
     private double peak;
+    private String caption="";
     private long left=-1,right=-1;
     void highlight(int first,int last){
         left=0;
@@ -28,6 +29,8 @@ final class TransferGraph extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
     String show(TransferTrace.Window data){
+        // Intervals are immutable. Repeated service updates need no second sort or redraw.
+        if(window!=null&&java.util.Arrays.equals(window.samples,data.samples))return caption;
         window=data;
         left=right=-1;
         double[] values=new double[data.samples.length];
@@ -36,14 +39,14 @@ final class TransferGraph extends View {
             values[i]=data.samples[i].rate();peak=Math.max(peak,values[i]);
         }
         invalidate();
-        if(values.length==0)return "";
-        double[] sorted=values.clone();
+        if(values.length==0)return caption="";
+        double[] sorted=values;
         java.util.Arrays.sort(sorted);
         int zero=0;
         while(zero<sorted.length&&sorted[zero]==0)zero++;
         int mid=sorted.length/2;
         double median=(sorted[mid]+sorted[(sorted.length-1)/2])/2;
-        return getContext().getString(R.string.speed_stats,Fmt.rate(peak),Fmt.rate(data.mean))
+        return caption=getContext().getString(R.string.speed_stats,Fmt.rate(peak),Fmt.rate(data.mean))
             +"\n"+getContext().getString(R.string.sample_distribution,Fmt.rate(median),
                 Fmt.rate(sorted[(sorted.length-1)/10]),zero,sorted.length);
     }

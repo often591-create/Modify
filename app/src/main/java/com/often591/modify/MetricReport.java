@@ -3,13 +3,22 @@ package com.often591.modify;
 import java.util.*;
 
 final class MetricReport {
+    private static String change(int metric,double delta){
+        if(!Double.isFinite(delta))return "—";
+        return (delta>0?"+":"")+PulseBoard.number(delta)+("%".equals(PulseBoard.UNITS[metric])?" pp":PulseBoard.UNITS[metric]);
+    }
     static String html(List<Long> times,List<double[]> data,int mask){
+        return html(times,data,mask,null,0,new String[]{"System and window","App CPU uses 100% per core. FPS and frame timing refer to this window. A dash means no reading. Charts follow sample order.","Minimum","Average","Maximum","Reference","Latest","Change"});
+    }
+    static String html(List<Long> times,List<double[]> data,int mask,double[] reference,long at,String[] copy){
         if(times.size()!=data.size()||times.isEmpty()||times.size()>60)throw new IllegalArgumentException();
         StringBuilder out=new StringBuilder("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width, initial-scale=1'><title>Modify · Telemetry</title>"
             +"<style>body{font:16px/1.5 system-ui;margin:4% auto;padding:0 16px;max-width:980px;color:#162b47;background:#f4f7fa}header,article{padding:22px;border-radius:20px;background:white}header{background:#142942;color:white}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:20px 0}h2{font-size:18px;margin:0}p{color:#40536b}svg{width:100%;height:106px}table{border-collapse:collapse;white-space:nowrap}td,th{padding:6px;border-bottom:1px solid #d2dae4;text-align:right}div{overflow:auto}</style>"
-            +"<header>MODIFY &nbsp; / &nbsp; LOCAL METRICS<h1>System &amp; window</h1>")
+            +"<header>MODIFY &nbsp; / &nbsp; LOCAL METRICS<h1>").append(BatchFlow.html(copy[0])).append("</h1>")
             .append(new Date(times.get(0))).append(" → ").append(new Date(times.get(times.size()-1))).append("</header>")
-            .append("<p>App CPU · 100% = one core. FPS counts rendered app frames. GPU time, P95 and missed deadlines refer to this window. — = no reading. Charts use sample order.</p><section>");
+            .append("<p>").append(BatchFlow.html(copy[1])).append("</p>");
+        if(reference!=null)out.append("<p>").append(BatchFlow.html(copy[5])).append(" · ").append(new Date(at)).append("</p>");
+        out.append("<section>");
         StringBuilder table=new StringBuilder("<div><table><tr><th>Unix ms</th>");
         for(int i=0;i<PulseBoard.LABEL.length;i++)if((mask&(1<<i))!=0){
             String label=BatchFlow.html(PulseBoard.LABEL[i]);
@@ -18,8 +27,15 @@ final class MetricReport {
             for(double[] row:data)if(Double.isFinite(row[i])){lo=Math.min(lo,row[i]);hi=Math.max(hi,row[i]);sum+=row[i];n++;}
             out.append("<article><h2>").append(label).append(" · ").append(n).append("/").append(data.size()).append("</h2>");
             if(n==0){out.append("—</article>");continue;}
-            out.append("<p>↓ ").append(PulseBoard.number(lo)).append(" &nbsp; μ ").append(PulseBoard.number(sum/n))
-                .append(" &nbsp; ↑ ").append(PulseBoard.number(hi)).append(" ").append(PulseBoard.UNITS[i]).append("</p>")
+            if(reference!=null&&i<reference.length){
+                double latest=data.get(data.size()-1)[i];
+                out.append("<p>").append(BatchFlow.html(copy[5])).append(" ").append(PulseBoard.value(i,reference[i]))
+                    .append(" → ").append(BatchFlow.html(copy[6])).append(" ").append(PulseBoard.value(i,latest))
+                    .append("<br>").append(BatchFlow.html(copy[7])).append(" ").append(change(i,latest-reference[i])).append("</p>");
+            }
+            out.append("<p>").append(BatchFlow.html(copy[2])).append(" ").append(PulseBoard.number(lo))
+                .append(" · ").append(BatchFlow.html(copy[3])).append(" ").append(PulseBoard.number(sum/n))
+                .append(" · ").append(BatchFlow.html(copy[4])).append(" ").append(PulseBoard.number(hi)).append(" ").append(PulseBoard.UNITS[i]).append("</p>")
                 .append("<svg viewBox='0 0 300 100'><path stroke='#bdcddd' d='M0 98H300 M0 50H300 M0 2H300'/>");
             int x0=0,y0=0;boolean last=false;
             for(int k=0;k<data.size();k++){

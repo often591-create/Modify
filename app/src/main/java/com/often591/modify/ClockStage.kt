@@ -14,7 +14,6 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
     private val fade = Runnable { controls.forEach { it.animate().alpha(.31f).setDuration(350).start() } }
 
     init {
-        setBackgroundColor(Color.BLACK)
         addView(backgroundLayer)
         addView(content)
         val window = host.window
@@ -45,9 +44,12 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
 
     fun immersive() {
         if (Build.VERSION.SDK_INT >= 30) {
+            val hidden = host.window.decorView.rootWindowInsets?.let {
+                !it.isVisible(WindowInsets.Type.statusBars()) && !it.isVisible(WindowInsets.Type.navigationBars())
+            } == true
             host.window.insetsController?.apply {
                 systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                hide(WindowInsets.Type.systemBars())
+                if (!hidden) hide(WindowInsets.Type.systemBars())
             }
         } else {
             host.window.decorView.systemUiVisibility = SYSTEM_UI_FLAG_LAYOUT_STABLE or
@@ -57,16 +59,20 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
     }
 
     fun face(time: TextView, date: TextView, world: TextView): LinearLayout {
-        val box = LinearLayout(host).apply {
+        val box = object : LinearLayout(host) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                // Set the safe width before measuring, without a second layout after rotation.
+                val gap = maxOf(dp(46), MeasureSpec.getSize(widthMeasureSpec)/7)
+                if (date.paddingLeft != gap) {
+                    date.setPadding(gap,0,gap,0)
+                    world.setPadding(gap,0,gap,0)
+                }
+                super.onMeasure(widthMeasureSpec,heightMeasureSpec)
+            }
+        }.apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(5),dp(12),dp(5),dp(30))
-            addOnLayoutChangeListener { _,left,_,right,_,_,_,_,_ ->
-                val gap = maxOf(dp(46), (right-left)/7)
-                for (line in arrayOf(date, world)) {
-                    if (line.paddingLeft != gap) line.setPadding(gap,0,gap,0)
-                }
-            }
         }
         time.tag = "clock.time"
         date.tag = "clock.date"
@@ -75,8 +81,8 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
             v.includeFontPadding = false
             v.maxLines = 1
             v.textDirection = TEXT_DIRECTION_LOCALE
-            val maxSize = if (v === time) 2048 else dp(44)
-            v.setAutoSizeTextTypeUniformWithConfiguration(6, maxSize, 1, android.util.TypedValue.COMPLEX_UNIT_PX)
+            if (v !== time) v.setAutoSizeTextTypeUniformWithConfiguration(
+                6,dp(44),1,android.util.TypedValue.COMPLEX_UNIT_PX)
         }
         time.textDirection = TEXT_DIRECTION_LTR
         time.fontFeatureSettings = "tnum"
@@ -130,5 +136,27 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
     override fun onDetachedFromWindow() {
         removeCallbacks(fade)
         super.onDetachedFromWindow()
+    }
+}
+
+/** The single line uses its actual glyph advances instead of laying out candidate sizes. */
+internal class ClockDigits(context: android.content.Context) : TextView(context) {
+    private val probe = android.text.TextPaint()
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec) - compoundPaddingLeft - compoundPaddingRight
+        val h = MeasureSpec.getSize(heightMeasureSpec) - compoundPaddingTop - compoundPaddingBottom
+        if (w > 2 && h > 2 && text.isNotEmpty()) {
+            probe.set(paint)
+            probe.textSize = 256f
+            val advance = probe.measureText(text,0,text.length).coerceAtLeast(1f)
+            val line = (probe.descent()-probe.ascent()).coerceAtLeast(1f)
+            var size = (256f * minOf((w-2)/advance,(h-2)/line)).toInt().coerceIn(6,2048)
+            // Hinted fonts can round each glyph independently at the final size.
+            probe.textSize = size.toFloat()
+            val actual = probe.measureText(text,0,text.length)
+            if (actual > w-1) size = ((w-2)*size/actual).toInt().coerceAtLeast(6)
+            if (textSize != size.toFloat()) setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size.toFloat())
+        }
+        super.onMeasure(widthMeasureSpec,heightMeasureSpec)
     }
 }

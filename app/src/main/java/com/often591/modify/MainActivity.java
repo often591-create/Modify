@@ -622,6 +622,9 @@ public class MainActivity extends Activity {
             LinearLayout empty=panel(grid);gap(empty,16);
             TextView msg=label(this,getString(searching?R.string.desk_empty:tab==1?R.string.desk_no_pins:R.string.desk_no_history),15,Ui.muted(this),false);
             msg.setGravity(Gravity.CENTER);empty.addView(msg,lp(-1,-2));gap(empty,16);
+            if(searching)secondary(Ui.button(empty,getString(R.string.action_browse_tasks),v->{
+                query.setText("");endInput();tasks.entry.performClick();
+            }));
             if(!searching){Button all=Ui.button(empty,getString(R.string.desk_all),v->tabs[0].performClick());secondary(all);}
             return;
         }

@@ -46,10 +46,12 @@ public final class AppsActivity extends Activity {
         final boolean debug;
         final AccessPolicy.Row grants;
         boolean shared;
+        private static final java.util.regex.Pattern UNSAFE_LABEL =
+                java.util.regex.Pattern.compile("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]");
         App(String label, PackageInfo packageInfo) {
             ApplicationInfo info=packageInfo.applicationInfo;
             reviewed=AppTargetSnapshot.describe(packageInfo);
-            this.label = label.replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]", " ").trim();
+            this.label = UNSAFE_LABEL.matcher(label).replaceAll(" ").trim();
             uid=info.uid;pkg=info.packageName;match=(this.label+" "+pkg).toLowerCase(Locale.ROOT); system = AppOperations.system(info);
             enabled = info.enabled; installed = AppOperations.installed(info);
             target=info.targetSdkVersion;
@@ -226,6 +228,7 @@ public final class AppsActivity extends Activity {
         reviewSelection=Ui.button(box,getString(R.string.desk_selected_only),v->{reviewOnly=!reviewOnly;show();});
         Desk.secondary(reviewSelection);
         appList = new ListView(this);
+        appList.setScrollbarFadingEnabled(false);
         Desk.surface(appList,Desk.paper(this),18,true);appList.setClipToOutline(true);
         appList.setDivider(new android.graphics.drawable.ColorDrawable(Desk.edge(this)));appList.setDividerHeight(1);
         adapter = makeAdapter();
@@ -640,7 +643,7 @@ public final class AppsActivity extends Activity {
                     }catch(IllegalArgumentException invalid){/* malformed identity is not a selectable target */}
                 }
                 for(App item:found)item.shared=owners.getOrDefault(item.uid,0)>1;
-                found.sort((a,b)->a.label.compareToIgnoreCase(b.label));
+                found.sort(java.util.Comparator.comparing((App a)->a.label,String.CASE_INSENSITIVE_ORDER).thenComparing(a->a.pkg));
             } catch (RuntimeException e) { error=S.get(R.string.apps_24, e.getMessage()); }
             final String failure=error;
             Shell.ui(()-> {
@@ -648,7 +651,7 @@ public final class AppsActivity extends Activity {
                 if (failure!=null) { if(!busy()) status.setText(failure); return; }
                 Set<String> valid=new HashSet<>();for(App item:found)valid.add(item.pkg);
                 selected.retainAll(valid);if(selected.isEmpty())reviewOnly=false;
-                all.clear(); all.addAll(found); inventoryReady=true;show(); updateIdleStatus();
+                all.clear(); all.addAll(found); inventoryReady=true;show();
             });
         }, "modify-app-list").start();
     }
@@ -657,15 +660,15 @@ public final class AppsActivity extends Activity {
         String q=search.getText().toString().trim().toLowerCase(Locale.ROOT); int f=filter.getSelectedItemPosition();
         List<App> visible=new ArrayList<>();
         long now=System.currentTimeMillis();
-        SmartQuery terms=new SmartQuery(q,true,true);
+        SmartQuery terms=q.isEmpty()?null:new SmartQuery(q,true,true);
         for (App app:all) {
             if(reviewOnly){if(selected.contains(app.pkg))visible.add(app);continue;}
             if (f==0 && (app.system || !app.installed) || f==1 && (!app.system || !app.installed)
                     || f==2 && (!app.installed || app.enabled) || f==3 && (!app.system || app.installed)) continue;
             if(!app.accepts(condition,now))continue;
-            if(terms.matches(app.lookup,app.bytes,app.target,app.uid,app.count))visible.add(app);
+            if(terms==null||terms.matches(app.lookup,app.bytes,app.target,app.uid,app.count))visible.add(app);
         }
-        visible.sort((a,b)->{
+        if(sort!=0||reverse)visible.sort((a,b)->{
             long x=a.metric(sort),y=b.metric(sort);
             if((x<0)!=(y<0))return x<0?1:-1;
             int cmp=sort==0?a.label.compareToIgnoreCase(b.label):Long.compare(y,x);

@@ -67,6 +67,7 @@ public class RecycleActivity extends Activity {
         progress.setIndeterminate(true); progress.setVisibility(View.GONE); box.addView(progress);
         status = Ui.text(box, "", 13);
         list = new ListView(this);
+        list.setScrollbarFadingEnabled(false);
         filter=new LoadedFilter<>(box,rows,r->r.item.name+" "+r.item.packageDir()+" #"+FilePolicy.name(r.item.slot)+" "+(r.item.original==null?"":r.item.original),r->r.item.size,r->r.item.packageDir(),
             r->r.item.deleted,R.string.time_deleted,()->{
             filter.update();adapter.notifyDataSetChanged();list.setSelection(0);updateButtons();

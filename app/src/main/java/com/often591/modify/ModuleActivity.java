@@ -67,6 +67,7 @@ public class ModuleActivity extends Activity {
         manage.setLayoutParams(Desk.flex());Desk.secondary(manage);
         status=Ui.text(box,getString(R.string.module_1),13);
         ListView list = new ListView(this);
+        list.setScrollbarFadingEnabled(false);
         adapter = new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,new ArrayList<>());
         if(saved!=null){
             query.setText(saved.getString("q",""));
@@ -226,7 +227,7 @@ public class ModuleActivity extends Activity {
         int mode=stateFilter.getSelectedItemPosition(),time=period.getSelectedItemPosition();
         long days=time==1?1:time==2?7:time==3?30:0;
         long now=System.currentTimeMillis();
-        SmartQuery q=new SmartQuery(query.getText().toString(),false,false);
+        SmartQuery q=query.length()==0?null:new SmartQuery(query.getText().toString(),false,false);
         indices.clear();adapter.setNotifyOnChange(false);adapter.clear();
         for(int i=0;i<positions.size();i++){
             int index=positions.get(i);
@@ -238,7 +239,7 @@ public class ModuleActivity extends Activity {
             if(mode==1&&!"applied".equals(s)||mode==2&&(closed||"applied".equals(s)||"restored".equals(s))
                     ||mode==3&&!"restored".equals(s)||mode==4&&!closed||mode==5&&(o==null||!o.optBoolean("irreversible")))continue;
             String label=labels.get(i);
-            if(!q.matches(label+" "+s+" "+(o==null?"":o.optString("result")+" "+o.optString("package"))))continue;
+            if(q!=null&&!q.matches(label+" "+s+" "+(o==null?"":o.optString("result")+" "+o.optString("package"))))continue;
             indices.add(index);adapter.add(label);
         }
         adapter.notifyDataSetChanged();
@@ -253,7 +254,7 @@ public class ModuleActivity extends Activity {
                 ChangeLog.reconcileDisplay(getApplicationContext());
                 JSONArray list = ChangeLog.all(getApplicationContext());
                 List<String> rows = new ArrayList<>(); List<Integer> positions = new ArrayList<>();
-                DateFormat date = DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT);
+                DateFormat date = list.length()==0?null:DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT);
                 for (int i=list.length()-1;i>=Math.max(0,list.length()-1000);i--) {
                     JSONObject item=list.optJSONObject(i); positions.add(i);
                     if (item==null) rows.add(S.get(R.string.module_13, i));

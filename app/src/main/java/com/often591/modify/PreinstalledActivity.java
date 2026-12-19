@@ -39,6 +39,8 @@ public class PreinstalledActivity extends Activity {
         String deviceNote(){return deviceLabel.isEmpty()||deviceLabel.equals(app.name)?"":"\n"+S.get(R.string.pre_device_label,deviceLabel);}
     }
 
+    private static final java.util.regex.Pattern UNSAFE_LABEL =
+            java.util.regex.Pattern.compile("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]");
     private PreinstalledList list;
     private int brand, edition; private boolean onlyInstalled = true, busy; private volatile int generation;
     private TextView header, status; private ProgressBar progress;
@@ -58,6 +60,7 @@ public class PreinstalledActivity extends Activity {
         ToolFinder.bar(this,box,R.string.pre_7);
         int pad = (int) (12 * getResources().getDisplayMetrics().density); box.setPadding(pad, pad, pad, pad);
         view=new ListView(this);
+        view.setScrollbarFadingEnabled(false);
         view.setOnApplyWindowInsetsListener((v, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets in = insets.getInsets(android.view.WindowInsets.Type.systemBars());
@@ -169,8 +172,8 @@ public class PreinstalledActivity extends Activity {
                     installed = (info.flags & ApplicationInfo.FLAG_INSTALLED) != 0;
                     if(installed)try{
                         CharSequence name=info.loadLabel(pm);
-                        if(name!=null)label=name.subSequence(0,Math.min(160,name.length())).toString()
-                                .replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]"," ").trim();
+                        if(name!=null)label=UNSAFE_LABEL.matcher(name.subSequence(0,Math.min(160,name.length())))
+                                .replaceAll(" ").trim();
                     }catch(RuntimeException unavailable){/* retain the catalog name */}
                     int state = installed ? pm.getApplicationEnabledSetting(app.pkg) : PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
                     disabled = !info.enabled || state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED

@@ -41,7 +41,7 @@ public final class Palette {
     static void systemBars(Activity a){
         Window window=a.getWindow();
         // The remote has a permanently dark control surface, independent of the phone theme.
-        boolean remote=a.getClass().getName().startsWith("com.often591.modify.tv.");
+        boolean remote=a instanceof ClockActivity||a.getClass().getName().startsWith("com.often591.modify.tv.");
         boolean light=!remote&&!Ui.dark(a);
         if(Build.VERSION.SDK_INT<35){
             int color=remote?0xff101114:Desk.canvas(a);

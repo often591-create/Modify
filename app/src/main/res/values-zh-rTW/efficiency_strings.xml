@@ -1,0 +1,21 @@
+<resources>
+    <string name="action_browse_tasks">依想做的事找工具</string>
+    <string name="live_clear_reference">清除比較基準</string>
+    <string name="live_presets">監測組合</string>
+    <string name="live_since">%1$s 基準 %2$s → 目前 %3$s</string>
+    <string-array name="live_choices">
+        <item>輕量監測 · 每 5 秒讀取處理器、記憶體與電池</item>
+        <item>畫面流暢度 · 每秒讀取本程式 CPU 和畫面指標</item>
+        <item>標準監測 · 每秒讀取九個指標</item>
+    </string-array>
+    <string-array name="live_report_copy">
+        <item>系統與應用程式效能</item>
+        <item>本程式 CPU 每個核心以 100% 計。幀率、GPU 時間、最慢的 5% 畫面門檻和延遲幀只代表此視窗。破折號表示沒有讀值。圖表依取樣順序排列。百分比相減的差值以百分點表示。</item>
+        <item>最低</item>
+        <item>平均</item>
+        <item>最高</item>
+        <item>基準</item>
+        <item>最新</item>
+        <item>變化</item>
+    </string-array>
+</resources>

@@ -1,0 +1,21 @@
+<resources>
+    <string name="action_browse_tasks">按想做的事找工具</string>
+    <string name="live_clear_reference">清除比较基准</string>
+    <string name="live_presets">监测组合</string>
+    <string name="live_since">%1$s 基准 %2$s → 当前 %3$s</string>
+    <string-array name="live_choices">
+        <item>轻量监测 · 每 5 秒读取处理器、内存与电池</item>
+        <item>画面流畅度 · 每秒读取本应用 CPU 和画面指标</item>
+        <item>标准监测 · 每秒读取九个指标</item>
+    </string-array>
+    <string-array name="live_report_copy">
+        <item>系统与应用性能</item>
+        <item>本应用 CPU 每个核心以 100% 计。帧率、GPU 时间、最慢的 5% 画面门槛和延迟帧只代表此窗口。破折号表示没有读数。图表按采样顺序排列。百分比相减的差值以百分点表示。</item>
+        <item>最低</item>
+        <item>平均</item>
+        <item>最高</item>
+        <item>基准</item>
+        <item>最新</item>
+        <item>变化</item>
+    </string-array>
+</resources>

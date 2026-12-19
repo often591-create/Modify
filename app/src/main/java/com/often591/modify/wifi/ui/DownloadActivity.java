@@ -172,7 +172,9 @@ public class DownloadActivity extends BaseActivity {
             }
         }));
         result.setVisibility(View.GONE); box.addView(result, 0);
-        content(getString(R.string.wd_dl_title), true, Ui.scroll(box));
+        android.widget.ScrollView scroll=Ui.scroll(box);
+        scroll.setScrollbarFadingEnabled(false);
+        content(getString(R.string.wd_dl_title), true, scroll);
         if (saved != null) {
             url.setText(saved.getString("download.url", ""));
             hash.setText(saved.getString("download.hash", ""));
@@ -369,14 +371,16 @@ public class DownloadActivity extends BaseActivity {
         cancel.setVisibility(probing || running || kept ? View.VISIBLE : View.GONE);
         String cancelText=getString(probing ? R.string.wd_cancel : R.string.wd_dl_cancel);
         if(!cancelText.contentEquals(cancel.getText()))cancel.setText(cancelText);
-        TransferTrace.Window points=DownloadService.transferWindow(visibleSamples);
-        boolean draw=points.samples.length>0&&(running||available||kept);
+        TransferTrace.Window points=running||available||kept?DownloadService.transferWindow(visibleSamples):null;
+        boolean draw=points!=null&&points.samples.length>0;
         review.setVisibility(draw?View.VISIBLE:View.GONE);
         graph.setVisibility(draw?View.VISIBLE:View.GONE);
         chartLabel.setVisibility(draw?View.VISIBLE:View.GONE);
         if(draw)displaySamples(points);
         bar.setIndeterminate(probing || running && p < 0);
-        bar.setProgress(Math.max(0,p),android.animation.ValueAnimator.areAnimatorsEnabled());
+        int position=Math.max(0,p);
+        if(!bar.isIndeterminate()&&bar.getProgress()!=position)
+            bar.setProgress(position,running&&android.animation.ValueAnimator.areAnimatorsEnabled());
         if (!probing) {
             String next = DownloadService.status;
             if (next.isEmpty() && kept) next = getString(R.string.wd_dl_unfinished, s.getString("name", ""));

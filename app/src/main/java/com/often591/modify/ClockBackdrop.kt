@@ -24,7 +24,7 @@ internal class ClockBackdrop(private val host: ClockActivity, private val layer:
     private var darkInk: Boolean? = null
     private var pendingUri: Uri? = null
     private var pendingVideo = false
-    private val sample = Bitmap.createBitmap(20, 12, Bitmap.Config.ARGB_8888)
+    private val sample by lazy { Bitmap.createBitmap(20, 12, Bitmap.Config.ARGB_8888) }
 
     companion object {
         private val io = Executors.newSingleThreadExecutor()

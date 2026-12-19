@@ -70,7 +70,9 @@ internal enum class Module(
             val terms = ToolSearch.terms(query)
             val normalized = ToolSearch.key(query)
             val prefs = context.getSharedPreferences("home", 0)
-            return ALL.filter { ToolSearch.matches(indexes.getValue(it), terms) }
+            val direct = ALL.filter { ToolSearch.matches(indexes.getValue(it), terms) }
+            if (direct.isEmpty()) return TaskPhrases.find(normalized)
+            return direct
                 .map { tool ->
                     val alias = prefs.getString("alias." + tool.name, "")
                     tool to ToolSearch.priority(normalized, ToolSearch.key(context.getString(tool.title)),

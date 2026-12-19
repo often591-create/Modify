@@ -123,6 +123,7 @@ public final class ClockActivity extends Activity {
     }
     private java.text.SimpleDateFormat foreign;
     private void selectZone(String id){
+        lastMinute=-1;
         foreign=null;
         if(!id.isEmpty()){
             foreign=new java.text.SimpleDateFormat(h24?"EEE HH:mm":"EEE hh:mm a",java.util.Locale.getDefault());
@@ -136,6 +137,8 @@ public final class ClockActivity extends Activity {
     private static final int[] COLORS={Color.WHITE,0xff95ceff,0xff7cebc0,0xffffc760,0xffb04d47};
     private SimpleDateFormat format;
     private DateFormat calendar;
+    private int lastDay=-1, lastMinute=-1;
+    private boolean shifted;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -163,7 +166,7 @@ public final class ClockActivity extends Activity {
         if(palette<0||palette>=COLORS.length)palette=0;
         stage=new ClockStage(this);
         backdrop=new ClockBackdrop(this,stage.getBackgroundLayer());
-        time=new TextView(this);
+        time=new ClockDigits(this);
         date=new TextView(this);
         world=new TextView(this);
         LinearLayout box=stage.face(time,date,world);
@@ -262,6 +265,7 @@ public final class ClockActivity extends Activity {
                 .putBoolean("date",showDate).putBoolean("awake",stayAwake).putBoolean("shift",shift).apply();
         applyLook();
     }
+    private boolean foreground;
     private void applyLook(){
         if(foreign!=null)foreign.applyPattern(h24?"EEE HH:mm":"EEE hh:mm a");
         if(stayAwake)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -269,8 +273,9 @@ public final class ClockActivity extends Activity {
         ink(adaptiveInk);
         date.setVisibility(showDate?View.VISIBLE:View.GONE);
         format=new SimpleDateFormat((h24?"HH:mm":"hh:mm")+(seconds?":ss":"")+(h24?"":" a"),Locale.getDefault());
-        calendar=DateFormat.getDateInstance(DateFormat.FULL,Locale.getDefault());
-        handler.removeCallbacks(tick);tick.run();
+        if(showDate&&calendar==null)calendar=DateFormat.getDateInstance(DateFormat.FULL,Locale.getDefault());
+        lastDay=-1;lastMinute=-1;
+        if(foreground)redraw();
     }
 
     private void toggle(String key) {
@@ -302,17 +307,28 @@ public final class ClockActivity extends Activity {
         world.setVisibility(foreign==null?View.GONE:View.VISIBLE);
         Date now = new Date();
         java.util.TimeZone zone=java.util.TimeZone.getDefault();
-        format.setTimeZone(zone);if(showDate)calendar.setTimeZone(zone);
+        format.setTimeZone(zone);
         showDateLine(time,format.format(now));
         if(showDate){
-            String today=calendar.format(now);
-            showDateLine(date,today);
+            java.util.Calendar local=format.getCalendar();
+            int day=local.get(java.util.Calendar.YEAR)*400+local.get(java.util.Calendar.DAY_OF_YEAR);
+            if(day!=lastDay){
+                calendar.setTimeZone(zone);
+                showDateLine(date,calendar.format(now));
+                lastDay=day;
+            }
         }
         int minute=(int)(now.getTime()/60000L);
+        if(minute==lastMinute)return;
+        lastMinute=minute;
         if(foreign!=null)showDateLine(world,getString(R.string.session_world,foreign.getTimeZone().getID(),foreign.format(now)));
-        for(TextView view:new TextView[]{time,date,world}){
-            view.setTranslationX(shift?Ui.dp(this,minute%9)-Ui.dp(this,4):0);
-            view.setTranslationY(shift?Ui.dp(this,(minute/9)%7)-Ui.dp(this,3):0);
+        if(shift||shifted){
+            int x=shift?Ui.dp(this,minute%9)-Ui.dp(this,4):0;
+            int y=shift?Ui.dp(this,(minute/9)%7)-Ui.dp(this,3):0;
+            for(TextView view:new TextView[]{time,date,world}){
+                view.setTranslationX(x);view.setTranslationY(y);
+            }
+            shifted=shift;
         }
     }
 
@@ -320,7 +336,9 @@ public final class ClockActivity extends Activity {
         super.onResume();
         stage.immersive();
         backdrop.resume();
-        handler.removeCallbacks(tick);handler.post(tick);
+        foreground=true;
+        lastMinute=-1;
+        redraw();
     }
 
     @Override public void onWindowFocusChanged(boolean focused){
@@ -328,6 +346,7 @@ public final class ClockActivity extends Activity {
         if(focused&&stage!=null)stage.immersive();
     }
     @Override protected void onPause() {
+        foreground=false;
         stage.rest();
         backdrop.pause();
         handler.removeCallbacks(tick);

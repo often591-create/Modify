@@ -88,6 +88,7 @@ public class FilesActivity extends Activity {
         progress.setIndeterminate(true); progress.setVisibility(View.GONE); box.addView(progress);
         status = Ui.text(box,"",13);
         list = new ListView(this);
+        list.setScrollbarFadingEnabled(false);
         filter=new LoadedFilter<>(box,shown,e->e.name,e->e.size,e->"directory".equals(e.type)?
             getString(R.string.storage_directory):StorageProfile.suffix(e.name),e->e.modified,R.string.time_modified,()->{
             filter.update();adapter.notifyDataSetChanged();list.setSelection(0);

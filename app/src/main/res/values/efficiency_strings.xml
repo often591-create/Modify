@@ -1,0 +1,21 @@
+<resources>
+    <string name="action_browse_tasks">Browse tasks</string>
+    <string name="live_clear_reference">Clear reference</string>
+    <string name="live_presets">Monitoring presets</string>
+    <string name="live_since">%1$s reference %2$s → now %3$s</string>
+    <string-array name="live_choices">
+        <item>Light monitoring · CPU, RAM and battery every 5 s</item>
+        <item>Frame analysis · app CPU and frame metrics every 1 s</item>
+        <item>Standard · nine metrics every 1 s</item>
+    </string-array>
+    <string-array name="live_report_copy">
+        <item>System and app performance</item>
+        <item>App CPU uses 100% per core. FPS, GPU time, slow frames and missed deadlines describe this app window. A dash means no reading. Charts follow sample order. Differences between percentages are in percentage points.</item>
+        <item>Minimum</item>
+        <item>Average</item>
+        <item>Maximum</item>
+        <item>Reference</item>
+        <item>Latest</item>
+        <item>Change</item>
+    </string-array>
+</resources>

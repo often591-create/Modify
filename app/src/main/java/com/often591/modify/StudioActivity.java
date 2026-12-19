@@ -33,6 +33,23 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
     private PulseBoard.Trend chart;
     private TextView[] cells;
     private double[] baseline;
+    private long baselineAt;
+    private Button clearBaseline;
+
+    // Retain bounded readings across rotation, never the window, views or process handles.
+    private static final class Session {
+        final List<Long> times;
+        final List<double[]> rows;
+        final double[] reference;
+        final long at;
+        final int selected;
+        final boolean paused;
+        Session(StudioActivity a){
+            times=new ArrayList<>(a.times);rows=new ArrayList<>(a.history);
+            reference=a.baseline;at=a.baselineAt;selected=a.metric;paused=a.paused;
+        }
+    }
+    @Override public Object onRetainNonConfigurationInstance(){return new Session(this);}
     @Override protected void attachBaseContext(Context base){super.attachBaseContext(Appearance.wrap(base));}
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
@@ -48,6 +65,12 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
         if(state!=null){
             tab=state.getInt("tab");dirty=state.getBoolean("dirty");
             flows.restore(state);pendingExport=state.getString("export");
+        }
+        Object last=getLastNonConfigurationInstance();
+        if(last instanceof Session){
+            Session snapshot=(Session)last;
+            history.addAll(snapshot.rows);times.addAll(snapshot.times);
+            baseline=snapshot.reference;baselineAt=snapshot.at;metric=snapshot.selected;paused=snapshot.paused;
         }
         draw();
     }
@@ -274,6 +297,18 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
             finally{if(cached!=null)cached.delete();}
         });
     }
+    void choosePreset(int mode){
+        int bits,interval;
+        switch(mode){
+            case 0: bits=15;interval=2;break; // CPU, RAM, battery, battery temperature
+            case 1: bits=0xf1;interval=0;break; // app CPU and frame timing
+            case 2: bits=PulseBoard.DEFAULT;interval=0;break;
+            default:return;
+        }
+        prefs.edit().putInt("metrics2",bits).putInt("cadence2",interval).apply();
+        metric=mode==1?4:0;
+        draw();
+    }
     private void live(){
         int mask=prefs.getInt("metrics2",PulseBoard.DEFAULT);
         if((mask&(1<<metric))==0)metric=Integer.numberOfTrailingZeros(mask);
@@ -296,7 +331,22 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
         button(top,paused?R.string.studio_resume:R.string.studio_pause,()->{paused=!paused;draw();});
         button(top,R.string.studio_baseline,()->{
             if(history.isEmpty()){toast(R.string.studio_nodata);return;}
-            baseline=history.get(history.size()-1).clone();repaint();
+            baseline=history.get(history.size()-1).clone();
+            baselineAt=times.get(times.size()-1);
+            clearBaseline.setVisibility(View.VISIBLE);
+            repaint();
+        });
+        clearBaseline=button(top,R.string.live_clear_reference,()->{
+            baseline=null;baselineAt=0;
+            clearBaseline.setVisibility(View.GONE);
+            repaint();
+        });
+        clearBaseline.setVisibility(baseline==null?View.GONE:View.VISIBLE);
+        button(top,R.string.live_presets,()->{
+            String[] modes=getResources().getStringArray(R.array.live_choices);
+            new AlertDialog.Builder(this).setTitle(R.string.live_presets)
+                .setItems(modes,(dialog,which)->choosePreset(which))
+                .setNegativeButton(android.R.string.cancel,null).show();
         });
         button(top,R.string.studio_metrics,()->{
             boolean[] flags=new boolean[PulseBoard.LABEL.length];
@@ -338,7 +388,7 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
         });
         secondary(Ui.button(top,"HTML · "+getString(R.string.studio_report),v->{
             if(history.isEmpty()){toast(R.string.studio_nodata);return;}
-            export("Modify-live.html","text/html",MetricReport.html(times,history,mask));
+            export("Modify-live.html","text/html",MetricReport.html(times,history,mask,baseline,baselineAt,getResources().getStringArray(R.array.live_report_copy)));
         }));
         LinearLayout advanced=card(R.string.studio_detail);
         note(advanced,R.string.studio_devicetip);
@@ -378,6 +428,11 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
         }
         String text=PulseBoard.LABEL[metric]+"   ·   n "+count+"\n"+(count==0?getString(R.string.studio_nodata):
             "↓ "+PulseBoard.number(min)+"   "+getString(R.string.studio_avg)+" "+PulseBoard.number(sum/count)+"   ↑ "+PulseBoard.number(max));
+        if(baseline!=null){
+            double current=history.isEmpty()?Double.NaN:history.get(history.size()-1)[metric];
+            text+="\n"+getString(R.string.live_since,android.text.format.DateFormat.getTimeFormat(this).format(new Date(baselineAt)),
+                PulseBoard.value(metric,baseline[metric]),PulseBoard.value(metric,current));
+        }
         if(!text.contentEquals(summary.getText())){
             summary.setText(text);chart.setContentDescription(text);
         }

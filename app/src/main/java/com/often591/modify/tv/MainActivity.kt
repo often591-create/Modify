@@ -30,7 +30,7 @@ class MainActivity : Activity() {
     private val finishScan = Runnable {
         discovery?.stop()
         discovery = null
-        refresh()
+        refreshFound(DeviceStore.all(this))
     }
 
     private fun scan() {
@@ -208,7 +208,11 @@ class MainActivity : Activity() {
             setOnClickListener { addIr() }
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
 
-        val scroll = ScrollView(this).apply { setBackgroundColor(Ui.BG); addView(root) }
+        val scroll = ScrollView(this).apply {
+            isScrollbarFadingEnabled = false
+            setBackgroundColor(Ui.BG)
+            addView(root)
+        }
         scroll.fitSystemBars()
         setContentView(scroll)
     }
@@ -229,17 +233,19 @@ class MainActivity : Activity() {
 
     private fun onFound(f: Found) {
         // A saved TV may have a new IP address: update it silently.
-        val saved = DeviceStore.all(this).firstOrNull { it.type == f.type && it.name == f.name }
+        val devices = DeviceStore.all(this)
+        val saved = devices.firstOrNull { it.type == f.type && it.name == f.name }
         if (saved != null) {
             if (saved.host != f.host || saved.port != f.port) {
                 saved.host = f.host; saved.port = f.port
                 DeviceStore.save(this, saved)
+                refresh()
             }
             return
         }
         val key = "${f.type}/${f.name}"
         if (found.put(key, f) == f) return
-        refresh()
+        refreshFound(devices)
     }
 
     private fun refresh() {
@@ -252,6 +258,10 @@ class MainActivity : Activity() {
             val sub = typeLabel(d.type) + " · " + d.host + if (d.paired) "" else " · " + getString(R.string.remote_ui_unpaired)
             savedList.addView(card(title(d.id, d.name), sub, { open(d) }, { manage(d.id, d.name) { confirmDelete(d) } }))
         }
+        refreshFound(devices)
+    }
+
+    private fun refreshFound(devices: List<Device>) {
         foundList.removeAllViews()
         val names = devices.map { "${it.type}/${it.name}" }.toSet()
         val list = found.filterKeys { it !in names }.values

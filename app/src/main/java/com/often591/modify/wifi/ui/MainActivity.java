@@ -309,8 +309,7 @@ public class MainActivity extends BaseActivity {
             ((TextView) tabs[i].getChildAt(1)).setTextColor(color);
             tabs[i].setSelected(i == n);
         }
-        pages[n].shown();
-        if (visible) pages[n].tick();
+        if(visible){pages[n].shown();pages[n].tick();}
         backHandling(n != HOME);
     }
 
@@ -429,7 +428,8 @@ public class MainActivity extends BaseActivity {
         lowLatency(true);
         if (current >= 0) pages[current].shown();
         ui.removeCallbacks(tick);
-        ui.post(tick);
+        speed();
+        ui.postDelayed(tick,1000);
     }
 
     @Override protected void onPause() {

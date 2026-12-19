@@ -55,7 +55,7 @@ public final class LegacyImport {
                     complete = false;
                 }
             }
-            p.edit().putBoolean("v2", complete).commit();
+            if(!p.contains("v2")||p.getBoolean("v2",false)!=complete)p.edit().putBoolean("v2", complete).commit();
         }
     }
 

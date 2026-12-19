@@ -305,7 +305,7 @@ public final class PhotoGradeActivity extends Activity {
         if(save==null||restoring)return;
         settings.setText(getString(R.string.grade_settings,strength.getProgress(),light.getProgress()-80,contrast.getProgress()+40)
             +"\n"+colors(saturation.getProgress(),warmth.getProgress(),tint.getProgress()));
-        if(compare.isChecked())preview.clearColorFilter();else preview.setColorFilter(filter());
+        if(edited==null||compare.isChecked())preview.clearColorFilter();else preview.setColorFilter(filter());
         if(edited!=null&&!busy)status.setText(getString(R.string.photo_ready,getString(presetLabels[compare.isChecked()?0:
                 Math.max(0,presets.getSelectedItemPosition())]),edited.getWidth(),edited.getHeight()));
         updateButtons();

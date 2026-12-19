@@ -12,10 +12,14 @@ import static com.often591.modify.Desk.*;
 
 /** A window-local sampler. No overlay permission, no drawing outside this app. */
 final class PulseBoard {
-    static final String[] LABEL={"CPU · Modify","RAM","Battery","Battery °C","FPS · Modify","GPU ms","P95 ms","Jank","CPU · Shizuku","CPU °C","GPU °C","Skin °C"};
-    static final String[] UNITS={"%","%","%","°C","","ms","ms","","%","°C","°C","°C"};
+    static final String[] LABEL={"CPU · Modify","RAM","Battery","Battery °C","FPS · Modify","GPU ms","P95 ms","Jank","CPU · Shizuku","CPU °C","GPU °C","Skin °C",
+        "I · Battery","U · Battery","P · Battery","E · Discharge","Time · Discharge","Avg · Discharge",
+        "FPS · Surface","P95 · Surface",">33.33 ms","Intervals","Remaining · Battery"};
+    static final String[] UNITS={"%","%","%","°C","","ms","ms","","%","°C","°C","°C","mA","V","W","mWh","s","W","","ms","","","mWh"};
     static final int DEFAULT=511;
-    static final int ALL=(1<<LABEL.length)-1;
+    static final int LOCAL=15;
+    static final int ALL=(1<<LOCAL)-1;
+    static final int POWER=7<<12,ENERGY=(7<<15)|(1<<22),GAME=15<<18;
     static final int[] PERIOD={1000,2000,5000};
     static final Map<Activity,PulseBoard> boards=new WeakHashMap<>();
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("home",0);}
@@ -28,21 +32,26 @@ final class PulseBoard {
             return (Double.doubleToRawLongBits(d)<0?"-":"")+(tenths/10)+"."+(tenths%10);
         return String.format(Locale.ROOT,"%.1f",d);
     }
-    static String value(int id,double d){return number(d)+(Double.isFinite(d)?UNITS[id]:"");}
+    static String value(int id,double d){
+        if(!Double.isFinite(d))return "—";
+        if(id>=13&&id<=17&&id!=16)return String.format(Locale.ROOT,"%.3f",d)+UNITS[id];
+        return number(d)+UNITS[id];
+    }
     static final class Frames {
-        final long[] times=new long[2048];
+        long[] times;
         int count,stored,jank,gpus,missing;
         long gpu;
         void add(long duration,long limit,long gpuTime,int lost){
             missing+=Math.max(0,lost);
             if(duration<0)return;
             count++;
+            if(times==null)times=new long[2048];
             if(stored<times.length)times[stored++]=duration;
             if(limit>0&&duration>limit)jank++;
             if(gpuTime>=0){gpu+=gpuTime;gpus++;}
         }
         double[] consume(long elapsed){
-            Arrays.sort(times,0,stored);
+            if(stored>1)Arrays.sort(times,0,stored);
             double[] r={elapsed<=0||missing>0?Double.NaN:count*1000d/elapsed,
                 gpus==0?Double.NaN:gpu/1e6/gpus,
                 stored==0?Double.NaN:times[(int)Math.ceil(stored*.95)-1]/1e6,
@@ -120,7 +129,7 @@ final class PulseBoard {
     private int selected(){
         int mask=prefs(a).getInt("metrics2",DEFAULT);
         if(hud==null)return mask;
-        for(int i=0;i<LABEL.length&&(mask&(1<<index))==0;i++)index=(index+1)%LABEL.length;
+        for(int i=0;i<LOCAL&&(mask&(1<<index))==0;i++)index=(index+1)%LOCAL;
         return a instanceof StudioActivity&&((StudioActivity)a).watching()?mask:mask&(1<<index);
     }
     private void trackFrames(int mask){
@@ -175,22 +184,48 @@ final class PulseBoard {
         hud.setTextColor(Color.WHITE);hud.setTextSize(12);hud.setTypeface(Typeface.DEFAULT_BOLD);
         hud.setText(LABEL[0]);
         surface(hud,0xeb182544,15,false);pad(hud,12,7);
+        // A changing numeric width must not resize the whole window each second.
+        hud.setGravity(Gravity.CENTER);
+        hud.setFontFeatureSettings("tnum");
+        hud.setMinWidth((int)Math.ceil(hud.getPaint().measureText("CPU · Modify   100.0%"))+dp(a,24));
+        hud.forceHasOverlappingRendering(false);
         hud.setElevation(dp(a,12));hud.setTag("pulse.hud");
         FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);
         lp.topMargin=dp(a,68);lp.leftMargin=dp(a,8);host.addView(hud,lp);
-        hud.setOnClickListener(v->{index=(index+1)%LABEL.length;trackFrames(selected());});
+        hud.setOnClickListener(v->{index=(index+1)%LOCAL;trackFrames(selected());});
         hud.setOnLongClickListener(v->{prefs(a).edit().putBoolean("float2",false).apply();resume(a);return true;});
     }
     static double[] device(Context a){return device(a,DEFAULT);}
-    private static double[] device(Context a,int mask){
+    private static double[] device(Context a,int mask){return device(a,mask,null,0);}
+    static double[] device(Context a,int mask,BatteryWindow window,int period){
         double[] d=new double[LABEL.length];Arrays.fill(d,Double.NaN);
         if((mask&2)!=0){
             ActivityManager.MemoryInfo mem=new ActivityManager.MemoryInfo();
             a.getSystemService(ActivityManager.class).getMemoryInfo(mem);
             if(mem.totalMem>0)d[1]=100d*(mem.totalMem-mem.availMem)/mem.totalMem;
         }
-        if((mask&12)==0)return d;
+        if((mask&(12|POWER))==0)return d;
         Intent power=a.registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if((mask&POWER)!=0){
+            boolean unplugged=false;
+            if(power!=null){
+                int voltage=power.getIntExtra(BatteryManager.EXTRA_VOLTAGE,0);
+                if(voltage>0&&voltage<=30000)d[13]=voltage/1000d;
+                try{
+                    BatteryManager meter=a.getSystemService(BatteryManager.class);
+                    long current=meter.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
+                    d[14]=BatteryWindow.watts(current,voltage);
+                    if(current==0||Double.isFinite(BatteryWindow.watts(current,1000)))d[12]=current/1000d;
+                    if(window!=null){
+                        long energy=meter.getLongProperty(BatteryManager.BATTERY_PROPERTY_ENERGY_COUNTER);
+                        if(energy>0&&energy!=Long.MAX_VALUE)d[22]=energy/1e6;
+                    }
+                }catch(RuntimeException ignored){}
+                unplugged=power.getIntExtra(BatteryManager.EXTRA_PLUGGED,-1)==0&&
+                    power.getIntExtra(BatteryManager.EXTRA_STATUS,-1)==BatteryManager.BATTERY_STATUS_DISCHARGING;
+            }
+            if(window!=null)window.append(d,SystemClock.elapsedRealtime(),period,unplugged);
+        }
         if(power!=null){
             int scale=power.getIntExtra(BatteryManager.EXTRA_SCALE,0),level=power.getIntExtra(BatteryManager.EXTRA_LEVEL,-1);
             if(scale>0&&level>=0)d[2]=100d*level/scale;
@@ -211,9 +246,9 @@ final class PulseBoard {
             System.arraycopy(frames.consume(now-frameStart),0,d,4,4);
             frameStart=now;
         }
-        Object session=(mask&~255)==0?null:Shell.connectionIdentity();
+        Object session=(mask&0xf00)==0?null:Shell.connectionIdentity();
         if(session!=source){source=session;system=Double.NaN;previous=null;heat=null;heatAt=0;}
-        if(session!=null&&(mask&~DEFAULT)!=0&&prefs(a).getBoolean("pro",false)){
+        if(session!=null&&(mask&0xe00)!=0&&prefs(a).getBoolean("pro",false)){
             if(heat!=null){System.arraycopy(heat,0,d,9,3);heat=null;}
             if(!heatPending&&(heatAt==0||now-heatAt>=5000)){
                 heatAt=now;heatPending=true;

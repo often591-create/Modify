@@ -150,34 +150,64 @@ public final class AdbHostActivity extends Activity {
                 }).setNegativeButton(android.R.string.cancel,null).show();
         });
     }
-    private void snapshot(){
-        if(!matchesTarget()||busy)return;
-        final AdbClient current=client;
-        final String key=endpoint;
+    private Button fleet;
+    private void snapshots(boolean all){
+        if(busy||client!=null&&!matchesTarget())return;
+        java.util.Map<String,AdbClient> chosen=new java.util.LinkedHashMap<>();
+        if(client!=null)chosen.put(endpoint,client);
+        if(all)chosen.putAll(standby);
+        if(chosen.isEmpty())return;
         final int token=generation;
-        busy=true;status.setText(R.string.ad_running);refresh();
-        io.execute(()->{
-            String data=null;
-            try{
-                String model=current.shell("getprop ro.product.model",2048,10000).trim();
-                String version=current.shell("getprop ro.build.version.release",2048,10000).trim();
-                String power=current.shell("dumpsys battery",16384,10000);
-                String level="—";
-                for(String line:power.split("\n"))if(line.trim().matches("level: *[0-9]+"))level=line.split(":")[1].trim()+"%";
-                data=key+"\n"+model+" · Android "+version+" · "+level;
-            }catch(IOException|RuntimeException ignored){}
-            final String result=data;
-            runOnUiThread(()->{
-                if(isDestroyed()||generation!=token)return;
-                busy=false;
-                if(result==null){closeClient();status.setText(R.string.studio_failed);}
-                else{
-                    if(reports.size()>=12&&!reports.containsKey(key))reports.remove(reports.keySet().iterator().next());
-                    reports.put(key,result);status.setText(R.string.studio_saved);output.setText(result);
-                }
-                refresh();
-            });
-        });
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(all?R.string.meter_fleet:R.string.field_capture)
+            .setMessage(getString(R.string.meter_read)+"\n\n"+String.join("\n",chosen.keySet()))
+            .setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton(android.R.string.ok,(d,w)->{
+                if(token!=generation||busy||client!=null&&!matchesTarget())return;
+                for(String key:chosen.keySet())
+                    if(chosen.get(key)!=(endpoint.equals(key)?client:standby.get(key)))return;
+                busy=true;status.setText(R.string.ad_running);refresh();
+                io.execute(()->{
+                    java.util.Map<String,String> done=new java.util.LinkedHashMap<>();
+                    for(java.util.Map.Entry<String,AdbClient> item:chosen.entrySet()){
+                        if(generation!=token)return;
+                        String name=item.getKey();
+                        String result;
+                        try{
+                            result=FleetReading.collect((command,limit,timeout)->{
+                                if(token!=generation)throw new IOException("Cancelled");
+                                return item.getValue().shell(command,limit,timeout);
+                            });
+                        }catch(IOException|RuntimeException failure){result=null;}
+                        done.put(name,result);
+                    }
+                    runOnUiThread(()->{
+                        if(isDestroyed()||isFinishing()||generation!=token)return;
+                        busy=false;
+                        java.util.List<String> visible=new java.util.ArrayList<>();
+                        java.util.List<AdbClient> failed=new java.util.ArrayList<>();
+                        String time=java.text.DateFormat.getDateTimeInstance().format(new java.util.Date());
+                        for(String name:done.keySet()){
+                            String result=done.get(name);
+                            reports.remove(name);
+                            if(result==null){
+                                failed.add(chosen.get(name));
+                                visible.add(name+" · "+getString(R.string.studio_failed));continue;
+                            }
+                            if(reports.size()>=12)reports.remove(reports.keySet().iterator().next());
+                            String summary=name+" · "+time+"\n"+result;
+                            reports.put(name,summary);visible.add(summary);
+                        }
+                        for(AdbClient lost:failed){
+                            if(lost==client)closeClient();
+                            else if(standby.values().remove(lost))io.execute(lost::close);
+                        }
+                        status.setText(getString(R.string.meter_done,done.size()-failed.size(),done.size()));
+                        output.setText(String.join("\n\n",visible));refresh();
+                    });
+                });
+            }).create();
+        dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.show();
     }
     private void setupDevices(LinearLayout page){
         target=Ui.text(page,"",16);
@@ -185,9 +215,9 @@ public final class AdbHostActivity extends Activity {
         park=Ui.button(page,getString(R.string.field_park),v->parkCurrent());
         sessions=Ui.button(page,getString(R.string.field_sessions),v->chooseSession());
         endAll=Ui.button(page,getString(R.string.field_endall),v->{closeAll();status.setText(R.string.ad_disconnected);refresh();});
-        summary=Ui.button(page,getString(R.string.field_capture),v->new AlertDialog.Builder(this)
-            .setTitle(endpoint).setMessage(R.string.field_summary).setNegativeButton(android.R.string.cancel,null)
-            .setPositiveButton(android.R.string.ok,(d,w)->snapshot()).show());
+        summary=Ui.button(page,getString(R.string.field_capture),v->snapshots(false));
+        fleet=Ui.button(page,getString(R.string.meter_fleet),v->snapshots(true));
+        Desk.secondary(fleet);
         compare=Ui.button(page,getString(R.string.field_compare),v->{
             AlertDialog dialog=new AlertDialog.Builder(this).setTitle(R.string.field_compare)
                 .setMessage(String.join("\n\n",reports.values())).setPositiveButton(android.R.string.ok,null).create();
@@ -206,7 +236,7 @@ public final class AdbHostActivity extends Activity {
     private volatile AdbClient client;
     private volatile boolean busy;
     private volatile boolean viaUsb;
-    private int generation;
+    private volatile int generation;
     private UsbDevice activeDevice;
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
@@ -330,6 +360,7 @@ public final class AdbHostActivity extends Activity {
             sessions.setEnabled(!busy&&!standby.isEmpty()&&!viaUsb);
             park.setEnabled(on&&!busy&&!viaUsb&&standby.size()<2);
             endAll.setEnabled(on||!standby.isEmpty()||!reports.isEmpty()||busy);
+            fleet.setEnabled(!busy&&(!on||match)&&(on||!standby.isEmpty()));
             summary.setEnabled(match&&!busy);compare.setEnabled(!reports.isEmpty());
         }
         run.setEnabled(match && !busy); disconnect.setEnabled(on); tcpip.setEnabled(match && !busy && viaUsb);

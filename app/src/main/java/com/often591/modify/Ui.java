@@ -83,7 +83,11 @@ final class Ui {
 
     static Button button(LinearLayout box, String s, View.OnClickListener l) {
         Context c = box.getContext();
-        Button b = new Button(c);
+        // Our controls provide typography, background, feedback and bounds below.
+        // Avoid creating and immediately discarding a themed drawable and animator.
+        Button b = new Button(c,null,0);
+        b.setGravity(android.view.Gravity.CENTER);
+        b.setFocusable(true);
         b.setText(s);
         b.setAllCaps(false);
         b.setTextSize(15);

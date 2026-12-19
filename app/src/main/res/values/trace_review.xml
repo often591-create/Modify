@@ -1,0 +1,16 @@
+<resources>
+    <string name="trace_review">Inspect samples</string>
+    <string name="trace_overlay">Review floating monitor</string>
+    <string name="trace_clear">Clear floating samples</string>
+    <string name="trace_retention">The latest 60 device readings stay in memory until cleared, a new session starts or this process ends. While running, recording continues after clearing.</string>
+    <string-array name="trace_copy">
+        <item>Device totals across apps. CPU requires Shizuku. No app names, screen capture or per-app FPS.</item>
+        <item>Modify window and device readings. FPS is for this window only.</item>
+        <item>Median</item>
+        <item>P95 is the value at the 95th percentile of valid readings. Missing readings are excluded. Frame P95 here is a distribution of interval summaries.</item>
+        <item>Inspect extremes</item>
+    </string-array>
+    <string name="trace_compare">Compare with a sample</string>
+    <string name="trace_reference">Select a reference sample</string>
+    <string name="trace_units">pp means percentage points. A dash means a reading is unavailable.</string>
+</resources>

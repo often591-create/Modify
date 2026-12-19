@@ -801,6 +801,47 @@ public final class DepthDeviceTest {
         a->{assertEquals(1,table().getCount());select(0);},
         a->{assertEquals(2,table().getCount());assertTrue(table().getItemAtPosition(0).toString().contains("slot2"));});
     }
+    @Test public void traceReviewKeepsRelatedValuesAndClearsExplicitly(){
+        TraceReview log=TraceReview.overlay;
+        try{
+            screen(StudioActivity.class,a->{
+                log.clear();
+                for(int n=1;n<=3;n++){
+                    double[] row=new double[PulseBoard.LABEL.length];
+                    java.util.Arrays.fill(row,Double.NaN);row[1]=n*10;row[2]=90-n;row[3]=31+n;
+                    log.add(1000L*n,row);
+                }
+                assertTrue(a.getWindow().getDecorView().findViewWithTag("studio.tab.1").performClick());
+                click(a,R.string.trace_overlay);
+            },a->{assertTrue(texts().contains("P95 30.0%"));ok();},
+              a->{assertTrue(table().getCount()>=6);select(1);},
+              a->{assertTrue(texts().contains("87.0%"));assertTrue(texts().contains("34.0°C"));
+                  assertTrue(top().findViewById(android.R.id.button3).performClick());},
+              a->{assertEquals(3,table().getCount());select(0);},
+              a->{assertTrue(texts().contains("+20.0 pp"));assertTrue(texts().contains("-2.0 pp"));ok();},
+              a->{click(a,R.string.trace_clear);},
+              a->{assertEquals(3,log.rows.size());ok();},
+              a->{assertTrue(log.rows.isEmpty());a.sample(new double[]{88,77,66,33});click(a,R.string.trace_review);},
+              a->assertTrue(texts().contains("P95")));
+        }finally{inst.runOnMainSync(log::clear);}
+    }
+
+    @Test public void journalFilterRestoresAfterRotation(){
+        try(ActivityScenario<ModuleActivity> page=ActivityScenario.launch(ModuleActivity.class)){
+            settle();
+            for(int slot=0;slot<2;slot++){
+                int i=slot;
+                page.onActivity(a->assertTrue(a.getWindow().getDecorView().findViewWithTag("history.filter."+i).performClick()));
+                settle();page.onActivity(a->select(i+1));settle();
+            }
+            page.recreate();settle();
+            page.onActivity(a->{
+                int[] values=get(a,"selection");
+                assertArrayEquals(new int[]{1,2},values);
+                assertTrue(texts().contains(a.getResources().getStringArray(R.array.hist_dates)[2]));
+            });
+        }
+    }
     @Test public void vendorCatalogDrillsDownWithoutShell(){
         screen(PreinstalledActivity.class,a->click(a,R.string.depth_brands),a->{assertTrue(table().getCount()>0);select(0);},
             a->{assertEquals(5,table().getCount());assertTrue(texts().contains(a.getString(R.string.depth_brand_note)));assertTrue(texts().contains("A ∩ B"));});
@@ -1037,6 +1078,12 @@ public final class DepthDeviceTest {
                         List<TextView> texts=new ArrayList<>();collect(root,TextView.class,texts);
                         for(TextView t:texts)if(t.isShown()&&t.getText().toString().startsWith("RAM  ")&&t.getText().toString().contains("%"))shown[0]=true;
                     }
+                });
+                inst.runOnMainSync(()->{
+                    TraceReview log=TraceReview.overlay;
+                    assertFalse(log.rows.isEmpty());
+                    assertTrue(Double.isFinite(log.rows.get(0)[1]));
+                    assertTrue(Double.isNaN(log.rows.get(0)[4]));
                 });
                 assertTrue(shown[0]);s.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
                 s.onActivity(a->FloatingMonitor.offer(a));settle();

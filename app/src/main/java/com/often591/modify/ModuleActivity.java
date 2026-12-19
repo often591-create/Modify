@@ -30,7 +30,7 @@ public class ModuleActivity extends Activity {
     private final List<Integer> indices = new ArrayList<>();
     private Button manage,restoreAll;
     private android.widget.EditText query;
-    private android.widget.Spinner stateFilter, period;
+    private final int[] selection=new int[2];
     private List<String> labels=new ArrayList<>();
     private List<Integer> positions=new ArrayList<>();
     private boolean ready;
@@ -59,7 +59,10 @@ public class ModuleActivity extends Activity {
         LinearLayout search=Desk.searchBox(box,query);
         Desk.action(search,R.drawable.desk_clear,getString(R.string.desk_clear),v->query.setText(""));
         LinearLayout filters=Desk.line(this,true);box.addView(filters);
-        stateFilter=spinner(filters,R.array.hist_states);period=spinner(filters,R.array.hist_dates);
+        if(saved!=null){selection[0]=saved.getInt("state");selection[1]=saved.getInt("time");}
+        addFilter(filters,0,R.array.hist_states);
+        Desk.gap(filters,8);
+        addFilter(filters,1,R.array.hist_dates);
         LinearLayout actions=Desk.line(this,true);box.addView(actions);
         restoreAll=Ui.button(actions,getString(R.string.module_3),v->confirmAll(true));
         restoreAll.setLayoutParams(Desk.flex());Desk.secondary(restoreAll);Desk.gap(actions,8);
@@ -71,7 +74,6 @@ public class ModuleActivity extends Activity {
         adapter = new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,new ArrayList<>());
         if(saved!=null){
             query.setText(saved.getString("q",""));
-            stateFilter.setSelection(saved.getInt("state"));period.setSelection(saved.getInt("time"));
         }
         query.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int a,int b,int c){}
@@ -84,18 +86,26 @@ public class ModuleActivity extends Activity {
     }
     @Override protected void onSaveInstanceState(Bundle out){
         super.onSaveInstanceState(out);
-        if(query!=null){out.putString("q",query.getText().toString());out.putInt("state",stateFilter.getSelectedItemPosition());
-            out.putInt("time",period.getSelectedItemPosition());}
+        if(query!=null){out.putString("q",query.getText().toString());out.putInt("state",selection[0]);
+            out.putInt("time",selection[1]);}
     }
-    private android.widget.Spinner spinner(LinearLayout parent,int values){
-        android.widget.Spinner s=new android.widget.Spinner(this);
-        s.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,getResources().getStringArray(values)));
-        parent.addView(s,Desk.flex());
-        s.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
-            public void onItemSelected(android.widget.AdapterView<?> p,android.view.View v,int pos,long id){filter();}
-            public void onNothingSelected(android.widget.AdapterView<?> p){}
-        });
-        return s;
+    // Inflate the options only on demand. A plain selection is cheap to restore.
+    private void addFilter(LinearLayout parent,int slot,int values){
+        String[] choices=getResources().getStringArray(values);
+        if(selection[slot]<0||selection[slot]>=choices.length)selection[slot]=0;
+        TextView control=Desk.label(this,"",14,Desk.blue(this),true);
+        control.setTag("history.filter."+slot);
+        control.setMinHeight(Ui.dp(this,48));
+        control.setGravity(android.view.Gravity.CENTER);
+        Desk.pad(control,8,4);
+        control.setBackgroundResource(android.R.drawable.list_selector_background);
+        Runnable sync=()->control.setText(choices[selection[slot]]+"  ▾");
+        sync.run();
+        control.setOnClickListener(v->new AlertDialog.Builder(this)
+            .setSingleChoiceItems(choices,selection[slot],(dialog,which)->{
+                dialog.dismiss();selection[slot]=which;sync.run();filter();
+            }).setNegativeButton(android.R.string.cancel,null).show());
+        parent.addView(control,Desk.flex());
     }
     private void manageAll(){
         if(busy)return;
@@ -224,10 +234,12 @@ public class ModuleActivity extends Activity {
     }
     private void filter(){
         if(!ready||busy||adapter==null)return;
-        int mode=stateFilter.getSelectedItemPosition(),time=period.getSelectedItemPosition();
+        int mode=selection[0],time=selection[1];
+        String input=query.getText().toString();
         long days=time==1?1:time==2?7:time==3?30:0;
         long now=System.currentTimeMillis();
-        SmartQuery q=query.length()==0?null:new SmartQuery(query.getText().toString(),false,false);
+        SmartQuery q=query.length()==0?null:new SmartQuery(input,false,false);
+        boolean hadRows=!indices.isEmpty();
         indices.clear();adapter.setNotifyOnChange(false);adapter.clear();
         for(int i=0;i<positions.size();i++){
             int index=positions.get(i);
@@ -242,7 +254,8 @@ public class ModuleActivity extends Activity {
             if(q!=null&&!q.matches(label+" "+s+" "+(o==null?"":o.optString("result")+" "+o.optString("package"))))continue;
             indices.add(index);adapter.add(label);
         }
-        adapter.notifyDataSetChanged();
+        if(!indices.isEmpty()||hadRows)adapter.notifyDataSetChanged();
+        else adapter.setNotifyOnChange(true);
         status.setText(getString(R.string.hist_count,indices.size(),records.length())+
                 (records.length()>1000?"\n"+getString(R.string.hist_latest):""));
     }

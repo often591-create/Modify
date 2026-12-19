@@ -290,10 +290,12 @@ public final class AdbHostActivity extends Activity {
         f.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED); f.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, f, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(receiver, f);
-        scan();
+        deviceList.post(initialScan);
     }
+    private final Runnable initialScan=this::scan;
 
     @Override protected void onStop() {
+        deviceList.removeCallbacks(initialScan);
         try { unregisterReceiver(receiver); } catch (RuntimeException ignored) { }
         super.onStop();
     }
@@ -334,6 +336,7 @@ public final class AdbHostActivity extends Activity {
     }
 
     private void scan() {
+        deviceList.removeCallbacks(initialScan);
         deviceList.removeAllViews();
         if (usb == null || !getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_USB_HOST)) {
             Ui.text(deviceList, getString(R.string.ad_no_host), 14); return;

@@ -1,0 +1,16 @@
+<resources>
+    <string name="trace_review">分析采样与峰值</string>
+    <string name="trace_overlay">回看跨应用悬浮记录</string>
+    <string name="trace_clear">清除悬浮采样</string>
+    <string name="trace_retention">最近 60 条设备读数只留在内存。可手动清除，开始新一轮或进程结束时会清空。监控中清除后仍会继续采样。</string>
+    <string-array name="trace_copy">
+        <item>跨应用期间的整机读数。CPU 需要 Shizuku。不记录应用名称、画面或其他应用的帧率。</item>
+        <item>设备与 Modify 窗口读数。帧率只涵盖本窗口。</item>
+        <item>中位数</item>
+        <item>P95 表示由小到大排列的第 95 百分位，跳过缺值。帧时间栏的 P95 是各采样区间统计值的分布。</item>
+        <item>查看极值当时的指标</item>
+    </string-array>
+    <string name="trace_compare">与另一条比较</string>
+    <string name="trace_reference">选择基准样本</string>
+    <string name="trace_units">pp 表示两个百分比的差距，单位为百分点。缺少读数时显示“—”。</string>
+</resources>

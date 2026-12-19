@@ -27,20 +27,34 @@ class MainActivity : Activity() {
     private lateinit var irList: LinearLayout
     private val found = LinkedHashMap<String, Found>()
     private var discovery: Discovery? = null
+    private var queued = false
+    private val beginDiscovery = Runnable {
+        if (queued) {
+            queued = false
+            discovery = Discovery(this, ::onFound).also { it.start() }
+            foundList.postDelayed(finishScan, 20000)
+        }
+    }
     private val finishScan = Runnable {
         discovery?.stop()
         discovery = null
         refreshFound(DeviceStore.all(this))
     }
 
+
+    private val scheduleDiscovery = Runnable { if (queued) foundList.post(beginDiscovery) }
+
     private fun scan() {
+        foundList.removeCallbacks(scheduleDiscovery)
+        foundList.removeCallbacks(beginDiscovery)
         foundList.removeCallbacks(finishScan)
         discovery?.stop()
         found.clear()
-        discovery = Discovery(this, ::onFound)
-        discovery?.start()
-        foundList.postDelayed(finishScan, 20000)
+        discovery = null
+        queued = true
         refresh()
+        // Start after the next traversal so service lookups do not delay the controls.
+        foundList.postOnAnimation(scheduleDiscovery)
     }
     private var progress: ProgressDialog? = null
     private val labels by lazy { getSharedPreferences("remote_labels", MODE_PRIVATE) }
@@ -224,6 +238,9 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        queued = false
+        foundList.removeCallbacks(scheduleDiscovery)
+        foundList.removeCallbacks(beginDiscovery)
         foundList.removeCallbacks(finishScan)
         discovery?.stop()
         discovery = null
@@ -265,7 +282,7 @@ class MainActivity : Activity() {
         foundList.removeAllViews()
         val names = devices.map { "${it.type}/${it.name}" }.toSet()
         val list = found.filterKeys { it !in names }.values
-        if (discovery == null) foundList.addView(Button(this).apply {
+        if (!queued && discovery == null) foundList.addView(Button(this).apply {
             setText(R.string.remote_rescan)
             tag = "remote.rescan"
             setOnClickListener { scan() }

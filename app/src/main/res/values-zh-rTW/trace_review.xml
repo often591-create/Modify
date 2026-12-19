@@ -1,0 +1,16 @@
+<resources>
+    <string name="trace_review">分析取樣與峰值</string>
+    <string name="trace_overlay">回看跨應用懸浮紀錄</string>
+    <string name="trace_clear">清除懸浮取樣</string>
+    <string name="trace_retention">最近 60 筆裝置讀值只留在記憶體。可手動清除，開始新一輪或程序結束時會清空。監控中清除後仍會繼續取樣。</string>
+    <string-array name="trace_copy">
+        <item>跨應用期間的整機讀值。CPU 需要 Shizuku。不記錄應用名稱、畫面或其他應用的幀率。</item>
+        <item>裝置與 Modify 視窗讀值。幀率只涵蓋本視窗。</item>
+        <item>中位數</item>
+        <item>P95 表示由小到大排列的第 95 百分位，略過缺值。幀時間欄的 P95 是各取樣區間統計值的分布。</item>
+        <item>查看極值當下的指標</item>
+    </string-array>
+    <string name="trace_compare">與另一筆比較</string>
+    <string name="trace_reference">選擇基準樣本</string>
+    <string name="trace_units">pp 表示兩個百分比的差距，單位為百分點。缺少讀值時顯示「—」。</string>
+</resources>

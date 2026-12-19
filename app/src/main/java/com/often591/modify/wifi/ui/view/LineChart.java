@@ -25,13 +25,14 @@ public class LineChart extends View {
 
     /** Vertical range and grid spacing. */
     public LineChart scale(float low, float high, float step) {
+        if(this.low==low && this.high==high && this.step==step)return this;
         this.low = low; this.high = high; this.step = step;
         invalidate();
         return this;
     }
 
     /** Show only the last n points stretched to the full width (0 = all points). */
-    public LineChart window(int n) { window = n; invalidate(); return this; }
+    public LineChart window(int n) { if(window!=n){window = n; invalidate();} return this; }
 
     public LineChart emptyText(String s) { empty = s; return this; }
 
@@ -47,6 +48,7 @@ public class LineChart extends View {
             float x = v.get(i).floatValue();
             f[i] = x <= gap ? Float.NaN : x;
         }
+        if(flags==null&&java.util.Arrays.equals(values,f))return;
         set(f, null);
     }
 
@@ -74,12 +76,13 @@ public class LineChart extends View {
         p.setStrokeWidth(2 * d);
         float px = 0, py = 0;
         boolean has = false;
+        int accent=x.getColor(R.color.wd_accent);
         for (int i = 0; i < count; i++) {
             float v = values[start + i];
             if (Float.isNaN(v)) { has = false; continue; }
             float xx = left + i * stepX;
             float y = base - Math.max(0, Math.min(high - low, v - low)) / (high - low) * (base - top);
-            p.setColor(x.getColor(R.color.wd_accent));
+            p.setColor(accent);
             if (has) c.drawLine(px, py, xx, y, p); else c.drawCircle(xx, y, 1.5f * d, p);
             if (flags != null && start + i < flags.length && flags[start + i]) {
                 p.setColor(x.getColor(R.color.wd_bad));

@@ -17,7 +17,7 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
-/** Full-screen landscape digital clock. Works offline, sends nothing, keeps the screen on while open. */
+/** Full-screen digital clock with optional landscape lock. Works offline, sends nothing, keeps the screen on while open. */
 public final class ClockActivity extends Activity {
     private static final String PREFS = "clock", KEY_24H = "h24", KEY_SECONDS = "seconds";
     private TextView time, date, world;
@@ -132,7 +132,7 @@ public final class ClockActivity extends Activity {
         world.setVisibility(foreign==null?View.GONE:View.VISIBLE);
     }
     private boolean h24, seconds;
-    private boolean showDate,stayAwake,shift;
+    private boolean showDate,stayAwake,shift,landscape;
     private int palette;
     private static final int[] COLORS={Color.WHITE,0xff95ceff,0xff7cebc0,0xffffc760,0xffb04d47};
     private SimpleDateFormat format;
@@ -159,6 +159,8 @@ public final class ClockActivity extends Activity {
         setTitle(R.string.mod_clock_t);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        landscape=p.getBoolean("landscape",false);
+        if(landscape)setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         h24 = p.getBoolean(KEY_24H, true);
         seconds = p.getBoolean(KEY_SECONDS, true);
         showDate=p.getBoolean("date",true);stayAwake=p.getBoolean("awake",true);
@@ -167,8 +169,8 @@ public final class ClockActivity extends Activity {
         stage=new ClockStage(this);
         backdrop=new ClockBackdrop(this,stage.getBackgroundLayer());
         time=new ClockDigits(this);
-        date=new TextView(this);
-        world=new TextView(this);
+        date=new ClockDigits(this,Ui.dp(this,44));
+        world=new ClockDigits(this,Ui.dp(this,44));
         LinearLayout box=stage.face(time,date,world);
         selectZone(p.getString("zone",""));
         box.setOnClickListener(v->stage.reveal());
@@ -251,7 +253,7 @@ public final class ClockActivity extends Activity {
     }
 
     private void options(){
-        boolean[] flags={h24,seconds,showDate,stayAwake,shift};
+        boolean[] flags={h24,seconds,showDate,stayAwake,shift,landscape};
         new android.app.AlertDialog.Builder(this).setTitle(R.string.mod_clock_t)
                 .setMultiChoiceItems(getResources().getStringArray(R.array.clock_opts),flags,(d,i,value)->flags[i]=value)
                 .setNeutralButton(R.string.clock_display,(d,w)->{
@@ -262,7 +264,13 @@ public final class ClockActivity extends Activity {
     private void saveFlags(boolean[] flags){
         h24=flags[0];seconds=flags[1];showDate=flags[2];stayAwake=flags[3];shift=flags[4];
         getSharedPreferences(PREFS,MODE_PRIVATE).edit().putBoolean(KEY_24H,h24).putBoolean(KEY_SECONDS,seconds)
-                .putBoolean("date",showDate).putBoolean("awake",stayAwake).putBoolean("shift",shift).apply();
+                .putBoolean("date",showDate).putBoolean("awake",stayAwake).putBoolean("shift",shift)
+                .putBoolean("landscape",flags[5]).apply();
+        if(landscape!=flags[5]){
+            landscape=flags[5];
+            setRequestedOrientation(landscape?android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:
+                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        }
         applyLook();
     }
     private boolean foreground;

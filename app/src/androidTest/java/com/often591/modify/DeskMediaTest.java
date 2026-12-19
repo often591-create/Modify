@@ -73,12 +73,36 @@ public final class DeskMediaTest {
         }
         fail("Clock state did not settle");
     }
+    @Test public void followDisplayAndKeepDateNearDigits() throws Exception {
+        org.junit.Assume.assumeTrue("true".equals(InstrumentationRegistry.getArguments().getString("measure")));
+        SharedPreferences prefs=app.getSharedPreferences("clock",0);
+        assertFalse("Use a clean device with the default orientation",prefs.contains("landscape"));
+        try(ActivityScenario<ClockActivity> scene=ActivityScenario.launch(ClockActivity.class)){
+            Thread.sleep(900);
+            scene.onActivity(a->{
+                assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,a.getRequestedOrientation());
+                View root=a.getWindow().getDecorView();
+                TextView t=digits(a),date=root.findViewWithTag("clock.date");
+                assertTrue(t.getLayout().getLineWidth(0)>t.getWidth()*.85);
+                assertEquals(0,t.getLayout().getEllipsisCount(0));
+                assertTrue(date.isShown()&&date.getTop()>=t.getBottom());
+                assertTrue(date.getLayout().getLineWidth(0)<=date.getWidth()-date.getPaddingLeft()-date.getPaddingRight()+1);
+                assertTrue("Digit region too tall in portrait",t.getHeight()<=root.getWidth());
+                assertTrue((a.getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)!=0);
+            });
+            shot("clock-auto");
+        }
+    }
+
     @Test public void imageMovieAndLifecycle() throws Exception {
         org.junit.Assume.assumeTrue(android.os.Build.VERSION.SDK_INT>=30&&
                 "true".equals(InstrumentationRegistry.getArguments().getString("measure")));
         assertFalse("Use a clean test device",wallpaper.exists());
         Uri photo=fixture(false),movie=null;
+        SharedPreferences prefs=app.getSharedPreferences("clock",0);
+        boolean had=prefs.contains("landscape"),previous=prefs.getBoolean("landscape",false);
         try{
+            prefs.edit().putBoolean("landscape",true).apply();
             movie=fixture(true);
             final Uri video=movie;
             try(ActivityScenario<ClockActivity> s=ActivityScenario.launch(ClockActivity.class)){
@@ -141,6 +165,8 @@ public final class DeskMediaTest {
                 waitFor(s,a->player(a)==null&&!wallpaper.exists());
             }
         }finally{
+            if(had)prefs.edit().putBoolean("landscape",previous).apply();
+            else prefs.edit().remove("landscape").apply();
             app.getContentResolver().delete(photo,null,null);
             if(movie!=null)app.getContentResolver().delete(movie,null,null);
             if(wallpaper.exists())assertTrue(wallpaper.delete());

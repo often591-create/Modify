@@ -144,7 +144,7 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
             </intent-filter>
         </receiver>
-        <activity android:name=".ClockActivity" android:theme="@style/DeskClockTheme" android:screenOrientation="sensorLandscape" android:label="@string/mod_clock_t" android:exported="false"
+        <activity android:name=".ClockActivity" android:theme="@style/DeskClockTheme" android:label="@string/mod_clock_t" android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"/>
         <activity android:name="com.often591.modify.tv.MainActivity" android:label="@string/mod_tv_t" android:exported="false"/>
         <activity android:name="com.often591.modify.tv.RemoteActivity" android:exported="false" android:screenOrientation="portrait"/>

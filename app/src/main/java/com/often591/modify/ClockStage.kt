@@ -62,7 +62,13 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
         val box = object : LinearLayout(host) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 // Set the safe width before measuring, without a second layout after rotation.
-                val gap = maxOf(dp(46), MeasureSpec.getSize(widthMeasureSpec)/7)
+                val w = MeasureSpec.getSize(widthMeasureSpec)
+                val h = MeasureSpec.getSize(heightMeasureSpec)
+                // In portrait keep the three rows together in the centre of the full tap area.
+                val inset = ((h - w * 3 / 5) / 2).coerceAtLeast(0)
+                if (paddingTop != dp(12) + inset)
+                    setPadding(dp(5),dp(12)+inset,dp(5),dp(30)+inset)
+                val gap = maxOf(dp(46), w/7)
                 if (date.paddingLeft != gap) {
                     date.setPadding(gap,0,gap,0)
                     world.setPadding(gap,0,gap,0)
@@ -81,8 +87,6 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
             v.includeFontPadding = false
             v.maxLines = 1
             v.textDirection = TEXT_DIRECTION_LOCALE
-            if (v !== time) v.setAutoSizeTextTypeUniformWithConfiguration(
-                6,dp(44),1,android.util.TypedValue.COMPLEX_UNIT_PX)
         }
         time.textDirection = TEXT_DIRECTION_LTR
         time.fontFeatureSettings = "tnum"
@@ -95,7 +99,8 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
     }
 
     fun corner(icon: Int, title: Int, id: String, gravity: Int): ImageButton {
-        val button = ImageButton(host).apply {
+        val button = ImageButton(host,null,0).apply {
+            isFocusable = true
             // Blend glyph and backing independently. The dark disc can show through
             // translucent pixels without compositing a separate offscreen layer.
             forceHasOverlappingRendering(false)
@@ -143,7 +148,7 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
 }
 
 /** The single line uses its actual glyph advances instead of laying out candidate sizes. */
-internal class ClockDigits(context: android.content.Context) : TextView(context) {
+internal class ClockDigits @JvmOverloads constructor(context: android.content.Context, private val cap: Int = 2048) : TextView(context) {
     private val probe = android.text.TextPaint()
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec) - compoundPaddingLeft - compoundPaddingRight
@@ -153,7 +158,7 @@ internal class ClockDigits(context: android.content.Context) : TextView(context)
             probe.textSize = 256f
             val advance = probe.measureText(text,0,text.length).coerceAtLeast(1f)
             val line = (probe.descent()-probe.ascent()).coerceAtLeast(1f)
-            var size = (256f * minOf((w-2)/advance,(h-2)/line)).toInt().coerceIn(6,2048)
+            var size = (256f * minOf((w-2)/advance,(h-2)/line)).toInt().coerceIn(6,cap.coerceAtLeast(6))
             // Hinted fonts can round each glyph independently at the final size.
             probe.textSize = size.toFloat()
             val actual = probe.measureText(text,0,text.length)

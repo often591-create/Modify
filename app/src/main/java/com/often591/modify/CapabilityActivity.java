@@ -162,20 +162,20 @@ public final class CapabilityActivity extends Activity {
         });
         if(saved!=null)order=saved.getInt("order");
         String[] orders=getResources().getStringArray(R.array.cap_orders);
-        sort=Ui.button(root,orders[order],v->show(new AlertDialog.Builder(this)
+        sort=Ui.secondary(root,orders[order],v->show(new AlertDialog.Builder(this)
                 .setSingleChoiceItems(orders,order,(d,i)->{
                     d.dismiss();order=i;sort.setText(orders[i]);limit=12;render();Motion.rows(list);
                 })));
-        Desk.secondary(sort);sort.setTag("pa.sort");
-        secondary(Ui.button(root,getString(R.string.perm_pairs),v->jointGrants()));
-        secondary(Ui.button(root,getString(R.string.power_permissions),v->distribution()));
-        Button cross=Ui.button(root,getString(R.string.matrix_title),v->{
+        sort.setTag("pa.sort");
+        Ui.secondary(root,getString(R.string.perm_pairs),v->jointGrants());
+        Ui.secondary(root,getString(R.string.power_permissions),v->distribution());
+        Button cross=Ui.secondary(root,getString(R.string.matrix_title),v->{
             if(loading||writing||active()||visible.isEmpty()){toast(R.string.pa_empty);return;}
             new PermissionMatrix(this,names,visible).show();
         });
-        secondary(cross);cross.setTag("pa.matrix");
-        Button changes=Ui.button(root,getString(R.string.drift_title),v->drift());
-        secondary(changes);changes.setTag("pa.drift");
+        cross.setTag("pa.matrix");
+        Button changes=Ui.secondary(root,getString(R.string.drift_title),v->drift());
+        changes.setTag("pa.drift");
         status=Ui.text(root,"",13);status.setTag("pa.results");
         run=Ui.button(root,"",v->review());run.setTag("pa.review");
         list=line(this,false);root.addView(list,lp(-1,-2));
@@ -187,7 +187,7 @@ public final class CapabilityActivity extends Activity {
     }
     private Button button(LinearLayout parent,int text,View.OnClickListener listener,boolean primary){
         boolean first=parent.getChildCount()==0;
-        Button b=Ui.button(parent,getString(text),listener);if(!primary)secondary(b);
+        Button b=primary?Ui.button(parent,getString(text),listener):Ui.secondary(parent,getString(text),listener);
         LinearLayout.LayoutParams params=flex();
         if(!first)params.setMarginStart(dp(this,7));b.setLayoutParams(params);return b;
     }
@@ -195,7 +195,7 @@ public final class CapabilityActivity extends Activity {
     private boolean alive(){return !isFinishing()&&!isDestroyed();}
     private boolean canWrite(){return !loading&&!writing&&!active()&&Shell.ready()&&ChangeLog.primaryUser();}
     @Override protected void onResume(){
-        super.onResume();foreground=true;Shell.listen(observer);Shell.connect();
+        super.onResume();foreground=true;Shell.listen(observer);
         if(retained.queue!=null)retained.queue.observer=this::progress;
         refreshIdentity();progress();
         if(!active()&&!writing)load();
@@ -277,9 +277,15 @@ public final class CapabilityActivity extends Activity {
         int token=++revision;
         if(scanning!=null)scanning.cancel(true);
         selected.clear();loading=true;render();
+        if(scroll.isLaidOut())startScan(token);
+        else scroll.post(()->startScan(token));
+    }
+    private void startScan(int token){
+        if(!alive()||revision!=token||!foreground)return;
         Context app=getApplicationContext();
         scanning=worker.submit(()->{
             try{
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
                 AccessStore.Sample next=AccessStore.scan(app);
                 List<AccessStore.Pair> rows=AccessStore.pairs(next);
                 Shell.ui(()->{

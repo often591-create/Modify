@@ -158,12 +158,17 @@ public final class WorkbenchActivity extends Activity {
         gap(hero,16);hero.addView(label(this,getString(R.string.bench_intro),23,Color.WHITE,true));
         gap(hero,10);hero.addView(label(this,getString(R.string.bench_start),14,0xffdee8ff,false));
         gap(hero,18);
-        Button add=Ui.button(hero,getString(R.string.bench_pick),v->pick());
-        surface(add,Color.WHITE,14,false);add.setTextColor(0xff163d99);
+        Button add=Ui.control(this);
+        add.setText(R.string.bench_pick);add.setAllCaps(false);add.setTextSize(15);
+        add.setMinimumHeight(dp(this,50));add.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
+        surface(add,Color.WHITE,14,false);add.setTextColor(0xff163d99);pad(add,16,12);
+        add.setOnClickListener(v->{Motion.tap(v);pick();});
+        LinearLayout.LayoutParams bounds=lp(-1,-2);
+        bounds.setMargins(0,dp(this,6),0,dp(this,6));hero.addView(add,bounds);
         gap(body,16);
         int[] pictures={R.drawable.desk_integrity,R.drawable.desk_convert,R.drawable.desk_install};
         int[] text={R.string.bench_tip_hash,R.string.bench_tip_convert,R.string.bench_tip_install};
-        LinearLayout tips=panel(body);
+        LinearLayout tips=Desk.staticPanel(body);
         for(int i=0;i<3;i++){
             if(i>0)gap(tips,16);
             TextView tip=label(this,getString(text[i]),14,ink(this),false);

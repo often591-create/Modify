@@ -16,5 +16,5 @@
     <string name="mon_stats">%1$s · %2$d samples · min %3$.1f%% · mean %4$.1f%% · peak %5$.1f%%</string>
     <string name="clock_palette">Clock color</string>
     <string-array name="clock_colors"><item>White</item><item>Ice blue</item><item>Mint</item><item>Amber</item><item>Dim red</item></string-array>
-    <string-array name="clock_opts"><item>24-hour clock</item><item>Seconds</item><item>Date</item><item>Keep screen on</item><item>Slowly shift digits</item></string-array>
+    <string-array name="clock_opts"><item>24-hour clock</item><item>Seconds</item><item>Date</item><item>Keep screen on</item><item>Slowly shift digits</item><item>Lock to landscape</item></string-array>
 </resources>

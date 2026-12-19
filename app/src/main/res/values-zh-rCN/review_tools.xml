@@ -16,5 +16,5 @@
     <string name="mon_stats">%1$s · %2$d 条 · 最低 %3$.1f%% · 平均 %4$.1f%% · 峰值 %5$.1f%%</string>
     <string name="clock_palette">时钟颜色</string>
     <string-array name="clock_colors"><item>白色</item><item>冰蓝</item><item>薄荷绿</item><item>琥珀</item><item>暗红</item></string-array>
-    <string-array name="clock_opts"><item>24 小时制</item><item>秒数</item><item>日期</item><item>保持屏幕开启</item><item>缓慢移动数字</item></string-array>
+    <string-array name="clock_opts"><item>24 小时制</item><item>秒数</item><item>日期</item><item>保持屏幕开启</item><item>缓慢移动数字</item><item>固定为横屏</item></string-array>
 </resources>

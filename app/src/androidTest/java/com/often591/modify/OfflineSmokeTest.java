@@ -101,6 +101,9 @@ public final class OfflineSmokeTest {
     @Test public void allModulesLaunchAndRecreateWithoutPrivilegeService()throws Exception {
         String before=ChangeLog.all(context).toString();
         assertBlockedConnectionKeepsMainResponsive();
+        android.content.SharedPreferences home=context.getSharedPreferences("home",Context.MODE_PRIVATE);
+        boolean selected=home.contains("pro"), previous=home.getBoolean("pro",false);
+        home.edit().putBoolean("pro",true).apply();
         try(ActivityScenario<Activity> main=ActivityScenario.launch(intent(MainActivity.class))){
             main.onActivity(activity->{assertPage(activity);assertTrue(contents(activity.getWindow().getDecorView()).contains(activity.getString(R.string.start_shell_off)));
                 assertNull("Removed optimization must not remain on the home screen",button(activity.getWindow().getDecorView(),"优化"));
@@ -112,6 +115,9 @@ public final class OfflineSmokeTest {
                 View guide=a.getWindow().getDecorView().findViewWithTag("guide.start");
                 assertNotNull(guide);assertTrue(guide.performClick());
             });
+        } finally {
+            if(selected)home.edit().putBoolean("pro",previous).apply();
+            else home.edit().remove("pro").apply();
         }
         for(Module module:Module.values()){
             try(ActivityScenario<Activity> screen=ActivityScenario.launch(intent(module.screen()).putExtra("module",module.name()))){

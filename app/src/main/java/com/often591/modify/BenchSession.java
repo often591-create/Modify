@@ -11,7 +11,6 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.OpenableColumns;
 
-import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -116,6 +115,8 @@ final class BenchSession {
         final List<Uri> files;
         final boolean full;
         long lastUpdate;
+        final byte[] head=new byte[FileDetector.HEAD];
+        byte[] scratch;
         Job(List<Uri> files,boolean full){
             super("modify-file-workbench");this.files=files;this.full=full;
         }
@@ -176,8 +177,8 @@ final class BenchSession {
                 if(fd==null)throw new IOException();
                 reading=fd;
                 if(stopped.get())throw new IOException();
-                try(BufferedInputStream stream=new BufferedInputStream(fd.createInputStream())){
-                    byte[] head=new byte[FileDetector.HEAD];int used=0;stream.mark(head.length+1);
+                try(java.io.InputStream stream=fd.createInputStream()){
+                    int used=0;
                     while(used<head.length){
                         signal.throwIfCanceled();
                         int n=stream.read(head,used,head.length-used);
@@ -190,8 +191,9 @@ final class BenchSession {
                     item.packageCandidate=(f==ArchiveFormat.ZIP||f==ArchiveFormat.RAR||f==ArchiveFormat.RAR5)
                             &&(item.type.kind==FileDetector.Kind.OTHER||item.type.kind==FileDetector.Kind.ARCHIVE);
                     if(full){
-                        stream.reset();
-                        FileIntegrity.Result r=FileIntegrity.read(stream,stopped::get,b->publish(pos,b));
+                        if(scratch==null)scratch=new byte[128*1024];
+                        FileIntegrity.Result r=FileIntegrity.readPrefixed(stream,stopped::get,
+                                b->publish(pos,b),true,head,used,scratch);
                         BatchRecovery.verifyLength(item.size,r.bytes);
                         item.size=r.bytes;item.digest=r;
                     }

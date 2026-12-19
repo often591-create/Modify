@@ -79,7 +79,13 @@ final class SessionClock {
     }
     static String label(long millis){
         long secs=millis/1000;
-        return String.format(Locale.ROOT,"%02d:%02d:%02d.%d",secs/3600,(secs/60)%60,secs%60,(millis/100)%10);
+        if(millis<0)return String.format(Locale.ROOT,"%02d:%02d:%02d.%d",secs/3600,(secs/60)%60,secs%60,(millis/100)%10);
+        long hours=secs/3600;
+        int minutes=(int)(secs/60%60),seconds=(int)(secs%60);
+        StringBuilder text=new StringBuilder(12);
+        if(hours<10)text.append('0');
+        return text.append(hours).append(':').append(minutes/10).append(minutes%10)
+                .append(':').append(seconds/10).append(seconds%10).append('.').append(millis/100%10).toString();
     }
     void lap(long now){
         if(!running||duration!=0)return;

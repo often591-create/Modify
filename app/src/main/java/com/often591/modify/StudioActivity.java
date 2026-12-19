@@ -378,6 +378,8 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
         }
         String text=PulseBoard.LABEL[metric]+"   ·   n "+count+"\n"+(count==0?getString(R.string.studio_nodata):
             "↓ "+PulseBoard.number(min)+"   "+getString(R.string.studio_avg)+" "+PulseBoard.number(sum/count)+"   ↑ "+PulseBoard.number(max));
-        summary.setText(text);chart.setContentDescription(text);
+        if(!text.contentEquals(summary.getText())){
+            summary.setText(text);chart.setContentDescription(text);
+        }
     }
 }

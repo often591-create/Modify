@@ -71,6 +71,23 @@ public final class ToolCostTest {
         } finally { assertTrue(temp.delete()); }
     }
 
+    @Test public void tvScanStopsAndCanRestart() throws Exception {
+        org.junit.Assume.assumeTrue("true".equals(InstrumentationRegistry.getArguments().getString("measure")));
+        try(ActivityScenario<com.often591.modify.tv.MainActivity> page =
+                ActivityScenario.launch(com.often591.modify.tv.MainActivity.class)){
+            Thread.sleep(21500);
+            page.onActivity(a->assertNotNull(a.getWindow().getDecorView().findViewWithTag("remote.rescan")));
+            CostListener.Reading idle=new CostListener.Reading();
+            Thread.sleep(4000);
+            idle.finish("stay.TV_AFTER_SCAN");
+            page.onActivity(a->{
+                android.view.View root=a.getWindow().getDecorView();
+                assertTrue(root.findViewWithTag("remote.rescan").performClick());
+                assertNull(root.findViewWithTag("remote.rescan"));
+            });
+        }
+    }
+
     private static void kernels() throws Exception {
         byte[] data = new byte[4096];
         new java.util.Random(19).nextBytes(data);

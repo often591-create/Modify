@@ -91,7 +91,7 @@ final class PulseBoard {
     final AtomicBoolean stopped=new AtomicBoolean();
     final Window.OnFrameMetricsAvailableListener listener;
     boolean attached,pending;
-    long tick,cpu;
+    long tick,cpu,frameStart;
     int index;
     TextView hud;
     MonitorData.Cpu previous;
@@ -110,9 +110,26 @@ final class PulseBoard {
                 Build.VERSION.SDK_INT>=31?m.getMetric(FrameMetrics.GPU_DURATION):-1,lost);
         };
     }
+    private int selected(){
+        int mask=prefs(a).getInt("metrics2",DEFAULT);
+        if(hud==null)return mask;
+        for(int i=0;i<LABEL.length&&(mask&(1<<index))==0;i++)index=(index+1)%LABEL.length;
+        return a instanceof StudioActivity&&((StudioActivity)a).watching()?mask:mask&(1<<index);
+    }
+    private void trackFrames(int mask){
+        boolean need=(mask&0xf0)!=0;
+        if(need==attached)return;
+        try{
+            if(need)a.getWindow().addOnFrameMetricsAvailableListener(listener,handler);
+            else a.getWindow().removeOnFrameMetricsAvailableListener(listener);
+            attached=need;
+            frameStart=SystemClock.elapsedRealtime();
+            frames.consume(0);
+        }catch(RuntimeException ignored){}
+    }
     void start(){
-        try{a.getWindow().addOnFrameMetricsAvailableListener(listener,handler);attached=true;}catch(RuntimeException ignored){}
         if(prefs(a).getBoolean("float2",false))addHud();
+        trackFrames(selected());
         tick=SystemClock.elapsedRealtime();cpu=android.os.Process.getElapsedCpuTime();
         handler.postDelayed(this::read,period(a));
     }
@@ -152,14 +169,18 @@ final class PulseBoard {
         hud.setElevation(dp(a,12));hud.setTag("pulse.hud");
         FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);
         lp.topMargin=dp(a,68);lp.leftMargin=dp(a,8);host.addView(hud,lp);
-        hud.setOnClickListener(v->{index=(index+1)%LABEL.length;});
+        hud.setOnClickListener(v->{index=(index+1)%LABEL.length;trackFrames(selected());});
         hud.setOnLongClickListener(v->{prefs(a).edit().putBoolean("float2",false).apply();resume(a);return true;});
     }
-    static double[] device(Context a){
+    static double[] device(Context a){return device(a,DEFAULT);}
+    private static double[] device(Context a,int mask){
         double[] d=new double[LABEL.length];Arrays.fill(d,Double.NaN);
-        ActivityManager.MemoryInfo mem=new ActivityManager.MemoryInfo();
-        a.getSystemService(ActivityManager.class).getMemoryInfo(mem);
-        if(mem.totalMem>0)d[1]=100d*(mem.totalMem-mem.availMem)/mem.totalMem;
+        if((mask&2)!=0){
+            ActivityManager.MemoryInfo mem=new ActivityManager.MemoryInfo();
+            a.getSystemService(ActivityManager.class).getMemoryInfo(mem);
+            if(mem.totalMem>0)d[1]=100d*(mem.totalMem-mem.availMem)/mem.totalMem;
+        }
+        if((mask&12)==0)return d;
         Intent power=a.registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if(power!=null){
             int scale=power.getIntExtra(BatteryManager.EXTRA_SCALE,0),level=power.getIntExtra(BatteryManager.EXTRA_LEVEL,-1);
@@ -171,12 +192,16 @@ final class PulseBoard {
     void read(){
         if(stopped.get())return;
         long now=SystemClock.elapsedRealtime(),elapsed=now-tick,used=android.os.Process.getElapsedCpuTime();
-        double[] d=device(a);
+        int mask=selected();
+        trackFrames(mask);
+        double[] d=device(a,mask);
         if(elapsed>0)d[0]=100d*(used-cpu)/elapsed;
         cpu=used;tick=now;
-        if(attached)System.arraycopy(frames.consume(elapsed),0,d,4,4);
-        int mask=prefs(a).getInt("metrics2",DEFAULT);
-        Object session=Shell.connectionIdentity();
+        if(attached){
+            System.arraycopy(frames.consume(now-frameStart),0,d,4,4);
+            frameStart=now;
+        }
+        Object session=(mask&~255)==0?null:Shell.connectionIdentity();
         if(session!=source){source=session;system=Double.NaN;previous=null;heat=null;heatAt=0;}
         if(session!=null&&(mask&~DEFAULT)!=0&&prefs(a).getBoolean("pro",false)){
             if(heat!=null){System.arraycopy(heat,0,d,9,3);heat=null;}
@@ -214,8 +239,8 @@ final class PulseBoard {
             });
         }
         if(hud!=null){
-            for(int i=0;i<LABEL.length&&(mask&(1<<index))==0;i++)index=(index+1)%LABEL.length;
-            hud.setText(String.format(Locale.ROOT,"%s   %s",LABEL[index],value(index,d[index])));
+            String text=LABEL[index]+"   "+value(index,d[index]);
+            if(!text.contentEquals(hud.getText()))hud.setText(text);
         }
         if(a instanceof Receiver)((Receiver)a).sample(d);
         handler.postDelayed(this::read,period(a));

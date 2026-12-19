@@ -1,0 +1,11 @@
+<resources>
+    <string name="clock_display">時鐘背景</string>
+    <string name="clock_media_error">無法載入背景。請選擇可讀取且不超過 512 MB 的圖片或影片。</string>
+    <string-array name="clock_backdrops">
+        <item>純黑背景</item>
+        <item>選擇圖片 · 自動字色</item>
+        <item>選擇影片 · 靜音循環、自動字色</item>
+        <item>黑底自訂字色</item>
+        <item>Unix 時間戳記</item>
+    </string-array>
+</resources>

@@ -340,6 +340,7 @@ public class MainActivity extends BaseActivity {
                 if(frozen)speed.setText(R.string.net_paused);else speed();
             }else if(i==1){
                 charts.setVisibility(compact?View.VISIBLE:View.GONE);
+                if(compact && elapsed>0) drawRates();
                 getSharedPreferences("traffic",0).edit().putBoolean("compact",!compact).apply();
             }else if(i==5){
                 trafficReview(distribution.recent(visibleSamples),2);
@@ -376,7 +377,8 @@ public class MainActivity extends BaseActivity {
         double seconds = (now - speedAt) / 1000.0;
         String down = speedAt == 0 ? "-" : Fmt.rate(Math.max(0, rx - speedRx) / seconds);
         String up = speedAt == 0 ? "-" : Fmt.rate(Math.max(0, tx - speedTx) / seconds);
-        speed.setText("↓ " + down + "\n↑ " + up);
+        String rate = "↓ " + down + "\n↑ " + up;
+        if (!rate.contentEquals(speed.getText())) speed.setText(rate);
         if (speedAt != 0){
             received+=rx-speedRx;sent+=tx-speedTx;elapsed+=now-speedAt;
             distribution.add(new TrafficDistribution.Sample(System.currentTimeMillis(),now-speedAt,rx-speedRx,tx-speedTx));
@@ -392,10 +394,15 @@ public class MainActivity extends BaseActivity {
         downPeak = Math.max(downPeak, d); upPeak = Math.max(upPeak, u);
         downHistory.add((float) d); upHistory.add((float) u);
         while (downHistory.size() > HISTORY) { downHistory.remove(0); upHistory.remove(0); }
+        if (speedStats.isShown()) drawRates();
+    }
+
+    private void drawRates() {
         fit(downChart, downHistory);
         fit(upChart, upHistory);
-        speedStats.setText(getString(R.string.wd_speed_stats, Fmt.rate(downPeak * 1e6 / 8), Fmt.rate(received*1000.0/elapsed),
-                Fmt.rate(upPeak * 1e6 / 8), Fmt.rate(sent*1000.0/elapsed)));
+        String stats=getString(R.string.wd_speed_stats, Fmt.rate(downPeak * 1e6 / 8), Fmt.rate(received*1000.0/elapsed),
+                Fmt.rate(upPeak * 1e6 / 8), Fmt.rate(sent*1000.0/elapsed));
+        if (!stats.contentEquals(speedStats.getText())) speedStats.setText(stats);
     }
 
     /** Scale the vertical axis to the visible maximum in whole Mbit/s so labels stay readable. */
@@ -426,6 +433,7 @@ public class MainActivity extends BaseActivity {
 
     @Override protected void onPause() {
         visible = false;
+        ui.removeCallbacks(tick);
         lowLatency(false);
         if (current >= 0) pages[current].hidden();
         super.onPause();
@@ -443,14 +451,17 @@ public class MainActivity extends BaseActivity {
     /** Low-latency Wi-Fi mode is only honoured while the app is in front with the screen on. */
     @SuppressWarnings("deprecation")
     void lowLatency(boolean front) {
+        if (!front || !Prefs.lowLatency(this)) {
+            if (latencyLock != null && latencyLock.isHeld()) latencyLock.release();
+            return;
+        }
         if (latencyLock == null) {
             int mode = android.os.Build.VERSION.SDK_INT >= 29 ? android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY
                     : android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF;
             latencyLock = NetInfo.wifi(this).createWifiLock(mode, "wifianalyzer:latency");
             latencyLock.setReferenceCounted(false);
         }
-        if (front && Prefs.lowLatency(this)) latencyLock.acquire();
-        else if (latencyLock.isHeld()) latencyLock.release();
+        if (!latencyLock.isHeld()) latencyLock.acquire();
     }
 
     @Override protected void onDestroy() {

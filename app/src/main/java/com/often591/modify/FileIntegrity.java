@@ -27,9 +27,21 @@ final class FileIntegrity {
         return read(in,cancelled,progress,true);
     }
     static Result read(InputStream in, BooleanSupplier cancelled, LongConsumer progress, boolean strong) throws IOException {
+        return readPrefixed(in,cancelled,progress,strong,null,0,null);
+    }
+
+    // A batch owns its scratch buffer. Feed the bytes used for detection directly to both digests.
+    static Result readPrefixed(InputStream in, BooleanSupplier cancelled, LongConsumer progress,
+                               boolean strong, byte[] prefix, int used, byte[] scratch) throws IOException {
+        check(cancelled);
         MessageDigest a = digest("SHA-256"), b = strong ? digest("SHA-512") : null;
-        byte[] buffer = new byte[128 * 1024];
-        long total = 0;
+        long total = used;
+        if (used > 0) {
+            a.update(prefix,0,used);
+            if (strong) b.update(prefix,0,used);
+            progress.accept(total);
+        }
+        byte[] buffer = scratch == null ? new byte[16384] : scratch;
         while (true) {
             check(cancelled);
             int n = in.read(buffer);
@@ -44,6 +56,7 @@ final class FileIntegrity {
             a.update(buffer, 0, n); if(b!=null)b.update(buffer, 0, n);
             total += n;
             progress.accept(total);
+            if (scratch == null && buffer.length == 16384 && total >= 16384) buffer = new byte[128 * 1024];
         }
         check(cancelled);
         return new Result(total, hex(a.digest()), b==null?"":hex(b.digest()));

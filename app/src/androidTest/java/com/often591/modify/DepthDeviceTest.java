@@ -569,6 +569,29 @@ public final class DepthDeviceTest {
             assertEquals("WORKBENCH",HomeStrip.suggest(p,false,60,1,1000).name());
         }finally{p.edit().clear().commit();}
     }
+    @Test public void hudCollectsFramesOnlyWhenSelected(){
+        android.content.SharedPreferences prefs=PulseBoard.prefs(inst.getTargetContext());
+        boolean hadHud=prefs.contains("float2"),oldHud=prefs.getBoolean("float2",false);
+        boolean hadMask=prefs.contains("metrics2");
+        int oldMask=prefs.getInt("metrics2",PulseBoard.DEFAULT);
+        prefs.edit().putBoolean("float2",true).putInt("metrics2",17).apply();
+        try{
+            screen(IntegrityActivity.class,a->{
+                PulseBoard board=PulseBoard.boards.get(a);
+                assertNotNull(board);assertFalse(board.attached);
+                assertTrue(board.hud.performClick());
+                assertEquals(4,board.index);assertTrue(board.attached);
+                assertTrue(board.hud.performClick());
+                assertEquals(0,board.index);assertFalse(board.attached);
+            });
+        }finally{
+            android.content.SharedPreferences.Editor e=prefs.edit();
+            if(hadHud)e.putBoolean("float2",oldHud);else e.remove("float2");
+            if(hadMask)e.putInt("metrics2",oldMask);else e.remove("metrics2");
+            e.apply();
+        }
+    }
+
     @Test public void studioNavigationAndLivePanel(){
         screen(StudioActivity.class,a->{
             assertTrue(a.getWindow().getDecorView().findViewWithTag("studio.tab.1").performClick());

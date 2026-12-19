@@ -53,11 +53,18 @@ public class DownloadActivity extends BaseActivity {
     private static final String PICK_DOWNLOAD = "download-destination";
     private static final String NOTIFY_PERMISSION = "download.notify";
 
+    private boolean visible;
     private final Runnable tick = new Runnable() {
         @Override public void run() {
+            if (!visible) return;
+            boolean active = DownloadService.running;
             refresh();
-            ui.postDelayed(this, 500);
+            if (active) ui.postDelayed(this, 500);
         }
+    };
+    private final Runnable changed = () -> {
+        ui.removeCallbacks(tick);
+        ui.post(tick);
     };
 
     @Override protected void onCreate(Bundle saved) {
@@ -79,6 +86,7 @@ public class DownloadActivity extends BaseActivity {
                 if (text != null && text.length() <= 16384) url.setText(text);
                 else DownloadService.status = getString(R.string.wd_dl_need_link);
             } catch (RuntimeException e) { DownloadService.status = getString(R.string.desk_copy_error); }
+            refresh();
         });
         box.addView(paste);
         hash = new EditText(this);
@@ -196,10 +204,14 @@ public class DownloadActivity extends BaseActivity {
 
     @Override protected void onResume() {
         super.onResume();
-        ui.post(tick);
+        visible = true;
+        DownloadService.observe(changed);
+        changed.run();
     }
 
     @Override protected void onPause() {
+        visible = false;
+        DownloadService.unobserve(changed);
         ui.removeCallbacks(tick);
         super.onPause();
     }
@@ -351,9 +363,11 @@ public class DownloadActivity extends BaseActivity {
             }
             if(!note.contentEquals(checkpoint.getText()))checkpoint.setText(note);
         }
-        start.setText(action);
+        String caption=getString(action);
+        if(!caption.contentEquals(start.getText()))start.setText(caption);
         cancel.setVisibility(probing || running || kept ? View.VISIBLE : View.GONE);
-        cancel.setText(probing ? R.string.wd_cancel : R.string.wd_dl_cancel);
+        String cancelText=getString(probing ? R.string.wd_cancel : R.string.wd_dl_cancel);
+        if(!cancelText.contentEquals(cancel.getText()))cancel.setText(cancelText);
         TransferTrace.Window points=DownloadService.transferWindow(visibleSamples);
         boolean draw=points.samples.length>0&&(running||available||kept);
         review.setVisibility(draw?View.VISIBLE:View.GONE);
@@ -362,15 +376,18 @@ public class DownloadActivity extends BaseActivity {
         if(draw)displaySamples(points);
         bar.setIndeterminate(probing || running && p < 0);
         bar.setProgress(Math.max(0,p),android.animation.ValueAnimator.areAnimatorsEnabled());
-        if (!probing) status.setText(!DownloadService.status.isEmpty() ? DownloadService.status
-                : kept ? getString(R.string.wd_dl_unfinished, s.getString("name", "")) : "");
+        if (!probing) {
+            String next = DownloadService.status;
+            if (next.isEmpty() && kept) next = getString(R.string.wd_dl_unfinished, s.getString("name", ""));
+            if (!next.contentEquals(status.getText())) status.setText(next);
+        }
     }
 
     private void primary() {
         if (DownloadService.removing || documentsPending()) return;
         if (DownloadService.running) {
             try { startService(new Intent(this, DownloadService.class).setAction(DownloadService.PAUSE)); }
-            catch (RuntimeException e) { DownloadService.status = getString(R.string.wd_dl_refused); }
+            catch (RuntimeException e) { DownloadService.status = getString(R.string.wd_dl_refused); refresh(); }
         } else if (unfinished()) {
             DownloadService.state(this).edit().putInt("threads", chosenThreads())
                     .putBoolean("metered", metered.isChecked()).apply();
@@ -385,11 +402,13 @@ public class DownloadActivity extends BaseActivity {
         final String link = url.getText().toString().trim();
         if (!link.startsWith("http://") && !link.startsWith("https://")) {
             DownloadService.status = getString(R.string.wd_dl_need_link);
+            refresh();
             return;
         }
         String h = hash.getText().toString().trim();
         if (!h.isEmpty() && !h.matches("(?i)[0-9a-f]{64}")) {
             DownloadService.status = getString(R.string.wd_dl_hash_format);
+            refresh();
             return;
         }
         probing = true;
@@ -522,7 +541,7 @@ public class DownloadActivity extends BaseActivity {
                         try {
                             startService(new Intent(this, DownloadService.class).setAction(DownloadService.CANCEL)
                                     .putExtra("destination", uri));
-                        } catch (RuntimeException e) { DownloadService.status = getString(R.string.wd_dl_refused); }
+                        } catch (RuntimeException e) { DownloadService.status = getString(R.string.wd_dl_refused); refresh(); }
                     } else DownloadService.discard(this, uri);
                 }));
     }

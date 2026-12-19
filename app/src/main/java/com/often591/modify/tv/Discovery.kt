@@ -18,6 +18,7 @@ class Discovery(ctx: Context, private val onFound: (Found) -> Unit) {
     private val listeners = ArrayList<NsdManager.DiscoveryListener>()
     private val queue = ArrayDeque<Pair<NsdServiceInfo, TvType>>()
     private var resolving = false
+    private var stopped = false
 
     fun start() {
         lock = wifi.createMulticastLock("tvremote").apply { setReferenceCounted(false); acquire() }
@@ -26,9 +27,13 @@ class Discovery(ctx: Context, private val onFound: (Found) -> Unit) {
     }
 
     fun stop() {
+        if (stopped) return
+        stopped = true
+        queue.clear()
         listeners.forEach { try { nsd.stopServiceDiscovery(it) } catch (_: Exception) {} }
         listeners.clear()
-        lock?.release()
+        lock?.takeIf { it.isHeld }?.release()
+        lock = null
         main.removeCallbacksAndMessages(null)
     }
 
@@ -40,7 +45,7 @@ class Discovery(ctx: Context, private val onFound: (Found) -> Unit) {
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
             override fun onServiceLost(info: NsdServiceInfo) {}
             override fun onServiceFound(info: NsdServiceInfo) {
-                main.post { queue.addLast(info to type); next() }
+                main.post { if (!stopped) { queue.addLast(info to type); next() } }
             }
         }
         listeners.add(l)
@@ -49,11 +54,11 @@ class Discovery(ctx: Context, private val onFound: (Found) -> Unit) {
 
     // Older Android versions only allow one resolve at a time.
     private fun next() {
-        if (resolving) return
+        if (stopped || resolving) return
         val (info, type) = queue.removeFirstOrNull() ?: return
         resolving = true
         @Suppress("DEPRECATION")
-        nsd.resolveService(info, object : NsdManager.ResolveListener {
+        val listener = object : NsdManager.ResolveListener {
             override fun onResolveFailed(i: NsdServiceInfo, errorCode: Int) {
                 main.post { resolving = false; next() }
             }
@@ -66,10 +71,17 @@ class Discovery(ctx: Context, private val onFound: (Found) -> Unit) {
                 val keep = type == TvType.GOOGLE || model.isEmpty() || model.startsWith("AppleTV")
                 if (addr != null && keep) {
                     val f = Found(type, i.serviceName, addr.hostAddress ?: "", i.port)
-                    main.post { onFound(f) }
+                    main.post { if (!stopped) onFound(f) }
                 }
                 main.post { resolving = false; next() }
             }
-        })
+        }
+        try {
+            @Suppress("DEPRECATION")
+            nsd.resolveService(info, listener)
+        } catch (_: RuntimeException) {
+            resolving = false
+            main.post { next() }
+        }
     }
 }

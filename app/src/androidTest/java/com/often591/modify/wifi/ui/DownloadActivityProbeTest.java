@@ -35,6 +35,20 @@ public class DownloadActivityProbeTest {
     @Rule public final GrantPermissionRule notifications = GrantPermissionRule.grant(Build.VERSION.SDK_INT >= 33
             ? new String[]{Manifest.permission.POST_NOTIFICATIONS} : new String[0]);
 
+    @Test public void idleDownloadShowsInvalidLinkImmediatelyWithoutTicks(){
+        String previous=DownloadService.status;
+        assertFalse(DownloadService.running);
+        try(ActivityScenario<DownloadActivity> s=ActivityScenario.launch(DownloadActivity.class)){
+            s.onActivity(a->{
+                DownloadService.state(a).edit().clear().commit();
+                ((EditText)field(a,"url")).setText("invalid");
+                assertTrue(((Button)field(a,"start")).performClick());
+                assertEquals(a.getString(R.string.wd_dl_need_link),
+                        ((android.widget.TextView)field(a,"status")).getText().toString());
+            });
+        } finally { DownloadService.status=previous; }
+    }
+
     private static Object field(DownloadActivity a, String name) {
         try {
             Field f = DownloadActivity.class.getDeclaredField(name);

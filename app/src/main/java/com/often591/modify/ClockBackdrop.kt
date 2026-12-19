@@ -1,0 +1,251 @@
+package com.often591.modify
+
+import android.graphics.*
+import android.media.MediaPlayer
+import android.net.Uri
+import android.os.*
+import android.view.*
+import android.widget.*
+import java.io.File
+import java.io.FileInputStream
+import java.io.IOException
+import java.util.concurrent.Executors
+import kotlin.math.*
+
+/** One private, replaceable background. No media library permission or retained provider grant. */
+internal class ClockBackdrop(private val host: ClockActivity, private val layer: FrameLayout) {
+    private val main = Handler(Looper.getMainLooper())
+    private val folder = host.noBackupFilesDir
+    private val file = File(folder, "desk-clock-media")
+    private var player: MediaPlayer? = null
+    private var surface: Surface? = null
+    private var active = false
+    private var generation = 0
+    private var darkInk: Boolean? = null
+    private var pendingUri: Uri? = null
+    private var pendingVideo = false
+    private val sample = Bitmap.createBitmap(20, 12, Bitmap.Config.ARGB_8888)
+
+    companion object {
+        private val io = Executors.newSingleThreadExecutor()
+        private const val LIMIT = 512L * 1024 * 1024
+
+        private fun decode(path: File): Bitmap {
+            if (Build.VERSION.SDK_INT >= 28) {
+                return ImageDecoder.decodeBitmap(ImageDecoder.createSource(path)) { decoder, info, _ ->
+                    val largest = max(info.size.width, info.size.height)
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    if (largest > 2560) decoder.setTargetSampleSize((largest + 2559) / 2560)
+                }
+            }
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path.path, opts)
+            if (opts.outWidth <= 0 || opts.outHeight <= 0) throw IOException()
+            opts.inJustDecodeBounds = false
+            while (max(opts.outWidth, opts.outHeight) / opts.inSampleSize > 2560) opts.inSampleSize *= 2
+            val bitmap = BitmapFactory.decodeFile(path.path, opts) ?: throw IOException()
+            val exif = runCatching { android.media.ExifInterface(path.path).getAttributeInt("Orientation",1) }.getOrDefault(1)
+            val transform = Matrix()
+            if (exif in listOf(3,4)) transform.setRotate(180f)
+            if (exif in listOf(5,6)) transform.setRotate(90f)
+            if (exif in listOf(7,8)) transform.setRotate(270f)
+            if (exif in listOf(2,4,5,7)) transform.postScale(-1f,1f)
+            return Bitmap.createBitmap(bitmap,0,0,bitmap.width,bitmap.height,transform,true)
+        }
+
+        private fun validateVideo(path: File) {
+            val probe = MediaPlayer()
+            try {
+                FileInputStream(path).use { probe.setDataSource(it.fd) }
+                probe.prepare()
+                if (probe.videoWidth <= 0 || probe.videoHeight <= 0 || probe.duration <= 0) throw IOException()
+            } finally { probe.release() }
+        }
+    }
+
+    fun resume() {
+        active = true
+        load(pendingUri, pendingVideo)
+        pendingUri = null
+    }
+
+    fun pause() {
+        active = false
+        generation++
+        release()
+        host.ink(null)
+    }
+
+    private fun release() {
+        main.removeCallbacks(poll)
+        player?.release()
+        player = null
+        surface?.release()
+        surface = null
+        layer.removeAllViews()
+        darkInk = null
+    }
+
+    fun clear() {
+        generation++
+        release()
+        host.ink(null)
+        io.execute { file.delete() }
+    }
+
+    fun load(uri: Uri?, video: Boolean) {
+        if (!active) {
+            pendingUri = uri
+            pendingVideo = video
+            return
+        }
+        val id = ++generation
+        val app = host.applicationContext
+        io.execute {
+            var tmp: File? = null
+            var decoded: Bitmap? = null
+            try {
+                if (uri != null) {
+                    require(uri.scheme == "content" && uri.authority?.startsWith(app.packageName) == false)
+                    val pending = File.createTempFile("clock", ".tmp", app.cacheDir)
+                    tmp = pending
+                    val input = app.contentResolver.openInputStream(uri) ?: throw IOException()
+                    input.use { src ->
+                        pending.outputStream().use { out ->
+                            val buf = ByteArray(65536)
+                            var total = 0L
+                            while (true) {
+                                val n = src.read(buf)
+                                if (n < 0) break
+                                total += n
+                                if (n == 0 || total > LIMIT) throw IOException()
+                                out.write(buf, 0, n)
+                            }
+                        }
+                    }
+                    if (video) validateVideo(pending) else decoded = decode(pending)
+                    android.system.Os.rename(pending.path,file.path)
+                }
+                if (!file.exists()) return@execute
+                val bitmap = if (uri != null) decoded else try { decode(file) } catch (_: IOException) { null }
+                main.post {
+                    if (!active || id != generation) return@post
+                    release()
+                    if (bitmap != null) showPhoto(bitmap) else showMovie()
+                }
+            } catch (_: Exception) {
+                main.post { if (active && id == generation) {
+                    error()
+                    if (uri != null) load(null,false)
+                } }
+            } finally { tmp?.delete() }
+        }
+    }
+
+    private fun error() {
+        Toast.makeText(host,R.string.clock_media_error,Toast.LENGTH_LONG).show()
+    }
+
+    private fun showPhoto(bitmap: Bitmap) {
+        val view = ImageView(host)
+        view.scaleType = ImageView.ScaleType.CENTER_CROP
+        view.setImageBitmap(bitmap)
+        layer.addView(view)
+        view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (view.width > 0 && view.height > 0) {
+                val canvas = Canvas(sample)
+                canvas.drawColor(Color.BLACK)
+                canvas.scale(20f/view.width,12f/view.height)
+                view.draw(canvas)
+                contrast()
+            }
+        }
+    }
+
+    private fun showMovie() {
+        val texture = TextureView(host)
+        texture.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(t: SurfaceTexture, w: Int, h: Int) {
+                if (!active || texture.parent != layer) return
+                val output = Surface(t)
+                surface = output
+                val p = MediaPlayer()
+                player = p
+                try {
+                    p.setSurface(output)
+                    p.setVolume(0f,0f)
+                    p.isLooping = true
+                    p.setOnErrorListener { _,_,_ -> failed(p); true }
+                    p.setOnPreparedListener {
+                        if (player === p && active) {
+                            crop(texture,p)
+                            p.start()
+                            main.postDelayed(poll,180)
+                        }
+                    }
+                    FileInputStream(file).use { p.setDataSource(it.fd) }
+                    p.prepareAsync()
+                } catch (_: Exception) { failed(p) }
+            }
+            override fun onSurfaceTextureSizeChanged(t: SurfaceTexture, w: Int, h: Int) {
+                player?.let { crop(texture,it) }
+            }
+            override fun onSurfaceTextureUpdated(t: SurfaceTexture) {}
+            override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean {
+                if (texture.parent == layer) {
+                    main.removeCallbacks(poll)
+                    player?.release()
+                    player = null
+                    surface?.release()
+                    surface = null
+                }
+                return true
+            }
+        }
+        layer.addView(texture)
+    }
+
+    private fun failed(p: MediaPlayer) {
+        if (player != p) return
+        release()
+        host.ink(null)
+        error()
+    }
+
+    private fun crop(view: TextureView,p: MediaPlayer) {
+        if (p.videoHeight <= 0 || p.videoWidth <= 0 || view.width <= 0 || view.height <= 0) return
+        val ratio = (p.videoWidth.toFloat()/p.videoHeight) / (view.width.toFloat()/view.height)
+        view.setTransform(Matrix().apply {
+            setScale(max(1f,ratio),max(1f,1f/ratio),view.width/2f,view.height/2f)
+        })
+    }
+
+    private val poll = object : Runnable {
+        override fun run() {
+            val src = surface ?: return
+            if (!active || !src.isValid) return
+            try {
+                PixelCopy.request(src,sample,{ result ->
+                    if (active && src === surface) {
+                        if (result == PixelCopy.SUCCESS) contrast()
+                        main.postDelayed(this,1000)
+                    }
+                },main)
+            } catch (_: IllegalArgumentException) { if(active)main.postDelayed(this,1000) }
+        }
+    }
+
+    private fun contrast() {
+        var total = 0
+        for (y in 2..9) for (x in 1..18) {
+            val c = sample.getPixel(x,y)
+            total += 54*Color.red(c)+183*Color.green(c)+19*Color.blue(c)
+        }
+        val brightness = total / (256*8*18)
+        val next = brightness > when(darkInk) { true -> 108; false -> 146; null -> 127 }
+        if (darkInk != next) {
+            darkInk = next
+            host.ink(next)
+        }
+    }
+}

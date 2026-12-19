@@ -1,0 +1,11 @@
+<resources>
+    <string name="clock_display">Clock background</string>
+    <string name="clock_media_error">Cannot load this background. Choose a readable image or video up to 512 MB.</string>
+    <string-array name="clock_backdrops">
+        <item>Black background</item>
+        <item>Choose photo · automatic text color</item>
+        <item>Choose video · muted loop, automatic text color</item>
+        <item>Black background with custom text color</item>
+        <item>Unix timestamp</item>
+    </string-array>
+</resources>

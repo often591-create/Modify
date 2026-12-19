@@ -288,7 +288,7 @@ public final class Downloader {
     public static String sha256(FileChannel in, long size, Cancellation cancellation) throws IOException {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
-            ByteBuffer buf = ByteBuffer.allocate(1 << 17);
+            ByteBuffer buf = ByteBuffer.allocate((int)Math.max(1, Math.min(size, 1 << 17)));
             for (long pos = 0; pos < size; ) {
                 cancellation.check();
                 buf.clear();
@@ -299,8 +299,11 @@ public final class Downloader {
                 buf.flip();
                 md.update(buf);
             }
-            StringBuilder hex = new StringBuilder();
-            for (byte b : md.digest()) hex.append(String.format("%02x", b));
+            StringBuilder hex = new StringBuilder(64);
+            for (byte b : md.digest()) {
+                hex.append(Character.forDigit((b >>> 4) & 15, 16));
+                hex.append(Character.forDigit(b & 15, 16));
+            }
             return hex.toString();
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IOException(e);

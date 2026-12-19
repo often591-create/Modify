@@ -58,4 +58,5 @@
     <string name="remote_ui_trial">Test %1$d/%2$d · %3$s</string>
     <string name="remote_ui_ac_check">Sent power on, cooling at 26 °C. Did the AC beep or start?</string>
     <string name="remote_ui_ac_help">Point the top of the phone at the AC from within 3 metres and try again.</string>
+    <string name="remote_rescan">Search again for nearby TVs</string>
 </resources>

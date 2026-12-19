@@ -58,4 +58,5 @@
     <string name="remote_ui_trial">測試 %1$d/%2$d · %3$s</string>
     <string name="remote_ui_ac_check">已發出開機冷房 26°C 指令。冷氣有響起提示音或開始運轉嗎？</string>
     <string name="remote_ui_ac_help">請在 3 公尺內將手機頂部對準冷氣後重試。</string>
+    <string name="remote_rescan">重新搜尋附近的電視</string>
 </resources>

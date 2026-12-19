@@ -27,6 +27,21 @@ class MainActivity : Activity() {
     private lateinit var irList: LinearLayout
     private val found = LinkedHashMap<String, Found>()
     private var discovery: Discovery? = null
+    private val finishScan = Runnable {
+        discovery?.stop()
+        discovery = null
+        refresh()
+    }
+
+    private fun scan() {
+        foundList.removeCallbacks(finishScan)
+        discovery?.stop()
+        found.clear()
+        discovery = Discovery(this, ::onFound)
+        discovery?.start()
+        foundList.postDelayed(finishScan, 20000)
+        refresh()
+    }
     private var progress: ProgressDialog? = null
     private val labels by lazy { getSharedPreferences("remote_labels", MODE_PRIVATE) }
 
@@ -200,12 +215,12 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        refresh()
-        discovery = Discovery(this) { f -> onFound(f) }.also { it.start() }
+        scan()
     }
 
     override fun onPause() {
         super.onPause()
+        foundList.removeCallbacks(finishScan)
         discovery?.stop()
         discovery = null
     }
@@ -222,7 +237,8 @@ class MainActivity : Activity() {
             }
             return
         }
-        found["${f.type}/${f.name}"] = f
+        val key = "${f.type}/${f.name}"
+        if (found.put(key, f) == f) return
         refresh()
     }
 
@@ -239,7 +255,11 @@ class MainActivity : Activity() {
         foundList.removeAllViews()
         val names = devices.map { "${it.type}/${it.name}" }.toSet()
         val list = found.filterKeys { it !in names }.values
-        if (list.isEmpty()) foundList.addView(text(getString(R.string.remote_ui_searching), 14f, Ui.SUB))
+        if (discovery == null) foundList.addView(Button(this).apply {
+            setText(R.string.remote_rescan)
+            tag = "remote.rescan"
+            setOnClickListener { scan() }
+        }) else if (list.isEmpty()) foundList.addView(text(getString(R.string.remote_ui_searching), 14f, Ui.SUB))
         for (f in list) {
             foundList.addView(card(f.name, typeLabel(f.type) + " · " + f.host + " · " + getString(R.string.remote_ui_pair_tap), {
                 val d = Device.new(f.type, f.name, f.host, f.port)

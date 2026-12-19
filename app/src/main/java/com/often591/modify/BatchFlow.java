@@ -29,6 +29,8 @@ final class BatchFlow {
         if(count<1||count>MAX||flags<0||flags>15)throw new IllegalArgumentException();
         List<Row> result=new ArrayList<>();
         Map<String,Integer> known=new HashMap<>();
+        byte[] prefix=(flags&TYPE)==0?null:new byte[16384];
+        byte[] scratch=new byte[128*1024];
         for(int i=0;i<count;i++){
             if(cancelled.getAsBoolean())throw new InterruptedIOException();
             Row row;
@@ -41,15 +43,14 @@ final class BatchFlow {
                 InputStream raw=source.open(i);
                 if(raw==null)throw new FileNotFoundException();
                 FileIntegrity.Result hash;
-                try(BufferedInputStream input=new BufferedInputStream(raw,65536)){
-                    if((flags&TYPE)!=0){
-                        byte[] prefix=new byte[16384];
-                        input.mark(prefix.length+1);
-                        int n=FileDetector.readPrefix(input,prefix);
+                try(InputStream input=raw){
+                    int n=0;
+                    if(prefix!=null){
+                        n=FileDetector.readPrefix(input,prefix);
                         row.kind=FileDetector.detect(prefix,n,"",row.name).kind.name();
-                        input.reset();
                     }
-                    hash=FileIntegrity.read(input,cancelled,n->{},(flags&(SHA512|DUPLICATES))!=0);
+                    hash=FileIntegrity.readPrefixed(input,cancelled,bytes->{},
+                            (flags&(SHA512|DUPLICATES))!=0,prefix,n,scratch);
                 }
                 row.bytes=hash.bytes;
                 row.sha=hash.sha256;
@@ -78,7 +79,7 @@ final class BatchFlow {
         return result;
     }
     private static String quote(String value){
-        if(value.matches("(?s)^[=+@\\-].*"))value="'"+value;
+        if(!value.isEmpty()&&"=+@-".indexOf(value.charAt(0))>=0)value="'"+value;
         return "\""+value.replace("\"","\"\"")+"\"";
     }
     static String csv(List<Row> rows){

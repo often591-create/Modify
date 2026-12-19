@@ -50,6 +50,15 @@ public class DownloadService extends Service {
     public static final long WAIT_LIMIT = 30 * 60_000L;
     public static volatile boolean running, waiting;
     public static volatile String status = "";
+
+    // Observers are only registered by resumed screens. Active transfers still use bounded UI ticks.
+    private static final java.util.Set<Runnable> observers =
+            new java.util.concurrent.CopyOnWriteArraySet<>();
+    public static void observe(Runnable listener) { observers.add(listener); }
+    public static void unobserve(Runnable listener) { observers.remove(listener); }
+    private static void stateChanged() {
+        for (Runnable listener : observers) listener.run();
+    }
     public static volatile int percent = -1;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -104,6 +113,7 @@ public class DownloadService extends Service {
                 || !requested.equals(state(app).getString("uri", ""))) return;
         removing = true;
         status = app.getString(R.string.desk_wait);
+        stateChanged();
         new Thread(() -> {
             boolean deleted = false;
             try {
@@ -121,6 +131,7 @@ public class DownloadService extends Service {
                     status = app.getString(ok ? R.string.wd_dl_cancelled : R.string.desk_dl_kept);
                 }
                 removing = false;
+                stateChanged();
             });
         }, "modify-remove-download").start();
     }
@@ -152,6 +163,7 @@ public class DownloadService extends Service {
             Notify.foreground(this, Notify.ID_DOWNLOAD, progress(getString(R.string.wd_dl_connecting), -1), Notify.TYPE_DATA_SYNC);
         } catch (RuntimeException e) {
             status = getString(R.string.wd_dl_refused);
+            stateChanged();
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -162,6 +174,7 @@ public class DownloadService extends Service {
         pauseWanted = cancelWanted = false;
         cancellation = new Downloader.Cancellation();
         status = getString(R.string.wd_dl_connecting);
+        stateChanged();
         percent = -1;
         new Thread(() -> {
             try { loop(); }
@@ -169,6 +182,7 @@ public class DownloadService extends Service {
                 ui.post(() -> {
                     status = getString(R.string.wd_dl_failed, error.getClass().getSimpleName());
                     running = waiting = false;
+                    stateChanged();
                     try { Notify.background(this); } finally { stopSelf(); }
                 });
             }
@@ -242,6 +256,7 @@ public class DownloadService extends Service {
             }
             status = text;
             running = false;
+            stateChanged();
             waiting = false;
             if (cancelWanted && !done) discard(DownloadService.this, destination);
             try {

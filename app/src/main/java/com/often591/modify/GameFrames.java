@@ -7,10 +7,10 @@ import java.util.regex.*;
 final class GameFrames {
     private static final Pattern WRAPPED=Pattern.compile("^RequestedLayerState\\{(.+?#\\d+)(?:\\s+.*)?\\}$");
     private static final Pattern ROW=Pattern.compile("(?m)^\\s*\\d+[ \\t]+(\\d+)[ \\t]+\\d+[ \\t]*\\r?$");
-    private static boolean isSurface(String name){
-        return name.startsWith("SurfaceView[") || name.startsWith("SurfaceView - ") ||
-               name.startsWith("SurfaceView ") || name.startsWith("SurfaceView(");
-    }
+    // Android 17 can prefix SurfaceView with the hex identity of its owner.
+    // Keep that identity for --latency, but never match "Background for ..." or a window title.
+    private static final Pattern SURFACE=Pattern.compile("^(?:[0-9a-fA-F]{1,16} +)?SurfaceView(?:\\[| |\\()");
+    private static boolean isSurface(String name){return SURFACE.matcher(name).find();}
     static List<String> candidates(String dump,String pkg){
         if(!AccessPolicy.validPackage(pkg))return Collections.emptyList();
         List<String> surfaces=new ArrayList<>(),windows=new ArrayList<>();

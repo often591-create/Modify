@@ -155,7 +155,7 @@ public final class ShizukuInstallTest {
             try{
                 for(int i=0;i<4&&sample==null;i++){
                     Thread.sleep(750);
-                    sample=io(()->reader.read(pkg));
+                    sample=io(()->reader.readGame(pkg));
                 }
                 // Some virtual displays expose no per-layer timestamps. Preserve that result.
                 android.os.Bundle resultData=new android.os.Bundle();

@@ -5,6 +5,20 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class MeterTest {
+    @Test public void android17LayerIdentityPreserved(){
+        String surface="b9ec227 SurfaceView[com.demo/com.demo.Game](BLAST)#2267";
+        String wrapped="RequestedLayerState{"+surface+" parentId=2266}";
+        GameFrames reader=new GameFrames(args->{
+            if(args.length==3)return "Background for "+surface+"\n"+wrapped+"\nVRI-com.demo/com.demo.Game#2260";
+            assertEquals(surface,args[3]);
+            long t=System.nanoTime()-500000000L;
+            StringBuilder raw=new StringBuilder("16666666\n");
+            for(int i=0;i<=12;i++)raw.append("1 ").append(t+i*33333333L).append(" 1\n");
+            return raw.toString();
+        });
+        assertEquals(30,reader.readGame("com.demo").fps,.001);
+        assertTrue(GameFrames.candidates("Background for "+surface,"com.demo").isEmpty());
+    }
     @Test public void ordinaryWindowCannotMasqueradeAsGame(){
         GameFrames reader=new GameFrames(args->{
             assertEquals("--list",args[2]);

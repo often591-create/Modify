@@ -95,9 +95,7 @@ public class MainActivity extends Activity {
         page.setPadding(dp(this,18),dp(this,8),dp(this,18),dp(this,30));
         bar();
         shortcuts=line(this,false);page.addView(shortcuts,lp(-1,-2));
-        device=new DevicePanel(this);device.setTag("home.device");device.setOnClickListener(v->metrics());
-        page.addView(device,lp(-1,-2));
-        buildAccess();
+        access=line(this,false);page.addView(access,lp(-1,-2));
         download=Ui.button(page,"",v->launch(Module.DOWNLOAD,v));
         download.setVisibility(View.GONE);secondary(download);
         gap(page,14);
@@ -133,7 +131,6 @@ public class MainActivity extends Activity {
         hub.setLayoutParams(flex());hub.setTag("home.more");gap(footer,8);
         Button studio=Ui.button(footer,getString(R.string.studio_studio),v->startActivityForResult(new Intent(this,StudioActivity.class),2000));
         studio.setLayoutParams(flex());secondary(studio);studio.setTag("home.studio");
-        for(Module t:Module.ALL)index(t);
         if(saved!=null){
             query.setText(saved.getString("query",""));
             String value=query.getText().toString();
@@ -160,7 +157,7 @@ public class MainActivity extends Activity {
         });
         query.setOnEditorActionListener((v,i,e)->{
             if(e!=null&&e.getAction()!=android.view.KeyEvent.ACTION_DOWN)return true;
-            List<Module> matches=Module.ranked(this,indexes,query.getText().toString().trim());
+            List<Module> matches=Module.ranked(this,searchIndex(),query.getText().toString().trim());
             if(matches.size()==1)launch(matches.get(0));else endInput();
             return true;
         });
@@ -401,7 +398,9 @@ public class MainActivity extends Activity {
                 .setNegativeButton(android.R.string.cancel,null));
     }
     private void setPro(boolean on){
-        if(on||welcome==1)Shell.connect();
+        if(resumed&&on!=pro){
+            if(on)Shell.listen(shellChanged);else Shell.unlisten(shellChanged);
+        }
         if(!on){FrameProfiler.stop();FrameProfiler.update(this);}
         pro=on;more=false;prefs.edit().putBoolean("pro",on).apply();expanded=false;tab=0;category=0;
         categories.scrollTo(0,0);
@@ -477,16 +476,16 @@ public class MainActivity extends Activity {
             if(bound!=null){launch(bound);return true;}
         }
         if(pro&&event.isCtrlPressed()&&code==android.view.KeyEvent.KEYCODE_K){
-            QuickLaunch.show(this,indexes,this::launch);return true;
+            QuickLaunch.show(this,searchIndex(),this::launch);return true;
         }
         return super.onKeyShortcut(code,event);
     }
     private void buildAccess(){
-        access=line(this,false);page.addView(access,lp(-1,-2));gap(access,10);
+        gap(access,10);
         LinearLayout lab=line(this,true);access.addView(lab,lp(-1,-2));
         Button labButton=Ui.button(lab,getString(R.string.quick_lab),v->Origin.open(this,v,new Intent(this,LabActivity.class)));
         labButton.setTag("home.lab");labButton.setLayoutParams(flex());gap(lab,8);
-        Button quick=Ui.button(lab,getString(R.string.quick_title),v->QuickLaunch.show(this,indexes,t->launch(t,v)));
+        Button quick=Ui.button(lab,getString(R.string.quick_title),v->QuickLaunch.show(this,searchIndex(),t->launch(t,v)));
         quick.setTag("home.quick");quick.setLayoutParams(flex());secondary(quick);
         FrameProfiler.button(this,access);
         LinearLayout card=panel(access);pad(card,12,3);
@@ -527,10 +526,12 @@ public class MainActivity extends Activity {
     }
     private void refresh(){
         if(isDestroyed()||isFinishing())return;
-        boolean ok=Shell.ready();
         mode.setText(getString(R.string.desk_mode_selector,getString(pro?R.string.desk_pro:R.string.desk_std)));
         surface(mode,pro?tint(this):paper(this),16,true);pad(mode,12,6);
         access.setVisibility(pro&&query.getText().toString().trim().isEmpty()?View.VISIBLE:View.GONE);
+        if(!pro)return;
+        if(connection==null)buildAccess();
+        boolean ok=Shell.ready();
         access.findViewWithTag("home.access").setVisibility(expanded?View.VISIBLE:View.GONE);
         accessLabel.setText(ok?getString(R.string.desk_connected,Shell.rootServer()?"Root":"ADB")
                 :getString(R.string.desk_disconnected,getString(R.string.start_linked)));
@@ -551,9 +552,18 @@ public class MainActivity extends Activity {
         ((View)hub.getParent()).setVisibility(simple&&!searching?View.VISIBLE:View.GONE);
         catalogue.setVisibility(!pro&&more&&!searching?View.VISIBLE:View.GONE);
         boolean overview=!simple&&tab==0&&!searching&&prefs.getBoolean("device2",true);
-        device.setVisibility(overview?View.VISIBLE:View.GONE);
-        shortcuts.setVisibility(simple||searching||tab!=0?View.GONE:View.VISIBLE);
-        if(!overview)device.stop();else if(resumed)device.start();
+        if(overview&&device==null){
+            device=new DevicePanel(this);device.setTag("home.device");device.setOnClickListener(v->metrics());
+            page.addView(device,page.indexOfChild(access),lp(-1,-2));
+        }
+        if(device!=null){
+            device.setVisibility(overview?View.VISIBLE:View.GONE);
+            if(!overview)device.stop();else if(resumed)device.start();
+        }
+        boolean suggest=!simple&&!searching&&tab==0;
+        if(suggest&&resumed&&(shortcuts.getVisibility()!=View.VISIBLE||shortcuts.getChildCount()==0))
+            HomeStrip.fill(this,shortcuts,prefs,pro,this::launch);
+        shortcuts.setVisibility(suggest?View.VISIBLE:View.GONE);
         access.setVisibility(!searching&&pro?View.VISIBLE:View.GONE);
         clear.setVisibility(query.length()>0?View.VISIBLE:View.GONE);tools.setVisibility(simple||searching?View.GONE:View.VISIBLE);
         for(int i=0;i<tabs.length;i++){
@@ -565,7 +575,7 @@ public class MainActivity extends Activity {
         tools.select(tab);
         List<Module> visible=new ArrayList<>();
         if(searching){
-            visible.addAll(Module.ranked(this,indexes,q));
+            visible.addAll(Module.ranked(this,searchIndex(),q));
             if(visible.equals(searchResults))return;
             searchResults=new ArrayList<>(visible);
         }else if(tab>0){
@@ -586,7 +596,7 @@ public class MainActivity extends Activity {
         if(!searching)searchResults=null;
         categories.setVisibility(!simple&&!searching&&tab==0?View.VISIBLE:View.GONE);
         tasks.entry.setVisibility(searching||tab!=0?View.GONE:View.VISIBLE);
-        if(!searching&&tab==0){
+        if(!simple&&!searching&&tab==0){
             int[] counts=new int[filters.size()];
             counts[0]=visible.size();
             for(Module tool:visible)counts[group(tool)]++;
@@ -681,6 +691,10 @@ public class MainActivity extends Activity {
         card.setOnLongClickListener(v->toolOptions(tool));
         return card;
     }
+    private EnumMap<Module,String> searchIndex(){
+        if(indexes.size()!=Module.ALL.length)for(Module t:Module.ALL)index(t);
+        return indexes;
+    }
     private void index(Module tool){
         indexes.put(tool,tool.index(this)+" "+ToolSearch.key(prefs.getString("alias."+tool.name(),"")));
     }
@@ -738,7 +752,7 @@ public class MainActivity extends Activity {
         }));
         Desk.secondary(Ui.button(body,getString(R.string.studio_pin),v->{
             prefs.edit().putString("pin2",tool.name()).apply();
-            HomeStrip.fill(this,shortcuts,prefs,pro,this::launch);
+            if(shortcuts.getVisibility()==View.VISIBLE)HomeStrip.fill(this,shortcuts,prefs,pro,this::launch);
             popup.dismiss();Toast.makeText(this,R.string.studio_saved,Toast.LENGTH_SHORT).show();
         }));
         Ui.section(body,getString(R.string.personal_link));
@@ -821,14 +835,14 @@ public class MainActivity extends Activity {
     }
     private void unavailable(){Toast.makeText(this,R.string.desk_unavailable,Toast.LENGTH_SHORT).show();}
     @Override protected void onResume(){
-        super.onResume();resumed=true;launching=false;Shell.listen(shellChanged);if(welcome!=1)Shell.connect();refresh();
-        HomeStrip.fill(this,shortcuts,prefs,pro,this::launch);
+        super.onResume();resumed=true;launching=false;if(pro)Shell.listen(shellChanged);refresh();
+        if(shortcuts.getVisibility()==View.VISIBLE)HomeStrip.fill(this,shortcuts,prefs,pro,this::launch);
         tasks.resume();
-        if(device.getVisibility()==View.VISIBLE)device.start();
+        if(device!=null&&device.getVisibility()==View.VISIBLE)device.start();
         download.removeCallbacks(transferTick);transferTick.run();
     }
     @Override protected void onPause(){
-        resumed=false;Shell.unlisten(shellChanged);device.stop();download.removeCallbacks(transferTick);super.onPause();
+        resumed=false;if(pro)Shell.unlisten(shellChanged);if(device!=null)device.stop();download.removeCallbacks(transferTick);super.onPause();
     }
     @Override protected void onDestroy(){if(tasks!=null)tasks.close();if(popup!=null)popup.dismiss();super.onDestroy();}
     @Override protected void onSaveInstanceState(Bundle out){

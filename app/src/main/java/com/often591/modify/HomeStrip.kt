@@ -27,10 +27,12 @@ internal object HomeStrip {
     @JvmStatic fun fill(a: MainActivity, box: LinearLayout, prefs: SharedPreferences, pro: Boolean,
                         launch: BiConsumer<Module, View>) {
         if (box.getChildAt(0)?.hasTransientState() == true) return
-        val disk = StatFs(a.filesDir.path)
-        val battery = a.getSystemService(BatteryManager::class.java)
-            ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
-        val tool = suggest(prefs, pro, battery, disk.availableBytes, disk.totalBytes)
+        val tool = Module.byName(prefs.getString("pin2", null)) ?: run {
+            val battery = if (pro) a.getSystemService(BatteryManager::class.java)
+                ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1 else -1
+            val disk = StatFs(a.filesDir.path)
+            suggest(prefs, pro, battery, disk.availableBytes, disk.totalBytes)
+        }
         val pinned = prefs.contains("pin2")
         val key = tool.name + pinned
         if (box.childCount > 0 && box.tag == key) return

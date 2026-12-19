@@ -224,7 +224,13 @@ public final class OfflineSmokeTest {
                 View root=page.getWindow().getDecorView();
                 assertNotNull(root.findViewWithTag("tool.DOWNLOAD"));
                 assertNull(root.findViewWithTag("tool.APPS"));
+                assertNull(root.findViewWithTag("home.device"));
+                assertNull(root.findViewWithTag("home.connection"));
+                assertNull(root.findViewWithTag("studio.open"));
                 assertTrue(root.findViewWithTag("home.more").performClick());
+                assertNotNull(root.findViewWithTag("home.device"));
+                assertNotNull(root.findViewWithTag("studio.open"));
+                assertNull(root.findViewWithTag("home.connection"));
                 assertNotNull(root.findViewWithTag("lock.APPS"));
                 android.widget.TextView allGroups=root.findViewWithTag("home.category.0");
                 int normal=0;

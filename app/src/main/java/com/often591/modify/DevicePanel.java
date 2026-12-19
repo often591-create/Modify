@@ -32,12 +32,20 @@ final class DevicePanel extends LinearLayout {
     private DeviceSnapshot last=new DeviceSnapshot();
     private final TrafficHistory history=new TrafficHistory();
     private final TextView[] speeds=new TextView[2];
-    private volatile TrafficPlot plot;
+    private TrafficPlot plot;
+    private java.util.concurrent.ScheduledFuture<?> sampling;
+    private Runnable sample;
+    private void schedule(){
+        if(worker==null)return;
+        if(sampling!=null)sampling.cancel(false);
+        sampling=worker.scheduleWithFixedDelay(sample,0,slim&&plot==null?3:1,TimeUnit.SECONDS);
+    }
     View trafficDetail(){
         plot=new TrafficPlot(getContext());
+        if(slim)schedule();
         return plot.content(this,history);
     }
-    void dismissDetail(){plot=null;}
+    void dismissDetail(){plot=null;if(slim)schedule();}
     DevicePanel(Context c) {
         super(c);Motion.press(this);setOrientation(VERTICAL);setWillNotDraw(false);setClipToOutline(true);
         GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
@@ -103,12 +111,12 @@ final class DevicePanel extends LinearLayout {
         final Context app=getContext().getApplicationContext();
         final ScheduledExecutorService w=Executors.newSingleThreadScheduledExecutor(r->new Thread(r,"modify-home-metrics"));
         worker=w;history.breakLine();
-        w.scheduleWithFixedDelay(new Runnable(){
-            int tick;
+        sample=new Runnable(){
+            long nextSnapshot;
             @Override public void run(){
-                boolean quiet=slim&&plot==null;
-                if(quiet&&tick%3!=0){tick++;return;}
-                DeviceSnapshot s=tick++%3==0?DeviceSnapshot.read(app):null;
+                long time=android.os.SystemClock.elapsedRealtime();
+                DeviceSnapshot s=time>=nextSnapshot?DeviceSnapshot.read(app):null;
+                if(s!=null)nextSnapshot=time+3000;
                 long rx=-1,tx=-1;
                 try{
                     rx=android.net.TrafficStats.getTotalRxBytes();
@@ -124,15 +132,18 @@ final class DevicePanel extends LinearLayout {
                     Context c=getContext();
                     if(!slim)for(int i=0;i<2;i++){
                         String rate=TrafficPlot.rate(c,history.latest(i==0?history.down:history.up));
-                        speeds[i].setText(c.getString(i==0?R.string.bench_down:R.string.bench_up,rate));
+                        String label=c.getString(i==0?R.string.bench_down:R.string.bench_up,rate);
+                        if(label.contentEquals(speeds[i].getText()))continue;
+                        speeds[i].setText(label);
                         speeds[i].setContentDescription(c.getString(i==0?R.string.bench_rx:R.string.bench_tx)+" "+rate);
                     }
                     if(plot!=null)plot.update(DevicePanel.this);
                 });
             }
-        },0,1,TimeUnit.SECONDS);
+        };
+        schedule();
     }
-    void stop(){if(worker!=null){worker.shutdownNow();worker=null;}}
+    void stop(){if(worker!=null){worker.shutdownNow();worker=null;sampling=null;sample=null;}}
     @Override protected void onDetachedFromWindow(){stop();super.onDetachedFromWindow();}
     private void show(int idx,int value){
         if(meters[idx].value==value)return;

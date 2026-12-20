@@ -94,7 +94,7 @@ public final class ClockLatencyTest {
                                 ViewGroup layer=(ViewGroup)field(field(target[0],"backdrop"),"layer");
                                 View child=layer.getChildAt(0);
                                 if(bg.equals("photo")?child instanceof ImageView && ((ImageView)child).getDrawable()!=null:
-                                    child instanceof TextureView && ((TextureView)child).isAvailable() && ((TextureView)child).getSurfaceTexture()!=null && ((TextureView)child).getSurfaceTexture().getTimestamp()!=0){
+                                    child instanceof TextureView && ((TextureView)child).isAvailable() && field(target[0],"adaptiveInk")!=null){
                                     t[6]=now();ready.countDown();
                                 }else layer.postDelayed(this,16);
                             }

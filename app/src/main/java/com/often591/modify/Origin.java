@@ -108,7 +108,8 @@ public final class Origin extends Visibility {
             long token=a.getIntent().getLongExtra(TOKEN,0);
             for(java.util.Map.Entry<View,Long> e:callers.entrySet()){
                 if(e.getValue()==token){
-                    enter.previous=exit.previous=new WeakReference<>(e.getKey());
+                    // Keep the launcher still behind the full-screen clock. Only zoom the clock and its badge.
+                    if(!(a instanceof ClockActivity))enter.previous=exit.previous=new WeakReference<>(e.getKey());
                     enter.tool=exit.tool=Module.byName(a.getIntent().getStringExtra(ART));
                     break;
                 }

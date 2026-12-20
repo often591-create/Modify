@@ -107,7 +107,14 @@ public final class ClockLatencyTest {
                     b.putString("clockTiming",row);
                     inst.sendStatus(2,b);
                     Thread.sleep(850);
-                    inst.runOnMainSync(()->target[0].finish());
+                    inst.runOnMainSync(()->{
+                        if(bg.equals("black")){
+                            View root=target[0].findViewById(android.R.id.content);
+                            assertEquals(android.graphics.Color.BLACK,
+                                ((android.graphics.drawable.ColorDrawable)root.getBackground()).getColor());
+                        }
+                        target[0].finish();
+                    });
                     inst.waitForIdleSync();
                 }finally{inst.runOnMainSync(()->monitor.removeLifecycleCallback(cb));}
             }

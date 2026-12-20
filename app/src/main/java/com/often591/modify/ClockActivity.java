@@ -211,6 +211,7 @@ public final class ClockActivity extends Activity {
             applyLook();
         },()->toggle(KEY_24H));
         setContentView(stage);
+        stage.plain(light);
         applyLook();
     }
 
@@ -368,7 +369,6 @@ public final class ClockActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         stage.immersive();
-        stage.plain(light);
         if(!light)backdrop.resume();
         foreground=true;
         lastMinute=-1;
@@ -382,7 +382,7 @@ public final class ClockActivity extends Activity {
     @Override protected void onPause() {
         foreground=false;
         stage.rest();
-        backdrop.pause();
+        if(!light)backdrop.pause();
         handler.removeCallbacks(tick);
         super.onPause();
     }

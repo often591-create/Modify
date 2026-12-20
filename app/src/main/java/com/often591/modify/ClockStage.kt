@@ -164,8 +164,8 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
     }
 
     fun plain(light: Boolean) {
-        // DeskClockTheme already supplies the opaque black window.
-        if (light) setBackgroundColor(0xfff5f5f5.toInt()) else background = null
+        // The zoom transition replaces the window backdrop. Paint its content root once.
+        host.findViewById<View>(android.R.id.content).setBackgroundColor(if (light) 0xfff5f5f5.toInt() else Color.BLACK)
         tintCorners { light }
     }
 

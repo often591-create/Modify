@@ -3,7 +3,7 @@
 | 適用版本 | 可核對的結果 |
 | --- | --- |
 | [v2.2.40](https://github.com/often591-create/Modify/releases/tag/v2.2.40) | [整合測試](https://github.com/often591-create/Modify/actions/runs/50569521074) 與 [正式發布](https://github.com/often591-create/Modify/actions/runs/50571922782) 均成功，提交 e58628c。 |
-| [v2.2.41](RELEASE-v2.2.41.md) | 僅採用相同提交的 [建置與驗收紀錄](https://github.com/often591-create/Modify/actions/workflows/build.yml?query=branch%3Aintegration%2Fv2.2.41)。本機執行裝置驗收與匯出需另存報告。 |
+| [v2.2.42](RELEASE-v2.2.42.md) | 僅採用相同提交的 [建置與驗收紀錄](https://github.com/often591-create/Modify/actions/workflows/build.yml?query=branch%3Aintegration%2Fv2.2.42)。本機執行裝置驗收與匯出需另存報告。 |
 
 ### 仍需真機驗證
 

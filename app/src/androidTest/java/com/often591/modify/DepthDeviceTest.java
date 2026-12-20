@@ -953,7 +953,10 @@ public final class DepthDeviceTest {
                     assertFalse(t.name(),lists.isEmpty());
                     ListView list=lists.get(lists.size()-1);
                     assertTrue(t.name(),list.getCount()>1);
-                    assertTrue(list.performItemClick(list.getChildAt(1),1,1));
+                    assertFalse(list.getItemAtPosition(1).toString().startsWith(a.getString(R.string.trust_help)));
+                    int last=list.getCount()-1;
+                    assertTrue(list.getItemAtPosition(last).toString().contains(a.getString(R.string.trust_help)));
+                    assertTrue(list.performItemClick(list.getChildAt(last),last,list.getItemIdAtPosition(last)));
                     assertFalse(a.isFinishing());
                 });
                 settle();

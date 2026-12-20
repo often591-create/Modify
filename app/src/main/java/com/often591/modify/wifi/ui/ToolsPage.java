@@ -421,7 +421,7 @@ final class ToolsPage extends Page {
         return a.getString(R.string.wd_wired_status, w.iface.isEmpty() ? "-" : w.iface,
                 l == null || l.ip == null ? "-" : l.ip + "/" + l.prefix,
                 l == null || l.gateway == null ? "-" : l.gateway, l == null || l.dns.isEmpty() ? "-" : l.dns,
-                w.mbps > 0 ? w.mbps + " Mbps" : a.getString(R.string.wd_not_provided),
+                w.mbps > 0 ? w.mbps + " Mbit/s" : a.getString(R.string.wd_not_provided),
                 a.getString(w.validated ? R.string.wd_wired_ok : R.string.wd_wired_no_internet));
     }
 

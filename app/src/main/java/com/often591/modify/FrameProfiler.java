@@ -64,7 +64,7 @@ final class FrameProfiler {
     }
     private static String ms(long nanos){return nanos<0?"—":LabRun.fmt(nanos/1e6);}
     private static String summary(Activity a,Stats s){
-        return a.getString(R.string.fps_stats,s.count,s.slow,s.initial,s.estimated,s.lost)+
+        return Trust.source(a,4)+"\n"+a.getString(R.string.fps_stats,s.count,s.slow,s.initial,s.estimated,s.lost)+
             "\nP50 "+ms(s.p50)+" · P95 "+ms(s.p95)+" · P99 "+ms(s.p99)+" ms\nMAX "+ms(s.max)+" ms";
     }
     private static void details(Activity a,List<Frame> frames){

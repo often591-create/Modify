@@ -21,8 +21,15 @@ public final class Fmt {
                 : Math.round(bytesPerSecond / 1e3) + " KB/s";
     }
 
+    public static String networkRate(double bytesPerSecond) {
+        return mbps(bytesPerSecond * 8);
+    }
+
     public static String mbps(double bitsPerSecond) {
-        return String.format(Locale.US, bitsPerSecond >= 1e8 ? "%.0f Mbps" : "%.1f Mbps", bitsPerSecond / 1e6);
+        if (!Double.isFinite(bitsPerSecond) || bitsPerSecond < 0) return "—";
+        if (bitsPerSecond > 0 && bitsPerSecond < 1000) return "<0.001 Mbit/s";
+        if (bitsPerSecond > 0 && bitsPerSecond < 100000) return String.format(Locale.US,"%.3f Mbit/s",bitsPerSecond / 1e6);
+        return String.format(Locale.US, bitsPerSecond >= 1e8 ? "%.0f Mbit/s" : "%.1f Mbit/s", bitsPerSecond / 1e6);
     }
 
     public static String ms(double v) { return v < 0 ? "-" : Math.round(v) + " ms"; }

@@ -20,9 +20,10 @@ final class TraceReview {
         for(int i=0;i<rows.size();i++)snap.add(times.get(i),rows.get(i).clone());
         snap.open(a,mask,external);
     }
-    private String[] captions(StudioActivity a,int mask){
+    static String[] captions(StudioActivity a,int mask){
         String[] copy=a.getResources().getStringArray(R.array.live_report_copy);
         if((mask&GAME)!=0)copy[1]=a.getString(R.string.meter_scope);
+        copy[1]+="\n"+a.getString(R.string.trust_note);
         return copy;
     }
     private void compare(StudioActivity a,int mask,int index){
@@ -49,6 +50,7 @@ final class TraceReview {
     private void open(StudioActivity a,int mask,boolean external){
         String[] copy=a.getResources().getStringArray(R.array.trace_copy);
         StringBuilder message=new StringBuilder(external?copy[0]:copy[1]);
+        message.append("\n").append(a.getString(R.string.trust_note));
         if((mask&(POWER|GAME))!=0)message.append("\n").append(a.getString(R.string.meter_scope)).append("\n").append(a.getString(R.string.meter_explain));
         java.text.DateFormat clock=java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM);
         message.append("\n").append(clock.format(new Date(times.get(0)))).append(" → ")

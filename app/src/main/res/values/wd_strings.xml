@@ -75,7 +75,7 @@
     <string name="wd_diagnosing">Diagnosing, about 10 seconds (up to a minute on a bad network)…</string>
     <string name="wd_diagnosing_short">Checking the network and the phone</string>
     <string name="wd_diagnose_failed">Diagnosis failed: %1$s</string>
-    <string name="wd_now_line">Now: %1$s  %2$d dBm (%3$s)  %4$d Mbps  channel %5$d</string>
+    <string name="wd_now_line">Now: %1$s  %2$d dBm (%3$s)  %4$d Mbit/s  channel %5$d</string>
     <string name="wd_main_cause">Main cause of lag: %1$s</string>
     <string name="wd_no_cause">No obvious cause of lag found</string>
     <string name="wd_no_cause_hint">If only one app is slow, it is usually that app or its server. Diagnosing while the lag happens is more accurate.</string>
@@ -83,7 +83,7 @@
     <string name="wd_prefix_phone">"Phone: "</string>
     <string name="wd_diag_net_title">Network measurements</string>
     <string name="wd_diag_phone_title">Phone measurements</string>
-    <string name="wd_diag_net">Signal: %1$d dBm  Link speed: %2$d Mbps\nTo router: %3$s\nTo internet: %4$s\nDNS lookup: %5$s\nStronger networks on the same channel: %6$s</string>
+    <string name="wd_diag_net">Signal: %1$d dBm  Link speed: %2$d Mbit/s\nTo router: %3$s\nTo internet: %4$s\nDNS lookup: %5$s\nStronger networks on the same channel: %6$s</string>
     <string name="wd_diag_router_tcp">Router TCP reply: %1$s</string>
     <string name="wd_diag_phone">Battery temperature: %1$s\nThermal status: %2$s\nBattery saver: %3$s\nFree memory: %4$s\nFree storage: %5$s\nCPU frequency limit: %6$s\nMemory used by this app: %7$d MB\n\nAndroid does not let apps read overall CPU usage or other apps\' memory.</string>
     <string name="wd_measure">%1$s, jitter %2$s, loss %3$s</string>
@@ -164,7 +164,7 @@
     <string name="wd_d_bypassed">The phone\'s default network is mobile data or another network</string>
     <string name="wd_d_dns_fail">Web addresses cannot be turned into IP addresses</string>
     <string name="wd_d_average">Average %1$s</string>
-    <string name="wd_d_link_drop">%1$d Mbps (usually about %2$d Mbps)</string>
+    <string name="wd_d_link_drop">%1$d Mbit/s (usually about %2$d Mbit/s)</string>
     <string name="wd_d_crowded">%1$d stronger nearby networks overlap your channel</string>
     <string name="wd_d_crowded_time">About %1$d stronger networks overlap</string>
     <string name="wd_d_battery">Battery %1$s°C</string>
@@ -181,7 +181,7 @@
     <string name="wd_d_router_leg">Loss %1$s, latency idle %2$s / downloading %3$s</string>
     <string name="wd_d_ext_high">%1$s even without downloads</string>
     <string name="wd_d_bufferbloat">Internet latency rose from %1$s to %2$s</string>
-    <string name="wd_d_mbps">About %1$d Mbps</string>
+    <string name="wd_d_mbps">About %1$d Mbit/s</string>
     <string name="wd_d_source_limit">Downloads averaged %1$s without a clear rise in latency</string>
     <string name="wd_d_no_download">Cannot compare against downloading</string>
     <string name="wd_d_roaming_gap">%1$d switches, longest outage caught: %2$s s</string>
@@ -213,7 +213,7 @@
 
     <!-- Wi-Fi page -->
     <string name="wd_connected_card">Current connection</string>
-    <string name="wd_conn_link">Link speed %1$d Mbps (up %2$s / down %3$s)</string>
+    <string name="wd_conn_link">Link speed %1$d Mbit/s (up %2$s / down %3$s)</string>
     <string name="wd_conn_channel">%1$d MHz  channel %2$d  width %3$s MHz</string>
     <string name="wd_conn_ip">Phone IP: %1$s/%2$s</string>
     <string name="wd_conn_gateway">Router: %1$s</string>
@@ -241,7 +241,7 @@
     <string name="wd_sec_enterprise">Enterprise</string>
     <string name="wd_issue_open">No password: people nearby can see your traffic.</string>
     <string name="wd_issue_wep">WEP can be cracked in minutes. Use WPA2 or WPA3.</string>
-    <string name="wd_issue_legacy">WPA or TKIP only: insecure, and it limits speed to 54 Mbps.</string>
+    <string name="wd_issue_legacy">WPA or TKIP only: insecure, and it limits speed to 54 Mbit/s.</string>
     <string name="wd_issue_wps">WPS is on: many routers\' WPS PINs are easy to brute-force. Turn it off in the router settings.</string>
     <string name="wd_issue_no_wpa3">WPA2 only: fine to use; if the router supports it, WPA2/WPA3 mixed mode protects better against password guessing.</string>
     <string name="wd_issue_twin">Networks with the same name use different encryption; one may be fake.</string>
@@ -596,7 +596,7 @@
     <string name="wd_wired_note">A cable is not affected by signal or interference. Testing the cable and the Wi-Fi on the same router tells whether the problem is the Wi-Fi or the line behind the router. Use a gigabit (USB 3.0) adapter if you can.</string>
     <string name="wd_compare_button">Wired / Wi-Fi comparison</string>
     <string name="wd_compare_need_both">Connect both a network cable and Wi-Fi, preferably to the same router.</string>
-    <string name="wd_compare_plan_title">Subscribed speed (Mbps)</string>
+    <string name="wd_compare_plan_title">Subscribed speed (Mbit/s)</string>
     <string name="wd_compare_plan_hint">e.g. 500, leave empty if unknown</string>
     <string name="wd_compare_running">Testing the cable and the Wi-Fi separately, about 1 minute; the line will be busy during the speed tests.</string>
     <string name="wd_compare_leg_wired">[Cable]</string>
@@ -609,8 +609,8 @@
     <string name="wd_v_wifi_down">Wi-Fi cannot go online but the cable can: the Wi-Fi is at fault. Reconnect, or check the router\'s Wi-Fi settings (device limit, MAC filter).</string>
     <string name="wd_v_wifi_slower">Wi-Fi is less than half the speed of the cable: Wi-Fi is the bottleneck. Move closer, use 5 GHz, pick a quieter channel, or add a mesh node.</string>
     <string name="wd_v_wifi_laggy">Wi-Fi latency or loss to the router is clearly worse than the cable: signal, interference, or a busy router radio.</string>
-    <string name="wd_v_wired_slower">The cable is slower than Wi-Fi: usually the adapter (USB 2.0 manages about 100–300 Mbps), the cable, or the router port.</string>
-    <string name="wd_v_wired_100m">The cable is stuck at about 100 Mbps: the cable (maybe only 4 wires or old), the adapter or the router port runs at 100M. Use Cat5e or better and a gigabit adapter.</string>
+    <string name="wd_v_wired_slower">The cable is slower than Wi-Fi: usually the adapter (USB 2.0 manages about 100–300 Mbit/s), the cable, or the router port.</string>
+    <string name="wd_v_wired_100m">The cable is stuck at about 100 Mbit/s: the cable (maybe only 4 wires or old), the adapter or the router port runs at 100M. Use Cat5e or better and a gigabit adapter.</string>
     <string name="wd_v_line_slow">Both connections measured less than half the subscribed speed. A shared bottleneck is possible, including the test server, router or broadband link. Repeat against another server and test at the modem before assigning a cause.</string>
     <string name="wd_v_line_laggy">The wired internet probe also has high latency or loss. Check the test destination, wired adapter, router and broadband link; this test alone does not identify the faulty component.</string>
     <string name="wd_v_bloat">Latency jumps when the line is full (bufferbloat): games and video calls stutter while someone downloads or uploads. Turn on QoS/SQM in the router.</string>

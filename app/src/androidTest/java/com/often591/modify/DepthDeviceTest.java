@@ -956,6 +956,12 @@ public final class DepthDeviceTest {
                     assertTrue(list.performItemClick(list.getChildAt(1),1,1));
                     assertFalse(a.isFinishing());
                 });
+                settle();
+                s.onActivity(a->{
+                    assertNotNull(t.name(),top().findViewWithTag("trust.help."+t.name()));
+                    assertTrue(texts().contains(a.getString(Trust.tip(t))));
+                    ok();
+                });
             }
         }
     }
@@ -1251,6 +1257,16 @@ public final class DepthDeviceTest {
             settle();
             s.onActivity(a->{
                 assertNotNull(welcomeWindow(a).findViewWithTag("start.pro"));
+                assertTrue(welcomeWindow(a).findViewWithTag("start.privacy").performClick());
+            });
+            settle();
+            s.onActivity(a->{
+                assertNotNull(top().findViewWithTag("trust.privacy"));
+                assertFalse(home.contains("pro"));
+                ok();
+            });
+            settle();
+            s.onActivity(a->{
                 assertTrue(welcomeWindow(a).findViewWithTag("start.normal").performClick());
             });
             settle();s.recreate();settle();
@@ -1338,6 +1354,44 @@ public final class DepthDeviceTest {
                 select(1);
             });
             settle();scenario.onActivity(a->assertSame(a.getWindow().getDecorView(),top()));
+        }
+    }
+
+    @Test public void guidedConnectionStatesAndSources(){
+        try(ActivityScenario<MainActivity> page=ActivityScenario.launch(MainActivity.class)){
+            settle();
+            page.onActivity(a->{
+                LinearLayout parent=new LinearLayout(a);
+                Trust.Steps steps=new Trust.Steps(a,parent);
+                for(int n=0;n<=4;n++){
+                    steps.update(n>=1,n>=2,n>=3,n==4);
+                    TextView message=parent.findViewWithTag("trust.step."+n);
+                    assertNotNull(message);
+                    assertTrue(message.getText().length()>10);
+                }
+                for(int k:new int[]{4,14,18,19,27})assertTrue(Trust.source(a,k).contains(a.getString(R.string.trust_uncal)));
+                assertEquals("",Trust.source(a,0));
+                assertEquals(19,new HashSet<Integer>(Arrays.asList(Arrays.stream(Module.ALL).map(Trust::tip).toArray(Integer[]::new))).size());
+            });
+        }
+    }
+
+    @Test public void deviceCheckManualStopAndClear() throws Exception {
+        try(ActivityScenario<MainActivity> page=ActivityScenario.launch(MainActivity.class)){
+            settle();
+            page.onActivity(a->DeviceCheck.show(a));settle();
+            page.onActivity(a->assertTrue(top().findViewWithTag("trust.begin.1").performClick()));settle();
+            page.onActivity(a->assertTrue(top().findViewWithTag("trust.stop").performClick()));settle();
+            page.onActivity(a->{
+                JSONObject report=DeviceCheck.snapshot();
+                assertEquals("manual",report.optString("state"));
+                assertFalse(report.optBoolean("calibrated",true));
+                assertTrue(report.optJSONArray("samples").length()>0);
+                assertNotNull(top().findViewWithTag("trust.export"));
+                click(a,R.string.trust_clear);
+            });
+            settle();page.onActivity(a->ok());settle();
+            page.onActivity(a->{assertNull(DeviceCheck.snapshot());ok();});
         }
     }
 }

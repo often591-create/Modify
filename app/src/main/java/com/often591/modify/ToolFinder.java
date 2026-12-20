@@ -62,12 +62,14 @@ public final class ToolFinder {
         List<Item> rows=scan(a);
         List<String> labels=new ArrayList<>();
         labels.add(a.getString(R.string.field_insight)+" · "+module.title(a));
+        labels.add(a.getString(R.string.trust_help)+" · "+module.title(a));
         for(Item r:rows)labels.add((r.target.isEnabled()?"":"· "+a.getString(R.string.field_unready)+" · ")+r.label);
         SearchPicker.show(a,R.string.field_find,labels,i->{
             if(i==0){
                 PageStats.show(a,module);return;
             }
-            highlight(a,rows.get(i-1));
+            if(i==1){Trust.help(a,module);return;}
+            highlight(a,rows.get(i-2));
         });
     }
     static void highlight(Activity a,Item item){

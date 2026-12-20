@@ -77,6 +77,7 @@ public final class PageStats {
         ScrollView scroll=new ScrollView(a);LinearLayout body=line(a,false);scroll.addView(body);pad(body,18,8);
         StringBuilder table=new StringBuilder(a.getString(module.title)).append('\t').append(new Date(p.at)).append('\n');
         Ui.text(body,a.getString(p.values.isEmpty()?R.string.field_idle:R.string.start_summary),14);
+        secondary(Ui.button(body,a.getString(R.string.trust_help),v->Trust.help(a,module)));
         if(before!=null){
             Ui.text(body,a.getString(R.string.start_base)+"  ·  "+new Date(before.at),13);
             table.append("Δ\t").append(new Date(before.at)).append('\n');

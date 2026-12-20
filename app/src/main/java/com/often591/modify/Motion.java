@@ -177,6 +177,7 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
     }
     @SuppressWarnings("deprecation")
     @Override public void onActivityPaused(Activity a) {
+        DeviceCheck.pause(a);
         PulseBoard.pause(a);FrameProfiler.detach(a);
         if (Build.VERSION.SDK_INT < 34 && a.isFinishing() && !a.isTaskRoot() && ours(a) && !Origin.active(a)){
             int s=speed(a);
@@ -187,6 +188,7 @@ public final class Motion implements Application.ActivityLifecycleCallbacks {
         return a.getClass().getName().startsWith(BuildConfig.APPLICATION_ID+".");
     }
     @Override public void onActivityResumed(Activity a) {
+        DeviceCheck.resume(a);
         SearchPicker.resume(a);
         // A recreated activity does not replay its entrance, but still needs the close transition.
         if(Build.VERSION.SDK_INT>=34&&ours(a)&&!a.isTaskRoot()&&!Origin.active(a)){

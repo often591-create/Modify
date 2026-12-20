@@ -288,6 +288,8 @@ final class PulseBoard {
         }
         if(hud!=null){
             String text=LABEL[index]+"   "+value(index,d[index]);
+            String sourceNote=Trust.source(a,index);
+            if(!sourceNote.isEmpty())text+="\n"+sourceNote;
             if(!text.contentEquals(hud.getText()))hud.setText(text);
         }
         if(a instanceof Receiver)((Receiver)a).sample(d);

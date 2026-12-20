@@ -57,8 +57,8 @@ public class MainActivity extends BaseActivity {
         for(boolean rx:new boolean[]{true,false}){
             TrafficDistribution.Stats stats=new TrafficDistribution.Stats(data,rx,threshold);
             text.append("\n\n").append(rx?"↓":"↑").append("  n = ").append(data.size())
-                .append("  ·  ").append(getString(R.string.lab_average)).append("  ").append(Fmt.rate(stats.mean))
-                .append("\nP50  ").append(Fmt.rate(stats.median)).append(" · P95  ").append(Fmt.rate(stats.p95))
+                .append("  ·  ").append(getString(R.string.lab_average)).append("  ").append(Fmt.networkRate(stats.mean))
+                .append("\nP50  ").append(Fmt.networkRate(stats.median)).append(" · P95  ").append(Fmt.networkRate(stats.p95))
                 .append("\n").append(getString(R.string.rate_stats,stats.millis/1000d,stats.idle/1000d,stats.over/1000d))
                 .append("\n").append(getString(R.string.rate_high));
             java.util.List<TrafficDistribution.Sample> ordered=new java.util.ArrayList<>(data);
@@ -66,7 +66,7 @@ public class MainActivity extends BaseActivity {
             for(int i=0;i<Math.min(5,ordered.size());i++){
                 TrafficDistribution.Sample sample=ordered.get(i);
                 text.append("\n").append(clock.format(new java.util.Date(sample.at))).append("  ")
-                    .append(Fmt.rate(sample.rate(rx))).append("  ·  ").append(sample.duration).append(" ms");
+                    .append(Fmt.networkRate(sample.rate(rx))).append("  ·  ").append(sample.duration).append(" ms");
             }
         }
         new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.rate_title)+" ≥ "+labels[index])
@@ -76,9 +76,9 @@ public class MainActivity extends BaseActivity {
     }
     private String segment(String label,TrafficPeriod p){
         if(p==null||p.millis<=0)return label+" · —";
-        return getString(R.string.plan_segment,label,p.millis/1000,Fmt.rate(p.down()),Fmt.rate(p.up()));
+        return getString(R.string.plan_segment,label,p.millis/1000,Fmt.networkRate(p.down()),Fmt.networkRate(p.up()));
     }
-    private String signedRate(double rate){return (rate<0?"−":rate>0?"+":"")+Fmt.rate(Math.abs(rate));}
+    private String signedRate(double rate){return (rate<0?"−":rate>0?"+":"")+Fmt.networkRate(Math.abs(rate));}
     private void compareTraffic(){
         String[] labels=getResources().getStringArray(R.array.plan_periods);
         TrafficPeriod current=new TrafficPeriod(elapsed,received,sent),after=current.after(mark);
@@ -123,7 +123,7 @@ public class MainActivity extends BaseActivity {
         Ui.heading(title);
         speed = Ui.text(this, "", 12, R.color.wd_text2);
         speed.setGravity(Gravity.END);
-        speed.setMinWidth((int)Math.ceil(speed.getPaint().measureText("↓ 999.9 MB/s")) + Ui.dp(this,16));
+        speed.setMinWidth((int)Math.ceil(speed.getPaint().measureText("↓ 999.9 Mbit/s")) + Ui.dp(this,16));
         speed.setFontFeatureSettings("tnum");
         speed.setPadding(0, Ui.dp(this, 8), Ui.dp(this, 16), 0);
         LinearLayout head = Ui.row(this);
@@ -379,8 +379,8 @@ public class MainActivity extends BaseActivity {
         // The first reading, and one right after another, only set the starting point.
         if (speedAt != 0 && now - speedAt < 500) return;
         double seconds = (now - speedAt) / 1000.0;
-        String down = speedAt == 0 ? "-" : Fmt.rate(Math.max(0, rx - speedRx) / seconds);
-        String up = speedAt == 0 ? "-" : Fmt.rate(Math.max(0, tx - speedTx) / seconds);
+        String down = speedAt == 0 ? "-" : Fmt.networkRate(Math.max(0, rx - speedRx) / seconds);
+        String up = speedAt == 0 ? "-" : Fmt.networkRate(Math.max(0, tx - speedTx) / seconds);
         String rate = "↓ " + down + "\n↑ " + up;
         if (!rate.contentEquals(speed.getText())) speed.setText(rate);
         if (speedAt != 0){
@@ -404,8 +404,8 @@ public class MainActivity extends BaseActivity {
     private void drawRates() {
         fit(downChart, downHistory);
         fit(upChart, upHistory);
-        String stats=getString(R.string.wd_speed_stats, Fmt.rate(downPeak * 1e6 / 8), Fmt.rate(received*1000.0/elapsed),
-                Fmt.rate(upPeak * 1e6 / 8), Fmt.rate(sent*1000.0/elapsed));
+        String stats=getString(R.string.wd_speed_stats, Fmt.mbps(downPeak * 1e6), Fmt.networkRate(received*1000.0/elapsed),
+                Fmt.mbps(upPeak * 1e6), Fmt.networkRate(sent*1000.0/elapsed));
         if (!stats.contentEquals(speedStats.getText())) speedStats.setText(stats);
     }
 
@@ -478,7 +478,7 @@ public class MainActivity extends BaseActivity {
         if(downHistory.isEmpty())return;
         int start=Math.max(0,downHistory.size()-visibleSamples);
         java.util.List<Float> down=downHistory.subList(start,downHistory.size()),up=upHistory.subList(start,upHistory.size());
-        p.distribution("↓",down," Mbps");p.distribution("↑",up," Mbps");
+        p.distribution("↓",down," Mbit/s");p.distribution("↑",up," Mbit/s");
         double d=0,u=0;for(float f:down)d+=f;for(float f:up)u+=f;
         if(d+u>0)p.add(R.string.field_ratio,100*u/(d+u),"%");
     }

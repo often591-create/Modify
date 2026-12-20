@@ -75,7 +75,7 @@
     <string name="wd_diagnosing">診斷中，約 10 秒（網路很差時可能到 1 分鐘）…</string>
     <string name="wd_diagnosing_short">正在檢測網路與手機狀態</string>
     <string name="wd_diagnose_failed">診斷失敗：%1$s</string>
-    <string name="wd_now_line">目前：%1$s　%2$d dBm（%3$s）　%4$d Mbps　頻道 %5$d</string>
+    <string name="wd_now_line">目前：%1$s　%2$d dBm（%3$s）　%4$d Mbit/s　頻道 %5$d</string>
     <string name="wd_main_cause">目前卡頓主因：%1$s</string>
     <string name="wd_no_cause">沒有發現明顯的卡頓原因</string>
     <string name="wd_no_cause_hint">如果只有某個 App 卡，多半是該 App 或它的伺服器問題；卡的當下再診斷一次更準。</string>
@@ -83,7 +83,7 @@
     <string name="wd_prefix_phone">手機：</string>
     <string name="wd_diag_net_title">網路檢測數據</string>
     <string name="wd_diag_phone_title">手機檢測數據</string>
-    <string name="wd_diag_net">訊號：%1$d dBm　連線速率：%2$d Mbps\n到路由器：%3$s\n到外網：%4$s\nDNS 解析：%5$s\n同頻道較強熱點：%6$s</string>
+    <string name="wd_diag_net">訊號：%1$d dBm　連線速率：%2$d Mbit/s\n到路由器：%3$s\n到外網：%4$s\nDNS 解析：%5$s\n同頻道較強熱點：%6$s</string>
     <string name="wd_diag_router_tcp">路由器 TCP 回應：%1$s</string>
     <string name="wd_diag_phone">電池溫度：%1$s\n熱狀態等級：%2$s\n省電模式：%3$s\n可用記憶體：%4$s\n剩餘空間：%5$s\nCPU 頻率上限：%6$s\n本 App 占用記憶體：%7$d MB\n\nAndroid 不允許 App 讀取整機 CPU 使用率與其他 App 的記憶體。</string>
     <string name="wd_measure">%1$s，抖動 %2$s，掉包 %3$s</string>
@@ -164,7 +164,7 @@
     <string name="wd_d_bypassed">手機的預設網路是行動數據或其他網路</string>
     <string name="wd_d_dns_fail">網址無法轉換成 IP</string>
     <string name="wd_d_average">平均 %1$s</string>
-    <string name="wd_d_link_drop">%1$d Mbps（平常約 %2$d Mbps）</string>
+    <string name="wd_d_link_drop">%1$d Mbit/s（平常約 %2$d Mbit/s）</string>
     <string name="wd_d_crowded">附近有 %1$d 個較強熱點和你的頻道重疊</string>
     <string name="wd_d_crowded_time">約 %1$d 個較強熱點重疊</string>
     <string name="wd_d_battery">電池 %1$s°C</string>
@@ -181,7 +181,7 @@
     <string name="wd_d_router_leg">掉包 %1$s，延遲 閒置 %2$s／下載中 %3$s</string>
     <string name="wd_d_ext_high">沒有下載時也要 %1$s</string>
     <string name="wd_d_bufferbloat">外網延遲從 %1$s 升到 %2$s</string>
-    <string name="wd_d_mbps">約 %1$d Mbps</string>
+    <string name="wd_d_mbps">約 %1$d Mbit/s</string>
     <string name="wd_d_source_limit">下載平均 %1$s，期間延遲沒有明顯升高</string>
     <string name="wd_d_no_download">無法比較下載時的變化</string>
     <string name="wd_d_roaming_gap">切換 %1$d 次，抓到最久斷 %2$s 秒</string>
@@ -213,7 +213,7 @@
 
     <!-- Wi-Fi page -->
     <string name="wd_connected_card">目前連線</string>
-    <string name="wd_conn_link">連線速率 %1$d Mbps（上傳 %2$s／下載 %3$s）</string>
+    <string name="wd_conn_link">連線速率 %1$d Mbit/s（上傳 %2$s／下載 %3$s）</string>
     <string name="wd_conn_channel">%1$d MHz　頻道 %2$d　頻寬 %3$s MHz</string>
     <string name="wd_conn_ip">手機 IP：%1$s/%2$s</string>
     <string name="wd_conn_gateway">路由器：%1$s</string>
@@ -241,7 +241,7 @@
     <string name="wd_sec_enterprise">企業認證</string>
     <string name="wd_issue_open">沒有密碼：附近的人都能看到你的流量。</string>
     <string name="wd_issue_wep">WEP 幾分鐘就能破解，請改用 WPA2 或 WPA3。</string>
-    <string name="wd_issue_legacy">只用 WPA 或 TKIP：不安全，而且會把速度限制在 54 Mbps。</string>
+    <string name="wd_issue_legacy">只用 WPA 或 TKIP：不安全，而且會把速度限制在 54 Mbit/s。</string>
     <string name="wd_issue_wps">開啟 WPS：許多路由器的 WPS PIN 容易被暴力破解，建議在路由器後台關閉。</string>
     <string name="wd_issue_no_wpa3">只有 WPA2：可以使用；路由器支援的話，開啟 WPA2/WPA3 混合模式更能防密碼猜測。</string>
     <string name="wd_issue_twin">同名熱點加密方式不同，可能是假冒熱點。</string>
@@ -596,7 +596,7 @@
     <string name="wd_wired_note">網路線不受訊號和干擾影響。用同一台路由器分別測網路線和 Wi-Fi，就能分辨是 Wi-Fi 的問題，還是路由器之後的線路。轉接頭最好支援 1000M（USB 3.0）。</string>
     <string name="wd_compare_button">有線／Wi-Fi 對比測試</string>
     <string name="wd_compare_need_both">需要同時接上網路線和連上 Wi-Fi，而且最好是同一台路由器。</string>
-    <string name="wd_compare_plan_title">寬頻簽約速率（Mbps）</string>
+    <string name="wd_compare_plan_title">寬頻簽約速率（Mbit/s）</string>
     <string name="wd_compare_plan_hint">例如 500，不知道可留空</string>
     <string name="wd_compare_running">分別測網路線和 Wi-Fi，約需 1 分鐘，測速期間網路會滿載。</string>
     <string name="wd_compare_leg_wired">【網路線】</string>
@@ -609,8 +609,8 @@
     <string name="wd_v_wifi_down">Wi-Fi 上不了網，網路線可以：問題在 Wi-Fi。重新連線，或檢查路由器的 Wi-Fi 設定（例如裝置數上限、MAC 過濾）。</string>
     <string name="wd_v_wifi_slower">Wi-Fi 速度不到網路線的一半：瓶頸在 Wi-Fi。靠近路由器、改連 5 GHz、換較空的頻道，或加 Mesh 節點。</string>
     <string name="wd_v_wifi_laggy">Wi-Fi 到路由器的延遲或掉包明顯比網路線差：訊號、干擾或路由器 Wi-Fi 負載太高。</string>
-    <string name="wd_v_wired_slower">網路線反而比 Wi-Fi 慢：多半是轉接頭（USB 2.0 只有約 100～300 Mbps）、網路線或路由器網孔速率不足。</string>
-    <string name="wd_v_wired_100m">網路線卡在約 100 Mbps：網路線（可能只有 4 芯或太舊）、轉接頭或路由器網孔只跑百兆。換 Cat5e 以上的線和 1000M 轉接頭。</string>
+    <string name="wd_v_wired_slower">網路線反而比 Wi-Fi 慢：多半是轉接頭（USB 2.0 只有約 100～300 Mbit/s）、網路線或路由器網孔速率不足。</string>
+    <string name="wd_v_wired_100m">網路線卡在約 100 Mbit/s：網路線（可能只有 4 芯或太舊）、轉接頭或路由器網孔只跑百兆。換 Cat5e 以上的線和 1000M 轉接頭。</string>
     <string name="wd_v_line_slow">網路線與 Wi-Fi 都測到簽約速率的一半以下，可能有共同瓶頸，例如測試伺服器、路由器或寬頻線路。請換伺服器重測，再到數據機測試，確認原因後再處理。</string>
     <string name="wd_v_line_laggy">有線連線的外網測試也有高延遲或掉包。請檢查測試目標、網路轉接器、路由器與寬頻線路；單憑這次結果還不能確定是哪個設備故障。</string>
     <string name="wd_v_bloat">滿載時延遲大增（緩衝膨脹）：有人下載或上傳時打遊戲、視訊會卡。可在路由器開啟 QoS／SQM。</string>

@@ -492,7 +492,7 @@ final class PdfReport {
                 table.add(new String[]{m.mark, m.rssi <= -127 ? "-" : v + " dBm", Texts.level(c, level),
                         m.bssid.length() >= 8 ? "…" + m.bssid.substring(Math.max(0, m.bssid.length() - 8)) : m.bssid,
                         m.freq > 0 ? WifiMath.channel(m.freq) + " (" + (m.freq < 3000 ? "2.4G" : m.freq < 5925 ? "5G" : "6G") + ")" : "-",
-                        m.link > 0 ? m.link + " Mbps" : "-", Fmt.time(m.t)});
+                        m.link > 0 ? m.link + " Mbit/s" : "-", Fmt.time(m.t)});
                 colors.add(pdfColor(level));
             }
             table(c.getResources().getStringArray(R.array.wd_pdf_points_head), table, new float[]{120, 60, 50, 80, 70, 60, 75}, colors);

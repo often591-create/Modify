@@ -1,5 +1,24 @@
 # Modify
 
+[正式下載與 SHA-256](https://github.com/often591-create/Modify/releases/latest) · [版本驗收與限制](docs/QUALITY.md) · [裝置驗收操作](docs/DEVICE-CHECK.md)
+
+請以 GitHub Releases 的 Latest 標記確認正式版。分支中的版本號不代表已發布。
+
+### [2.2.41 隱私、監測與裝置驗收](docs/RELEASE-v2.2.41.md)
+
+首次選模式時可先閱讀隱私說明。首頁設定可查看權限、開始裝置驗收及匯出 JSON。切到專業模式，展開連線卡即可依狀態設定 Shizuku。19 項工具的頁內搜尋提供操作與權限說明。
+
+### 2.2.33 至 2.2.40 的變更
+
+| 版本 | 變更與發布狀態 |
+| --- | --- |
+| [2.2.40](docs/RELEASE-v2.2.40.md) | [已正式發布](https://github.com/often591-create/Modify/releases/tag/v2.2.40)。整合下列改動，時鐘縮放減少透明合成。 |
+| [2.2.38](docs/RELEASE-v2.2.38.md) 和 [2.2.39](docs/RELEASE-v2.2.39.md) | 測試時鐘取色、快捷列和轉場底色。暫停首頁縮放的實驗已在 2.2.40 撤回。 |
+| 2.2.36 和 [2.2.37](https://github.com/often591-create/Modify/commit/9a6193c90aef1639e43ac46f452b918e254f7f34) | 獨立診斷建置，2.2.36 未完成交接封裝，2.2.37 提供計時測試程式。 |
+| [2.2.35](docs/RELEASE-v2.2.35.md) | 單行時鐘、日期對齊、明暗及時間格式快捷列。 |
+| [2.2.33](docs/RELEASE-v2.2.33.md) 和 [2.2.34](docs/RELEASE-v2.2.34.md) | 工具搜尋、背景對比、遊戲圖層辨識與放電區間修正。 |
+
+
 ### 2.2.32 首頁縮放
 
 預設縮放由卡片展開，接近全螢幕時減速，返回原位時收回。開啟與返回的預設時長分別為 360 和 300 毫秒。已自訂的動畫選項仍可使用。

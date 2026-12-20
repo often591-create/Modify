@@ -1,4 +1,19 @@
-# Modify v0.8 质量检查与真机验收
+# Modify 品質檢查與裝置驗收
+
+| 適用版本 | 可核對的結果 |
+| --- | --- |
+| [v2.2.40](https://github.com/often591-create/Modify/releases/tag/v2.2.40) | [整合測試](https://github.com/often591-create/Modify/actions/runs/50569521074) 與 [正式發布](https://github.com/often591-create/Modify/actions/runs/50571922782) 均成功，提交 e58628c。 |
+| [v2.2.41](RELEASE-v2.2.41.md) | 僅採用相同提交的 [建置與驗收紀錄](https://github.com/often591-create/Modify/actions/workflows/build.yml?query=branch%3Aintegration%2Fv2.2.41)。本機執行裝置驗收與匯出需另存報告。 |
+
+### 仍需真機驗證
+
+- vivo、OPPO、Redmi 各需可追溯的 [裝置報告](DEVICE-CHECK.md)。請分別記錄機型與系統版本，不能以三次模擬器測試代替。
+- 實際遊戲 FPS 應同時對照遊戲或外部量測工具。SurfaceView 呈現率不等同引擎幀率。功率是 Android 電池端整機估算，尚無外部校準與誤差範圍。
+- 高更新率、長時間耗電發熱、紅外線、藍牙、電信網路、多台實體裝置和廠商背景限制均需另行驗證。模擬器只能證明指定測試情境成立。
+
+以下內容按歷史版本保留，舊版失敗或通過紀錄不能套用在新版。
+
+## v0.8 歷史驗收基線
 
 本文件说明当前版本的实现边界、发布关卡和需要真机验证的项目。代码实现、主机回归、模拟器通过和真机验证是不同状态；**成功的发布必须来自同一提交，测试代码已经写好不能当作测试已经通过。**
 

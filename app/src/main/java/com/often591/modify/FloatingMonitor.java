@@ -171,7 +171,7 @@ public final class FloatingMonitor extends Service {
             if(batteryText==null)batteryText=PulseBoard.value(2,d[2])+"   "+PulseBoard.value(3,d[3]);
             String line="RAM  "+ramText+"\n"+batteryText;
             if((measuredMask&PulseBoard.POWER)!=0){
-                line+="\n"+PulseBoard.value(14,d[14])+"   "+PulseBoard.value(15,d[15]);
+                line+="\n"+Trust.source(this,14)+"\n"+PulseBoard.value(14,d[14])+"   "+PulseBoard.value(15,d[15]);
             }
             Object identity=Shell.connectionIdentity();
             if(!target.isEmpty())probe(identity,d);
@@ -225,7 +225,7 @@ public final class FloatingMonitor extends Service {
                 }
                 row[18]=s.fps;row[19]=s.p95;row[20]=s.slow;row[21]=s.intervals;
                 row[23]=s.p99;row[24]=s.worst;row[25]=s.slowPercent;row[26]=s.seconds;
-                gameLine="\n"+PulseBoard.number(s.fps)+" FPS   P95 "+PulseBoard.value(19,s.p95);
+                gameLine="\n"+Trust.source(this,18)+"\n"+PulseBoard.number(s.fps)+" FPS   P95 "+PulseBoard.value(19,s.p95);
                 paint();
             });
         });

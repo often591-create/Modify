@@ -368,6 +368,7 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
         check(top,R.string.studio_hud,"float2",false);note(top,R.string.studio_hudnote);
         button(top,R.string.meter_setup,()->MeterSetup.show(this));
         note(top,R.string.meter_scope);
+        note(top,R.string.trust_note);
         overlay=Ui.button(top,getString(R.string.field_overlay),v->{
             if(!FloatingMonitor.running&&getString(R.string.field_stop).contentEquals(((Button)v).getText())){
                 refreshOverlay();return;
@@ -399,7 +400,7 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
         });
         secondary(Ui.button(top,"HTML · "+getString(R.string.studio_report),v->{
             if(history.isEmpty()){toast(R.string.studio_nodata);return;}
-            export("Modify-live.html","text/html",MetricReport.html(times,history,mask,baseline,baselineAt,getResources().getStringArray(R.array.live_report_copy)));
+            export("Modify-live.html","text/html",MetricReport.html(times,history,mask,baseline,baselineAt,TraceReview.captions(this,mask)));
         }));
         LinearLayout advanced=card(R.string.studio_detail);
         note(advanced,R.string.studio_devicetip);
@@ -430,6 +431,8 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
             }
             double v=history.isEmpty()?Double.NaN:history.get(history.size()-1)[i];
             String text=PulseBoard.LABEL[i]+"\n"+PulseBoard.value(i,v);
+            String readingSource=Trust.source(this,i);
+            if(!readingSource.isEmpty())text+="\n"+readingSource;
             if(baseline!=null)text+="   Δ "+PulseBoard.number(v-baseline[i]);
             if(!text.contentEquals(cells[i].getText()))cells[i].setText(text);
         }
@@ -438,7 +441,9 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
             min=Math.min(min,d[metric]);max=Math.max(max,d[metric]);sum+=d[metric];count++;
         }
         String text=PulseBoard.LABEL[metric]+"   ·   n "+count+"\n"+(count==0?getString(R.string.studio_nodata):
-            "↓ "+PulseBoard.number(min)+"   "+getString(R.string.studio_avg)+" "+PulseBoard.number(sum/count)+"   ↑ "+PulseBoard.number(max));
+            "↓ "+PulseBoard.value(metric,min)+"   "+getString(R.string.studio_avg)+" "+PulseBoard.value(metric,sum/count)+"   ↑ "+PulseBoard.value(metric,max));
+        String sourceNote=Trust.source(this,metric);
+        if(!sourceNote.isEmpty())text+="\n"+sourceNote;
         if(baseline!=null){
             double current=history.isEmpty()?Double.NaN:history.get(history.size()-1)[metric];
             text+="\n"+getString(R.string.live_since,android.text.format.DateFormat.getTimeFormat(this).format(new Date(baselineAt)),

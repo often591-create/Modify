@@ -35,7 +35,8 @@ public class MainActivity extends Activity {
     private TaskGuide tasks;
     private LinearLayout shortcuts;
     private ScrollView scroll;
-    private TextView status,output,guide,accessLabel,mode;
+    private TextView status,output,accessLabel,mode;
+    private Trust.Steps steps;
     private Button action,test,openShizuku,getShizuku,download;
     private final TextView[] tabs=new TextView[3];
     private final EnumMap<Module,String> indexes=new EnumMap<>(Module.class);
@@ -416,6 +417,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int code,Intent data){
         super.onActivityResult(request,code,data);
+        if(request==DeviceCheck.EXPORT&&code==RESULT_OK)DeviceCheck.save(this,data);
         if(request==2000&&code==RESULT_OK){
             String tool=data==null?null:data.getStringExtra("launch");
             if(tool!=null){
@@ -430,7 +432,8 @@ public class MainActivity extends Activity {
         String[] entries={getString(pro?R.string.main_switch_normal:R.string.main_switch_pro),
                 getString(R.string.main_look,getString(looks[Appearance.get(this)])),
                 (remember?"✓   ":"○   ")+getString(R.string.desk_remember),getString(R.string.desk_erase),
-                getString(R.string.feedback_title),getString(R.string.exp_settings),"Modify  v"+BuildConfig.VERSION_NAME};
+                getString(R.string.feedback_title),getString(R.string.exp_settings),getString(R.string.trust_title),
+                getString(R.string.trust_field),"Modify  v"+BuildConfig.VERSION_NAME};
         show(new AlertDialog.Builder(this).setTitle(R.string.desk_options).setItems(entries,(d,i)->{
             switch(i){
                 case 0:setPro(!pro);break;
@@ -442,7 +445,9 @@ public class MainActivity extends Activity {
                 case 3:erase(false);break;
                 case 4:FeedbackDialog.show(this,feedbackCategory);break;
                 case 5:basicSettings();break;
-                default:show(new AlertDialog.Builder(this).setTitle(entries[6]).setMessage(getString(R.string.desk_normal_note)
+                case 6:Trust.privacy(this);break;
+                case 7:DeviceCheck.show(this);break;
+                default:show(new AlertDialog.Builder(this).setTitle(entries[8]).setMessage(getString(R.string.desk_normal_note)
                         +"\n\n"+getString(R.string.desk_pro_info)).setPositiveButton(android.R.string.ok,null));
             }
         }).setNegativeButton(android.R.string.cancel,null));
@@ -500,12 +505,12 @@ public class MainActivity extends Activity {
         disclosure=icon(this,R.drawable.desk_down,Ui.muted(this));connection.addView(disclosure,lp(dp(this,20),dp(this,20)));
         LinearLayout inner=line(this,false);inner.setTag("home.access");card.addView(inner,lp(-1,-2));
         status=Ui.text(inner,"",14);
+        steps=new Trust.Steps(this,inner);
         action=Ui.button(inner,getString(R.string.main_1),v->{
             feedbackCategory=FeedbackPolicy.Category.GENERAL;
             try{if(Shell.running()&&!Shell.granted())Shell.requestPermission(1);else Shell.connect();}
             catch(RuntimeException e){feedbackCategory=FeedbackPolicy.Category.SHIZUKU_AUTH_FAILED;output.setText(getString(R.string.main_2,e));}
         });
-        guide=Ui.text(inner,getString(R.string.main_steps),13);
         openShizuku=Ui.button(inner,getString(R.string.main_open_shizuku),v->{
             try{Intent i=getPackageManager().getLaunchIntentForPackage(SHIZUKU);
                 if(i!=null)startActivity(i);else unavailable();}
@@ -539,12 +544,13 @@ public class MainActivity extends Activity {
         Motion.turn(disclosure,expanded);
         status.setText(Shell.connectionMessage());
         action.setVisibility(!ok&&Shell.running()?View.VISIBLE:View.GONE);action.setEnabled(!ok&&Shell.running());
-        guide.setVisibility(ok?View.GONE:View.VISIBLE);
+
         test.setEnabled(ok);test.setVisibility(ok?View.VISIBLE:View.GONE);
         boolean installed=false;
         if(pro&&expanded&&!ok)try{installed=getPackageManager().getLaunchIntentForPackage(SHIZUKU)!=null;}catch(RuntimeException ignored){}
+        if(expanded)steps.update(installed,Shell.running(),Shell.granted(),ok);
         openShizuku.setVisibility(!ok&&installed?View.VISIBLE:View.GONE);
-        getShizuku.setVisibility(!ok&&!installed?View.VISIBLE:View.GONE);
+        getShizuku.setVisibility(!ok&&!installed&&!Shell.running()?View.VISIBLE:View.GONE);
     }
     private void render(){
         String q=query.getText().toString().trim();boolean searching=!q.isEmpty();

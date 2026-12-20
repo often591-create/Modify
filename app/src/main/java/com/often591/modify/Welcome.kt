@@ -46,6 +46,9 @@ internal class Welcome(private val a: Activity, title: Int) {
         body.addView(label(a, a.getString(R.string.start_pick), 14, Ui.muted(a), false))
         choice(R.string.desk_std, R.drawable.desk_workbench, "start.normal", R.string.start_normal) { select.accept(false) }
         choice(R.string.desk_pro, R.drawable.desk_monitor, "start.pro", R.string.start_pro) { select.accept(true) }
+        gap(body,12)
+        Ui.text(body,a.getString(R.string.trust_intro),14)
+        secondary(Ui.button(body,a.getString(R.string.trust_title)){ Trust.privacy(a) }.apply{ tag="start.privacy" })
         return AlertDialog.Builder(a).setView(scroll).setOnCancelListener { a.finish() }
     }
 

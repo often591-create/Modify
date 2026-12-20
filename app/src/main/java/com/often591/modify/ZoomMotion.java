@@ -109,7 +109,9 @@ final class ZoomMotion {
             }
             v.setScaleX(scale);v.setScaleY(scale);
             v.setTranslationX(x);v.setTranslationY(y);
-            v.setAlpha(classic?clamp(p*3):clamp((travel-.025f)*3.8f));
+            // The opaque clock expands under the fading badge. Avoid a second full-screen alpha layer.
+            if(tool!=Module.CLOCK || glyph==null)
+                v.setAlpha(classic?clamp(p*3):clamp((travel-.025f)*3.8f));
             if(back!=null){
                 float depth=DEPTH[mode]*p*depthScale;
                 back.setScaleX(sx*(1-depth));back.setScaleY(sy*(1-depth));

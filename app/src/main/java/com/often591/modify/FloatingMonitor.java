@@ -17,17 +17,26 @@ public final class FloatingMonitor extends Service {
     static final int ID=21831;
     static volatile boolean running;
     static int measuredMask;
+    static FrameSession session;
+    static final FrameTail tail=new FrameTail(60);
     private static final BatteryWindow discharge=new BatteryWindow();
-    static void clearTrace(){TraceReview.overlay.clear();discharge.clear();if(!running)measuredMask=0;}
+    static void clearTrace(){TraceReview.overlay.clear();tail.clear();if(session!=null)session.clear();discharge.clear();if(!running)measuredMask=0;}
     private final GameFrames frames=new GameFrames();
     private String target="";
     private boolean probing;
     private long nextProbe;
     private String gameLine="";
-    private String deviceLine="";
+    private int groups;
+    private java.util.List<Integer> order;
+    private final String[] lines=new String[5];
     private void paint(){
-        String line=deviceLine+gameLine;
-        if(!line.contentEquals(text.getText()))text.setText(line);
+        lines[4]=gameLine;
+        StringBuilder line=new StringBuilder();
+        for(int id:order)if((groups&(1<<id))!=0&&lines[id]!=null&&!lines[id].isEmpty()){
+            if(line.length()>0)line.append('\n');
+            line.append(lines[id].trim());
+        }
+        if(!android.text.TextUtils.equals(line,text.getText()))text.setText(line);
     }
     private static java.lang.ref.WeakReference<StudioActivity> observer=new java.lang.ref.WeakReference<>(null);
     static void listen(StudioActivity a){observer=new java.lang.ref.WeakReference<>(a);}
@@ -106,6 +115,7 @@ public final class FloatingMonitor extends Service {
             attach();
             clearTrace();
             target=MeterSetup.target;
+            session=target.isEmpty()?null:new FrameSession();
             measuredMask=(MeterSetup.power?PulseBoard.POWER|PulseBoard.ENERGY:0)|(target.isEmpty()?0:PulseBoard.GAME);
             update(true);expires=SystemClock.elapsedRealtime()+1800000;
             read();
@@ -123,7 +133,10 @@ public final class FloatingMonitor extends Service {
         params.gravity=Gravity.TOP|Gravity.START;
         params.x=Ui.dp(this,12);params.y=Ui.dp(this,96);params.setTitle("Modify Pulse");
         panel=Desk.line(this,true);panel.setBackground(Ui.round(0xec15203a,18,this));
-        text=Desk.label(this,"RAM  —",12,0xffb9f8ea,true);Desk.pad(text,12,8);
+        SharedPreferences prefs=PulseBoard.prefs(this);
+        groups=prefs.getInt("hudGroups",31)|1;
+        order=HudOptions.order(prefs.getString("hudOrder",""));
+        text=Desk.label(this,"RAM  —",prefs.getInt("hudSize",12),0xffb9f8ea,true);Desk.pad(text,12,8);
         panel.addView(text);
         TextView cancel=Desk.label(this,"×",23,Color.WHITE,true);
         cancel.setContentDescription(getString(R.string.field_stop));cancel.setGravity(Gravity.CENTER);
@@ -163,21 +176,23 @@ public final class FloatingMonitor extends Service {
             int period=target.isEmpty()?Math.max(2000,PulseBoard.period(this)):1000;
             double[] d=PulseBoard.device(this,14|measuredMask,discharge,period,battery);
             TraceReview.overlay.add(System.currentTimeMillis(),d);
+            if(!target.isEmpty())tail.add(null);
             long rounded=Double.isFinite(d[1])?Math.round(d[1]*10):-1;
             if(rounded!=ramTenths){
                 ramTenths=rounded;
                 ramText=rounded<0?"—":(rounded/10)+"."+(rounded%10)+"%";
             }
-            if(batteryText==null)batteryText=PulseBoard.value(2,d[2])+"   "+PulseBoard.value(3,d[3]);
-            String line="RAM  "+ramText+"\n"+batteryText;
-            if((measuredMask&PulseBoard.POWER)!=0){
-                line+="\n"+Trust.source(this,14)+"\n"+PulseBoard.value(14,d[14])+"   "+PulseBoard.value(15,d[15]);
+            if((groups&2)!=0&&batteryText==null)batteryText=PulseBoard.value(2,d[2])+"   "+PulseBoard.value(3,d[3]);
+            lines[0]="RAM  "+ramText;
+            lines[1]=batteryText;lines[3]=null;
+            if((groups&4)!=0&&(measuredMask&PulseBoard.POWER)!=0){
+                lines[2]=Trust.source(this,14)+"\n"+PulseBoard.value(14,d[14])+"   "+PulseBoard.value(15,d[15]);
             }
             Object identity=Shell.connectionIdentity();
             if(!target.isEmpty())probe(identity,d);
             if(identity!=source){previous=null;source=identity;system=Double.NaN;}
-            if(identity!=null&&PulseBoard.prefs(this).getBoolean("pro",false)){
-                line+="\nCPU  "+PulseBoard.value(8,system);
+            if((groups&8)!=0&&identity!=null&&PulseBoard.prefs(this).getBoolean("pro",false)){
+                lines[3]="CPU  "+PulseBoard.value(8,system);
                 if(!pending&&SystemClock.elapsedRealtime()>=nextProbe){
                     nextProbe=SystemClock.elapsedRealtime()+Math.max(1900,PulseBoard.period(this)-100);
                     pending=true;
@@ -196,7 +211,7 @@ public final class FloatingMonitor extends Service {
                     });
                 }
             }
-            deviceLine=line;paint();
+            paint();
             ui.postDelayed(poll,period);
         }catch(RuntimeException e){stopSelf();}
     }
@@ -220,9 +235,11 @@ public final class FloatingMonitor extends Service {
                 probing=false;
                 if(stopped.get())return;
                 if(identity!=Shell.connectionIdentity()||!PulseBoard.prefs(this).getBoolean("pro",false)
-                        ||s==null||SystemClock.elapsedRealtime()-started>1000||!TraceReview.overlay.rows.contains(row)){
+                        ||s==null||SystemClock.elapsedRealtime()-started>1000||!TraceReview.overlay.latest(row)){
                     gameLine="\nFPS  —";paint();return;
                 }
+                tail.replaceLatest(s.durations);
+                session.add(s.durations);
                 row[18]=s.fps;row[19]=s.p95;row[20]=s.slow;row[21]=s.intervals;
                 row[23]=s.p99;row[24]=s.worst;row[25]=s.slowPercent;row[26]=s.seconds;
                 gameLine="\n"+Trust.source(this,18)+"\n"+PulseBoard.number(s.fps)+" FPS   P95 "+PulseBoard.value(19,s.p95);

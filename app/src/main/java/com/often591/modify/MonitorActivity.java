@@ -38,6 +38,16 @@ public class MonitorActivity extends Activity {
     private final EnumMap<MonitorLoop.Topic,TextView> bodies=new EnumMap<>(MonitorLoop.Topic.class);
     private final EnumMap<MonitorLoop.Topic,TextView> statuses=new EnumMap<>(MonitorLoop.Topic.class);
     private final EnumMap<MonitorLoop.Topic,String> latest=new EnumMap<>(MonitorLoop.Topic.class);
+    private long attemptedAt=Long.MIN_VALUE;
+    private String attemptStamp;
+    private String offlineReason,offlineText;
+    private String attempt(long sampledAt){
+        if(attemptedAt!=sampledAt){
+            attemptStamp=S.get(R.string.mon_34)+time.format(new Date(sampledAt))+S.get(R.string.mon_36);
+            attemptedAt=sampledAt;
+        }
+        return attemptStamp;
+    }
     private final SimpleDateFormat time=new SimpleDateFormat("HH:mm:ss.SSS",Locale.ROOT);
     private final Runnable connection=this::connectionChanged;
     private MonitorLoop loop;
@@ -167,6 +177,7 @@ public class MonitorActivity extends Activity {
         loop.stop(); Shell.unlisten(connection);
         if (detailDialog != null) detailDialog.dismiss();
         if(guide!=null)guide.dismiss();
+        if(trend!=null)trend.closeInspection();
         super.onDestroy();
     }
 
@@ -188,7 +199,7 @@ public class MonitorActivity extends Activity {
     }
 
     private void clearSamples() {
-        previous=null;previousCpuTime=0;networkPrevious=null; networkWindow.reset(); latest.clear();
+        previous=null;previousCpuTime=0;networkPrevious=null; networkWindow.reset(); latest.clear(); offlineReason=null;
         trend.reset(MonitorLoop.Topic.CPU.intervalMillis*multiplier);
         String stamp=S.get(R.string.mon_25),placeholder=S.get(R.string.mon_9);
         for (MonitorLoop.Topic topic : MonitorLoop.Topic.values()) {
@@ -204,7 +215,20 @@ public class MonitorActivity extends Activity {
         if (!active || isDestroyed() || isFinishing()) return;
         if (lastIdentity!=Shell.connectionIdentity()) { connectionChanged(); return; }
         boolean offline=topic!=MonitorLoop.Topic.DEVICE && topic!=MonitorLoop.Topic.NETWORK && lastIdentity==null;
-        if (offline) sample=MonitorLoop.Sample.failure(S.get(R.string.mon_29, Shell.connectionMessage()));
+        if(offline){
+            // Every completed availability check gets an attempt time, never a measurement time.
+            String reason=Shell.connectionMessage();
+            if(!reason.equals(offlineReason)){
+                offlineReason=reason;
+                offlineText=S.get(R.string.mon_29,reason);
+            }
+            String check=sampledAt<=0?S.get(R.string.mon_32):attempt(sampledAt);
+            setTextIfChanged(statuses.get(topic),check);
+            setTextIfChanged(bodies.get(topic),offlineText);
+            latest.put(topic,check+"\n\n"+offlineText);
+            if(topic==detailTopic)updateDetail();
+            return;
+        }
         String text=sample.text;
         if(topic==MonitorLoop.Topic.NETWORK){
             networkWindow.add(sample.ok ? sample.network : null);
@@ -221,7 +245,7 @@ public class MonitorActivity extends Activity {
             networkPrevious=sample.ok?sample.network:null;
         }
         if(topic==MonitorLoop.Topic.DEVICE)trend.addRam(sample.ok?sample.memoryPercent:null,sampledAt);
-        if (topic==MonitorLoop.Topic.CPU && !offline) {
+        if (topic==MonitorLoop.Topic.CPU) {
             Double point=sample.ok?sample.systemCpuPercent:null;
             if (sample.ok && sample.cpu != null) {
                 boolean adjacent=ReadingWindow.connects(previousCpuTime,sampledAt,topic.intervalMillis*multiplier);
@@ -258,7 +282,7 @@ public class MonitorActivity extends Activity {
     }
 
     private static void setTextIfChanged(TextView view,String value) {
-        if (!view.getText().toString().equals(value)) view.setText(value);
+        if (!android.text.TextUtils.equals(view.getText(),value)) view.setText(value);
     }
 
     private void openDetail(MonitorLoop.Topic topic) {

@@ -52,8 +52,8 @@ public class HistoryActivity extends BaseActivity {
             com.often591.modify.SearchPicker.show(this,R.string.depth_sessions,titles,i->
                 startActivity(new Intent(this,SessionActivity.class).putExtra(SessionActivity.ID,shown.get(rows.get(i)).id)));
         });
-        new android.app.AlertDialog.Builder(this).setTitle(R.string.depth_sessions).setView(table)
-            .setPositiveButton(android.R.string.ok,null).show();
+        com.often591.modify.SearchPicker.owned(this,new android.app.AlertDialog.Builder(this).setTitle(R.string.depth_sessions).setView(table)
+            .setPositiveButton(android.R.string.ok,null));
     }
     @Override protected void onSaveInstanceState(Bundle out){
         out.putInt("kind",filter);

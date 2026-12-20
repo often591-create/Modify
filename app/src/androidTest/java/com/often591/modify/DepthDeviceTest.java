@@ -902,7 +902,7 @@ public final class DepthDeviceTest {
                     .getDeclaredConstructor(android.content.Context.class,data.getClass());
                 ctor.setAccessible(true);Object review=ctor.newInstance(a,data);
                 View content=get(review,"view");
-                new android.app.AlertDialog.Builder(a).setView(content).show();
+                SearchPicker.owned(a,new android.app.AlertDialog.Builder(a).setView(content));
             }catch(Exception e){throw new AssertionError(e);}
         },a->click(a,R.string.depth_slow),a->{all(EditText.class).get(0).setText("0");ok();},
         a->{assertEquals(1,table().getCount());select(0);},a->{
@@ -963,6 +963,11 @@ public final class DepthDeviceTest {
                 s.onActivity(a->{
                     assertNotNull(t.name(),top().findViewWithTag("trust.help."+t.name()));
                     assertTrue(texts().contains(a.getString(Trust.tip(t))));
+                    List<android.widget.CheckBox> checks=new ArrayList<>();
+                    collect(top().findViewWithTag("trust.help."+t.name()),android.widget.CheckBox.class,checks);
+                    assertEquals(t.name(),3,checks.size());
+                    checks.get(0).performClick();
+                    assertTrue(t.name(),texts().contains(a.getString(R.string.page_check,1,3)));
                     ok();
                 });
             }
@@ -1070,7 +1075,7 @@ public final class DepthDeviceTest {
             });
             settle();screen.onActivity(a->{
                 assertTrue(texts().contains("192.168.1.4:5555"));
-                assertTrue(DepthDeviceTest.<Map<?,?>>get(a,"reports").isEmpty());ok();
+                assertTrue(DepthDeviceTest.<FleetHistory>get(a,"reports").isEmpty());ok();
             });
             boolean[] busy={true};
             for(int i=0;i<80&&busy[0];i++){
@@ -1079,7 +1084,9 @@ public final class DepthDeviceTest {
             screen.onActivity(a->{
                 assertFalse(busy[0]);
                 assertEquals(1,DepthDeviceTest.<Map<?,?>>get(a,"standby").size());
-                assertEquals(2,DepthDeviceTest.<Map<?,?>>get(a,"reports").size());
+                assertEquals(2,DepthDeviceTest.<FleetHistory>get(a,"reports").size());
+                String saved=DepthDeviceTest.<FleetHistory>get(a,"reports").report();
+                assertTrue(saved.contains("Model A")&&saved.contains("Model B"));
                 String value=DepthDeviceTest.<TextView>get(a,"output").getText().toString();
                 assertTrue(value.contains("Model A")&&value.contains("Model B")&&value.contains("31.1°C"));
                 assertTrue(value.contains(a.getString(R.string.studio_failed)));

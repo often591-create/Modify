@@ -1,0 +1,101 @@
+<resources>
+    <string name="tail_note">%1$d intervals · Low FPS uses the mean duration of the slowest fraction. Requires 100 or 1000 intervals.</string>
+    <string name="sync_plot">Inspect timeline</string>
+    <string name="sync_hint">Drag to inspect the same instant on each scale. Missing samples stay blank. Game traces open at the longest frame. Correlation alone cannot prove throttling.</string>
+    <string name="hud_edit">Overlay layout</string>
+    <string name="hud_up">Move up</string>
+    <string name="hud_hint">RAM stays visible. Applies next session. Power and game data require separate setup. Hiding CPU also stops its queries.</string>
+    <string name="daily_count">Show first %1$d shortcuts</string>
+    <string name="daily_suggest">Suggest a tool on the simple home screen</string>
+    <string name="plan_preview">Preview workflow</string>
+    <string name="plan_recovery_note">Reads source files without changing them. Retry handles temporary read failures. Renew expired access by selecting files again. Interrupted runs restart from the beginning.</string>
+    <string name="plan_repair">Review and enable retry</string>
+    <string name="fleet_note">Latest six successful readings per address, newest first. Arrows compare oldest and latest. Verify device identity if an address is reused. Cleared on disconnect all.</string>
+    <string name="page_check">Manual checklist · %1$d / %2$d</string>
+    <string name="plan_extra">Retry temporary reads up to 3 times (2, 4, 8 seconds)</string>
+    <string name="board_pin">Pin current chart first</string>
+    <string name="board_clear">Unpin chart</string>
+    <string name="battery_gap">No usable discharge intervals. Check charging state and current direction.</string>
+    <string name="bench_paths">Find duplicates, convert or check an installer</string>
+    <string name="home_layouts">Choose a home layout</string>
+    <string name="home_files">File essentials</string>
+    <string name="home_devices">Connected devices</string>
+    <string name="home_media">Photo and media</string>
+    <string name="home_hidden">Hidden on home</string>
+    <string name="home_next">Next step</string>
+    <string name="home_space">Storage below %1$d%%</string>
+    <string name="flow_templates">Start from a template</string>
+    <string name="flow_duplicates">Inspect duplicates · manual</string>
+    <string name="flow_weekly">Weekly change check · while charging</string>
+    <string name="flow_fast">Quick checksum · manual</string>
+    <string name="flow_separate">Create a new workflow from failed files</string>
+    <string name="flow_no_slot">Free a workflow slot first. The original report is unchanged.</string>
+    <string name="sync_first">First half</string>
+    <string name="sync_last">Second half</string>
+    <string name="sync_compare">Compare ranges</string>
+    <string name="sync_anchor">Set reference</string>
+    <string name="sync_hint2">Move the slider, set a reference and select another time to compare. Each series uses its own scale. Blank values are unavailable.</string>
+    <string name="sync_slow">Longest sampled frame</string>
+    <string name="sync_limit">Window estimates may miss frames. Changes in battery temperature alone do not establish throttling.</string>
+    <string name="sync_invalid">Not enough valid samples to compare</string>
+    <string name="tail_total">Session totals since start or clear. Only observed frames count. Whole-session Low estimates group durations in 0.1 ms buckets.</string>
+    <string name="tail_recent">Latest 60 samples</string>
+    <string name="tail_frames">Observed frame intervals</string>
+    <string name="trend_drop">FPS fell at least 10 percent while the battery warmed by at least 2°C. Repeat under identical load to check.</string>
+    <string name="trend_gain">FPS rose at least 10 percent. Compare power and sampling coverage before drawing conclusions.</string>
+    <string name="read_cell">Battery</string>
+    <string name="read_now">Current</string>
+    <string name="read_avg">Average current</string>
+    <string name="read_voltage">Battery voltage</string>
+    <string name="read_heat">Battery temperature</string>
+    <string name="read_health">Battery status</string>
+    <string name="read_charge">Remaining charge</string>
+    <string name="read_watts">Estimated battery power</string>
+    <string name="read_sign">Positive current indicates charging. Positive power indicates net discharge. Whole device estimate, uncalibrated.</string>
+    <string name="read_bad">Battery data unavailable</string>
+    <string name="read_free">Available</string>
+    <string name="read_used">Used including cache</string>
+    <string name="read_pressure">Memory pressure</string>
+    <string name="read_high">High</string>
+    <string name="read_ok">Normal</string>
+    <string name="read_err">Memory data unavailable</string>
+    <string name="read_missing">Unavailable</string>
+    <string name="read_charging">Charging</string>
+    <string name="read_full">Full</string>
+    <string name="read_unplug">Discharging</string>
+    <string name="read_idle">Not charging</string>
+    <string name="read_overheat">Overheating</string>
+    <string name="read_cold">Too cold</string>
+    <string name="read_dead">Failed</string>
+    <string name="read_overvolt">Overvoltage</string>
+    <string name="read_fault">Unspecified fault</string>
+    <string name="read_total">Total</string>
+    <string-array name="page_checks">
+        <item>Review selected files|Check output space|Verify results before removing originals</item>
+        <item>Check input format|Select output format|Open the new file</item>
+        <item>Verify link|Select destination|Compare file size</item>
+        <item>Check source|Verify package and version|Confirm installation result</item>
+        <item>Check user profile|Verify package|Record previous state</item>
+        <item>Identify vendor|Check dependencies|Keep a recovery plan</item>
+        <item>Check data source|Align sampling intervals|Inspect missing data</item>
+        <item>Check path|Review access|Verify destination</item>
+        <item>Find original path|Check conflicts|Verify restored file</item>
+        <item>Select app|Review current grants|Verify after change</item>
+        <item>Check source|Compare preview|Save a copy</item>
+        <item>Enable Bluetooth|Review nearby access|Confirm connected accessory</item>
+        <item>Verify endpoint|Confirm device identity|Disconnect after use</item>
+        <item>Check active network|Review data usage|Repeat under same conditions</item>
+        <item>Choose report|Check event time|Redact before sharing</item>
+        <item>Select file|Verify algorithm|Compare full checksum</item>
+        <item>Select control method|Verify target|Test one button</item>
+        <item>Check time zone|Review contrast|Check charging for long use</item>
+        <item>Select a record|Check current state|Verify after restoring</item>
+    </string-array>
+    <string-array name="hud_groups">
+        <item>RAM</item>
+        <item>Battery</item>
+        <item>Power</item>
+        <item>CPU</item>
+        <item>FPS</item>
+    </string-array>
+</resources>

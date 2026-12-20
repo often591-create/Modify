@@ -71,12 +71,35 @@ internal object Trust {
         val b=body(a)
         b.tag="trust.help."+m.name
         b.addView(icon(a,m.icon,blue(a)),lp(dp(a,40),dp(a,40)))
+        val steps=a.resources.getStringArray(R.array.page_checks)[m.ordinal].split('|')
+        val status=Ui.text(b,"",15)
+        val ready=mutableListOf<CheckBox>()
+        fun refresh(){ status.text=a.getString(R.string.page_check,ready.count { it.isChecked },steps.size) }
+        steps.forEach { step ->
+            val row=CheckBox(a)
+            row.text=step
+            row.minHeight=dp(a,48)
+            row.setOnCheckedChangeListener { _,_->refresh() }
+            ready.add(row)
+            b.addView(row)
+        }
+        refresh()
         Ui.text(b,a.getString(tip(m)),16)
+        val actions=ToolFinder.scan(a).filter { it.target.isEnabled }
+        val picker=Ui.button(b,a.getString(R.string.field_find)+"  ·  "+actions.size) {}
+        picker.isEnabled=actions.isNotEmpty()
+        if(actions.isEmpty()) Ui.text(b,a.getString(R.string.field_unready),14)
         if(m.advanced) Ui.text(b,a.getString(R.string.start_lock),14)
         if(m==Module.MONITOR)Ui.text(b,a.getString(R.string.trust_note),14)
         Ui.text(b,a.getString(R.string.trust_units),14)
         secondary(Ui.button(b,a.getString(R.string.trust_title)){privacy(a)})
-        show(a,m.title(a),b)
+        val dialog=AlertDialog.Builder(a).setTitle(m.title(a)).setView(ScrollView(a).apply { addView(b) })
+            .setPositiveButton(android.R.string.ok,null).create()
+        picker.setOnClickListener {
+            dialog.dismiss()
+            SearchPicker.show(a,R.string.field_find,actions.map { it.label }) { i -> ToolFinder.highlight(a,actions[i]) }
+        }
+        SearchPicker.present(a,dialog,false)
     }
 
     @JvmStatic fun source(c:Context,id:Int):String {

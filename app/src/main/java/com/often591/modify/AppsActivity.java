@@ -439,7 +439,7 @@ public final class AppsActivity extends Activity {
             }
             boolean[] choices=new boolean[3];
             String[] filters={getString(R.string.depth_split),getString(R.string.depth_disabled),getString(R.string.depth_uid)};
-            new AlertDialog.Builder(this).setTitle(R.string.depth_target).setMultiChoiceItems(filters,choices,(d,i,on)->choices[i]=on)
+            SearchPicker.owned(this,new AlertDialog.Builder(this).setTitle(R.string.depth_target).setMultiChoiceItems(filters,choices,(d,i,on)->choices[i]=on)
                 .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->{
                     int required=(choices[0]?1:0)|(choices[1]?2:0)|(choices[2]?4:0);
                     java.util.Map<Integer,ApkFootprint.Group> groups=ApkFootprint.matrix(sizes,targets,flags,required);
@@ -459,9 +459,9 @@ public final class AppsActivity extends Activity {
                         String band=b<0?"?":bounds[b]+(b+1==bounds.length?"+":" – <"+bounds[b+1])+" MiB";
                         footprintGroup(sheet,rows,"Target SDK "+(key/10==0?"?":key/10)+" · "+band,groups.get(key),total);
                     }
-                    new AlertDialog.Builder(this).setTitle(R.string.depth_target).setView(page)
-                        .setPositiveButton(android.R.string.ok,null).show();
-                }).show();
+                    SearchPicker.owned(this,new AlertDialog.Builder(this).setTitle(R.string.depth_target).setView(page)
+                        .setPositiveButton(android.R.string.ok,null));
+                }));
         }));
         footprintGroup(body,rows,getString(R.string.foot_total),data.all,data.all.bytes);
         if(data.all.bytes>0)footprintGroup(body,rows,getString(R.string.foot_largest),data.largest,data.all.bytes);

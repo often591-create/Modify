@@ -23,7 +23,7 @@ final class WorkflowView {
     }
     int detail=-1,slot=-1,flags=15,hours;
     String title="";
-    boolean editing,charge,run;
+    boolean editing,charge,run,backoff;
     ArrayList<String> docs=new ArrayList<>();
     EditText name;
     final Handler handler=new Handler(Looper.getMainLooper());
@@ -32,12 +32,12 @@ final class WorkflowView {
     WorkflowView(StudioActivity a){this.a=a;}
     void store(Bundle b){
         if(editing&&name!=null)title=name.getText().toString();
-        b.putInt("options",options);b.putInt("detail",detail);b.putInt("slot",slot);b.putInt("flags",flags);b.putInt("hours",hours);
+        b.putBoolean("backoff",backoff);b.putInt("options",options);b.putInt("detail",detail);b.putInt("slot",slot);b.putInt("flags",flags);b.putInt("hours",hours);
         b.putBoolean("editing",editing);b.putBoolean("charge",charge);b.putBoolean("run",run);
         b.putString("name",title);b.putStringArrayList("docs",docs);
     }
     void restore(Bundle b){
-        options=b.getInt("options");detail=b.getInt("detail",-1);slot=b.getInt("slot",-1);
+        backoff=b.getBoolean("backoff");options=b.getInt("options");detail=b.getInt("detail",-1);slot=b.getInt("slot",-1);
         flags=b.getInt("flags",15);hours=b.getInt("hours");
         editing=b.getBoolean("editing");charge=b.getBoolean("charge");run=b.getBoolean("run");
         title=b.getString("name","");docs=b.getStringArrayList("docs");if(docs==null)docs=new ArrayList<>();
@@ -81,6 +81,13 @@ final class WorkflowView {
             int n=free;
             LinearLayout head=a.card(R.string.studio_new);a.note(head,R.string.studio_empty);
             Ui.button(head,s(R.string.studio_new),v->edit(n)).setTag("studio.new");
+            secondary(Ui.button(head,s(R.string.flow_templates),v->{
+                int[] names={R.string.flow_fast,R.string.flow_duplicates,R.string.flow_weekly};
+                String[] labels={s(names[0]),s(names[1]),s(names[2])};
+                SearchPicker.present(a,new AlertDialog.Builder(a).setTitle(R.string.flow_templates)
+                    .setItems(labels,(d,i)->draft(n,i,labels[i]))
+                    .setNegativeButton(android.R.string.cancel,null).create(),false);
+            }));
         }
         for(int i=0;i<PlanService.LIMIT;i++){
             int id=i;JSONObject p=PlanService.get(a,id);
@@ -92,7 +99,7 @@ final class WorkflowView {
             int opts=p.optInt("options");
             if(h>0&&(opts&PlanService.BATTERY)!=0)period+=" · "+s(R.string.field_battery);
             if(h>0&&(opts&PlanService.UNMETERED)!=0)period+=" · "+s(R.string.field_wifi);
-            if((opts&PlanService.RETRY)!=0)period+=" · "+s(R.string.field_retry);
+            if((opts&PlanService.RETRY)!=0)period+=" · "+s(p.optBoolean("backoff")?R.string.plan_extra:R.string.field_retry);
             Ui.text(panel,period+"  ·  × "+p.optJSONArray("docs").length(),14);
             if(h!=0&&PlanService.scheduler(a).getPendingJob(PlanService.BASE+id)==null)
                 Ui.button(panel,s(R.string.studio_queue)+" · "+s(R.string.field_queued),v->{
@@ -111,6 +118,15 @@ final class WorkflowView {
             if(task!=null)a.button(panel,R.string.studio_stop,task::stop);
             else{
                 Ui.button(panel,s(R.string.studio_run),v->start(id)).setTag("run."+id);
+                if("PARTIAL".equals(status)||"FAILED".equals(status)||"RUNNING".equals(status)){
+                    Ui.text(panel,s(R.string.plan_recovery_note),14);
+                    secondary(Ui.button(panel,s(R.string.plan_repair),v->{
+                        edit(id);
+                        options|=PlanService.RETRY;backoff=true;
+                        run=true;
+                        a.draw();
+                    }));
+                }
                 if(p.has("rows"))a.button(panel,R.string.studio_report,()->{detail=id;a.draw();});
                 if(free>=0){
                     final int dest=free;
@@ -132,6 +148,21 @@ final class WorkflowView {
         a.button(help,R.string.studio_more,a::guide);
         observe();
     }
+    void draft(int dest,int template,String label){
+        if(!PlanService.valid(dest)||PlanService.get(a,dest).has("docs")){a.toast(R.string.flow_no_slot);return;}
+        slot=dest;detail=-1;editing=true;docs=new ArrayList<>();title=label;
+        run=false;backoff=charge=template==2;
+        hours=charge?168:0;
+        options=charge?PlanService.RETRY|PlanService.BATTERY|PlanAlerts.ARCHIVE:0;
+        flags=template==0?0:BatchFlow.TYPE|(charge?BatchFlow.CHANGES:BatchFlow.DUPLICATES);
+        a.draw();
+    }
+    static ArrayList<String> failed(JSONArray all,List<BatchFlow.Row> rows){
+        ArrayList<String> files=new ArrayList<>();
+        if(all==null||all.length()!=rows.size())return files;
+        for(int i=0;i<rows.size();i++)if(!rows.get(i).ok())files.add(all.optString(i));
+        return files;
+    }
     void start(int id){
         if(PlanService.start(a,id,null)==null)a.toast(R.string.studio_busy);
         detail=-1;a.draw();
@@ -139,7 +170,7 @@ final class WorkflowView {
     void edit(int id){edit(id,id);}
     void edit(int id,int dest){
         JSONObject p=PlanService.get(a,id);
-        options=p.optInt("options");slot=dest;editing=true;charge=p.optBoolean("charge");run=!p.has("docs");flags=p.optInt("flags",15);
+        backoff=p.optBoolean("backoff");options=p.optInt("options");slot=dest;editing=true;charge=p.optBoolean("charge");run=!p.has("docs");flags=p.optInt("flags",15);
         hours=p.optInt("hours");title=p.optString("title",s(R.string.studio_reportname)+" "+(id+1));
         if(dest!=id){title="×2 "+title;hours=0;charge=false;run=false;}
         docs=new ArrayList<>();JSONArray list=p.optJSONArray("docs");
@@ -184,7 +215,14 @@ final class WorkflowView {
         charging.setOnCheckedChangeListener((v,on)->charge=on);settings.addView(charging);
         CheckBox battery=condition(settings,R.string.field_battery,PlanService.BATTERY);
         CheckBox wifi=condition(settings,R.string.field_wifi,PlanService.UNMETERED);
-        condition(settings,R.string.field_retry,PlanService.RETRY);
+        CheckBox retry=condition(settings,R.string.field_retry,PlanService.RETRY);
+        CheckBox extended=new CheckBox(a);extended.setText(R.string.plan_extra);
+        extended.setChecked(backoff);extended.setEnabled(retry.isChecked());settings.addView(extended);
+        extended.setOnCheckedChangeListener((v,on)->backoff=on);
+        retry.setOnCheckedChangeListener((v,on)->{
+            options=on?options|PlanService.RETRY:options&~PlanService.RETRY;
+            extended.setEnabled(on);
+        });
         period.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             public void onItemSelected(AdapterView<?> p,android.view.View v,int index,long id){
                 hours=PlanService.HOURS[index];charging.setEnabled(hours>0);battery.setEnabled(hours>0);wifi.setEnabled(hours>0);ruleUpdate.run();
@@ -209,6 +247,26 @@ final class WorkflowView {
         if(!PlanAlerts.enabled(a))secondary(Ui.button(after,s(R.string.field_open_settings),v->PlanAlerts.request(a)));
         condition(after,R.string.field_archive,PlanAlerts.ARCHIVE);
         a.note(after,R.string.field_archive_tip);
+        Ui.button(after,s(R.string.plan_preview),v->{
+            List<String> steps=new ArrayList<>();
+            String trigger=hours==0?s(R.string.studio_manual):hours+" h";
+            if(hours>0){
+                if(charge)trigger+=" · "+s(R.string.studio_power);
+                if((options&PlanService.BATTERY)!=0)trigger+=" · "+s(R.string.field_battery);
+                if((options&PlanService.UNMETERED)!=0)trigger+=" · "+s(R.string.field_wifi);
+            }
+            steps.add(trigger);
+            steps.add(s(R.string.studio_chosen)+" × "+docs.size());
+            steps.add("SHA-256");
+            for(int i=0;i<labels.length;i++)if((flags&(1<<i))!=0)steps.add(labels[i]);
+            if((options&PlanService.RETRY)!=0)steps.add(s(backoff?R.string.plan_extra:R.string.field_retry));
+            steps.add(s(R.string.studio_report));
+            if((options&PlanAlerts.ARCHIVE)!=0)steps.add(s(R.string.field_archive));
+            if(run)steps.add(0,s(R.string.studio_auto_run));
+            SearchPicker.present(a,new AlertDialog.Builder(a).setTitle(R.string.plan_preview)
+                .setMessage(String.join("\n    ↓\n",steps)+"\n\n"+s(R.string.plan_recovery_note))
+                .setPositiveButton(android.R.string.ok,null).create(),false);
+        }).setTag("workflow.preview");
         Ui.button(after,s(R.string.studio_save),v->{
             title=name.getText().toString().trim();
             if(title.isEmpty()){name.setError(s(R.string.studio_name));return;}
@@ -257,7 +315,7 @@ final class WorkflowView {
         if((flags&BatchFlow.CHANGES)==0)options&=~PlanAlerts.CHANGE;
         if((flags&BatchFlow.DUPLICATES)==0)options&=~PlanAlerts.DUPLICATE;
         if(hours==0)options&=~PlanAlerts.ALERTS;
-        if(!PlanService.save(a,slot,title,docs,flags,hours,charge,options)){
+        if(!PlanService.save(a,slot,title,docs,flags,hours,charge,options,backoff)){
             PlanService.releaseUnused(a,acquired);a.toast(R.string.studio_failed);return;
         }
         editing=false;docs.clear();
@@ -287,6 +345,17 @@ final class WorkflowView {
         }
         a.note(head,R.string.studio_explain);
         a.button(head,R.string.studio_retry,()->start(detail));
+        ArrayList<String> failedFiles=failed(p.optJSONArray("docs"),rows);
+        if(!failedFiles.isEmpty())a.button(head,R.string.flow_separate,()->{
+            int dest=0;
+            while(dest<PlanService.LIMIT&&PlanService.get(a,dest).has("docs"))dest++;
+            if(dest==PlanService.LIMIT){a.toast(R.string.flow_no_slot);return;}
+            slot=dest;editing=true;detail=-1;docs=failedFiles;
+            charge=false;hours=0;run=false;backoff=true;
+            title=s(R.string.studio_retry)+" · "+p.optString("title");
+            flags=p.optInt("flags")&~BatchFlow.CHANGES;options=PlanService.RETRY;
+            a.draw();
+        });
         a.button(head,R.string.studio_send,()->handoff(p,rows));
         a.note(head,R.string.studio_reportnote);
         LinearLayout buttons=line(a,true);head.addView(buttons);

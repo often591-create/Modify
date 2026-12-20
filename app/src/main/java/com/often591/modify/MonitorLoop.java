@@ -75,6 +75,7 @@ final class MonitorLoop {
     private final Workers workers;
     private final Source source;
     private final Sink sink;
+    private static final Topic[] TOPICS=Topic.values();
     private final Reading[] pending = new Reading[Topic.values().length];
     private final long[] next = new long[Topic.values().length];
     private final boolean[] waiting = new boolean[Topic.values().length];
@@ -117,7 +118,7 @@ final class MonitorLoop {
     private void tick() {
         if (!active) return;
         long epoch=generation, now=clock.uptime();
-        for (Topic topic : Topic.values()) {
+        for (Topic topic : TOPICS) {
             int i=topic.ordinal();
             if (pending[i] != null || next[i]>now) continue;
             if (workers.get(topic).busy()) {

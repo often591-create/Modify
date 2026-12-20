@@ -166,18 +166,23 @@ public final class WorkbenchActivity extends Activity {
         LinearLayout.LayoutParams bounds=lp(-1,-2);
         bounds.setMargins(0,dp(this,6),0,dp(this,6));hero.addView(add,bounds);
         gap(body,16);
-        int[] pictures={R.drawable.desk_integrity,R.drawable.desk_convert,R.drawable.desk_install};
-        int[] text={R.string.bench_tip_hash,R.string.bench_tip_convert,R.string.bench_tip_install};
-        LinearLayout tips=Desk.staticPanel(body);
-        for(int i=0;i<3;i++){
-            if(i>0)gap(tips,16);
-            TextView tip=label(this,getString(text[i]),14,ink(this),false);
-            android.graphics.drawable.Drawable symbol=getDrawable(pictures[i]).mutate();
-            symbol.setTint(blue(this));symbol.setBounds(0,0,dp(this,24),dp(this,24));
-            tip.setCompoundDrawablesRelative(symbol,null,null,null);
-            tip.setCompoundDrawablePadding(dp(this,13));
-            tips.addView(tip,lp(-1,-2));
-        }
+        TextView guide=label(this,getString(R.string.bench_paths)+"  ›",15,blue(this),true);
+        guide.setMinHeight(dp(this,52));guide.setGravity(android.view.Gravity.CENTER);
+        surface(guide,tint(this),16,false);
+        guide.setOnClickListener(v->{
+            int[] titles={R.string.bench_tip_hash,R.string.bench_tip_convert,R.string.bench_tip_install};
+            Module[] tools={Module.WORKBENCH,Module.CONVERT,Module.INSTALL};
+            String[] options=new String[titles.length];
+            for(int i=0;i<titles.length;i++)options[i]=tools[i].title(this)+"\n"+getString(titles[i]);
+            SearchPicker.present(this,new AlertDialog.Builder(this).setTitle(R.string.bench_paths)
+                .setItems(options,(dialog,index)->{
+                    if(index==0){pick();return;}
+                    Module target=tools[index];
+                    Origin.open(this,guide,new Intent(this,target.screen()).putExtra("module",target.name()));
+                }).setNegativeButton(android.R.string.cancel,null).create(),false);
+        });
+        guide.setContentDescription(guide.getText());
+        body.addView(guide,lp(-1,-2));
     }
     private void chooseKeepers(List<Uri> files,BenchPolicy.Groups groups){
         int[] keep=BenchPolicy.keepers(groups);

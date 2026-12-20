@@ -269,17 +269,25 @@ public class MainActivity extends Activity {
                 query.setText("");catalogue(false);
             }));
         }));
+        android.widget.CheckBox suggestions=new android.widget.CheckBox(this);
+        if(!pro){
+            suggestions.setText(R.string.daily_suggest);
+            suggestions.setChecked(prefs.getBoolean("dailySuggest",false));
+            box.addView(suggestions);
+        }
         Ui.text(box,getString(R.string.start_plain),15);
         android.widget.Switch motion=new android.widget.Switch(this);
         motion.setText(R.string.start_motion);motion.setMinHeight(dp(this,52));
         int speed=prefs.getInt("motion",1);
         motion.setChecked(speed!=0);box.addView(motion,lp(-1,-2));
         Runnable apply=()->{
+            if(!pro)prefs.edit().putBoolean("dailySuggest",suggestions.isChecked()).apply();
             if(motion.isChecked()!=(speed!=0))
                 prefs.edit().putInt("motion",motion.isChecked()?prefs.getInt("lastSpeed",1):0)
                     .putInt("lastSpeed",speed>0?speed:1).apply();
         };
-        show(new AlertDialog.Builder(this).setTitle(R.string.exp_settings).setView(box)
+        ScrollView sheet=new ScrollView(this);sheet.addView(box);
+        show(new AlertDialog.Builder(this).setTitle(R.string.exp_settings).setView(sheet)
             .setNegativeButton(android.R.string.cancel,null)
             .setNeutralButton(R.string.start_advanced,(dialog,which)->{apply.run();experience();})
             .setPositiveButton(android.R.string.ok,(dialog,which)->{apply.run();recreate();}));
@@ -566,9 +574,9 @@ public class MainActivity extends Activity {
             device.setVisibility(overview?View.VISIBLE:View.GONE);
             if(!overview)device.stop();else if(resumed)device.start();
         }
-        boolean suggest=!simple&&!searching&&tab==0;
-        if(suggest&&resumed&&(shortcuts.getVisibility()!=View.VISIBLE||shortcuts.getChildCount()==0))
-            HomeStrip.fill(this,shortcuts,prefs,pro,this::launch);
+        boolean suggest=(!simple||prefs.getBoolean("dailySuggest",false))&&!searching&&tab==0;
+        if(suggest&&resumed&&(shortcuts.getVisibility()!=View.VISIBLE||shortcuts.getChildCount()==0||prefs.getBoolean("dailySuggest",false)))
+            HomeStrip.fill(this,shortcuts,prefs,pro,!pro&&!more,this::launch);
         shortcuts.setVisibility(suggest?View.VISIBLE:View.GONE);
         access.setVisibility(!searching&&pro?View.VISIBLE:View.GONE);
         clear.setVisibility(query.length()>0?View.VISIBLE:View.GONE);tools.setVisibility(simple||searching?View.GONE:View.VISIBLE);
@@ -593,7 +601,7 @@ public class MainActivity extends Activity {
             }
             if(tab==1)for(Module t:Module.ALL)if(stars.contains(t.name())&&!visible.contains(t))visible.add(t);
         }else if(simple){
-            for(Module module:HomeShortcuts.read(prefs))visible.add(module);
+            visible.addAll(HomeShortcuts.visible(prefs));
         }else{
             if(pro)for(Module t:Module.ALL)if(t.advanced)visible.add(t);
             for(Module t:Module.ALL)if(!t.advanced)visible.add(t);
@@ -761,7 +769,7 @@ public class MainActivity extends Activity {
         }));
         Desk.secondary(Ui.button(body,getString(R.string.studio_pin),v->{
             prefs.edit().putString("pin2",tool.name()).apply();
-            if(shortcuts.getVisibility()==View.VISIBLE)HomeStrip.fill(this,shortcuts,prefs,pro,this::launch);
+            if(shortcuts.getVisibility()==View.VISIBLE)HomeStrip.fill(this,shortcuts,prefs,pro,!pro&&!more,this::launch);
             popup.dismiss();Toast.makeText(this,R.string.studio_saved,Toast.LENGTH_SHORT).show();
         }));
         Ui.section(body,getString(R.string.personal_link));
@@ -846,7 +854,7 @@ public class MainActivity extends Activity {
     private void unavailable(){Toast.makeText(this,R.string.desk_unavailable,Toast.LENGTH_SHORT).show();}
     @Override protected void onResume(){
         super.onResume();resumed=true;launching=false;if(pro)Shell.listen(shellChanged);refresh();
-        if(shortcuts.getVisibility()==View.VISIBLE)HomeStrip.fill(this,shortcuts,prefs,pro,this::launch);
+        if(shortcuts.getVisibility()==View.VISIBLE)HomeStrip.fill(this,shortcuts,prefs,pro,!pro&&!more,this::launch);
         tasks.resume();
         if(device!=null&&device.getVisibility()==View.VISIBLE)device.start();
         download.removeCallbacks(transferTick);transferTick.run();

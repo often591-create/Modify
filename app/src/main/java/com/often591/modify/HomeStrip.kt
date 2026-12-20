@@ -13,7 +13,7 @@ import java.util.function.BiConsumer
 
 internal object HomeStrip {
     @JvmStatic fun suggest(prefs: SharedPreferences, pro: Boolean, battery: Int, free: Long, total: Long): Module {
-        Module.byName(prefs.getString("pin2", null))?.let { return it }
+        Module.byName(prefs.getString("pin2", null))?.takeIf { pro || !it.advanced }?.let { return it }
         if (pro && battery in 0..17) return Module.MONITOR
         if (total > 0 && free < total / 10) return Module.WORKBENCH
 
@@ -24,17 +24,45 @@ internal object HomeStrip {
             .mapNotNull { Module.byName(it) }.firstOrNull { pro || !it.advanced } ?: Module.CONVERT
     }
 
-    @JvmStatic fun fill(a: MainActivity, box: LinearLayout, prefs: SharedPreferences, pro: Boolean,
+    @JvmStatic fun next(prefs:SharedPreferences):Module? {
+        if(!prefs.getBoolean("remember",true))return null
+        val last=Module.byName(prefs.getString("recent","").orEmpty().substringBefore(','))
+        return when(last){
+            Module.DOWNLOAD->Module.INTEGRITY
+            Module.PHOTO_GRADE->Module.CONVERT
+            Module.CONVERT, Module.INSTALL->Module.WORKBENCH
+            Module.NETWORK->Module.DOWNLOAD
+            else->null
+        }
+    }
+
+    @JvmStatic fun fill(a: MainActivity, box: LinearLayout, prefs: SharedPreferences, pro: Boolean, simple:Boolean,
                         launch: BiConsumer<Module, View>) {
         if (box.getChildAt(0)?.hasTransientState() == true) return
-        val tool = Module.byName(prefs.getString("pin2", null)) ?: run {
+        var hint=R.string.studio_smart
+        val tool = Module.byName(prefs.getString("pin2", null))?.takeIf { pro || !it.advanced } ?: run {
             val battery = if (pro) a.getSystemService(BatteryManager::class.java)
                 ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1 else -1
             val disk = StatFs(a.filesDir.path)
-            suggest(prefs, pro, battery, disk.availableBytes, disk.totalBytes)
+            val free=disk.availableBytes
+            val total=disk.totalBytes
+            val candidate=if(simple)next(prefs) else null
+            when {
+                pro && battery in 0..17 -> Module.MONITOR
+                total>0 && free<total/10 -> {
+                    hint=R.string.home_space
+                    Module.WORKBENCH
+                }
+                candidate!=null -> {
+                    hint=R.string.home_next
+                    candidate
+                }
+                else -> suggest(prefs,pro,battery,free,total)
+            }
         }
-        val pinned = prefs.contains("pin2")
-        val key = tool.name + pinned
+        val pinned = prefs.getString("pin2", null) == tool.name
+        if(pinned)hint=R.string.studio_pinned
+        val key = tool.name + hint + pro + simple
         if (box.childCount > 0 && box.tag == key) return
         box.removeAllViews()
         box.tag = key
@@ -50,11 +78,11 @@ internal object HomeStrip {
         quick.addView(ToolArtwork.badge(a, tool, 32), lp(dp(a, 32), dp(a, 32)))
         gap(quick, 9)
         val labels = line(a, false)
-        val hint = if (pinned) R.string.studio_pinned else R.string.studio_smart
-        labels.addView(label(a, a.getString(hint), 12, blue(a), false))
+        labels.addView(label(a, if(hint==R.string.home_space)a.getString(R.string.home_space,10) else a.getString(hint), 12, blue(a), false))
         labels.addView(single(label(a, a.getString(tool.title), 15, ink(a), true)))
         quick.addView(labels, flex())
         row.addView(quick, flex())
+        if (simple) return
         gap(row, 8)
         val hub = label(a, a.getString(R.string.studio_studio) + "  ›", 15, Color.WHITE, true)
         surface(hub, bright(a), 17, false)

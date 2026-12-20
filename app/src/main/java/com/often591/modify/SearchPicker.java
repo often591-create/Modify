@@ -10,6 +10,9 @@ public final class SearchPicker {
     private static final String RESTORE="modify.find.open";
     private static final Map<Activity,Set<AlertDialog>> windows=new IdentityHashMap<>();
     private static final Set<Activity> finders=Collections.newSetFromMap(new IdentityHashMap<>());
+    public static void owned(Activity owner,AlertDialog.Builder builder){
+        present(owner,builder.create(),false);
+    }
     static void present(Activity a,AlertDialog d,boolean finder){
         if(a.isFinishing()||a.isDestroyed())return;
         d.show();

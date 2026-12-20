@@ -135,7 +135,7 @@ class MainActivity : Activity() {
                 append("\n\nON / OFF (μs)\n")
                 signal.pattern.toList().chunked(2).forEachIndexed { i,p -> append(i+1).append("   ").append(p.joinToString(" / ")).append("\n") }
             }
-            AlertDialog.Builder(this).setTitle(name).setMessage(summary).setPositiveButton(android.R.string.ok,null).show()
+            com.often591.modify.SearchPicker.owned(this,AlertDialog.Builder(this).setTitle(name).setMessage(summary).setPositiveButton(android.R.string.ok,null))
         }
     }
 

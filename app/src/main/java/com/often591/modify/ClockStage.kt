@@ -240,10 +240,20 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
 /** The single line uses its actual glyph advances instead of laying out candidate sizes. */
 internal class ClockDigits @JvmOverloads constructor(context: android.content.Context, private val cap: Int = 2048) : TextView(context) {
     private val probe = android.text.TextPaint()
+    private var fittedWidth=0
+    private var fittedHeight=0
+    private var fittedText:CharSequence?=null
+    private var fittedFace:android.graphics.Typeface?=null
+    private var fittedScale=0f
+    private var fittedSize=0f
+    private var fittedSpacing=0f
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec) - compoundPaddingLeft - compoundPaddingRight
         val h = MeasureSpec.getSize(heightMeasureSpec) - compoundPaddingTop - compoundPaddingBottom
-        if (w > 2 && h > 2 && text.isNotEmpty()) {
+        // LinearLayout may measure a weighted child repeatedly. Reuse only an identical immutable run.
+        val same = text is String && fittedText==text && fittedWidth==w && fittedHeight==h &&
+            fittedFace===typeface && fittedScale==textScaleX && fittedSize==textSize && fittedSpacing==letterSpacing
+        if (!same && w > 2 && h > 2 && text.isNotEmpty()) {
             probe.set(paint)
             probe.textSize = 256f
             val advance = probe.measureText(text,0,text.length).coerceAtLeast(1f)
@@ -254,6 +264,15 @@ internal class ClockDigits @JvmOverloads constructor(context: android.content.Co
             val actual = probe.measureText(text,0,text.length)
             if (actual > w-1) size = ((w-2)*size/actual).toInt().coerceAtLeast(6)
             if (textSize != size.toFloat()) setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size.toFloat())
+        }
+        if (!same) {
+            fittedText=text
+            fittedWidth=w
+            fittedHeight=h
+            fittedFace=typeface
+            fittedScale=textScaleX
+            fittedSize=textSize
+            fittedSpacing=letterSpacing
         }
         super.onMeasure(widthMeasureSpec,heightMeasureSpec)
     }

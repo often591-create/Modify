@@ -5,7 +5,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.BatteryManager;
-import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Only application Context is retained by an in-flight monitor read. All commands are read-only. */
@@ -30,7 +29,7 @@ final class MonitorReader implements MonitorLoop.Source {
             String memory=readMemory(context,info);
             Double percent=info.totalMem>0 && info.availMem>=0 && info.availMem<=info.totalMem
                     ? 100d*(info.totalMem-info.availMem)/info.totalMem : null;
-            return new MonitorLoop.Sample(battery.startsWith("电量") && memory.startsWith("可用"),battery,memory,null,percent);
+            return new MonitorLoop.Sample(batteryValid && percent!=null,battery,memory,null,percent);
         }
         Object identity=Shell.connectionIdentity();
         if (identity==null) return MonitorLoop.Sample.failure(Shell.connectionMessage()+"\n恢复连接后会自动继续采样。");
@@ -120,67 +119,71 @@ final class MonitorReader implements MonitorLoop.Source {
         return new MonitorLoop.Sample(available>0,text.toString(),null,null);
     }
 
-    private static String readBattery(Context context) {
+    // DEVICE has a single worker. Read the sensors every time, reuse only identical display values.
+    private long[] lastBattery;
+    private String batteryLabel;
+    private boolean batteryValid;
+    private String readBattery(Context context) {
+        batteryValid=false;
         try {
             Intent value=context.registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-            if (value==null) return "系统没有提供电池信息";
-            int level=value.getIntExtra(BatteryManager.EXTRA_LEVEL,-1), scale=value.getIntExtra(BatteryManager.EXTRA_SCALE,-1);
-            int temperature=value.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,Integer.MIN_VALUE);
-            int voltage=value.getIntExtra(BatteryManager.EXTRA_VOLTAGE,-1);
+            if(value==null)return context.getString(R.string.read_bad);
+            int level=value.getIntExtra(BatteryManager.EXTRA_LEVEL,-1),scale=value.getIntExtra(BatteryManager.EXTRA_SCALE,-1);
+            int temp=value.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,Integer.MIN_VALUE);
+            int mv=value.getIntExtra(BatteryManager.EXTRA_VOLTAGE,-1);
             int status=value.getIntExtra(BatteryManager.EXTRA_STATUS,BatteryManager.BATTERY_STATUS_UNKNOWN);
-            String state=status==BatteryManager.BATTERY_STATUS_CHARGING ? "充电中"
-                    : status==BatteryManager.BATTERY_STATUS_FULL ? "已充满"
-                    : status==BatteryManager.BATTERY_STATUS_DISCHARGING ? "放电中"
-                    : status==BatteryManager.BATTERY_STATUS_NOT_CHARGING ? "未充电" : "状态未知";
-            StringBuilder out=new StringBuilder(level>=0 && scale>0 && level<=scale
-                    ? String.format(Locale.ROOT,"电量 %.1f%%",100d*level/scale) : "电量不可用");
-            out.append(" · ").append(state);
-            out.append("\n电池温度：").append(temperature==Integer.MIN_VALUE ? "不可用"
-                    : String.format(Locale.ROOT,"%.1f℃",temperature/10d));
-            out.append("\n电池电压：").append(voltage<=0 ? "不可用" : voltage+" mV");
-            out.append("\n健康状态：").append(health(value.getIntExtra(BatteryManager.EXTRA_HEALTH,BatteryManager.BATTERY_HEALTH_UNKNOWN)));
-            BatteryManager manager=(BatteryManager)context.getSystemService(Context.BATTERY_SERVICE);
-            if (manager != null) {
-                // Keep Long.MIN_VALUE: API 26's getIntProperty turns that sentinel into a false zero.
-                long current=manager.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
-                long average=manager.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE);
-                long charge=manager.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER);
-                out.append("\n瞬时电流：").append(current==Long.MIN_VALUE ? "硬件未提供"
-                        : String.format(Locale.ROOT,"%.1f mA",current/1000d));
-                out.append("\n平均电流：").append(average==Long.MIN_VALUE ? "硬件未提供"
-                        : String.format(Locale.ROOT,"%.1f mA",average/1000d));
-                out.append("\n电池端功率估算：").append(current==Long.MIN_VALUE || voltage<=0 ? "硬件未提供"
-                        : String.format(Locale.ROOT,"%.3f W（电压 × 瞬时电流）",current/1000000d*voltage/1000d));
-                out.append("\n剩余电荷：").append(charge==Long.MIN_VALUE || charge<0 ? "硬件未提供"
-                        : String.format(Locale.ROOT,"%.1f mAh",charge/1000d));
-                out.append("\n电流和功率正负号按系统报告；不是整机功耗或电池健康百分比。");
-            } else out.append("\n电流、电荷及功率：电池服务不可用");
-            return out.toString();
-        } catch (RuntimeException e) { return "电池信息不可用："+e.getMessage(); }
+            int health=value.getIntExtra(BatteryManager.EXTRA_HEALTH,BatteryManager.BATTERY_HEALTH_UNKNOWN);
+            BatteryManager meter=context.getSystemService(BatteryManager.class);
+            long now=Long.MIN_VALUE,avg=Long.MIN_VALUE,charge=Long.MIN_VALUE;
+            if(meter!=null){
+                now=meter.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
+                avg=meter.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE);
+                charge=meter.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER);
+            }
+            long[] raw={level,scale,temp,mv,status,health,now,avg,charge};
+            batteryValid=level>=0&&scale>0&&level<=scale;
+            if(java.util.Arrays.equals(raw,lastBattery))return batteryLabel;
+            String text=context.getString(R.string.read_cell)+"  "+PulseBoard.value(2,batteryValid?100d*level/scale:Double.NaN)
+                +" · "+context.getString(status==BatteryManager.BATTERY_STATUS_CHARGING?R.string.read_charging:
+                  status==BatteryManager.BATTERY_STATUS_FULL?R.string.read_full:
+                  status==BatteryManager.BATTERY_STATUS_DISCHARGING?R.string.read_unplug:
+                  status==BatteryManager.BATTERY_STATUS_NOT_CHARGING?R.string.read_idle:R.string.read_missing)
+                +"\n"+context.getString(R.string.read_heat)+"  "+PulseBoard.value(3,temp==Integer.MIN_VALUE?Double.NaN:temp/10d)
+                +"\n"+context.getString(R.string.read_voltage)+"  "+PulseBoard.value(13,mv>0&&mv<=30000?mv/1000d:Double.NaN)
+                +"\n"+context.getString(R.string.read_health)+"  "+context.getString(healthLabel(health))
+                +"\n"+context.getString(R.string.read_now)+"  "+current(now)
+                +"\n"+context.getString(R.string.read_avg)+"  "+current(avg)
+                +"\n"+context.getString(R.string.read_watts)+"  "+PulseBoard.value(14,BatteryWindow.watts(now,mv))
+                +"\n"+context.getString(R.string.read_charge)+"  "+(charge<0||charge==Long.MAX_VALUE?"—":PulseBoard.number(charge/1000d)+" mAh")
+                +"\n"+context.getString(R.string.read_sign);
+            lastBattery=raw;batteryLabel=text;return text;
+        }catch(RuntimeException e){batteryValid=false;return context.getString(R.string.read_bad);}
     }
-
-    private static String health(int health) {
-        switch (health) {
-            case BatteryManager.BATTERY_HEALTH_GOOD: return "系统报告正常";
-            case BatteryManager.BATTERY_HEALTH_OVERHEAT: return "过热";
-            case BatteryManager.BATTERY_HEALTH_COLD: return "过冷";
-            case BatteryManager.BATTERY_HEALTH_DEAD: return "失效";
-            case BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE: return "电压过高";
-            case BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE: return "未指定故障";
-            default: return "系统未提供";
+    private static String current(long ua){
+        return ua< -100000000||ua>100000000?"—":PulseBoard.value(12,ua/1000d);
+    }
+    private static int healthLabel(int health){
+        switch(health){
+            case BatteryManager.BATTERY_HEALTH_GOOD:return R.string.read_ok;
+            case BatteryManager.BATTERY_HEALTH_OVERHEAT:return R.string.read_overheat;
+            case BatteryManager.BATTERY_HEALTH_COLD:return R.string.read_cold;
+            case BatteryManager.BATTERY_HEALTH_DEAD:return R.string.read_dead;
+            case BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE:return R.string.read_overvolt;
+            case BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE:return R.string.read_fault;
+            default:return R.string.read_missing;
         }
     }
-
+    private static String gib(long bytes){
+        long n=Math.round(bytes*100d/(1L<<30));
+        return n/100+"."+(n%100<10?"0":"")+n%100+" GiB";
+    }
     private static String readMemory(Context context,ActivityManager.MemoryInfo info) {
         try {
-            ActivityManager manager=(ActivityManager)context.getSystemService(Context.ACTIVITY_SERVICE);
-            if (manager==null) return "内存服务不可用";
-            manager.getMemoryInfo(info);
-            if (info.totalMem<=0 || info.availMem<0 || info.availMem>info.totalMem) return "内存统计无效";
-            return String.format(Locale.ROOT,"可用 %.2f GiB / 总计 %.2f GiB\n已使用 %.2f GiB（含系统及缓存）\n内存压力：%s",
-                    info.availMem/1073741824d,info.totalMem/1073741824d,(info.totalMem-info.availMem)/1073741824d,
-                    info.lowMemory ? "系统报告偏高" : "正常");
-        } catch (RuntimeException e) { return "内存信息不可用："+e.getMessage(); }
+            context.getSystemService(ActivityManager.class).getMemoryInfo(info);
+            if(info.totalMem<=0||info.availMem<0||info.availMem>info.totalMem)return context.getString(R.string.read_err);
+            return context.getString(R.string.read_free)+"  "+gib(info.availMem)+" / "+context.getString(R.string.read_total)+" "+gib(info.totalMem)
+                +"\n"+context.getString(R.string.read_used)+"  "+gib(info.totalMem-info.availMem)
+                +"\n"+context.getString(R.string.read_pressure)+"  "+context.getString(info.lowMemory?R.string.read_high:R.string.read_ok);
+        }catch(RuntimeException e){return context.getString(R.string.read_err);}
     }
 }
-

@@ -32,10 +32,12 @@ final class GameFrames {
     static final class Sample {
         final double fps,p95,p99,worst,slowPercent,seconds;
         final int intervals,slow;
+        final long[] durations;
         final long last;
         Sample(long[] gaps,int n,long span,long last){
             this.last=last;intervals=n;fps=n*1e9/span;
             Arrays.sort(gaps,0,n);
+            durations=Arrays.copyOf(gaps,n);
             p95=gaps[(95*n+99)/100-1]/1e6;
             int count=0;
             for(int i=0;i<n;i++)if(gaps[i]>33333333L)count++;

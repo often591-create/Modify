@@ -54,6 +54,9 @@ public final class PlanService extends JobService {
         return save(c,slot,title,docs,flags,hours,charge,0);
     }
     static synchronized boolean save(Context c,int slot,String title,List<String> docs,int flags,int hours,boolean charge,int options){
+        return save(c,slot,title,docs,flags,hours,charge,options,false);
+    }
+    static synchronized boolean save(Context c,int slot,String title,List<String> docs,int flags,int hours,boolean charge,int options,boolean backoff){
         if(options<0||options>127)return false;
         if(!valid(slot)||active.containsKey(slot)||title.trim().isEmpty()||title.length()>60||
            docs.isEmpty()||docs.size()>BatchFlow.MAX||new HashSet<>(docs).size()!=docs.size()||flags<0||flags>15)return false;
@@ -65,7 +68,7 @@ public final class PlanService extends JobService {
         try{
             JSONObject plan=new JSONObject();
             JSONArray urls=new JSONArray(docs);
-            plan.put("docs",urls).put("title",title.trim()).put("flags",flags).put("hours",hours).put("charge",charge).put("options",options);
+            plan.put("docs",urls).put("title",title.trim()).put("flags",flags).put("hours",hours).put("charge",charge).put("options",options).put("backoff",backoff&&(options&RETRY)!=0);
             boolean same=sameInputs(old.optJSONArray("docs"),docs);
             if(same){
                 if((options&PlanAlerts.ARCHIVE)!=0)plan.put("past",old.opt("past"));
@@ -171,10 +174,16 @@ public final class PlanService extends JobService {
                         try{return fd.createInputStream();}catch(IOException|RuntimeException e){fd.close();throw e;}
                     }
                 },docs.length(),p.optInt("flags"),last,task.cancel::get,n->task.done=n,
-                    (p.optInt("options")&RETRY)==0?null:()->{
-                        for(int i=0;i<20;i++){
-                            if(task.cancel.get())throw new InterruptedIOException();
-                            SystemClock.sleep(100);
+                    (p.optInt("options")&RETRY)==0?null:new BatchFlow.Recovery(){
+                        int current=-1,attempt;
+                        public int limit(){return p.optBoolean("backoff")?3:1;}
+                        public void waitBeforeRetry() throws InterruptedIOException{
+                            if(current!=task.done){current=task.done;attempt=0;}
+                            int ticks=20<<attempt++;
+                            for(int i=0;i<ticks;i++){
+                                if(task.cancel.get())throw new InterruptedIOException();
+                                SystemClock.sleep(100);
+                            }
                         }
                     });
                 if(!task.cancel.get())record(p,rows,System.currentTimeMillis());

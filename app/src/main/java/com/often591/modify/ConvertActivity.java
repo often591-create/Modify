@@ -209,13 +209,13 @@ public final class ConvertActivity extends Activity {
                             int index=0;
                             boolean append=remainder.isChecked();
                             for(int id:draft.preview(text,append))preview.append(++index).append("  ").append(names.get(id)).append('\n');
-                            new AlertDialog.Builder(this).setTitle(R.string.depth_order).setMessage(preview)
+                            SearchPicker.owned(this,new AlertDialog.Builder(this).setTitle(R.string.depth_order).setMessage(preview)
                                 .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->{
                                     draft.arrange(text,append);update.run();entry.dismiss();
-                                }).show();
+                                }));
                         }catch(IllegalArgumentException invalid){spec.setError(getString(R.string.depth_order_bad));}
                     });
-                });entryDialog.show();
+                });SearchPicker.present(this,entryDialog,false);
         }));
         skip.setOnClickListener(v->{draft.removeFailed(errors.keySet());update.run();});
         sort.setOnClickListener(v->{draft.sort(false);update.run();});

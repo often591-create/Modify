@@ -70,10 +70,10 @@ public final class AdbHostActivity extends Activity {
                                 if(token!=outputRevision)return;
                                 android.app.AlertDialog detail=new android.app.AlertDialog.Builder(this)
                                     .setMessage(result.edits.get(i)).setPositiveButton(android.R.string.ok,null).create();
-                                detail.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);detail.show();
+                                detail.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);SearchPicker.present(this,detail,false);
                             });
                         });
-                        menu.show();
+                        SearchPicker.owned(this,menu);
                     });
                 });
             });
@@ -113,7 +113,7 @@ public final class AdbHostActivity extends Activity {
     private TextView target;
     private String endpoint="";
     private final java.util.Map<String,AdbClient> standby=new java.util.LinkedHashMap<>();
-    private final java.util.Map<String,String> reports=new java.util.LinkedHashMap<>();
+    private final FleetHistory reports=new FleetHistory();
     private String address(){
         return hostInput.getText().toString().trim()+":"+AdbHostPolicy.port(portInput.getText().toString());
     }
@@ -188,14 +188,12 @@ public final class AdbHostActivity extends Activity {
                         String time=java.text.DateFormat.getDateTimeInstance().format(new java.util.Date());
                         for(String name:done.keySet()){
                             String result=done.get(name);
-                            reports.remove(name);
                             if(result==null){
                                 failed.add(chosen.get(name));
                                 visible.add(name+" · "+getString(R.string.studio_failed));continue;
                             }
-                            if(reports.size()>=12)reports.remove(reports.keySet().iterator().next());
                             String summary=name+" · "+time+"\n"+result;
-                            reports.put(name,summary);visible.add(summary);
+                            reports.add(name,time+"\n"+result);visible.add(summary);
                         }
                         for(AdbClient lost:failed){
                             if(lost==client)closeClient();
@@ -219,7 +217,7 @@ public final class AdbHostActivity extends Activity {
         fleet=Ui.secondary(page,getString(R.string.meter_fleet),v->snapshots(true));
         compare=Ui.secondary(page,getString(R.string.field_compare),v->{
             AlertDialog dialog=new AlertDialog.Builder(this).setTitle(R.string.field_compare)
-                .setMessage(String.join("\n\n",reports.values())).setPositiveButton(android.R.string.ok,null).create();
+                .setMessage(getString(R.string.fleet_note)+"\n\n"+reports.report()).setPositiveButton(android.R.string.ok,null).create();
             dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
         });
         android.text.TextWatcher watch=new android.text.TextWatcher(){

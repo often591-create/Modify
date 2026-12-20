@@ -255,10 +255,10 @@ public class PreinstalledActivity extends Activity {
             table.setOnItemClickListener((p,v,pos,id)->{
                 int n=pos-table.getHeaderViewsCount();if(n<0||n>=groups.size())return;
                 List<String> group=groups.get(n);
-                SearchPicker.show(this,R.string.depth_brands,group,i->new AlertDialog.Builder(this)
-                    .setTitle(R.string.depth_brands).setMessage(group.get(i)).setPositiveButton(android.R.string.ok,null).show());
+                SearchPicker.show(this,R.string.depth_brands,group,i->SearchPicker.owned(this,new AlertDialog.Builder(this)
+                    .setTitle(R.string.depth_brands).setMessage(group.get(i)).setPositiveButton(android.R.string.ok,null)));
             });
-            new AlertDialog.Builder(this).setTitle(R.string.depth_brands).setView(table).setPositiveButton(android.R.string.ok,null).show();
+            SearchPicker.owned(this,new AlertDialog.Builder(this).setTitle(R.string.depth_brands).setView(table).setPositiveButton(android.R.string.ok,null));
         });
     }
     private void groups(){

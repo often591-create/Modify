@@ -219,7 +219,7 @@ for attempt in range(3):
 if 'Application Not Responding:' in focus():
     raise SystemExit('An unresponsive window is blocking the device test')
 PY
-run_suite depth-instrumentation -e class com.often591.modify.DepthDeviceTest
+run_suite depth-instrumentation -e class com.often591.modify.DepthDeviceTest,com.often591.modify.UpgradeDeviceTest
 run_suite download-instrumentation -e class 'com.often591.modify.wifi.ui.DownloadActivityProbeTest,com.often591.modify.wifi.service.DownloadRecoveryTest'
 run_stage 'Initialize official Shizuku' 600s bash tools/start_ci_shizuku.sh
 run_suite shizuku-instrumentation -e class com.often591.modify.ShizukuInstallTest -e shizuku true

@@ -24,6 +24,9 @@ public final class ToolFinder {
         }
         ImageView entry=action(row,R.drawable.desk_search,a.getString(R.string.field_actions),v->open(a));
         entry.setTag(TAG);
+        if(owner!=null){
+            entry.setOnLongClickListener(v->{Trust.help(a,owner);return true;});
+        }
     }
     static final class Item{
         final View target;
@@ -69,7 +72,9 @@ public final class ToolFinder {
                 PageStats.show(a,module);return;
             }
             if(i==labels.size()-1){Trust.help(a,module);return;}
-            highlight(a,rows.get(i-1));
+            Item item=rows.get(i-1);
+            if(!item.target.isEnabled()){Trust.help(a,module);return;}
+            highlight(a,item);
         });
     }
     static void highlight(Activity a,Item item){

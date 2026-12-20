@@ -32,6 +32,9 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
     private int metric;
     private PulseBoard.Trend chart;
     private TextView[] cells;
+    private String[] captions;
+    private double[] lastValue;
+    private double[] lastReference;
     private double[] baseline;
     private long baselineAt;
     private Button clearBaseline;
@@ -148,13 +151,13 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
         Module[] tools=Module.ALL;
         String[] names=new String[tools.length];
         for(int i=0;i<names.length;i++)names[i]=getString(tools[i].title)+" · "+getString(tools[i].note);
-        new AlertDialog.Builder(this).setTitle(R.string.studio_more).setItems(names,(d,n)->{
+        SearchPicker.owned(this,new AlertDialog.Builder(this).setTitle(R.string.studio_more).setItems(names,(d,n)->{
             Module t=tools[n];
-            new AlertDialog.Builder(this).setTitle(t.title).setMessage(t.description(this)+"\n\n"+getResources().getStringArray(R.array.path_tips)[t.ordinal()]+"\n\n"+
+            SearchPicker.owned(this,new AlertDialog.Builder(this).setTitle(t.title).setMessage(t.description(this)+"\n\n"+getResources().getStringArray(R.array.path_tips)[t.ordinal()]+"\n\n"+
                 getString(t.advanced?R.string.desk_pro_info:R.string.studio_starttip))
                 .setNegativeButton(android.R.string.cancel,null).setPositiveButton(R.string.studio_launch,(x,y)->jump(t.name()))
-                .setNeutralButton(R.string.studio_pin,(x,y)->{prefs.edit().putString("pin2",t.name()).apply();dirty=true;toast(R.string.studio_saved);}).show();
-        }).setNegativeButton(android.R.string.cancel,null).show();
+                .setNeutralButton(R.string.studio_pin,(x,y)->{prefs.edit().putString("pin2",t.name()).apply();dirty=true;toast(R.string.studio_saved);}));
+        }).setNegativeButton(android.R.string.cancel,null));
     }
     void check(LinearLayout p,int id,String key,boolean def){
         CheckBox b=new CheckBox(this);b.setText(id);b.setChecked(prefs.getBoolean(key,def));p.addView(b);
@@ -311,23 +314,33 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
     }
     private void live(){
         int mask=prefs.getInt("metrics2",PulseBoard.DEFAULT);
+        int pinned=prefs.getInt("chartPin",-1);
+        if(pinned<0||pinned>=PulseBoard.LOCAL||(mask&(1<<pinned))==0)pinned=-1;
+        if(pinned>=0)metric=pinned;
         if((mask&(1<<metric))==0)metric=Integer.numberOfTrailingZeros(mask);
         LinearLayout top=card(R.string.studio_chart);
         summary=Ui.text(top,"—",16);
         chart=new PulseBoard.Trend(this);top.addView(chart,lp(-1,dp(this,112)));
         for(double[] d:history)chart.add(d[metric]);
         cells=new TextView[PulseBoard.LABEL.length];
+        captions=new String[cells.length];
+        lastValue=new double[cells.length];
+        Arrays.fill(lastValue,Double.NEGATIVE_INFINITY);
+        lastReference=null;
         int pos=0;
         LinearLayout row=null;
-        for(int i=0;i<cells.length;i++){
+        for(int index=0;index<cells.length;index++){
+            int i=pinned<0||index>pinned?index:index==0?pinned:index-1;
             if((mask&(1<<i))==0)continue;
             if(pos++%2==0){row=line(this,true);top.addView(row);gap(top,6);}else gap(row,6);
-            int n=i;
+            int n=i;captions[i]=Trust.source(this,i);
             TextView v=label(this,PulseBoard.LABEL[n]+"\n—",14,ink(this),true);
             pad(v,10,10);v.setTag("metric."+i);row.addView(v,flex());cells[n]=v;
             v.setOnClickListener(x->{metric=n;chart.values.clear();for(double[] d:history)chart.add(d[metric]);chart.invalidate();repaint();});
         }
         repaint();
+        button(top,R.string.board_pin,()->{prefs.edit().putInt("chartPin",metric).apply();draw();});
+        if(pinned>=0)button(top,R.string.board_clear,()->{prefs.edit().remove("chartPin").apply();draw();});
         button(top,paused?R.string.studio_resume:R.string.studio_pause,()->{paused=!paused;draw();});
         button(top,R.string.studio_baseline,()->{
             if(history.isEmpty()){toast(R.string.studio_nodata);return;}
@@ -367,6 +380,7 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
             }).show());
         check(top,R.string.studio_hud,"float2",false);note(top,R.string.studio_hudnote);
         button(top,R.string.meter_setup,()->MeterSetup.show(this));
+        button(top,R.string.hud_edit,()->HudOptions.show(this));
         note(top,R.string.meter_scope);
         note(top,R.string.trust_note);
         overlay=Ui.button(top,getString(R.string.field_overlay),v->{
@@ -430,19 +444,22 @@ public final class StudioActivity extends Activity implements PulseBoard.Receive
                 cells[i].setTextColor(i==metric?blue(this):ink(this));
             }
             double v=history.isEmpty()?Double.NaN:history.get(history.size()-1)[i];
+            if(lastReference==baseline&&Double.compare(v,lastValue[i])==0)continue;
+            lastValue[i]=v;
             String text=PulseBoard.LABEL[i]+"\n"+PulseBoard.value(i,v);
-            String readingSource=Trust.source(this,i);
+            String readingSource=captions[i];
             if(!readingSource.isEmpty())text+="\n"+readingSource;
             if(baseline!=null)text+="   Δ "+PulseBoard.number(v-baseline[i]);
             if(!text.contentEquals(cells[i].getText()))cells[i].setText(text);
         }
+        lastReference=baseline;
         double min=Double.MAX_VALUE,max=-Double.MAX_VALUE,sum=0;int count=0;
         for(double[] d:history)if(Double.isFinite(d[metric])){
             min=Math.min(min,d[metric]);max=Math.max(max,d[metric]);sum+=d[metric];count++;
         }
         String text=PulseBoard.LABEL[metric]+"   ·   n "+count+"\n"+(count==0?getString(R.string.studio_nodata):
             "↓ "+PulseBoard.value(metric,min)+"   "+getString(R.string.studio_avg)+" "+PulseBoard.value(metric,sum/count)+"   ↑ "+PulseBoard.value(metric,max));
-        String sourceNote=Trust.source(this,metric);
+        String sourceNote=captions[metric];
         if(!sourceNote.isEmpty())text+="\n"+sourceNote;
         if(baseline!=null){
             double current=history.isEmpty()?Double.NaN:history.get(history.size()-1)[metric];

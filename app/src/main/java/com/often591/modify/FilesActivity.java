@@ -397,7 +397,7 @@ public class FilesActivity extends Activity {
     }
     private void message(String title,String text) {
         if (isDestroyed() || isFinishing()) return;
-        new AlertDialog.Builder(this).setTitle(title).setMessage(text).setPositiveButton(S.get(R.string.files_62),null).show();
+        SearchPicker.owned(this,new AlertDialog.Builder(this).setTitle(title).setMessage(text).setPositiveButton(S.get(R.string.files_62),null));
     }
     private static String bytes(long value) {
         if (value < 0) return S.get(R.string.rb_size_unknown);

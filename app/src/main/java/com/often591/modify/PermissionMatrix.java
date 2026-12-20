@@ -66,8 +66,8 @@ final class PermissionMatrix {
             public void onNothingSelected(AdapterView<?> p){}
         });
         refresh();
-        new AlertDialog.Builder(a).setTitle(R.string.matrix_title).setView(scroll)
-            .setNegativeButton(android.R.string.cancel,null).show();
+        SearchPicker.owned(a,new AlertDialog.Builder(a).setTitle(R.string.matrix_title).setView(scroll)
+            .setNegativeButton(android.R.string.cancel,null));
         Motion.rows(sheet);
     }
     private void refresh(){

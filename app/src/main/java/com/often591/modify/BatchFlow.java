@@ -23,7 +23,10 @@ final class BatchFlow {
                          BooleanSupplier cancelled,IntConsumer complete)throws InterruptedIOException{
         return run(source,count,flags,baseline,cancelled,complete,null);
     }
-    interface Recovery {void waitBeforeRetry() throws InterruptedIOException;}
+    interface Recovery {
+        void waitBeforeRetry() throws InterruptedIOException;
+        default int limit(){return 1;}
+    }
     static List<Row> run(Source source,int count,int flags,Map<Integer,String> baseline,
                          BooleanSupplier cancelled,IntConsumer complete,Recovery recovery)throws InterruptedIOException{
         if(count<1||count>MAX||flags<0||flags>15)throw new IllegalArgumentException();
@@ -64,7 +67,7 @@ final class BatchFlow {
             }catch(SecurityException denied){row.status="ACCESS";}
             catch(IOException failure){
                 if(cancelled.getAsBoolean())throw new InterruptedIOException();
-                if(recovery!=null&&attempt==0&&!(failure instanceof FileNotFoundException)){
+                if(recovery!=null&&attempt<Math.min(3,recovery.limit())&&!(failure instanceof FileNotFoundException)){
                     recovery.waitBeforeRetry();
                     if(cancelled.getAsBoolean())throw new InterruptedIOException();
                     continue;

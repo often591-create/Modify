@@ -1,0 +1,101 @@
+<resources>
+    <string name="tail_note">%1$d 個幀間隔，Low FPS 取最慢一組的平均幀時間換算，至少需 100 或 1000 個間隔。</string>
+    <string name="sync_plot">同步時間軸</string>
+    <string name="sync_hint">拖曳對照同一時間，各列獨立縮放，缺值留空。遊戲預設定位最長幀，曲線同時變化不能證明降頻。</string>
+    <string name="hud_edit">浮窗排列與字級</string>
+    <string name="hud_up">往上移動</string>
+    <string name="hud_hint">保留記憶體一列，下次啟動浮窗生效。功耗和遊戲需另行啟用。隱藏 CPU 會停止查詢。</string>
+    <string name="daily_count">首頁顯示前 %1$d 項</string>
+    <string name="daily_suggest">在一般模式首頁推薦工具</string>
+    <string name="plan_preview">預覽工作流程</string>
+    <string name="plan_recovery_note">只讀取來源檔案。重試可處理暫時性讀取失敗。授權到期請重新選檔，中斷後重新執行會從頭開始。</string>
+    <string name="plan_repair">檢查流程並啟用重試</string>
+    <string name="fleet_note">每個位址保留最近六筆成功讀數，新到舊排列，箭頭比較最早和最新值。位址重用時請核對裝置，全部斷線後清除。</string>
+    <string name="page_check">操作自查 · %1$d / %2$d</string>
+    <string name="plan_extra">暫時讀取失敗最多重試三次（2、4、8 秒）</string>
+    <string name="board_pin">將目前圖表固定在首位</string>
+    <string name="board_clear">取消固定圖表</string>
+    <string name="battery_gap">沒有有效放電區間，請檢查充電狀態及電流方向。</string>
+    <string name="bench_paths">查重、轉檔或檢查安裝包</string>
+    <string name="home_layouts">套用首頁配置</string>
+    <string name="home_files">檔案處理</string>
+    <string name="home_devices">連線與裝置</string>
+    <string name="home_media">相片與媒體</string>
+    <string name="home_hidden">已從首頁隱藏</string>
+    <string name="home_next">建議下一步</string>
+    <string name="home_space">可用空間低於 %1$d%%</string>
+    <string name="flow_templates">從範本開始</string>
+    <string name="flow_duplicates">找出重複檔案 · 手動</string>
+    <string name="flow_weekly">每週檔案變動檢查 · 充電時</string>
+    <string name="flow_fast">快速比對校驗值 · 手動</string>
+    <string name="flow_separate">只用失敗檔案建立新流程</string>
+    <string name="flow_no_slot">請先騰出流程欄位，原報告會保留。</string>
+    <string name="sync_first">前半段</string>
+    <string name="sync_last">後半段</string>
+    <string name="sync_compare">比較時段</string>
+    <string name="sync_anchor">設為基準</string>
+    <string name="sync_hint2">拖曳選取時間並設為基準，再移到另一個時間比對。各列刻度獨立，缺值留空。</string>
+    <string name="sync_slow">取樣中最長的一幀</string>
+    <string name="sync_limit">取樣窗口可能漏幀，電池溫度變化不能單獨證明降頻。</string>
+    <string name="sync_invalid">有效樣本不足，無法比較</string>
+    <string name="tail_total">本輪開始或清除後，只計入觀測到的幀。全程 Low 值按 0.1 毫秒分組估算。</string>
+    <string name="tail_recent">最近 60 筆</string>
+    <string name="tail_frames">觀測幀間隔</string>
+    <string name="trend_drop">後半段 FPS 下降至少 10％ 且電池升溫至少 2°C，請在相同負載下複測。</string>
+    <string name="trend_gain">後半段 FPS 上升至少 10%，請同時比較功耗及取樣覆蓋率。</string>
+    <string name="read_cell">電量</string>
+    <string name="read_now">瞬時電流</string>
+    <string name="read_avg">平均電流</string>
+    <string name="read_voltage">電池電壓</string>
+    <string name="read_heat">電池溫度</string>
+    <string name="read_health">電池健康狀態</string>
+    <string name="read_charge">剩餘電荷</string>
+    <string name="read_watts">電池端功率估算</string>
+    <string name="read_sign">電流正值表示充入，功率正值表示放電。此為電池端整機估算，未校準。</string>
+    <string name="read_bad">電池資料無法取得</string>
+    <string name="read_free">可用</string>
+    <string name="read_used">已使用，包含快取</string>
+    <string name="read_pressure">記憶體壓力</string>
+    <string name="read_high">偏高</string>
+    <string name="read_ok">正常</string>
+    <string name="read_err">記憶體資料無法取得</string>
+    <string name="read_missing">無資料</string>
+    <string name="read_charging">充電中</string>
+    <string name="read_full">已充滿</string>
+    <string name="read_unplug">放電中</string>
+    <string name="read_idle">未充電</string>
+    <string name="read_overheat">過熱</string>
+    <string name="read_cold">過冷</string>
+    <string name="read_dead">失效</string>
+    <string name="read_overvolt">電壓過高</string>
+    <string name="read_fault">未指定故障</string>
+    <string name="read_total">總計</string>
+    <string-array name="page_checks">
+        <item>核對選取清單|確認輸出空間|確認結果再移除原檔</item>
+        <item>確認來源格式|選擇輸出格式|開啟新檔核對</item>
+        <item>核對連結|選擇目的地|比對檔案大小</item>
+        <item>核對來源|確認套件及版本|檢查安裝結果</item>
+        <item>確認使用者|核對套件|記錄原始狀態</item>
+        <item>辨識廠牌|確認依賴關係|保留還原方法</item>
+        <item>確認資料來源|對齊取樣間隔|檢查缺值</item>
+        <item>核對路徑|確認存取範圍|檢查目的地</item>
+        <item>查找原路徑|檢查同名衝突|確認復原檔案</item>
+        <item>選擇應用程式|查看目前授權|變更後再核對</item>
+        <item>確認原圖|比較預覽|另存副本</item>
+        <item>開啟藍牙|確認附近裝置權限|核對連線配件</item>
+        <item>確認連線位址|核對裝置身分|使用後中斷連線</item>
+        <item>確認連線|留意流量用量|相同條件複測</item>
+        <item>選擇報告|核對事件時間|分享前移除個資</item>
+        <item>選擇檔案|確認演算法|比對完整校驗值</item>
+        <item>選擇遙控方式|確認目標|測試單一按鍵</item>
+        <item>核對時區|確認背景對比|長時間使用留意電量</item>
+        <item>選擇紀錄|檢查目前狀態|還原後再次確認</item>
+    </string-array>
+    <string-array name="hud_groups">
+        <item>RAM</item>
+        <item>電量與溫度</item>
+        <item>功耗</item>
+        <item>CPU</item>
+        <item>FPS</item>
+    </string-array>
+</resources>

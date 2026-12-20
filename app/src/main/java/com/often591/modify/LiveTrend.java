@@ -157,8 +157,12 @@ final class LiveTrend extends View {
             .setPositiveButton(android.R.string.ok,null).show();
         Motion.rows(body);
     }
-    @Override protected void onDetachedFromWindow(){
+    void closeInspection(){
         if(inspection!=null)inspection.dismiss();
+        inspection=null;
+    }
+    @Override protected void onDetachedFromWindow(){
+        closeInspection();
         super.onDetachedFromWindow();
     }
     String summary(){

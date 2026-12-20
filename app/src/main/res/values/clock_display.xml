@@ -8,4 +8,5 @@
         <item>Digit color · keep background</item>
         <item>Unix timestamp</item>
     </string-array>
+    <string name="clock_quick_light">Switch light and dark backgrounds</string>
 </resources>

@@ -139,6 +139,28 @@ public final class DeskMediaTest {
                 shot("clock-controls");
                 s.onActivity(a->{
                     assertTrue(a.getWindow().getDecorView().findViewWithTag("clock.settings").getAlpha()>.9f);
+                    View root=a.getWindow().getDecorView();
+                    View light=root.findViewWithTag("clock.theme"),calendar=root.findViewWithTag("clock.calendar"),
+                        format=root.findViewWithTag("clock.format");
+                    assertTrue(light.isShown()&&light.performClick());
+                    assertEquals(0xff484848,digits(a).getCurrentTextColor());
+                    assertTrue(calendar.performClick());
+                    assertFalse(root.findViewWithTag("clock.date").isShown());
+                    assertTrue(calendar.performClick());
+                    assertTrue(root.findViewWithTag("clock.date").isShown());
+                    boolean old=(Boolean)field(a,"h24");
+                    assertTrue(format.performClick());
+                    assertNotEquals(old,field(a,"h24"));
+                    assertTrue(format.performClick());
+                });
+                Thread.sleep(3600);
+                shot("clock-light");
+                s.onActivity(a->{
+                    View root=a.getWindow().getDecorView();
+                    assertFalse(root.findViewWithTag("clock.theme").isShown());
+                    assertTrue(((View)digits(a).getParent()).performClick());
+                    assertTrue(root.findViewWithTag("clock.theme").performClick());
+                    assertEquals(Color.WHITE,digits(a).getCurrentTextColor());
                     a.onActivityResult(1305,-1,new Intent().setData(photo));
                 });
                 waitFor(s,a->digits(a).getCurrentTextColor()==0xff101418);

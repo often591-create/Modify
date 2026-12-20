@@ -3,5 +3,5 @@
     <string name="mod_tv_t">電視遙控器</string>
     <string name="mod_tv_d">用手機遙控 Apple TV、小米／Google TV（同一 Wi-Fi 內配對），並可用紅外線控制傳統電視與空調</string>
     <string name="mod_clock_t">橫向數字時鐘</string>
-    <string name="mod_clock_d">全屏橫向數字時鐘，保持亮屏；點一下切換 12／24 小時制，長按切換是否顯示秒數</string>
+    <string name="mod_clock_d">輕觸切換明暗、日期或 12／24 小時制，長按顯示或隱藏秒數。</string>
 </resources>

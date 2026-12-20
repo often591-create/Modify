@@ -11,7 +11,11 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
     val backgroundLayer = FrameLayout(host)
     private val content = FrameLayout(host)
     private val controls = mutableListOf<ImageButton>()
-    private val fade = Runnable { controls.forEach { it.animate().alpha(.31f).setDuration(350).start() } }
+    private val quick = LinearLayout(host)
+    private val fade = Runnable {
+        controls.forEach { it.animate().alpha(.31f).setDuration(350).start() }
+        quick.animate().alpha(0f).setDuration(200).withEndAction { quick.visibility = GONE }.start()
+    }
 
     init {
         addView(backgroundLayer)
@@ -64,40 +68,91 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
                 // Set the safe width before measuring, without a second layout after rotation.
                 val w = MeasureSpec.getSize(widthMeasureSpec)
                 val h = MeasureSpec.getSize(heightMeasureSpec)
-                // In portrait keep the three rows together in the centre of the full tap area.
-                val faceHeight = if (world.visibility == VISIBLE) w * 3 / 5 else w / 2
-                val inset = ((h - maxOf(dp(165),faceHeight)) / 2).coerceAtLeast(0)
-                if (paddingTop != dp(12) + inset)
-                    setPadding(dp(5),dp(12)+inset,dp(5),dp(30)+inset)
-                val gap = maxOf(dp(46), w/7)
-                if (date.paddingLeft != gap) {
-                    date.setPadding(gap,0,gap,0)
-                    world.setPadding(gap,0,gap,0)
+                // Keep time and date together. Leave the corners free for the touch targets.
+                val side = if(w>h) minOf(dp(48),w/17) else maxOf(dp(5),w/28)
+                val rows = (if(date.visibility==VISIBLE) 1 else 0) + (if(world.visibility==VISIBLE) 1 else 0)
+                val height = minOf(h, (w * (34 + 7*rows))/100)
+                val vertical = (h-height)/2
+                if(paddingTop!=vertical || paddingLeft!=side)
+                    setPadding(side,vertical,side,vertical)
+                val start = if(vertical<dp(48)) maxOf(w/60,dp(48)-side) else w/60
+                val end = maxOf(start,w/8)
+                if(date.paddingLeft!=start || date.paddingRight!=end){
+                    date.setPadding(start,0,end,0)
+                    world.setPadding(start,0,end,0)
                 }
                 super.onMeasure(widthMeasureSpec,heightMeasureSpec)
             }
         }.apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(5),dp(12),dp(5),dp(30))
+
         }
         time.tag = "clock.time"
         date.tag = "clock.date"
         world.tag = "clock.zone"
         for (v in listOf(time, date, world)) {
-            v.gravity = Gravity.CENTER
+            v.gravity = if(v === time) Gravity.CENTER else Gravity.LEFT or Gravity.CENTER_VERTICAL
             v.includeFontPadding = false
             v.maxLines = 1
             v.textDirection = TEXT_DIRECTION_LOCALE
         }
         time.textDirection = TEXT_DIRECTION_LTR
         time.fontFeatureSettings = "tnum"
+        time.textScaleX = .88f
         // Keep the date directly below the digits on tall tablets as well as wide phones.
-        box.addView(time, LinearLayout.LayoutParams(-1, 0, 4f))
+        box.addView(time, LinearLayout.LayoutParams(-1, 0, 4.85f))
         box.addView(date, LinearLayout.LayoutParams(-1, 0, 1f))
-        box.addView(world, LinearLayout.LayoutParams(-1, 0, .75f))
+        box.addView(world, LinearLayout.LayoutParams(-1, 0, 1f))
         content.addView(box)
         return box
+    }
+
+    override fun onSizeChanged(w: Int,h: Int,oldw: Int,oldh: Int) {
+        super.onSizeChanged(w,h,oldw,oldh)
+        val rail = w>h && h>=dp(256)
+        quick.orientation = if(rail) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        for(i in 0 until quick.childCount) {
+            quick.getChildAt(i).layoutParams = LinearLayout.LayoutParams(dp(if(rail)48 else 58),dp(48))
+        }
+        quick.layoutParams = LayoutParams(-2,-2,if(rail) Gravity.RIGHT or Gravity.CENTER_VERTICAL
+            else Gravity.CENTER_HORIZONTAL or Gravity.TOP)
+    }
+
+    fun shortcuts(onTheme: Runnable, onDate: Runnable, onFormat: Runnable) {
+        quick.visibility = GONE
+        quick.gravity = Gravity.CENTER
+        quick.background = Ui.round(0xe6222529.toInt(),16,host)
+        val flags = resources.getStringArray(R.array.clock_opts)
+        fun add(id: String, text: String, hint: String, action: Runnable) {
+            val button = Button(host,null,0).apply {
+                tag = id
+                setText(text)
+                textSize = 14f
+                isAllCaps = false
+                setPadding(0,0,0,0)
+                setAutoSizeTextTypeUniformWithConfiguration(9,14,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+                maxLines = 1
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                contentDescription = hint
+                tooltipText = hint
+                isFocusable = true
+                background = android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(0x45ffffff),null,Ui.round(Color.WHITE,14,host))
+                setOnClickListener { action.run(); reveal() }
+            }
+            quick.addView(button, LinearLayout.LayoutParams(dp(58),dp(48)))
+        }
+        add("clock.theme","◐",host.getString(R.string.clock_quick_light),onTheme)
+        add("clock.calendar",flags[2],flags[2],onDate)
+        add("clock.format","12/24",flags[0],onFormat)
+        content.addView(quick,LayoutParams(-2,-2,Gravity.CENTER_HORIZONTAL or Gravity.TOP))
+    }
+
+    fun plain(light: Boolean) {
+        setBackgroundColor(if(light) 0xfff5f5f5.toInt() else Color.BLACK)
+        tintCorners { light }
     }
 
     fun corner(icon: Int, title: Int, id: String, gravity: Int): ImageButton {
@@ -145,6 +200,8 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
     fun rest() {
         if (!touched) return
         touched = false
+        quick.animate().cancel()
+        quick.visibility = GONE
         removeCallbacks(fade)
         controls.forEach {
             it.animate().cancel()
@@ -154,6 +211,10 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
 
     fun reveal() {
         touched = true
+        quick.animate().cancel()
+        if(quick.visibility!=VISIBLE)quick.alpha=0f
+        quick.visibility=VISIBLE
+        quick.animate().alpha(1f).setDuration(130).start()
         removeCallbacks(fade)
         controls.forEach { it.animate().alpha(1f).setDuration(130).start() }
         postDelayed(fade, 2800)

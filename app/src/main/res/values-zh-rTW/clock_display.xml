@@ -8,4 +8,5 @@
         <item>數字顏色 · 保留背景</item>
         <item>Unix 時間戳記</item>
     </string-array>
+    <string name="clock_quick_light">切換明暗背景</string>
 </resources>

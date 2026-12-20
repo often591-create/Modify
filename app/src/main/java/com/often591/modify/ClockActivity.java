@@ -133,7 +133,7 @@ public final class ClockActivity extends Activity {
         world.setVisibility(foreign==null?View.GONE:View.VISIBLE);
     }
     private boolean h24, seconds;
-    private boolean showDate,stayAwake,shift,landscape;
+    private boolean showDate,stayAwake,shift,landscape,light;
     private int palette;
     private static final int[] COLORS={Color.WHITE,0xff95ceff,0xff7cebc0,0xffffc760,0xffb04d47};
     private SimpleDateFormat format;
@@ -160,6 +160,7 @@ public final class ClockActivity extends Activity {
         setTitle(R.string.mod_clock_t);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        light=p.getBoolean("light",false);
         landscape=p.getBoolean("landscape",false);
         if(landscape)setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         h24 = p.getBoolean(KEY_24H, true);
@@ -170,7 +171,7 @@ public final class ClockActivity extends Activity {
         stage=new ClockStage(this);
         backdrop=new ClockBackdrop(this,stage.getBackgroundLayer());
         time=new ClockDigits(this);
-        time.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
+        time.setTypeface(android.graphics.Typeface.SANS_SERIF);
         date=new ClockDigits(this,Ui.dp(this,44));
         world=new ClockDigits(this,Ui.dp(this,44));
         LinearLayout box=stage.face(time,date,world);
@@ -208,20 +209,35 @@ public final class ClockActivity extends Activity {
                 });
             });
         });
+        stage.shortcuts(()->plain(!light),()->{
+            showDate=!showDate;
+            getSharedPreferences(PREFS,0).edit().putBoolean("date",showDate).apply();
+            applyLook();
+        },()->toggle(KEY_24H));
+        stage.plain(light);
         setContentView(stage);
         applyLook();
     }
 
     private static final int[] DARK_COLORS={0xff101418,0xff082f59,0xff073e30,0xff542e00,0xff600c16};
     private Boolean dateInk,worldInk;
+    private void plain(boolean value){
+        light=value;
+        getSharedPreferences(PREFS,0).edit().putBoolean("light",light).apply();
+        if(light)backdrop.pause();
+        stage.plain(light);
+        ink(null);
+        if(!light&&foreground)backdrop.resume();
+    }
     void ink(Boolean dark){inks(dark,dark,dark);}
     void inks(Boolean main,Boolean day,Boolean zone){
         adaptiveInk=main;dateInk=day;worldInk=zone;
         paintDigits(time,main);paintDigits(date,day);paintDigits(world,zone);
-        date.setAlpha(day==null?.86f:1f);
+        date.setAlpha(1f);
     }
     private void paintDigits(TextView view,Boolean dark){
-        int color=Boolean.TRUE.equals(dark)?DARK_COLORS[palette]:COLORS[palette];
+        int color=light||Boolean.TRUE.equals(dark)?DARK_COLORS[palette]:COLORS[palette];
+        if(light&&palette==0)color=0xff484848;
         if(Boolean.FALSE.equals(dark)&&palette==4)color=0xffffa6a0;
         view.setTextColor(color);
         if(dark==null)view.setShadowLayer(0,0,0,Color.TRANSPARENT);
@@ -239,7 +255,7 @@ public final class ClockActivity extends Activity {
         if(!pro)choices=java.util.Arrays.copyOf(choices,choices.length-1);
         new android.app.AlertDialog.Builder(this).setTitle(R.string.clock_display)
             .setItems(choices,(d,i)->{
-                if(i==0){backdrop.clear();return;}
+                if(i==0){backdrop.clear();plain(false);return;}
                 if(i==1||i==2){
                     android.content.Intent pick=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
                         .addCategory(android.content.Intent.CATEGORY_OPENABLE)
@@ -259,8 +275,10 @@ public final class ClockActivity extends Activity {
 
     @Override protected void onActivityResult(int request,int result,android.content.Intent data){
         super.onActivityResult(request,result,data);
-        if((request==PHOTO||request==MOVIE)&&result==RESULT_OK&&data!=null&&data.getData()!=null)
+        if((request==PHOTO||request==MOVIE)&&result==RESULT_OK&&data!=null&&data.getData()!=null){
+            if(light)plain(false);
             backdrop.load(data.getData(),request==MOVIE);
+        }
     }
 
     private void options(){
@@ -293,6 +311,7 @@ public final class ClockActivity extends Activity {
         date.setVisibility(showDate?View.VISIBLE:View.GONE);
         format=new SimpleDateFormat((h24?"HH:mm":"hh:mm")+(seconds?":ss":"")+(h24?"":" a"),clockLocale());
         if(showDate&&calendar==null)calendar=new SimpleDateFormat(
+            "zh".equals(clockLocale().getLanguage())?"y年M月d日EEE":
             android.text.format.DateFormat.getBestDateTimePattern(clockLocale(),"yMMMEd"),clockLocale());
         lastDay=-1;lastMinute=-1;
         if(foreground)redraw();
@@ -355,7 +374,7 @@ public final class ClockActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         stage.immersive();
-        backdrop.resume();
+        if(light)stage.plain(true);else backdrop.resume();
         foreground=true;
         lastMinute=-1;
         redraw();

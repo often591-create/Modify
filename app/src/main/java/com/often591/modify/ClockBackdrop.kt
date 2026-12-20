@@ -248,8 +248,10 @@ internal class ClockBackdrop(private val host: ClockActivity, private val layer:
     private fun light(view: View, previous: Boolean?): Boolean {
         view.getLocationInWindow(xy)
         val row = ((xy[1]+view.height/2)*sample.height/layer.height).coerceIn(0,sample.height-1)
-        val col = ((xy[0]+view.width/2)*sample.width/layer.width).coerceIn(0,sample.width-1)
-        val dx = if (view is ImageButton) 1 else if(view === digits[0]) 9 else 5
+        val width = if(view is TextView) view.layout?.getLineWidth(0)?.toInt() ?: view.width else view.width
+        val center = if(view is TextView && view !== digits[0]) view.paddingLeft+width/2 else view.width/2
+        val col = ((xy[0]+center)*sample.width/layer.width).coerceIn(0,sample.width-1)
+        val dx = max(1,width*sample.width/(2*layer.width))
         val dy = if (view === digits[0]) (view.height*4/layer.height).coerceIn(0,3) else 0
         var total = 0
         var count = 0

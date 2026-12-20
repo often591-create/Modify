@@ -11,7 +11,7 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
     val backgroundLayer = FrameLayout(host)
     private val content = FrameLayout(host)
     private val controls = mutableListOf<ImageButton>()
-    private val quick = LinearLayout(host)
+    private lateinit var quick: LinearLayout
     private val fade = Runnable {
         controls.forEach { it.animate().alpha(.31f).setDuration(350).start() }
         quick.animate().alpha(0f).setDuration(200).withEndAction { quick.visibility = GONE }.start()
@@ -110,6 +110,10 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
 
     override fun onSizeChanged(w: Int,h: Int,oldw: Int,oldh: Int) {
         super.onSizeChanged(w,h,oldw,oldh)
+        if (::quick.isInitialized) positionShortcuts(w,h)
+    }
+
+    private fun positionShortcuts(w: Int,h: Int) {
         val rail = w>h && h>=dp(256)
         quick.orientation = if(rail) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         for(i in 0 until quick.childCount) {
@@ -119,7 +123,15 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
             else Gravity.CENTER_HORIZONTAL or Gravity.TOP)
     }
 
-    fun shortcuts(onTheme: Runnable, onDate: Runnable, onFormat: Runnable) {
+    fun shortcuts(box: View, onTheme: Runnable, onDate: Runnable, onFormat: Runnable) {
+        box.setOnClickListener {
+            if (!::quick.isInitialized) buildShortcuts(onTheme,onDate,onFormat)
+            reveal()
+        }
+    }
+
+    private fun buildShortcuts(onTheme: Runnable, onDate: Runnable, onFormat: Runnable) {
+        quick = LinearLayout(host)
         quick.visibility = GONE
         quick.gravity = Gravity.CENTER
         quick.background = Ui.round(0xe6222529.toInt(),16,host)
@@ -142,16 +154,18 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
                     android.content.res.ColorStateList.valueOf(0x45ffffff),null,Ui.round(Color.WHITE,14,host))
                 setOnClickListener { action.run(); reveal() }
             }
-            quick.addView(button, LinearLayout.LayoutParams(dp(58),dp(48)))
+            quick.addView(button)
         }
         add("clock.theme","◐",host.getString(R.string.clock_quick_light),onTheme)
         add("clock.calendar",flags[2],flags[2],onDate)
         add("clock.format","12/24",flags[0],onFormat)
-        content.addView(quick,LayoutParams(-2,-2,Gravity.CENTER_HORIZONTAL or Gravity.TOP))
+        positionShortcuts(width,height)
+        content.addView(quick)
     }
 
     fun plain(light: Boolean) {
-        setBackgroundColor(if(light) 0xfff5f5f5.toInt() else Color.BLACK)
+        // DeskClockTheme already supplies the opaque black window.
+        if (light) setBackgroundColor(0xfff5f5f5.toInt()) else background = null
         tintCorners { light }
     }
 
@@ -163,7 +177,6 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
             forceHasOverlappingRendering(false)
             alpha = .31f
             setImageResource(icon)
-            setColorFilter(Color.WHITE)
             contentDescription = host.getString(title)
             tooltipText = contentDescription
             tag = id
@@ -188,7 +201,6 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
                 .getDrawable(0) as android.graphics.drawable.GradientDrawable
             val color = if (light) 0xff101418.toInt() else Color.WHITE
             if (button.imageTintList?.defaultColor != color) {
-                button.clearColorFilter()
                 button.imageTintList = android.content.res.ColorStateList.valueOf(color)
                 backing.setColor(if (light) 0x99ffffff.toInt() else 0x66000000)
             }
@@ -209,7 +221,7 @@ internal class ClockStage(private val host: Activity) : FrameLayout(host) {
         }
     }
 
-    fun reveal() {
+    private fun reveal() {
         touched = true
         quick.animate().cancel()
         if(quick.visibility!=VISIBLE)quick.alpha=0f

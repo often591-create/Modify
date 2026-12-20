@@ -155,10 +155,7 @@ public final class ClockActivity extends Activity {
     @Override public Object onRetainNonConfigurationInstance(){return session;}
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         if(getLastNonConfigurationInstance() instanceof SessionClock)session=(SessionClock)getLastNonConfigurationInstance();
-        setTitle(R.string.mod_clock_t);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
         light=p.getBoolean("light",false);
         landscape=p.getBoolean("landscape",false);
@@ -176,7 +173,6 @@ public final class ClockActivity extends Activity {
         world=new ClockDigits(this,Ui.dp(this,44));
         LinearLayout box=stage.face(time,date,world);
         selectZone(p.getString("zone",""));
-        box.setOnClickListener(v->stage.reveal());
         box.setOnLongClickListener(v->{
             if(session==null)toggle(KEY_SECONDS);else{session.lap(now());redraw();}
             return true;
@@ -209,12 +205,11 @@ public final class ClockActivity extends Activity {
                 });
             });
         });
-        stage.shortcuts(()->plain(!light),()->{
+        stage.shortcuts(box,()->plain(!light),()->{
             showDate=!showDate;
             getSharedPreferences(PREFS,0).edit().putBoolean("date",showDate).apply();
             applyLook();
         },()->toggle(KEY_24H));
-        stage.plain(light);
         setContentView(stage);
         applyLook();
     }
@@ -233,7 +228,6 @@ public final class ClockActivity extends Activity {
     void inks(Boolean main,Boolean day,Boolean zone){
         adaptiveInk=main;dateInk=day;worldInk=zone;
         paintDigits(time,main);paintDigits(date,day);paintDigits(world,zone);
-        date.setAlpha(1f);
     }
     private void paintDigits(TextView view,Boolean dark){
         int color=light||Boolean.TRUE.equals(dark)?DARK_COLORS[palette]:COLORS[palette];
@@ -374,7 +368,8 @@ public final class ClockActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         stage.immersive();
-        if(light)stage.plain(true);else backdrop.resume();
+        stage.plain(light);
+        if(!light)backdrop.resume();
         foreground=true;
         lastMinute=-1;
         redraw();

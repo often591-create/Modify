@@ -80,15 +80,19 @@ internal class ClockBackdrop(private val host: ClockActivity, private val layer:
         host.ink(null)
     }
 
-    private fun release() {
+    private fun releasePlayer() {
         main.removeCallbacks(poll)
         player?.release()
         player = null
         surface?.release()
         surface = null
+        cropRect = null
+    }
+
+    private fun release() {
+        releasePlayer()
         layer.removeAllViews()
         tones.fill(null)
-        cropRect = null
         stage.tintCorners { false }
     }
 
@@ -171,6 +175,7 @@ internal class ClockBackdrop(private val host: ClockActivity, private val layer:
     private fun showMovie() {
         val texture = TextureView(host)
         texture.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+            private var awaitingFrame = false
             override fun onSurfaceTextureAvailable(t: SurfaceTexture, w: Int, h: Int) {
                 if (!active || texture.parent != layer) return
                 val output = Surface(t)
@@ -185,8 +190,8 @@ internal class ClockBackdrop(private val host: ClockActivity, private val layer:
                     p.setOnPreparedListener {
                         if (player === p && active) {
                             crop(texture,p)
+                            awaitingFrame = true
                             p.start()
-                            main.postDelayed(poll,180)
                         }
                     }
                     FileInputStream(file).use { p.setDataSource(it.fd) }
@@ -196,15 +201,15 @@ internal class ClockBackdrop(private val host: ClockActivity, private val layer:
             override fun onSurfaceTextureSizeChanged(t: SurfaceTexture, w: Int, h: Int) {
                 player?.let { crop(texture,it) }
             }
-            override fun onSurfaceTextureUpdated(t: SurfaceTexture) {}
+            override fun onSurfaceTextureUpdated(t: SurfaceTexture) {
+                if (!awaitingFrame || !active || surface?.isValid != true || texture.parent !== layer) return
+                awaitingFrame = false
+                poll.retries = 0
+                poll.run()
+            }
             override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean {
-                if (texture.parent == layer) {
-                    main.removeCallbacks(poll)
-                    player?.release()
-                    player = null
-                    surface?.release()
-                    surface = null
-                }
+                awaitingFrame = false
+                if (texture.parent === layer) releasePlayer()
                 return true
             }
         }
@@ -231,17 +236,27 @@ internal class ClockBackdrop(private val host: ClockActivity, private val layer:
     }
 
     private val poll = object : Runnable {
+        var retries = 0
         override fun run() {
             val src = surface ?: return
             if (!active || !src.isValid) return
+            fun finish(result: Int) {
+                if (!active || src !== surface) return
+                if (result == PixelCopy.SUCCESS) contrast()
+                // Only retry missing frames in a short burst. Keep steady sampling at 1 Hz.
+                val delay = if (result == PixelCopy.ERROR_SOURCE_NO_DATA && retries < 3)
+                    32L shl retries++
+                else {
+                    retries = 0
+                    1000L
+                }
+                main.postDelayed(this, delay)
+            }
             try {
-                PixelCopy.request(src,cropRect,sample,{ result ->
-                    if (active && src === surface) {
-                        if (result == PixelCopy.SUCCESS) contrast()
-                        main.postDelayed(this,1000)
-                    }
-                },main)
-            } catch (_: IllegalArgumentException) { if(active)main.postDelayed(this,1000) }
+                PixelCopy.request(src, cropRect, sample, { finish(it) }, main)
+            } catch (_: IllegalArgumentException) {
+                finish(PixelCopy.ERROR_SOURCE_INVALID)
+            }
         }
     }
 

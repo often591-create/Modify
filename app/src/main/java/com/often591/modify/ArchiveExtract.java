@@ -19,7 +19,7 @@ final class ArchiveExtract {
         void directory(String path)throws IOException;
         OutputStream file(String path)throws IOException;
     }
-    static void run(Context app,Uri source,Uri tree,AtomicBoolean cancel,ConvertEngine.Progress progress,Uri[] created)throws IOException{
+    static ConvertPolicy.Report run(Context app,Uri source,Uri tree,AtomicBoolean cancel,ConvertEngine.Progress progress,Uri[] created)throws IOException{
         File file=File.createTempFile("modify-extract-",".bin",app.getCacheDir());
         try{
             progress.update(0,-1,"读取压缩包");
@@ -33,7 +33,7 @@ final class ArchiveExtract {
                     folderName(ExtendedConvert.displayName(app,source,0)));
             if(root==null)throw new IOException("无法在所选位置新建文件夹（Android 不允许直接选 Download 等根目录，请选其下的子文件夹）");
             if(created!=null&&created.length>0)created[0]=root;
-            extract(app,file,ExtendedConvert.displayName(app,source,0),new SafTarget(cr,root),cancel,progress);
+            return extractReport(app,file,file.length(),ExtendedConvert.displayName(app,source,0),new SafTarget(cr,root),cancel,progress);
         }finally{file.delete();}
     }
     static String folderName(String name){
@@ -48,9 +48,12 @@ final class ArchiveExtract {
         return extract(app,archive,archive.getName(),target,cancel,progress);
     }
     static int extract(Context app,File archive,String sourceName,Target target,AtomicBoolean cancel,ConvertEngine.Progress progress)throws IOException{
+        return extractReport(app,archive,Math.max(0L,archive.length()),sourceName,target,cancel,progress).items;
+    }
+    static ConvertPolicy.Report extractReport(Context app,File archive,long inputBytes,String sourceName,Target target,AtomicBoolean cancel,ConvertEngine.Progress progress)throws IOException{
         ArchiveFormat format=ArchiveFormat.detect(archive);
         if(format==ArchiveFormat.UNKNOWN)throw new IOException("无法识别压缩包格式");
-        if(format.compressedStream())return extractStream(app,archive,format,sourceName,target,cancel,progress);
+        if(format.compressedStream())return extractStream(app,archive,inputBytes,format,sourceName,target,cancel,progress);
         Set<String> used=new HashSet<>();long expanded=0;int count=0;
         if(format==ArchiveFormat.ZIP){
             ZipSafety.check(archive);
@@ -101,10 +104,10 @@ final class ArchiveExtract {
         }
         if(count==0)throw new IOException("压缩包是空的");
         progress.update(1,1,"解压完成，共 "+count+" 项");
-        return count;
+        return new ConvertPolicy.Report(inputBytes,expanded,count);
     }
     /** GZ/BZ2/XZ/ZST/LZ4 hold one stream: a TAR inside is unpacked, anything else is saved under its own name. */
-    private static int extractStream(Context app,File archive,ArchiveFormat format,String sourceName,Target target,
+    private static ConvertPolicy.Report extractStream(Context app,File archive,long inputBytes,ArchiveFormat format,String sourceName,Target target,
                                      AtomicBoolean cancel,ConvertEngine.Progress progress)throws IOException{
         File staged=File.createTempFile("modify-unpack-",".bin",archive.getAbsoluteFile().getParentFile());
         try{
@@ -122,13 +125,14 @@ final class ArchiveExtract {
                 }
                 if(reader.next()!=null)throw new IOException("压缩流包含异常数据");
             }
-            if(ArchiveFormat.detect(staged)==ArchiveFormat.TAR)return extract(app,staged,sourceName,target,cancel,progress);
+            if(ArchiveFormat.detect(staged)==ArchiveFormat.TAR)return extractReport(app,staged,inputBytes,sourceName,target,cancel,progress);
             String name=ArchivePolicy.safeName(streamName(sourceName));
+            long written;
             try(InputStream in=new FileInputStream(staged);OutputStream out=target.file(name)){
-                ExtendedConvert.copy(in,out,cancel,ExtendedConvert.LIMIT,null);
+                written=ExtendedConvert.copy(in,out,cancel,ExtendedConvert.LIMIT,null);
             }
             progress.update(1,1,"解压完成，共 1 项");
-            return 1;
+            return new ConvertPolicy.Report(inputBytes,written,1);
         }finally{staged.delete();}
     }
     /** "photo.jpg.gz" → "photo.jpg", "backup.tgz" → "backup.tar". */

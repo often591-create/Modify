@@ -31,13 +31,13 @@ final class ConvertEngine {
     private ConvertEngine(Context app,AtomicBoolean cancelled,Progress progress){
         this.app=app.getApplicationContext();this.cancelled=cancelled;this.progress=progress;
     }
-    static void run(Context context,List<Uri> inputs,Uri output,ConvertPolicy.Mode mode,
+    static ConvertPolicy.Report run(Context context,List<Uri> inputs,Uri output,ConvertPolicy.Mode mode,
                     AtomicBoolean cancelled,Progress progress,AtomicBoolean written) throws IOException {
         ConvertPolicy.validate(mode,inputs.size());
         if(output==null||!"content".equals(output.getScheme())) throw new IOException("输出必须通过 Android 文档选择器指定");
         if(inputs.contains(output))throw new IOException("不能用原文件作为输出位置");
         ConvertEngine engine=new ConvertEngine(context,cancelled,progress);
-        try{engine.convert(inputs,output,mode,written);}finally{engine.cleanup();}
+        try{return engine.convert(inputs,output,mode,written);}finally{engine.cleanup();}
     }
     private void check() throws InterruptedIOException {
         if(cancelled.get()||Thread.currentThread().isInterrupted()) throw new InterruptedIOException("已取消转换，保存位置可能保留不完整文件");
@@ -80,7 +80,7 @@ final class ConvertEngine {
             engine.writeFiles(prepared,output,mode);
         } finally {engine.cleanup();}
     }
-    private void convert(List<Uri> inputs,Uri output,ConvertPolicy.Mode mode,AtomicBoolean written) throws IOException {
+    private ConvertPolicy.Report convert(List<Uri> inputs,Uri output,ConvertPolicy.Mode mode,AtomicBoolean written) throws IOException {
         ConvertPolicy.validate(mode,inputs.size());
         ArrayList<File> files=new ArrayList<>();
         long sourceBytes=0;
@@ -126,6 +126,7 @@ final class ConvertEngine {
         }
         check();
         notifyProgress(1,1,"转换、保存及回读验证完成");
+        return new ConvertPolicy.Report(sourceBytes,saved.length,1);
     }
     private List<File> preparePdf(List<File> files,ConvertPolicy.Mode mode)throws IOException {
         if(!mode.pdfInput)return files;

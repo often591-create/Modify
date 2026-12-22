@@ -96,9 +96,12 @@ public final class ConvertDeviceTest {
     }
     @Test public void selectedDocumentIsReadBackAndCorruptionIsRejected()throws Exception{
         AtomicBoolean written=new AtomicBoolean();
-        ConvertEngine.run(app(),Collections.singletonList(ConvertOutputProvider.INPUT),ConvertOutputProvider.GOOD,
+        ConvertPolicy.Report stats=ConvertEngine.run(app(),Collections.singletonList(ConvertOutputProvider.INPUT),ConvertOutputProvider.GOOD,
                 ConvertPolicy.Mode.TEXT_UTF8,new AtomicBoolean(),(d,t,step)->{},written);
         assertTrue(written.get());
+        assertEquals(ConvertOutputProvider.SOURCE.length,stats.inputBytes);
+        assertEquals(ConvertOutputProvider.SOURCE.length,stats.outputBytes);
+        assertEquals(1,stats.items);
         try(InputStream in=app().getContentResolver().openInputStream(ConvertOutputProvider.GOOD)){
             assertNotNull(in);ByteArrayOutputStream result=new ByteArrayOutputStream();
             byte[] buffer=new byte[128];for(int count;(count=in.read(buffer))!=-1;)result.write(buffer,0,count);

@@ -121,6 +121,7 @@ final class FileDetector {
         List<ConvertPolicy.Mode> out=new ArrayList<>();
         int count=files==null?0:files.length;
         if(count<1||count>ConvertPolicy.MAX_IMAGES)return out;
+        for(Result r:files)if(r==null||"空文件".equals(r.label))return out;
         Kind kind=files[0].kind;boolean same=true;
         for(Result r:files)if(r.kind!=kind)same=false;
         if(same){

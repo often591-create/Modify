@@ -78,6 +78,32 @@ final class ConvertPolicy {
         }
         return factor;
     }
+    static final class Report {
+        final long inputBytes, outputBytes;
+        final int items;
+        Report(long inputBytes, long outputBytes, int items) {
+            if (inputBytes < 0 || outputBytes < 0 || items < 1)
+                throw new IllegalArgumentException("转换大小统计无效");
+            this.inputBytes = inputBytes;
+            this.outputBytes = outputBytes;
+            this.items = items;
+        }
+    }
+    static String exactBytes(long bytes) {
+        if (bytes < 0) throw new IllegalArgumentException("负数大小无效");
+        return String.format(java.util.Locale.US, "%,d B", bytes);
+    }
+    static int sizeDeltaPercent(long inputBytes, long outputBytes) {
+        if (inputBytes <= 0 || outputBytes < 0) return Integer.MIN_VALUE;
+        long rounded = Math.round((outputBytes - (double) inputBytes) * 100.0 / inputBytes);
+        if (rounded > 999999L) return 999999;
+        if (rounded < -100L) return -100;
+        return (int) rounded;
+    }
+    static String signedPercent(int percent) {
+        if (percent == Integer.MIN_VALUE) return "";
+        return (percent > 0 ? "+" : "") + percent + "%";
+    }
     static String filename(Mode mode,int count) {
         return filename(mode,count,"Converted");
     }

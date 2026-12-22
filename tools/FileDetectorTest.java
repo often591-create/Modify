@@ -122,6 +122,9 @@ public final class FileDetectorTest {
         List<ConvertPolicy.Mode> q=checked(FileDetector.Kind.CSV,quotes);
         check(!has(q,ConvertPolicy.Mode.CSV_JSON)&&has(q,ConvertPolicy.Mode.TEXT_UTF8)&&has(q,ConvertPolicy.Mode.FILE_ZIP));
         check(has(checked(FileDetector.Kind.CSV,"a,b\n1,2\n".getBytes(StandardCharsets.UTF_8)),ConvertPolicy.Mode.CSV_JSON));
+        FileDetector.Result empty=FileDetector.detect(new byte[0],0,null,"empty.txt");
+        check(opts(null,empty).isEmpty());
+        check(opts(null,png,empty).isEmpty());
         System.out.println("FileDetectorTest: "+checks+" checks passed");
     }
     private static List<ConvertPolicy.Mode> checked(FileDetector.Kind kind,byte[] all){

@@ -29,6 +29,22 @@ final class ExtendedConvert {
         if(name.equals(".")||name.equals("..")||name.length()>200)return "file-"+(index+1);
         return name;
     }
+    static long querySize(Context app,Uri uri){
+        if(uri==null)return -1L;
+        try(Cursor cursor=app.getContentResolver().query(uri,new String[]{OpenableColumns.SIZE},null,null,null)){
+            if(cursor!=null&&cursor.moveToFirst()&&!cursor.isNull(0)){
+                long size=cursor.getLong(0);
+                if(size>=0)return size;
+            }
+        }catch(RuntimeException ignored){}
+        try(android.content.res.AssetFileDescriptor afd=app.getContentResolver().openAssetFileDescriptor(uri,"r")){
+            if(afd!=null){
+                long length=afd.getLength();
+                if(length>=0)return length;
+            }
+        }catch(IOException|RuntimeException ignored){}
+        return -1L;
+    }
     static OutputStream boundedOutput(File file)throws IOException{
         return new FilterOutputStream(new FileOutputStream(file)){
             long count;

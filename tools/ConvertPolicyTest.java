@@ -49,6 +49,23 @@ public final class ConvertPolicyTest {
         check(!ConvertPolicy.fitsInputChunk(0,1,Long.MAX_VALUE));
         check(!ConvertPolicy.fitsInputChunk(Long.MAX_VALUE,1,max));
         check(ConvertPolicy.MAX_PCM_BYTES>ConvertPolicy.MAX_INPUT_BYTES&&ConvertPolicy.MAX_PCM_BYTES<0xFFFFFFFFL-44);
+        ConvertPolicy.Report report=new ConvertPolicy.Report(4_000_000L,600_000L,1);
+        check(report.inputBytes==4_000_000L&&report.outputBytes==600_000L&&report.items==1);
+        fail(()->new ConvertPolicy.Report(-1,10,1));
+        fail(()->new ConvertPolicy.Report(10,-1,1));
+        fail(()->new ConvertPolicy.Report(10,10,0));
+        fail(()->ConvertPolicy.exactBytes(-1));
+        check("0 B".equals(ConvertPolicy.exactBytes(0)));
+        check("493,568 B".equals(ConvertPolicy.exactBytes(493_568L)));
+        check(ConvertPolicy.sizeDeltaPercent(0,100)==Integer.MIN_VALUE);
+        check(ConvertPolicy.sizeDeltaPercent(100,-1)==Integer.MIN_VALUE);
+        check(ConvertPolicy.sizeDeltaPercent(4_000_000L,600_000L)==-85);
+        check(ConvertPolicy.sizeDeltaPercent(1000L,1000L)==0);
+        check(ConvertPolicy.sizeDeltaPercent(1000L,1250L)==25);
+        check("-85%".equals(ConvertPolicy.signedPercent(-85)));
+        check("0%".equals(ConvertPolicy.signedPercent(0)));
+        check("+25%".equals(ConvertPolicy.signedPercent(25)));
+        check("".equals(ConvertPolicy.signedPercent(Integer.MIN_VALUE)));
         System.out.println("ConvertPolicyTest: "+checks+" checks passed");
     }
 }

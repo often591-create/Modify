@@ -71,4 +71,35 @@ final class ConvertLabels {
         }
         return out;
     }
+
+    /** Localises plain-Java engine progress step strings to the active UI language. */
+    static String step(Context context, String raw) {
+        if (raw == null || raw.isEmpty()) return "";
+        if (raw.startsWith("读取文件 ")) return context.getString(R.string.cvs_reading, raw.substring(5));
+        if (raw.startsWith("排版 PDF ")) return context.getString(R.string.cvs_pdf_layout, raw.substring(7));
+        if (raw.startsWith("正在转换 PDF 第 ") && raw.endsWith(" 页"))
+            return context.getString(R.string.cvs_pdf_page, raw.substring(11, raw.length() - 2));
+        if (raw.startsWith("压缩 ")) return context.getString(R.string.cvs_compressing, raw.substring(3));
+        if (raw.startsWith("重新压缩 ")) return context.getString(R.string.cvs_repacking, raw.substring(5));
+        if (raw.startsWith("解压 ")) return context.getString(R.string.cvs_extracting, raw.substring(3));
+        if (raw.startsWith("解压完成，共 ") && raw.endsWith(" 项"))
+            return context.getString(R.string.cvs_extracted, raw.substring(7, raw.length() - 2));
+        switch (raw) {
+            case "保存转换结果": return context.getString(R.string.cvs_saving);
+            case "读取并核对已保存文件": return context.getString(R.string.cvs_verifying);
+            case "转换、保存及回读验证完成": return context.getString(R.string.cvs_verified);
+            case "正在转换图片": return context.getString(R.string.cvs_image);
+            case "图片转换完成": return context.getString(R.string.cvs_image_done);
+            case "正在生成兼容 PDF": return context.getString(R.string.cvs_pdf_compat);
+            case "转换完成": return context.getString(R.string.cvs_done);
+            case "读取压缩包": return context.getString(R.string.cvs_archive_read);
+            case "重新封装媒体轨道": return context.getString(R.string.cvs_remux);
+            case "解码音频…": return context.getString(R.string.cvs_audio_decode);
+            case "编码为 AAC": return context.getString(R.string.cvs_aac_encode);
+            case "读取 PCM 音频": return context.getString(R.string.cvs_pcm_read);
+            case "解码音频为 PCM WAV": return context.getString(R.string.cvs_wav_decode);
+            case "媒体转换完成": return context.getString(R.string.cvs_media_done);
+            default: return raw;
+        }
+    }
 }

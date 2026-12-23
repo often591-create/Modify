@@ -134,6 +134,9 @@ final class ConvertEngine {
         try(ParcelFileDescriptor fd=ParcelFileDescriptor.open(source,ParcelFileDescriptor.MODE_READ_ONLY);
             PdfRenderer pdf=new PdfRenderer(fd)){
             return files;
+        }catch(SecurityException protectedPdf){
+            // PdfRenderer reports a password-protected PDF this way, not as an IOException.
+            throw new IOException("此 PDF 受密码保护，无法转换",protectedPdf);
         }catch(IOException unsupported){
             check();
             if(source.length()>64L*1024*1024)throw new IOException("旧版 Android 无法读取此 PDF，兼容修复仅支持 64 MiB 以内",unsupported);

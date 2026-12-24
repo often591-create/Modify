@@ -31,7 +31,7 @@ final class FileDetector {
     }
     /** Facts only the device can find out (media tracks) or that need the whole head (JSON shape). */
     static final class Facts {
-        boolean audio,audioAac,video,videoRemux,jsonTable;
+        boolean audio,audioAac,video,videoRemux,jsonTable,jsonRecords;
         /** Source sample rate of the first audio track; 0 when unknown. */
         int audioRate;
         /** A text file whose start is neither valid UTF-8 nor BOM-marked UTF-16 (e.g. Big5 or GBK). */
@@ -130,26 +130,34 @@ final class FileDetector {
                 case IMAGE:
                     add(out,count,ConvertPolicy.Mode.JPEG,ConvertPolicy.Mode.PNG,ConvertPolicy.Mode.WEBP,
                         ConvertPolicy.Mode.BMP,ConvertPolicy.Mode.ICO,ConvertPolicy.Mode.IMAGE_PDF);break;
-                case PDF:add(out,count,ConvertPolicy.Mode.PDF_PNG,ConvertPolicy.Mode.PDF_JPEG);break;
-                case DOCX:if(count==1)add(out,count,ConvertPolicy.Mode.DOCX_TEXT,ConvertPolicy.Mode.ARCHIVE_EXTRACT);break;
-                case PPTX:if(count==1)add(out,count,ConvertPolicy.Mode.PPTX_TEXT,ConvertPolicy.Mode.ARCHIVE_EXTRACT);break;
-                case XLSX:if(count==1)add(out,count,ConvertPolicy.Mode.XLSX_CSV,ConvertPolicy.Mode.ARCHIVE_EXTRACT);break;
+                case PDF:add(out,count,ConvertPolicy.Mode.PDF_PNG,ConvertPolicy.Mode.PDF_JPEG,ConvertPolicy.Mode.PDF_TEXT,
+                    ConvertPolicy.Mode.PDF_SPLIT);
+                    if(count>1)add(out,count,ConvertPolicy.Mode.PDF_MERGE);break;
+                case DOCX:if(count==1)add(out,count,ConvertPolicy.Mode.DOCX_TEXT,ConvertPolicy.Mode.DOCX_PDF,ConvertPolicy.Mode.ARCHIVE_EXTRACT);break;
+                case PPTX:if(count==1)add(out,count,ConvertPolicy.Mode.PPTX_TEXT,ConvertPolicy.Mode.PPTX_PDF,ConvertPolicy.Mode.ARCHIVE_EXTRACT);break;
+                case XLSX:if(count==1)add(out,count,ConvertPolicy.Mode.XLSX_CSV,ConvertPolicy.Mode.XLSX_PDF,ConvertPolicy.Mode.XLSX_JSON,
+                    ConvertPolicy.Mode.XLSX_HTML,ConvertPolicy.Mode.ARCHIVE_EXTRACT);break;
                 case AUDIO:case VIDEO:
                     if(count==1){
                         if(f.audio)add(out,count,ConvertPolicy.Mode.AUDIO_WAV);
                         if(f.audio&&(f.audioRate<=0||PcmMix.aacRate(f.audioRate)>0))add(out,count,ConvertPolicy.Mode.AAC_96,
                             ConvertPolicy.Mode.AAC_128,ConvertPolicy.Mode.AAC_192,ConvertPolicy.Mode.AAC_256);
                         if(f.audio&&f.audioAac)add(out,count,ConvertPolicy.Mode.AUDIO_M4A);
+                        if(f.audio)add(out,count,ConvertPolicy.Mode.AUDIO_FLAC);
                         if(f.video&&f.videoRemux&&(!f.audio||f.audioAac))add(out,count,ConvertPolicy.Mode.VIDEO_MP4);
+                        if(f.video&&f.videoRemux)add(out,count,ConvertPolicy.Mode.VIDEO_720,ConvertPolicy.Mode.VIDEO_480);
+                        if(f.video)add(out,count,ConvertPolicy.Mode.VIDEO_GIF,ConvertPolicy.Mode.VIDEO_FRAMES);
                     }break;
                 case CSV:case JSON:case TEXT:
                     if(f.textNotUtf8||f.textTooLarge)break; // the strict, size-limited reader would reject it
                     if(kind==Kind.JSON){
                         if(f.jsonTable)add(out,count,ConvertPolicy.Mode.JSON_CSV);
+                        if(f.jsonRecords)add(out,count,ConvertPolicy.Mode.JSONOBJ_CSV,ConvertPolicy.Mode.JSONOBJ_XLSX);
                         add(out,count,ConvertPolicy.Mode.TEXT_HTML,ConvertPolicy.Mode.TEXT_UTF8,ConvertPolicy.Mode.TEXT_UTF16);break;
                     }
-                    if(kind==Kind.TEXT){add(out,count,ConvertPolicy.Mode.TEXT_HTML,ConvertPolicy.Mode.TEXT_UTF8,ConvertPolicy.Mode.TEXT_UTF16);break;}
-                    if(!f.csvInvalid)add(out,count,ConvertPolicy.Mode.CSV_JSON,ConvertPolicy.Mode.CSV_HTML);
+                    if(kind==Kind.TEXT){add(out,count,ConvertPolicy.Mode.TXT_PDF,ConvertPolicy.Mode.TXT_DOCX,ConvertPolicy.Mode.TEXT_HTML,ConvertPolicy.Mode.TEXT_UTF8,ConvertPolicy.Mode.TEXT_UTF16);break;}
+                    if(!f.csvInvalid)add(out,count,ConvertPolicy.Mode.CSV_XLSX,ConvertPolicy.Mode.CSV_PDF,
+                        ConvertPolicy.Mode.CSV_JSON,ConvertPolicy.Mode.CSV_HTML);
                     add(out,count,ConvertPolicy.Mode.TEXT_HTML,ConvertPolicy.Mode.TEXT_UTF8,ConvertPolicy.Mode.TEXT_UTF16);break;
                 case ARCHIVE:
                     if(count==1&&files[0].extract)add(out,count,ConvertPolicy.Mode.ARCHIVE_EXTRACT);
@@ -164,10 +172,11 @@ final class FileDetector {
     static String category(ConvertPolicy.Mode mode){
         switch(mode){
             case JPEG:case PNG:case WEBP:case BMP:case ICO:case PDF_PNG:case PDF_JPEG:return "图片";
-            case IMAGE_PDF:return "文档";
-            case AUDIO_WAV:case AUDIO_M4A:case AAC_96:case AAC_128:case AAC_192:case AAC_256:return "音频";
-            case VIDEO_MP4:return "视频";
-            case CSV_HTML:case CSV_JSON:case JSON_CSV:case TEXT_HTML:case TEXT_UTF8:case TEXT_UTF16:case DOCX_TEXT:case PPTX_TEXT:case XLSX_CSV:return "文本／数据";
+            case IMAGE_PDF:case TXT_PDF:case DOCX_PDF:case PPTX_PDF:case CSV_PDF:case XLSX_PDF:case TXT_DOCX:case CSV_XLSX:
+            case JSONOBJ_XLSX:case PDF_MERGE:case PDF_SPLIT:return "文档";
+            case AUDIO_WAV:case AUDIO_M4A:case AAC_96:case AAC_128:case AAC_192:case AAC_256:case AUDIO_FLAC:return "音频";
+            case VIDEO_MP4:case VIDEO_GIF:case VIDEO_FRAMES:case VIDEO_720:case VIDEO_480:return "视频";
+            case CSV_HTML:case CSV_JSON:case JSON_CSV:case TEXT_HTML:case TEXT_UTF8:case TEXT_UTF16:case DOCX_TEXT:case PPTX_TEXT:case XLSX_CSV:case XLSX_JSON:case XLSX_HTML:case JSONOBJ_CSV:case PDF_TEXT:return "文本／数据";
             default:return "压缩／打包";
         }
     }

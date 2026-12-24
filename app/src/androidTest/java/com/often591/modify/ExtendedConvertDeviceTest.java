@@ -131,7 +131,7 @@ public final class ExtendedConvertDeviceTest {
                 little(out,2,2);little(out,16,2);out.writeBytes("data");little(out,pcm.length,4);out.write(pcm);
             }
             File result=new File(dir,"out.wav");
-            ExtendedConvert.media(source,result,ConvertPolicy.Mode.AUDIO_WAV,new AtomicBoolean(),(d,t,s)->{});
+            ExtendedConvert.media(app(),source,result,ConvertPolicy.Mode.AUDIO_WAV,new AtomicBoolean(),(d,t,s)->{});
             byte[] encoded=read(result);assertEquals(44+pcm.length,encoded.length);
             assertEquals("RIFF",new String(encoded,0,4,StandardCharsets.US_ASCII));
             assertEquals("WAVE",new String(encoded,8,4,StandardCharsets.US_ASCII));
@@ -154,7 +154,7 @@ public final class ExtendedConvertDeviceTest {
                 out.writeBytes("data");little(out,pcm.length,4);out.write(pcm);
             }
             File wav=new File(dir,"stereo.wav");
-            ExtendedConvert.media(source,wav,ConvertPolicy.Mode.AUDIO_WAV,new AtomicBoolean(),(d,t,s)->{});
+            ExtendedConvert.media(app(),source,wav,ConvertPolicy.Mode.AUDIO_WAV,new AtomicBoolean(),(d,t,s)->{});
             byte[] encoded=read(wav);
             assertEquals("WAV output must be stereo",2,(encoded[22]&255)|(encoded[23]&255)<<8);
             assertEquals(rate,(encoded[24]&255)|(encoded[25]&255)<<8|(encoded[26]&255)<<16|(encoded[27]&255)<<24);
@@ -167,7 +167,7 @@ public final class ExtendedConvertDeviceTest {
             assertTrue("Front-left signal lost",leftEnergy>0);assertEquals("Front-left leaked to the right",0,rightEnergy);
 
             File m4a=new File(dir,"out.m4a");
-            ExtendedConvert.media(source,m4a,ConvertPolicy.Mode.AAC_128,new AtomicBoolean(),(d,t,s)->{});
+            ExtendedConvert.media(app(),source,m4a,ConvertPolicy.Mode.AAC_128,new AtomicBoolean(),(d,t,s)->{});
             android.media.MediaExtractor extractor=new android.media.MediaExtractor();
             try{
                 extractor.setDataSource(m4a.getAbsolutePath());

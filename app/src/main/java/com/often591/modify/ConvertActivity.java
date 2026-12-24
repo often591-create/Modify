@@ -671,6 +671,7 @@ public final class ConvertActivity extends Activity {
             byte[] all=new byte[TextConvert.MAX_BYTES+1];int n=0;
             while(n<all.length){int c=in.read(all,n,all.length-n);if(c<=0)break;n+=c;}
             String note=FileDetector.checkWholeText(kind,all,n,facts);
+            if(note==null&&kind==FileDetector.Kind.JSON)facts.jsonRecords=ExtendedConvert.convertsRecords(TextConvert.decode(java.util.Arrays.copyOf(all,n)));
             if(note==null&&facts.jsonTable)facts.jsonTable=ExtendedConvert.convertsToCsv(TextConvert.decode(java.util.Arrays.copyOf(all,n)));
             return note;
         }catch(IOException|RuntimeException e){return null;}

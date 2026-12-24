@@ -15,12 +15,17 @@ import java.util.concurrent.atomic.AtomicBoolean;
 final class MediaConvert {
     private static final long LIMIT=ConvertPolicy.MAX_INPUT_BYTES,PCM_LIMIT=ConvertPolicy.MAX_PCM_BYTES;
     private static final int MAX_SAMPLE=16*1024*1024;
-    static void convert(File source,File target,ConvertPolicy.Mode mode,AtomicBoolean cancel,
+    static void convert(android.content.Context context,File source,File target,ConvertPolicy.Mode mode,AtomicBoolean cancel,
                         ConvertEngine.Progress progress)throws IOException{
         if(source.equals(target))throw new IOException("输入和输出不能相同");
         try{
             if(mode==ConvertPolicy.Mode.AUDIO_WAV)wav(source,target,LIMIT,cancel,progress);
             else if(mode.aac())aac(source,target,mode.kbps()*1000,cancel,progress);
+            else if(mode==ConvertPolicy.Mode.AUDIO_FLAC)flac(source,target,cancel,progress);
+            else if(mode==ConvertPolicy.Mode.VIDEO_720||mode==ConvertPolicy.Mode.VIDEO_480)
+                VideoTools.compress(context,source,target,mode==ConvertPolicy.Mode.VIDEO_720?720:480,cancel,progress);
+            else if(mode==ConvertPolicy.Mode.VIDEO_GIF||mode==ConvertPolicy.Mode.VIDEO_FRAMES)
+                VideoTools.frames(source,target,mode==ConvertPolicy.Mode.VIDEO_GIF,cancel,progress);
             else remux(source,target,mode,cancel,progress);
         }catch(RuntimeException e){throw new IOException("设备媒体编解码器拒绝该格式："+e.getMessage(),e);}
         ExtendedConvert.check(cancel);
@@ -278,6 +283,68 @@ final class MediaConvert {
                 if(decoder!=null){if(started)try{decoder.stop();}catch(RuntimeException ignored){}decoder.release();}
                 if(!completed)target.delete();
             }
+        }
+    }
+    /** Decodes to a private PCM WAV, then encodes with the platform FLAC encoder, which emits a complete stream. */
+    private static void flac(File source,File target,AtomicBoolean cancel,ConvertEngine.Progress progress)throws IOException{
+        File pcm=File.createTempFile("modify-pcm-",".wav",target.getParentFile());
+        MediaCodec encoder=null;boolean started=false,completed=false;
+        try{
+            wav(source,pcm,PCM_LIMIT,cancel,(d,t,s)->progress.update(d/2,1000,"解码音频…"));
+            try(RandomAccessFile in=new RandomAccessFile(pcm,"r");OutputStream out=ExtendedConvert.boundedOutput(target)){
+                byte[] h=new byte[44];in.readFully(h);
+                int channels=(h[22]&255)|(h[23]&255)<<8;
+                int rate=(h[24]&255)|(h[25]&255)<<8|(h[26]&255)<<16|(h[27]&255)<<24;
+                long data=in.length()-44,read=0;int frame=channels*2;
+                MediaFormat format=MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_FLAC,rate,channels);
+                format.setInteger(MediaFormat.KEY_FLAC_COMPRESSION_LEVEL,5);
+                format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE,65536);
+                encoder=MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_FLAC);
+                encoder.configure(format,null,null,MediaCodec.CONFIGURE_FLAG_ENCODE);encoder.start();started=true;
+                MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
+                byte[] block=new byte[8192];boolean inputDone=false,outputDone=false,header=false;
+                long activity=SystemClock.elapsedRealtime();
+                while(!outputDone){
+                    ExtendedConvert.check(cancel);
+                    if(SystemClock.elapsedRealtime()-activity>30000)throw new IOException("FLAC 编码器 30 秒无进展");
+                    if(!inputDone){
+                        int index=encoder.dequeueInputBuffer(10000);
+                        if(index>=0){
+                            ByteBuffer buffer=encoder.getInputBuffer(index);if(buffer==null)throw new IOException("编码器输入缓冲区不可用");
+                            buffer.clear();
+                            int want=(int)Math.min(Math.min(buffer.capacity(),block.length),data-read);want-=want%frame;
+                            long pts=read/frame*1000000L/rate;
+                            if(want<=0){encoder.queueInputBuffer(index,0,0,pts,MediaCodec.BUFFER_FLAG_END_OF_STREAM);inputDone=true;}
+                            else{in.readFully(block,0,want);read+=want;buffer.put(block,0,want);encoder.queueInputBuffer(index,0,want,pts,0);}
+                            activity=SystemClock.elapsedRealtime();
+                        }
+                    }
+                    int index=encoder.dequeueOutputBuffer(info,10000);
+                    if(index>=0){
+                        try{
+                            if(info.size>0){
+                                ByteBuffer buffer=encoder.getOutputBuffer(index);if(buffer==null)throw new IOException("编码器输出缓冲区不可用");
+                                buffer.position(info.offset);buffer.limit(info.offset+info.size);
+                                byte[] bytes=new byte[info.size];buffer.get(bytes);
+                                if(!header){
+                                    if(bytes.length<4||bytes[0]!='f'||bytes[1]!='L'||bytes[2]!='a'||bytes[3]!='C')
+                                        throw new IOException("这台手机的 FLAC 编码器没有输出文件头");
+                                    header=true;
+                                }
+                                out.write(bytes);
+                                progress.update(500+(int)(read*500/Math.max(1,data)),1000,"解码音频…");
+                            }
+                            outputDone=(info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0;
+                        }finally{encoder.releaseOutputBuffer(index,false);}
+                        activity=SystemClock.elapsedRealtime();
+                    }
+                }
+            }
+            completed=true;
+        }finally{
+            pcm.delete();
+            if(encoder!=null){if(started)try{encoder.stop();}catch(RuntimeException ignored){}encoder.release();}
+            if(!completed)target.delete();
         }
     }
     private static void validatePcm(int rate,int channels,int encoding)throws IOException{

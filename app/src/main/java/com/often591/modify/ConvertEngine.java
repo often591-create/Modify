@@ -98,7 +98,7 @@ final class ConvertEngine {
         // Finish conversion in private cache before opening the user-selected output.
         File stage=File.createTempFile("modify-convert-output-",mode.suffix,app.getCacheDir());
         temporary.add(stage);
-        if(mode.media()) ExtendedConvert.media(files.get(0),stage,mode,cancelled,progress);
+        if(mode.media()) ExtendedConvert.media(app,files.get(0),stage,mode,cancelled,progress);
         else try(OutputStream out=ExtendedConvert.boundedOutput(stage)){
             writeFiles(files,out,mode);
             check();out.flush();

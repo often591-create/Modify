@@ -44,4 +44,25 @@
     <string name="cvt_14">" ("</string>
     <string name="cvt_15">)</string>
     <string name="cvm_csv_html">CSV → HTML table</string>
+    <string name="cvm_txt_pdf">Text → PDF</string>
+    <string name="cvm_docx_pdf">Word → PDF (text only)</string>
+    <string name="cvm_pptx_pdf">PowerPoint → PDF (text only)</string>
+    <string name="cvm_csv_pdf">CSV → PDF table</string>
+    <string name="cvm_xlsx_pdf">Excel → PDF table (first sheet)</string>
+    <string name="cvm_txt_docx">Text → Word (DOCX)</string>
+    <string name="cvm_csv_xlsx">CSV → Excel (XLSX)</string>
+    <string name="cvm_xlsx_json">Excel → JSON (first sheet)</string>
+    <string name="cvm_xlsx_html">Excel → HTML table (first sheet)</string>
+    <string name="cvm_jsonobj_csv">JSON → CSV table</string>
+    <string name="cvm_jsonobj_xlsx">JSON → Excel (XLSX)</string>
+    <string name="cvm_pdf_text">PDF → plain text</string>
+    <string name="cvm_pdf_merge">Merge PDFs</string>
+    <string name="cvm_pdf_split">PDF → one file per page (ZIP)</string>
+    <string name="cvm_audio_flac">Audio → FLAC (lossless)</string>
+    <string name="cvm_video_gif">Video → GIF (first 15 s)</string>
+    <string name="cvm_video_frames">Video → one frame per second (ZIP)</string>
+    <string name="cvm_video_720">Compress video → 720p MP4</string>
+    <string name="cvm_video_480">Compress video → 480p MP4 (smaller)</string>
+    <string name="cvs_video_compress">Compressing video</string>
+    <string name="cvs_video_frames">Exporting frames</string>
 </resources>

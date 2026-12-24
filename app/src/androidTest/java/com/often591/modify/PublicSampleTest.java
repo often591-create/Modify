@@ -142,7 +142,7 @@ public final class PublicSampleTest {
                         if(mode.media()){
                             // Same call the real engine makes for media: private staging file, no stream path.
                             out=new File(dir,mode.name()+"-"+name+mode.suffix);
-                            ExtendedConvert.media(source,out,mode,new AtomicBoolean(),(d,t,st)->{});
+                            ExtendedConvert.media(app(),source,out,mode,new AtomicBoolean(),(d,t,st)->{});
                             assertTrue(out.length()>0);
                             android.util.Log.i("PublicSampleTest",name+" -> "+mode.name()+" bytes="+out.length());
                         }else if(mode.folder()){

@@ -36,6 +36,12 @@ final class VerifiedOutput {
             case BMP:return ascii(data,n,0,"BM");
             case ICO:return starts(data,n,0,0,0,1,0);
             case TEXT_UTF8:case DOCX_TEXT:case PPTX_TEXT:case JSON_CSV:case XLSX_CSV:return true;
+            case TXT_PDF:case DOCX_PDF:case PPTX_PDF:case CSV_PDF:case XLSX_PDF:case PDF_MERGE:return ascii(data,n,0,"%PDF-");
+            case TXT_DOCX:case CSV_XLSX:case JSONOBJ_XLSX:case PDF_SPLIT:case VIDEO_FRAMES:return starts(data,n,0,0x50,0x4b,3,4);
+            case AUDIO_FLAC:return ascii(data,n,0,"fLaC");
+            case VIDEO_GIF:return ascii(data,n,0,"GIF89a");
+            case VIDEO_720:case VIDEO_480:return ascii(data,n,4,"ftyp");
+            case XLSX_HTML:return ascii(data,n,0,"<!doctype");
             default:return size>0;
         }
     }

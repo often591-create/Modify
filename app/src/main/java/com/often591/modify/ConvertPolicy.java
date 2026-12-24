@@ -30,10 +30,30 @@ final class ConvertPolicy {
         DOCX_TEXT("Word 文档 → 纯文本 TXT（只取文字）","text/plain",".txt",false,false),
         PPTX_TEXT("PowerPoint → 纯文本 TXT（每页文字）","text/plain",".txt",false,false),
         XLSX_CSV("Excel → CSV（第一个工作表）","text/csv",".csv",false,false),
-        CSV_HTML("CSV → HTML 表格","text/html",".html",false,false);
+        CSV_HTML("CSV → HTML 表格","text/html",".html",false,false),
+        TXT_PDF("文字 → PDF","application/pdf",".pdf",false,false),
+        DOCX_PDF("Word → PDF（只排文字）","application/pdf",".pdf",false,false),
+        PPTX_PDF("PowerPoint → PDF（只排文字）","application/pdf",".pdf",false,false),
+        CSV_PDF("CSV → PDF 表格","application/pdf",".pdf",false,false),
+        XLSX_PDF("Excel → PDF 表格（第一个工作表）","application/pdf",".pdf",false,false),
+        TXT_DOCX("文字 → Word（DOCX）","application/vnd.openxmlformats-officedocument.wordprocessingml.document",".docx",false,false),
+        CSV_XLSX("CSV → Excel（XLSX）","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".xlsx",false,false),
+        XLSX_JSON("Excel → JSON（第一个工作表）","application/json",".json",false,false),
+        XLSX_HTML("Excel → 网页表格（第一个工作表）","text/html",".html",false,false),
+        JSONOBJ_CSV("JSON → CSV 表格","text/csv",".csv",false,false),
+        JSONOBJ_XLSX("JSON → Excel（XLSX）","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".xlsx",false,false),
+        PDF_TEXT("PDF → 纯文本 TXT","text/plain",".txt",false,false),
+        PDF_MERGE("合并多个 PDF","application/pdf",".pdf",true,false),
+        PDF_SPLIT("PDF → 逐页拆分 ZIP","application/zip",".zip",false,false),
+        AUDIO_FLAC("音频 → FLAC（无损，较小）","audio/flac",".flac",false,false),
+        VIDEO_GIF("视频 → GIF 动图（前 15 秒）","image/gif",".gif",false,false),
+        VIDEO_FRAMES("视频 → 每秒一张截图 ZIP","application/zip",".zip",false,false),
+        VIDEO_720("压缩视频 → 720p MP4","video/mp4",".mp4",false,false),
+        VIDEO_480("压缩视频 → 480p MP4（更小）","video/mp4",".mp4",false,false);
         boolean extended(){return ordinal()>=AUDIO_WAV.ordinal() && this!=BMP && this!=ICO && this!=ARCHIVE_EXTRACT;}
         boolean folder(){return this==ARCHIVE_EXTRACT;}
-        boolean media(){return this==AUDIO_WAV||this==AUDIO_M4A||this==VIDEO_MP4||aac();}
+        boolean media(){return this==AUDIO_WAV||this==AUDIO_M4A||this==VIDEO_MP4||aac()
+                ||this==AUDIO_FLAC||this==VIDEO_GIF||this==VIDEO_FRAMES||this==VIDEO_720||this==VIDEO_480;}
         boolean aac(){return this==AAC_96||this==AAC_128||this==AAC_192||this==AAC_256;}
         int kbps(){return this==AAC_96?96:this==AAC_128?128:this==AAC_192?192:this==AAC_256?256:0;}
         final String label, mime, suffix;

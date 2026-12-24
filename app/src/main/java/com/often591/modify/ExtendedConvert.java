@@ -127,9 +127,82 @@ final class ExtendedConvert {
             case DOCX_TEXT:try{out.write(OfficeText.docx(inputs.get(0),()->check(cancel)).getBytes(StandardCharsets.UTF_8));}catch(OutOfMemoryError e){throw new IOException("文件内容过大，内存不足",e);}break;
             case PPTX_TEXT:try{out.write(OfficeText.pptx(inputs.get(0),()->check(cancel)).getBytes(StandardCharsets.UTF_8));}catch(OutOfMemoryError e){throw new IOException("文件内容过大，内存不足",e);}break;
             case XLSX_CSV:try{String csv=OfficeText.xlsx(inputs.get(0),()->check(cancel));out.write(new byte[]{(byte)0xEF,(byte)0xBB,(byte)0xBF});out.write(csv.getBytes(StandardCharsets.UTF_8));}catch(OutOfMemoryError e){throw new IOException("文件内容过大，内存不足",e);}break;
+            case TXT_PDF:DocPdf.text(TextConvert.read(inputs.get(0)),out,cancel);break;
+            case DOCX_PDF:DocPdf.text(OfficeText.docx(inputs.get(0),()->check(cancel)),out,cancel);break;
+            case PPTX_PDF:DocPdf.text(OfficeText.pptx(inputs.get(0),()->check(cancel)),out,cancel);break;
+            case CSV_PDF:DocPdf.table(TextConvert.csv(TextConvert.read(inputs.get(0))),out,cancel);break;
+            case XLSX_PDF:DocPdf.table(sheetRows(inputs.get(0),cancel),out,cancel);break;
+            case TXT_DOCX:OfficeWrite.docx(TextConvert.read(inputs.get(0)),shield(out));break;
+            case CSV_XLSX:OfficeWrite.xlsx(TextConvert.csv(TextConvert.read(inputs.get(0))),shield(out));break;
+            case XLSX_JSON:writeJson(sheetRows(inputs.get(0),cancel),out,cancel);break;
+            case XLSX_HTML:{
+                Writer html=new BufferedWriter(new OutputStreamWriter(shield(out),StandardCharsets.UTF_8));
+                TextConvert.table(OfficeText.xlsx(inputs.get(0),()->check(cancel)),html,cancel::get);
+                html.flush();break;
+            }
+            case JSONOBJ_CSV:{
+                Writer csv=new BufferedWriter(new OutputStreamWriter(shield(out),StandardCharsets.UTF_8));
+                csv.write('\uFEFF');
+                for(List<String> row:records(TextConvert.read(inputs.get(0)))){
+                    check(cancel);
+                    for(int i=0;i<row.size();i++){if(i>0)csv.write(',');csv.write(OfficeText.csv(row.get(i)));}
+                    csv.write("\r\n");
+                }
+                csv.flush();break;
+            }
+            case JSONOBJ_XLSX:OfficeWrite.xlsx(records(TextConvert.read(inputs.get(0))),shield(out));break;
+            case PDF_TEXT:PdfTools.text(app,inputs.get(0),out);break;
+            case PDF_MERGE:PdfTools.merge(app,inputs,out,cancel);break;
+            case PDF_SPLIT:PdfTools.split(app,inputs.get(0),shield(out),cancel);break;
             default:throw new IOException("转换模式需要媒体文件输出");
         }
         check(cancel);progress.update(1,1,"转换完成");
+    }
+    private static List<List<String>> sheetRows(File file,AtomicBoolean cancel)throws IOException{
+        return TextConvert.csv(OfficeText.xlsx(file,()->check(cancel)));
+    }
+    private static void writeJson(List<List<String>> rows,OutputStream out,AtomicBoolean cancel)throws IOException{
+        JsonWriter json=new JsonWriter(new OutputStreamWriter(shield(out),StandardCharsets.UTF_8));
+        json.beginArray();for(List<String> row:rows){check(cancel);json.beginArray();for(String s:row)json.value(s);json.endArray();}json.endArray();json.flush();
+    }
+    static boolean convertsRecords(String text){
+        try{records(text);return true;}catch(IOException|RuntimeException e){return false;}
+    }
+    /** [{"a":1},{"b":"x"}] → header row plus one row per object. Nested values are refused. */
+    private static List<List<String>> records(String text)throws IOException{
+        JsonReader json=new JsonReader(new StringReader(text));
+        List<String> keys=new ArrayList<>();List<Map<String,String>> objects=new ArrayList<>();
+        int cells=0;
+        try{
+            json.beginArray();
+            while(json.hasNext()){
+                Map<String,String> object=new HashMap<>();
+                json.beginObject();
+                while(json.hasNext()){
+                    String key=json.nextName(),value;
+                    JsonToken token=json.peek();
+                    if(token==JsonToken.STRING||token==JsonToken.NUMBER)value=json.nextString();
+                    else if(token==JsonToken.BOOLEAN)value=String.valueOf(json.nextBoolean());
+                    else if(token==JsonToken.NULL){json.nextNull();value="";}
+                    else throw new IOException("不支持嵌套的 JSON");
+                    if(!keys.contains(key)){if(keys.size()>=200)throw new IOException("JSON 字段过多");keys.add(key);}
+                    object.put(key,value);
+                    if(++cells>TextConvert.MAX_CELLS)throw new IOException("JSON 数据过多");
+                }
+                json.endObject();objects.add(object);
+                if(objects.size()>TextConvert.MAX_CELLS)throw new IOException("JSON 行数过多");
+            }
+            json.endArray();
+            if(json.peek()!=JsonToken.END_DOCUMENT)throw new IOException("JSON 末尾有额外数据");
+        }catch(IllegalStateException e){throw new IOException("需要由对象组成的 JSON 数组",e);}
+        if(keys.isEmpty()||(long)keys.size()*objects.size()>TextConvert.MAX_CELLS)throw new IOException("JSON 没有可转换的数据或过大");
+        List<List<String>> rows=new ArrayList<>();rows.add(keys);
+        for(Map<String,String> object:objects){
+            List<String> row=new ArrayList<>();
+            for(String key:keys){String v=object.get(key);row.add(v==null?"":v);}
+            rows.add(row);
+        }
+        return rows;
     }
     static long copy(InputStream in,OutputStream out,AtomicBoolean cancel,long max,CRC32 crc)throws IOException{
         byte[] buffer=new byte[65536];long size=0;
@@ -187,7 +260,7 @@ final class ExtendedConvert {
             target.finish();
         }
     }
-    static void media(File source,File target,ConvertPolicy.Mode mode,AtomicBoolean cancel,ConvertEngine.Progress progress)throws IOException{
-        MediaConvert.convert(source,target,mode,cancel,progress);
+    static void media(Context app,File source,File target,ConvertPolicy.Mode mode,AtomicBoolean cancel,ConvertEngine.Progress progress)throws IOException{
+        MediaConvert.convert(app,source,target,mode,cancel,progress);
     }
 }

@@ -57,6 +57,25 @@ final class ConvertLabels {
             case DOCX_TEXT: return context.getString(R.string.cvm_docx_text);
             case PPTX_TEXT: return context.getString(R.string.cvm_pptx_text);
             case XLSX_CSV: return context.getString(R.string.cvm_xlsx_csv);
+            case TXT_PDF: return context.getString(R.string.cvm_txt_pdf);
+            case DOCX_PDF: return context.getString(R.string.cvm_docx_pdf);
+            case PPTX_PDF: return context.getString(R.string.cvm_pptx_pdf);
+            case CSV_PDF: return context.getString(R.string.cvm_csv_pdf);
+            case XLSX_PDF: return context.getString(R.string.cvm_xlsx_pdf);
+            case TXT_DOCX: return context.getString(R.string.cvm_txt_docx);
+            case CSV_XLSX: return context.getString(R.string.cvm_csv_xlsx);
+            case XLSX_JSON: return context.getString(R.string.cvm_xlsx_json);
+            case XLSX_HTML: return context.getString(R.string.cvm_xlsx_html);
+            case JSONOBJ_CSV: return context.getString(R.string.cvm_jsonobj_csv);
+            case JSONOBJ_XLSX: return context.getString(R.string.cvm_jsonobj_xlsx);
+            case PDF_TEXT: return context.getString(R.string.cvm_pdf_text);
+            case PDF_MERGE: return context.getString(R.string.cvm_pdf_merge);
+            case PDF_SPLIT: return context.getString(R.string.cvm_pdf_split);
+            case AUDIO_FLAC: return context.getString(R.string.cvm_audio_flac);
+            case VIDEO_GIF: return context.getString(R.string.cvm_video_gif);
+            case VIDEO_FRAMES: return context.getString(R.string.cvm_video_frames);
+            case VIDEO_720: return context.getString(R.string.cvm_video_720);
+            case VIDEO_480: return context.getString(R.string.cvm_video_480);
             default: return mode.label;
         }
     }
@@ -94,6 +113,8 @@ final class ConvertLabels {
             case "转换完成": return context.getString(R.string.cvs_done);
             case "读取压缩包": return context.getString(R.string.cvs_archive_read);
             case "重新封装媒体轨道": return context.getString(R.string.cvs_remux);
+            case "压缩视频": return context.getString(R.string.cvs_video_compress);
+            case "导出画面": return context.getString(R.string.cvs_video_frames);
             case "解码音频…": return context.getString(R.string.cvs_audio_decode);
             case "编码为 AAC": return context.getString(R.string.cvs_aac_encode);
             case "读取 PCM 音频": return context.getString(R.string.cvs_pcm_read);

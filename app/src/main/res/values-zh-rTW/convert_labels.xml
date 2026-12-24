@@ -44,4 +44,25 @@
     <string name="cvt_14">" ("</string>
     <string name="cvt_15">)</string>
     <string name="cvm_csv_html">CSV → HTML 表格</string>
+    <string name="cvm_txt_pdf">文字 → PDF</string>
+    <string name="cvm_docx_pdf">Word → PDF（只排文字）</string>
+    <string name="cvm_pptx_pdf">PowerPoint → PDF（只排文字）</string>
+    <string name="cvm_csv_pdf">CSV → PDF 表格</string>
+    <string name="cvm_xlsx_pdf">Excel → PDF 表格（第一個工作表）</string>
+    <string name="cvm_txt_docx">文字 → Word（DOCX）</string>
+    <string name="cvm_csv_xlsx">CSV → Excel（XLSX）</string>
+    <string name="cvm_xlsx_json">Excel → JSON（第一個工作表）</string>
+    <string name="cvm_xlsx_html">Excel → 網頁表格（第一個工作表）</string>
+    <string name="cvm_jsonobj_csv">JSON → CSV 表格</string>
+    <string name="cvm_jsonobj_xlsx">JSON → Excel（XLSX）</string>
+    <string name="cvm_pdf_text">PDF → 純文字 TXT</string>
+    <string name="cvm_pdf_merge">合併多個 PDF</string>
+    <string name="cvm_pdf_split">PDF → 逐頁拆分 ZIP</string>
+    <string name="cvm_audio_flac">音訊 → FLAC（無損，較小）</string>
+    <string name="cvm_video_gif">影片 → GIF 動圖（前 15 秒）</string>
+    <string name="cvm_video_frames">影片 → 每秒一張截圖 ZIP</string>
+    <string name="cvm_video_720">壓縮影片 → 720p MP4</string>
+    <string name="cvm_video_480">壓縮影片 → 480p MP4（更小）</string>
+    <string name="cvs_video_compress">壓縮影片</string>
+    <string name="cvs_video_frames">匯出畫面</string>
 </resources>

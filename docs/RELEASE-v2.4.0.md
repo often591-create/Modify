@@ -4,7 +4,7 @@
 
 - 文件：文字、Word、PowerPoint、CSV、Excel → PDF；文字 → Word；CSV → Excel；Excel → JSON／網頁表格；JSON → CSV／Excel。
 - PDF：提取文字、合併、逐頁拆分。
-- 音訊：新增 FLAC。
+- 音訊：新增 FLAC（Android 10 以上）。
 - 影片：壓縮為 720p／480p、轉 GIF（前 15 秒）、每秒截圖。
 
 ## 限制

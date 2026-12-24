@@ -31,7 +31,7 @@ final class FileDetector {
     }
     /** Facts only the device can find out (media tracks) or that need the whole head (JSON shape). */
     static final class Facts {
-        boolean audio,audioAac,video,videoRemux,jsonTable,jsonRecords;
+        boolean audio,audioAac,video,videoRemux,jsonTable,jsonRecords,flac;
         /** Source sample rate of the first audio track; 0 when unknown. */
         int audioRate;
         /** A text file whose start is neither valid UTF-8 nor BOM-marked UTF-16 (e.g. Big5 or GBK). */
@@ -143,7 +143,7 @@ final class FileDetector {
                         if(f.audio&&(f.audioRate<=0||PcmMix.aacRate(f.audioRate)>0))add(out,count,ConvertPolicy.Mode.AAC_96,
                             ConvertPolicy.Mode.AAC_128,ConvertPolicy.Mode.AAC_192,ConvertPolicy.Mode.AAC_256);
                         if(f.audio&&f.audioAac)add(out,count,ConvertPolicy.Mode.AUDIO_M4A);
-                        if(f.audio)add(out,count,ConvertPolicy.Mode.AUDIO_FLAC);
+                        if(f.audio&&f.flac)add(out,count,ConvertPolicy.Mode.AUDIO_FLAC);
                         if(f.video&&f.videoRemux&&(!f.audio||f.audioAac))add(out,count,ConvertPolicy.Mode.VIDEO_MP4);
                         if(f.video&&f.videoRemux)add(out,count,ConvertPolicy.Mode.VIDEO_720,ConvertPolicy.Mode.VIDEO_480);
                         if(f.video)add(out,count,ConvertPolicy.Mode.VIDEO_GIF,ConvertPolicy.Mode.VIDEO_FRAMES);

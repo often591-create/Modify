@@ -6,6 +6,8 @@ import android.media.MediaFormat;
 /** Reads track facts from an already opened extractor so the UI only offers media conversions that can work. */
 final class MediaProbe {
     static void fill(MediaExtractor extractor,FileDetector.Facts facts){
+        // Older system encoders (seen on Android 8) omit the FLAC file header.
+        facts.flac=android.os.Build.VERSION.SDK_INT>=29;
         for(int i=0;i<extractor.getTrackCount();i++){
             MediaFormat f=extractor.getTrackFormat(i);String mime=f.getString(MediaFormat.KEY_MIME);
             if(mime==null)continue;
